@@ -2522,3 +2522,22 @@ can change it; "Kyle" means Kyle decided.
 - **The red disc** the verifier saw is the existing life-loss flash.
 - Tokens: Sol 433,058 for the build and 431,193 for the fixes; Sonnet
   191,587.
+
+## 2026-11-27, level 21 with the castle behind: "a step back" (milestone 59)
+
+- **Kyle, after seeing rebuilt level 21 live** (a wide browser window, old
+  interface): "No, this is a step back. What can we do to incorporate the
+  castle and find a happy medium? Task an opus subagent to see if they can
+  find something to help us figure this out."
+- **Observed (coordinator, his screenshot):** the castle is a small pale
+  shape on the horizon; most of the board is a plain green field with
+  tents and trees; the level has lost what made it the Old Keep. Reading
+  the board was fixed and the place was thrown away.
+- **Coordinator's read:** three looks have now been rejected. The castle
+  large and side-on over a top-down ground read as pasted on; seating its
+  foot did not help; pushing it to the horizon removed it. What has not
+  been tried is the castle large and present but drawn from the board's
+  own viewpoint and in the board's own light, with the road running into
+  its real gate.
+- **Decided (Kyle):** an Opus agent researches how to incorporate the
+  castle, before anything else is built.
