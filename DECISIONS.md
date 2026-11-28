@@ -2541,3 +2541,41 @@ can change it; "Kyle" means Kyle decided.
   its real gate.
 - **Decided (Kyle):** an Opus agent researches how to incorporate the
   castle, before anything else is built.
+- **Research (Claude Opus), pictures in `docs/review/m59`.** No game code
+  changed.
+  - **Verified in the code:** the castle was rendered from ground height
+    looking 6 degrees up (`scripts/art/keep_castle.py`), the ground is
+    drawn straight down, towers and enemies are rendered at 48 and 65
+    degrees, the gatehouse at about 21, and the castle has its own warm
+    lights. Four viewpoints and two lights on one screen. From eye level a
+    wall has no visible top, so the wall-walk spots sat on a vertical
+    face.
+  - **Verified by test renders:** the castle is built entirely by script,
+    with no scene file, so it can be rendered from any camera. It holds up
+    from above to about 65 degrees: roofs, wall tops and battlements are
+    modelled. Straight down it does not, and its side is unfinished.
+    Rendered at the board's angle and stretched vertically by one over
+    the sine of that angle, its ground positions land on the board's map
+    positions; its two tower platforms land on wall-walk spots and its
+    stair foot about 17 px from the road's end. The sprite light with a
+    shadow catcher puts its shadow on the ground.
+  - **A limit:** in the rules the gate stands about 110 px in front of the
+    keep's door, so the gate enemies attack cannot be the castle's own
+    doorway. It can be joined to the castle by a wall.
+  - **Candidates, as pictures of level 21 at 390x656 and 1280x800:** C1,
+    the castle front at full size from the board's angle and light; C2,
+    the whole keep at about half size, same angle and light; C3, today's
+    side-on pictures larger and less hazed, as a control. In C1 and C2 no
+    castle art covers a ground spot or an enemy on the phone; the castle
+    covers about 2% of the road, at the stair.
+  - **The researcher recommends C2** (the whole keep is seen and the board
+    stays calm). **The coordinator leans to C1** (the castle has presence
+    again, and its windows are large enough to tap from level 22; C2's
+    are small on a phone). Both are the same build with a different
+    camera distance.
+  - **Not established:** memory (estimated 6 to 8 MB for a baked phone
+    plate, replacing the stacked castle pictures); storm, dawn and
+    lightning versions; the gatehouse at the new angle; other games'
+    screens, which the researcher could read about but not see.
+- **Not decided:** C1 or C2. Kyle's, from the pictures.
+- Tokens: Opus 289,026.
