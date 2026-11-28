@@ -1,0 +1,6 @@
+390x656 C1 castle over: road 2.0%  ground sites 0.0%  wall-walk sites 82.1%  gate 32.4%  enemies-on-road 0.0%  | castle covers 40% of picture
+390x656 C2 castle over: road 1.6%  ground sites 0.0%  wall-walk sites 83.6%  gate 30.6%  enemies-on-road 0.0%  | castle covers 20% of picture
+390x656 C3 castle over: road 0.0%  ground sites 0.0%  wall-walk sites 25.0%  gate 0.0%  enemies-on-road 0.0%  | castle covers 12% of picture
+1280x800 C1 castle over: road 2.2%  ground sites 9.0%  wall-walk sites 75.0%  gate 0.0%  enemies-on-road 0.0%  | castle covers 39% of picture
+1280x800 C2 castle over: road 2.5%  ground sites 2.3%  wall-walk sites 75.0%  gate 0.0%  enemies-on-road 0.0%  | castle covers 22% of picture
+1280x800 C3 castle over: road 0.0%  ground sites 0.0%  wall-walk sites 0.0%  gate 0.0%  enemies-on-road 0.0%  | castle covers 12% of picture

@@ -2579,3 +2579,13 @@ can change it; "Kyle" means Kyle decided.
     screens, which the researcher could read about but not see.
 - **Not decided:** C1 or C2. Kyle's, from the pictures.
 - Tokens: Opus 289,026.
+- **Decided (Kyle, 2026-11-28): C2, the whole keep, compact.** "I want to
+  go with C2, I think that's the right call." To be built into level 21
+  first, then levels 22 to 25. The build had not started when Kyle
+  restarted his Mac.
+- **The researcher's scratch scripts are kept in `scripts/mockups/m59`**
+  (the board-camera render of `keep_castle.py`, the vertical stretch, the
+  shadow catcher, the compositing and the overlap measurement), copied
+  from a scratch folder that a restart clears. They are unreviewed
+  research code and the starting point for the build. The three
+  board-angle renders are in `docs/review/m59/boardcam`.

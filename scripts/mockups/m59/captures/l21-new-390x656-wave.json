@@ -1,0 +1,545 @@
+{
+ "layout": "portrait",
+ "path": [
+  {
+   "x": 250.3548387096774,
+   "y": 536.4386272064467
+  },
+  {
+   "x": 239.78709677419354,
+   "y": 509.23927654930924
+  },
+  {
+   "x": 210.6,
+   "y": 482.0399258921719
+  },
+  {
+   "x": 178.39354838709676,
+   "y": 484.9334738344205
+  },
+  {
+   "x": 153.73548387096773,
+   "y": 503.4521806648119
+  },
+  {
+   "x": 124.54838709677419,
+   "y": 500.55863272256323
+  },
+  {
+   "x": 103.41290322580645,
+   "y": 473.35928206542593
+  },
+  {
+   "x": 106.43225806451612,
+   "y": 443.84509305448967
+  },
+  {
+   "x": 128.07096774193548,
+   "y": 421.27541910495006
+  },
+  {
+   "x": 154.23870967741937,
+   "y": 424.16896704719875
+  },
+  {
+   "x": 172.85806451612902,
+   "y": 403.33542186300843
+  },
+  {
+   "x": 166.31612903225806,
+   "y": 375.55736161742135
+  },
+  {
+   "x": 140.1483870967742,
+   "y": 363.9831698484267
+  },
+  {
+   "x": 133.60645161290321,
+   "y": 340.25607672198777
+  },
+  {
+   "x": 166.81935483870967,
+   "y": 314.21414524174986
+  },
+  {
+   "x": 178.8967741935484,
+   "y": 299.74640553050654
+  }
+ ],
+ "sites": [
+  {
+   "x": 98.38064516129032,
+   "y": 267.9173781657713,
+   "col": 15,
+   "row": 13
+  },
+  {
+   "x": 243.30967741935484,
+   "y": 267.9173781657713,
+   "col": 15,
+   "row": 4
+  },
+  {
+   "x": 195,
+   "y": 230.87996450498852,
+   "col": 13,
+   "row": 7
+  },
+  {
+   "x": 195,
+   "y": 397.5483259785111,
+   "col": 22,
+   "row": 7
+  },
+  {
+   "x": 227.2064516129032,
+   "y": 453.1044464696853,
+   "col": 25,
+   "row": 5
+  },
+  {
+   "x": 162.79354838709676,
+   "y": 527.1792737912509,
+   "col": 29,
+   "row": 9
+  },
+  {
+   "x": 146.69032258064516,
+   "y": 471.6231533000767,
+   "col": 26,
+   "row": 10
+  },
+  {
+   "x": 98.38064516129032,
+   "y": 416.0670328089025,
+   "col": 23,
+   "row": 13
+  },
+  {
+   "x": 146.69032258064516,
+   "y": 397.5483259785111,
+   "col": 22,
+   "row": 10
+  },
+  {
+   "x": 114.48387096774194,
+   "y": 341.9922054873369,
+   "col": 19,
+   "row": 12
+  }
+ ],
+ "gate": {
+  "x": 738.3744972761189,
+  "y": 292.60712220045554,
+  "distance": 571.3540044740308,
+  "angle": -2.342496716819479,
+  "maxHp": 9580,
+  "repairHp": 2600,
+  "repairCost": 90,
+  "yardLength": 275,
+  "kind": "gate",
+  "hp": 6394.199999999956,
+  "fallen": false,
+  "lastStandTicksLeft": 0,
+  "page": {
+   "x": 168.5267385055772,
+   "y": 408.1818237351446
+  }
+ },
+ "uiRects": {
+  "gold": {
+   "x": 23,
+   "y": 47,
+   "width": 218,
+   "height": 38
+  },
+  "startWave": {
+   "x": 253,
+   "y": 1208,
+   "width": 418,
+   "height": 91
+  },
+  "speed": {
+   "x": 676,
+   "y": 1208,
+   "width": 91,
+   "height": 91
+  },
+  "mute": {
+   "x": 570,
+   "y": 7,
+   "width": 91,
+   "height": 91
+  },
+  "pause": {
+   "x": 661,
+   "y": 7,
+   "width": 91,
+   "height": 91
+  },
+  "special": {
+   "x": 8,
+   "y": 1208,
+   "width": 240,
+   "height": 91
+  },
+  "bar:musketeer": {
+   "x": 8,
+   "y": 1094,
+   "width": 139.5,
+   "height": 110
+  },
+  "bar:cannon": {
+   "x": 151.5,
+   "y": 1094,
+   "width": 117.5,
+   "height": 110
+  },
+  "bar:tarpit": {
+   "x": 273,
+   "y": 1094,
+   "width": 117.5,
+   "height": 110
+  },
+  "bar:longbow": {
+   "x": 394.5,
+   "y": 1094,
+   "width": 129.5,
+   "height": 110
+  },
+  "bar:mortar": {
+   "x": 528,
+   "y": 1094,
+   "width": 117.5,
+   "height": 110
+  },
+  "bar:firepot": {
+   "x": 649.5,
+   "y": 1094,
+   "width": 117.5,
+   "height": 110
+  },
+  "gate": {
+   "x": 12,
+   "y": 212,
+   "width": 250,
+   "height": 96
+  }
+ },
+ "enemies": [
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  },
+  {
+   "type": "goblin",
+   "page": {
+    "x": null,
+    "y": null
+   }
+  }
+ ],
+ "canvas": {
+  "x": -10.316128730773926,
+  "y": -88.54257202148438,
+  "w": 410.63226318359375,
+  "h": 312.503173828125
+ },
+ "gateRaw": {
+  "x": 738.3744972761189,
+  "y": 292.60712220045554,
+  "distance": 571.3540044740308,
+  "angle": -2.342496716819479,
+  "maxHp": 9580,
+  "repairHp": 2600,
+  "repairCost": 90,
+  "yardLength": 275,
+  "kind": "gate",
+  "hp": 6394.199999999956,
+  "fallen": false,
+  "lastStandTicksLeft": 0
+ }
+}
