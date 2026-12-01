@@ -2729,8 +2729,9 @@ the keep's wall-walks and the fourth gold socket sits on the gate's near
 tower. A curtain wall joins the keep to that tower. The far pier clears
 the adjacent green socket. The six ground sites retain their positions.
 The portrait camera holds at the existing 1.15× setup projection
-through the wave. Castle and shadow plates sit behind the battle canvas
-so the gate, sites, actors and their bases draw above them. The gate
+through the wave. The game bakes the terrain, cast shadow, paving and
+masonry in that order into one surface behind the battle canvas. The
+gate, sites, actors and their bases draw above that surface. The gate
 keeps its rule point and damage thresholds. The fallen leaves lie broken
 at the sill and the opening shows the existing road through the arch. One or two
 held walkers stand below and beside the door, within the 40 px draw cap.

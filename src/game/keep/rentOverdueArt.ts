@@ -214,8 +214,7 @@ function paintRentFields(ctx: Context, layout: Layout): void {
   ctx.stroke();
 }
 
-export function paintRentGround(ctx: Context, layout: Layout, map: MapDef, inset: number,
-    top: number, foot: Point, approach: Point): void {
+export function paintRentGround(ctx: Context, layout: Layout, inset: number, top: number): void {
   const { width, height } = layout.map;
   const ridgeLine = layout.turned ? 400 : 111;
   const span = width + 2 * inset;
@@ -248,6 +247,9 @@ export function paintRentGround(ctx: Context, layout: Layout, map: MapDef, inset
   paintRentFields(ctx, layout);
   ctx.restore();
   ridgeTrees(ctx, edge);
+}
+
+export function paintRentRoad(ctx: Context, layout: Layout, map: MapDef, foot: Point, approach: Point): void {
   const local = (point: Point) => rentLocal(layout, point);
   const branch = keepSite.otherRoads[0];
   pave(ctx, [...branch.approach, keepSite.path[branch.joinIndex]].map(local), 43, true);
@@ -260,7 +262,7 @@ export function paintRentGround(ctx: Context, layout: Layout, map: MapDef, inset
   const transform = ctx.getTransform();
   ctx.translate(foot.x, foot.y);
   ctx.rotate(Math.atan2(approach.y, approach.x) - Math.PI / 2);
-  const reach = width + height;
+  const reach = layout.map.width + layout.map.height;
   ctx.beginPath();
   ctx.rect(-reach, -1, 2 * reach, reach);
   ctx.clip();

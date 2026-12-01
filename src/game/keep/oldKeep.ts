@@ -7,7 +7,7 @@ import { keepPlateSet, type Plate } from './plates';
 import type { GameScene } from '../GameScene';
 import type { GameClock } from '../loop';
 import { SHOWPIECE_DETAIL } from '../names';
-import { KeepSurround } from './surround';
+import { KeepSurround, type RentField } from './surround';
 import type { GateFooting } from './footing';
 import { KeepLight } from './stoneLight';
 import { drawFittings, type Landmark } from './keepMotion';
@@ -38,7 +38,7 @@ export function currentKeepPlateSet(game: Phaser.Game, portrait: boolean, level?
 export interface KeepAssets {
   id: string;
   panorama(layout: Layout, gate: Point, size: { width: number; height: number }, foot: number[],
-    sky?: KeepSky, footing?: GateFooting, rentMap?: MapDef): KeepSurround;
+    sky?: KeepSky, footing?: GateFooting, rent?: RentField): KeepSurround;
   release(): void;
 }
 
@@ -112,12 +112,12 @@ export async function loadKeep(game: Phaser.Game, portrait: boolean, signal: Abo
     return {
       id: set.id,
       release,
-      panorama(layout, gate, size, foot, sky, footing, rentMap) {
+      panorama(layout, gate, size, foot, sky, footing, rent) {
         if (surround) {
           surround.refit(layout);
           return surround;
         }
-        surround = new KeepSurround(game.canvas, layout, name => images.get(name)!, gate, size, foot, sky, footing, rentMap);
+        surround = new KeepSurround(game.canvas, layout, name => images.get(name)!, gate, size, foot, sky, footing, rent);
         // The static canvases now own the pixels. Retain only the Phaser sources
         // which the battle canvas still draws (and can re-upload on context restore).
         for (const [name, image] of images) {
@@ -213,7 +213,8 @@ export class KeepView {
     } : undefined;
     this.light = new KeepLight(scene.textures, siegeArt && weather === 'night storm', this.rentOverdue);
     this.surround = assets.panorama(layout,this.gate,
-      {width:this.castleW,height:this.castleH},this.anchors.foot, weather, footing, this.rentOverdue ? map : undefined);
+      {width:this.castleW,height:this.castleH},this.anchors.foot, weather, footing,
+      this.rentOverdue ? { map, inspect: frozen } : undefined);
     this.followsPortraitCamera = (!!footing || this.rentOverdue) && layout.turned;
     if (this.followsPortraitCamera) scene.game.renderer.on(Phaser.Renderer.Events.POST_RENDER, this.alignGround, this);
     this.fieldLight = scene.add.container(x,y);
