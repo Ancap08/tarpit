@@ -159,7 +159,7 @@ export class KeepSurround {
         ctx.drawImage(wings, 0, 0, half, wings.naturalHeight, -WING, 0, WING, height);
         ctx.drawImage(wings, half, 0, half, wings.naturalHeight, width, 0, WING, height);
       }
-    }, this.camera, this.widerPortrait && !rentMap);
+    }, this.camera, this.widerPortrait && !rentMap, rentMap ? { alpha: false } : undefined);
     if (weather === 'night storm' && !rentMap) {
       const left = -this.inset, span = width + this.inset * 2;
       this.litGround = this.paint(left, 0, span, height, ctx => {
@@ -280,11 +280,12 @@ export class KeepSurround {
   }
 
   private paint(x: number, y: number, width: number, height: number,
-      draw: (ctx: CanvasRenderingContext2D) => void, parent = this.camera, trim = false): HTMLCanvasElement {
+      draw: (ctx: CanvasRenderingContext2D) => void, parent = this.camera, trim = false,
+      contextOptions?: CanvasRenderingContext2DSettings): HTMLCanvasElement {
     const sheet = document.createElement('canvas');
     sheet.width = width;
     sheet.height = height;
-    const ctx = sheet.getContext('2d')!;
+    const ctx = sheet.getContext('2d', contextOptions)!;
     ctx.translate(-x, -y);
     draw(ctx);
     const result = trim ? trimAlpha(sheet, ctx) : { sheet, left: 0, top: 0 };

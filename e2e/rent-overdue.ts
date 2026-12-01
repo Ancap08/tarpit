@@ -32,7 +32,8 @@ async function measureField(page: Page) {
       ctx.drawImage(art, parseFloat(art.style.left), parseFloat(art.style.top));
     const slab = surround['ground'];
     const keep = surround['castle'];
-    const layers = [slab, ...keep, surround['road'], surround['gateBed']].filter(layer => layer && !layer.hidden)
+    const layers = [slab, ...keep, surround['road'], surround['gateBed']]
+      .filter((layer): layer is HTMLCanvasElement => layer !== undefined && !layer.hidden)
       .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
     for (const layer of layers) align(board, layer);
     const linear = Array.from({ length: 256 }, (_, i) => i <= 10 ? i / 3294.6 : ((i / 255 + .055) / 1.055) ** 2.4);
