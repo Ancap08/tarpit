@@ -81,6 +81,14 @@ describe('Old Keep art budget', () => {
       sets.push(keepPlateSet(true, 1170, weather, weather === 'dusk', true),
         keepPlateSet(false, 2049, weather, weather === 'dusk', true));
     }
+    for (const portrait of [true, false]) {
+      for (const pixelWidth of [1170, 2400]) {
+        const rent = keepPlateSet(portrait, pixelWidth, 'dusk', true, true, false, true);
+        expect(rent.files.map(({ name }) => name)).toEqual(['siege-machines', 'siege-blockade',
+          `rent-keep-${portrait ? 'portrait' : 'wide'}`, `rent-shadow-${portrait ? 'portrait' : 'wide'}`]);
+        sets.push(rent);
+      }
+    }
     expect([...new Set(sets.flatMap(set => set.files.map(({ file }) => file)))].sort()).toEqual(files);
   });
 });

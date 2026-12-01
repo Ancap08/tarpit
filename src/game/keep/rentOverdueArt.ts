@@ -1,21 +1,12 @@
 import type { Gate, MapDef, Point } from '../../sim';
 import type { Layout } from '../layout';
-import type { Plate } from './plates';
-import type { KeepSky } from '../../sim/levelTypes';
 import keepSite from '../../sim/keepSite.json';
 
 type Context = CanvasRenderingContext2D;
-type ImageSource = (name: Plate) => HTMLImageElement;
 
 export const RENT_GATE = { width: 176, height: 180, sill: 138 };
 export const RENT_GATE_TEXTURE = 'keep:rent-gate';
 export const RENT_ROAD_WIDTH = 54;
-
-const colour = {
-  dusk: { air: '#777d83', clouds: '#646b76', far: '#6d797d', near: '#65716e' },
-  'night storm': { air: '#5e7287', clouds: '#495c73', far: '#607584', near: '#5b6e70' },
-  dawn: { air: '#a3a5a0', clouds: '#8d979c', far: '#879793', near: '#73847a' },
-};
 
 const ridge = [
   [-.4, -.13], [-.23, -.05], [-.1, .08], [.03, .12], [.16, .03], [.24, -.12],
@@ -34,59 +25,6 @@ function polygon(ctx: Context, fill: string, points: readonly (readonly [number,
 function trace(ctx: Context, points: readonly Point[]): void {
   ctx.beginPath();
   for (const { x, y } of points) ctx.lineTo(x, y);
-}
-
-export function rentHorizon(portrait: boolean) {
-  return portrait ? 400 : 111;
-}
-
-export function paintRentSky(ctx: Context, image: ImageSource, portrait: boolean, inset: number, weather: KeepSky): void {
-  const width = portrait ? 480 : 960;
-  const horizon = rentHorizon(portrait);
-  const palette = colour[weather];
-  ctx.fillStyle = palette.air;
-  ctx.fillRect(-inset, -124, width + 2 * inset, horizon + 162);
-  ctx.globalAlpha = .47;
-  ctx.drawImage(image(weather === 'dawn' ? 'sky-dawn' : weather === 'night storm' ? 'sky-night' : 'sky'),
-    -inset, -122, width + 2 * inset, horizon + 141);
-  ctx.globalAlpha = 1;
-  const haze = ctx.createLinearGradient(0, horizon - (portrait ? 206 : 103), 0, horizon);
-  haze.addColorStop(0, palette.clouds + '20');
-  haze.addColorStop(1, palette.air);
-  ctx.fillStyle = haze;
-  ctx.fillRect(-inset, -124, width + 2 * inset, horizon + 162);
-  const depth = portrait ? 118 : 76;
-  polygon(ctx, palette.far, [...ridge.map(([x, y]) => [x * width, horizon - depth * (.42 - y)] as const),
-    [width * 1.4, horizon + 33], [-width * .4, horizon + 33]]);
-}
-
-export function rentCastleBox(portrait: boolean) {
-  return portrait ? { x: 128, y: 235, width: 393, height: 183 }
-    : { x: 355, y: -3, width: 385, height: 117 };
-}
-
-export function paintRentCastle(ctx: Context, image: ImageSource, portrait: boolean, weather: KeepSky, flash: boolean): void {
-  const { x, y, width, height } = rentCastleBox(portrait);
-  const names: Plate[] = flash ? [portrait ? 'strike' : 'strike-wide']
-    : portrait ? ['far', 'crown', 'gate'] : ['far-wide', 'crown-wide', 'gate-wide'];
-  for (const name of names) ctx.drawImage(image(name), x, y, width, height);
-  ctx.globalCompositeOperation = 'source-atop';
-  const air = colour[weather].air;
-  const haze = ctx.createLinearGradient(0, y, 0, y + height);
-  haze.addColorStop(0, air + (flash ? '76' : '8a'));
-  haze.addColorStop(.58, air + (flash ? '91' : 'a6'));
-  haze.addColorStop(1, air + 'ec');
-  ctx.fillStyle = haze;
-  ctx.fillRect(x, y, width, height);
-  ctx.globalCompositeOperation = 'destination-in';
-  const veil = ctx.createLinearGradient(x, 0, x + width, 0);
-  veil.addColorStop(0, '#0000');
-  veil.addColorStop(.11, '#000');
-  veil.addColorStop(.89, '#000');
-  veil.addColorStop(1, '#0000');
-  ctx.fillStyle = veil;
-  ctx.fillRect(x, y, width, height);
-  ctx.globalCompositeOperation = 'source-over';
 }
 
 export function rentLocal(layout: Layout, point: Point): Point {
@@ -164,51 +102,6 @@ function pave(ctx: Context, points: readonly Point[], width: number, closed: boo
       ctx.stroke();
     }
   }
-}
-
-function outwork(ctx: Context, { x, y }: Point): void {
-  const top = [[x - 28, y - 5], [x - 19, y - 19], [x + 15, y - 20], [x + 29, y - 8],
-    [x + 23, y + 11], [x - 21, y + 13]] as const;
-  ctx.fillStyle = '#344534a3';
-  ctx.beginPath();
-  ctx.ellipse(x + 3, y + 12, 34, 15, .05, 0, Math.PI * 2);
-  ctx.fill();
-  polygon(ctx, '#53594f', [top[0], top[5], top[4], top[3], [x + 25, y + 21], [x - 18, y + 23], [x - 26, y + 12]]);
-  polygon(ctx, '#a6a28b', top);
-  polygon(ctx, '#b7b09a', [top[0], top[1], top[2], [x + 17, y - 15], [x - 14, y - 13], [x - 22, y - 5]]);
-  ctx.strokeStyle = '#858374';
-  ctx.lineWidth = 1;
-  for (const [dx, dy] of [[-13, 14], [7, 15], [19, 13]]) {
-    ctx.beginPath();
-    ctx.moveTo(x + dx, y + dy);
-    ctx.lineTo(x + dx + 1, y + dy + 6);
-    ctx.stroke();
-  }
-}
-
-function yardArch(ctx: Context, end: Point, approach: Point): void {
-  const angle = Math.atan2(end.y - approach.y, end.x - approach.x) + Math.PI / 2;
-  ctx.save();
-  ctx.translate(end.x, end.y);
-  ctx.rotate(angle);
-  polygon(ctx, '#827b5f', [[-22, -12], [22, -12], [25, 3], [22, 14], [-22, 14], [-25, 3]]);
-  polygon(ctx, '#b3ac8e', [[-23, -10], [22, -10], [24, -3], [-24, -3]]);
-  ctx.fillStyle = '#3b3c30';
-  ctx.beginPath();
-  ctx.moveTo(-15, 10);
-  ctx.lineTo(-15, 1);
-  ctx.quadraticCurveTo(0, -16, 15, 1);
-  ctx.lineTo(15, 10);
-  ctx.fill();
-  ctx.strokeStyle = '#b0a284';
-  ctx.lineWidth = 2;
-  for (const y of [8, 12, 16, 20]) {
-    ctx.beginPath();
-    ctx.moveTo(-15 - y * .23, y);
-    ctx.lineTo(15 + y * .23, y);
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
 function groundShadow(ctx: Context, x: number, y: number, w: number, h: number): void {
@@ -321,17 +214,24 @@ function paintRentFields(ctx: Context, layout: Layout): void {
   ctx.stroke();
 }
 
-export function paintRentGround(ctx: Context, layout: Layout, map: MapDef, inset: number, weather: KeepSky): void {
+export function paintRentGround(ctx: Context, layout: Layout, map: MapDef, inset: number,
+    top: number, foot: Point, approach: Point): void {
   const { width, height } = layout.map;
-  const horizon = rentHorizon(layout.turned);
+  const ridgeLine = layout.turned ? 400 : 111;
   const span = width + 2 * inset;
   const edge: readonly (readonly [number, number])[] = ridge.map(([x, y]) =>
-    [x * width, horizon + y * (layout.turned ? 62 : 53)]);
-  const land = ctx.createLinearGradient(0, horizon - 20, 0, height);
-  land.addColorStop(0, colour[weather].near);
-  land.addColorStop(.15, '#859267');
-  land.addColorStop(.52, '#889568');
+    [x * width, ridgeLine + y * (layout.turned ? 62 : 53)]);
+  const land = ctx.createLinearGradient(0, top, 0, height);
+  // Extend the same field behind the keep, where the old sky used to start.
+  const shoulder = (ridgeLine - 20 - top) / (height - top);
+  land.addColorStop(0, '#59684d');
+  land.addColorStop(shoulder, '#73815e');
+  land.addColorStop(shoulder + .15 * (1 - shoulder), '#859267');
+  land.addColorStop(shoulder + .52 * (1 - shoulder), '#889568');
   land.addColorStop(1, '#758659');
+  ctx.fillStyle = land;
+  ctx.fillRect(-inset, top, span, height - top);
+  // Keep the old field dressing within its original footprint.
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(-inset, height + 4);
@@ -339,30 +239,34 @@ export function paintRentGround(ctx: Context, layout: Layout, map: MapDef, inset
   ctx.lineTo(width + inset, height + 4);
   ctx.closePath();
   ctx.clip();
-  ctx.fillStyle = land;
-  ctx.fillRect(-inset, horizon - 55, span, height - horizon + 55);
   for (let i = 1; i < edge.length; i++) {
     const [x, y] = edge[i], [ax, ay] = edge[i - 1];
     polygon(ctx, i % 2 ? '#55665554' : '#54655232',
       [[ax, ay], [x, y], [x + 22, y + 19], [ax + 13, ay + 33]]);
   }
-  soilDetail(ctx, -inset, horizon + 14, span, height - horizon);
+  soilDetail(ctx, -inset, ridgeLine + 14, span, height - ridgeLine);
   paintRentFields(ctx, layout);
+  ctx.restore();
+  ridgeTrees(ctx, edge);
   const local = (point: Point) => rentLocal(layout, point);
   const branch = keepSite.otherRoads[0];
   pave(ctx, [...branch.approach, keepSite.path[branch.joinIndex]].map(local), 43, true);
   const route = map.path.map(local);
   const mouth = route[0], next = route[1];
   route.unshift({ x: mouth.x + (mouth.x - next.x), y: mouth.y + (mouth.y - next.y) });
+  // Clip the rounded paving cap on the stair's front edge. The paving still
+  // follows the simulation centreline all the way under the first tread.
+  ctx.save();
+  const transform = ctx.getTransform();
+  ctx.translate(foot.x, foot.y);
+  ctx.rotate(Math.atan2(approach.y, approach.x) - Math.PI / 2);
+  const reach = width + height;
+  ctx.beginPath();
+  ctx.rect(-reach, -1, 2 * reach, reach);
+  ctx.clip();
+  ctx.setTransform(transform);
   pave(ctx, route, RENT_ROAD_WIDTH, false);
-  yardArch(ctx, route.at(-1)!, route.at(-2)!);
-  for (const cell of map.highSites ?? []) {
-    if (cell.col === 22 && cell.row === 7) continue; // The gate paints this roof.
-    const p = layout.cellCenter(cell);
-    outwork(ctx, { x: p.x - layout.map.x, y: p.y - layout.map.y });
-  }
   ctx.restore();
-  ridgeTrees(ctx, edge);
 }
 
 /** Each projection has its own near tower and far post. Both meet the
@@ -394,9 +298,20 @@ export function paintRentGate(ctx: Context, layout: Layout, gate: Gate, map: Map
   };
 
   // The arch keeps a clear hole over the existing road when the leaves fall.
-  ctx.fillStyle = '#575d50';
+  ctx.fillStyle = '#58656d';
   ctx.fillRect(left - 9, peak - 9, right - left + 18, 101);
-  polygon(ctx, '#b1b19a', [[left - 9, peak - 9], [right + 9, peak - 9], [right + 5, peak - 16], [left - 13, peak - 16]]);
+  for (let y = peak - 4, row = 0; y < 2; y += 12, row++) {
+    ctx.fillStyle = row % 2 === 0 ? '#63717a' : '#5c6972';
+    ctx.fillRect(left - 8, y - 2, right - left + 16, 2);
+    ctx.fillStyle = '#414e56';
+    ctx.fillRect(left - 9, y, right - left + 18, 1);
+    if (y < -11) {
+      ctx.fillRect(left - 5 - row % 2 * 2, y + 1, 1, 10);
+      ctx.fillRect(right + 5 + row % 2 * 2, y + 1, 1, 10);
+    }
+  }
+  polygon(ctx, '#9aa3a2', [[left - 9, peak - 9], [right + 9, peak - 9], [right + 5, peak - 16], [left - 13, peak - 16]]);
+  polygon(ctx, '#364650', [[left - 9, peak - 9], [right + 9, peak - 9], [right + 9, peak - 6], [left - 9, peak - 6]]);
   opening();
   if (damage === 3) {
     ctx.globalCompositeOperation = 'destination-out';
@@ -428,7 +343,7 @@ export function paintRentGate(ctx: Context, layout: Layout, gate: Gate, map: Map
     ctx.fillRect(left, peak, right - left, -peak);
   }
   ctx.restore();
-  ctx.strokeStyle = '#b6af97';
+  ctx.strokeStyle = '#aab1ac';
   ctx.lineWidth = 5;
   // Stroke the jambs and curved header, leaving the sill open.
   ctx.beginPath();
@@ -451,10 +366,10 @@ export function paintRentGate(ctx: Context, layout: Layout, gate: Gate, map: Map
   // Keep the far pier's foot behind the ground socket in portrait.
   const fx = portrait ? left - 12 : right + 6;
   const foot = portrait ? -37 : -16;
-  polygon(ctx, '#565e51', [[fx - 9, -99], [fx + 7, -105], [fx + 12, foot - 7], [fx + 4, foot + 2], [fx - 10, foot - 1]]);
-  polygon(ctx, '#838671', [[fx - 10, -97], [fx + 4, -100], [fx + 4, foot + 2], [fx - 10, foot - 1]]);
-  polygon(ctx, '#b9b69c', [[fx - 13, -101], [fx + 7, -105], [fx + 11, -99], [fx - 10, -95]]);
-  for (let y = -90; y < foot - 5; y += 13) polygon(ctx, '#6a6e5d',
+  polygon(ctx, '#39464f', [[fx - 9, -99], [fx + 7, -105], [fx + 12, foot - 7], [fx + 4, foot + 2], [fx - 10, foot - 1]]);
+  polygon(ctx, '#677781', [[fx - 10, -97], [fx + 4, -100], [fx + 4, foot + 2], [fx - 10, foot - 1]]);
+  polygon(ctx, '#8c9a9e', [[fx - 13, -101], [fx + 7, -105], [fx + 11, -99], [fx - 10, -95]]);
+  for (let y = -90; y < foot - 5; y += 13) polygon(ctx, '#47545e',
     [[fx - 10, y], [fx + 4, y - 1], [fx + 4, y + 1], [fx - 10, y + 2]]);
 
   ctx.clearRect(rx - 17, ry - 28, 34, 17);
@@ -474,11 +389,11 @@ export function paintRentGate(ctx: Context, layout: Layout, gate: Gate, map: Map
   ctx.beginPath();
   ctx.ellipse(rx + 2, ry + 28, 26, 8, 0, 0, Math.PI * 2);
   ctx.fill();
-  polygon(ctx, '#616758', [[rx - 21, ry + 2], [rx + 21, ry + 2], [rx + 19, ry + 26], [rx - 18, ry + 29]]);
-  polygon(ctx, '#82836e', [[rx - 21, ry + 2], [rx + 9, ry + 6], [rx + 8, ry + 29], [rx - 18, ry + 31]]);
-  for (const y of [14, 23]) polygon(ctx, '#555c50',
+  polygon(ctx, '#475662', [[rx - 21, ry + 2], [rx + 21, ry + 2], [rx + 19, ry + 26], [rx - 18, ry + 29]]);
+  polygon(ctx, '#6b7a83', [[rx - 21, ry + 2], [rx + 9, ry + 6], [rx + 8, ry + 29], [rx - 18, ry + 31]]);
+  for (const y of [14, 23]) polygon(ctx, '#3e4b53',
     [[rx - 19, ry + y], [rx + 8, ry + y + 1], [rx + 20, ry + y - 2],
       [rx + 20, ry + y], [rx + 8, ry + y + 3], [rx - 19, ry + y + 2]]);
-  polygon(ctx, '#b6af93', [[rx - 25, ry + 1], [rx - 14, ry - 10], [rx + 15, ry - 10],
+  polygon(ctx, '#a1aaa9', [[rx - 25, ry + 1], [rx - 14, ry - 10], [rx + 15, ry - 10],
     [rx + 24, ry - 1], [rx + 16, ry + 11], [rx - 17, ry + 12]]);
 }

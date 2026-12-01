@@ -250,6 +250,10 @@ the checker looks for it.
 | `public/assets/keep/mist-half.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Half-size plate. Road fog |
 | `public/assets/keep/plinth-half.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Half-size plate. Marked stone tower footprint |
 | `public/assets/keep/portrait-half.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Half-size plate. Portrait crag, ravine and gate approach |
+| `public/assets/keep/rent-keep-portrait-half.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 masonry in portrait at one source pixel per board pixel |
+| `public/assets/keep/rent-keep-wide-half.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 masonry in wide at one source pixel per board pixel |
+| `public/assets/keep/rent-shadow-portrait-half.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 portrait cast shadow at one source pixel per board pixel |
+| `public/assets/keep/rent-shadow-wide-half.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 wide cast shadow at one source pixel per board pixel |
 | `public/assets/keep/road-wide-half.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Half-size plate. Raised wide approach, barbican and stairs |
 | `public/assets/keep/siege-blockade-half.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Half-size plate. Stone and timber road closure |
 | `public/assets/keep/siege-east-deck-half.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Half-size plate. Thin eastern road deck at the curtain wall |
@@ -276,6 +280,10 @@ the checker looks for it.
 | `public/assets/keep/mist.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Road fog |
 | `public/assets/keep/plinth.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Marked stone tower footprint |
 | `public/assets/keep/portrait.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Portrait crag, ravine and gate approach |
+| `public/assets/keep/rent-keep-portrait.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 masonry in portrait at two source pixels per board pixel |
+| `public/assets/keep/rent-keep-wide.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 masonry in wide at two source pixels per board pixel |
+| `public/assets/keep/rent-shadow-portrait.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 portrait cast shadow at two source pixels per board pixel |
+| `public/assets/keep/rent-shadow-wide.webp` | `scripts/art/keep_castle.py` | Tarpit agents | MIT | Level 21 wide cast shadow at two source pixels per board pixel |
 | `public/assets/keep/road-wide.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Raised wide approach, barbican and stairs |
 | `public/assets/keep/siege-blockade.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Stone and timber road closure |
 | `public/assets/keep/siege-east-deck.webp` | `scripts/art/keep_weather.py` | Tarpit agents | MIT | Thin eastern road deck at the curtain wall |

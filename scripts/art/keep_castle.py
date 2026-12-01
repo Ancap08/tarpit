@@ -6,6 +6,7 @@ sizes from each render. No source imagery.
 
 Use -- --footing [directory] to render the gate and exhibition lightning plates
 alone, and add --siege-strike for the campaign's hard-key exposure.
+Use -- --board-camera SCRATCH to render the level 21 board plates and projection.
 """
 import json
 import math
@@ -18,7 +19,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -398,7 +399,7 @@ def crown():
     flag(-4.36,-.67,8.85,.84,.28)
 
 
-def ashlar_wall(x1,y1,x2,y2,height):
+def ashlar_wall(x1,y1,x2,y2,height,*,board_camera=False,thickness=1.45):
     dx,dy=x2-x1,y2-y1
     span=math.hypot(dx,dy)
     a=math.atan2(dy,dx)
@@ -407,7 +408,7 @@ def ashlar_wall(x1,y1,x2,y2,height):
     def course(u1,u2,v1,v2,front,back,mat):
         verts=[pos(u,v,d) for d in (back,front) for u,v in ((u1,v1),(u2,v1),(u2,v2),(u1,v2))]
         poly(verts,[(0,3,2,1),(4,5,6,7),(0,4,7,3),(1,2,6,5),(2,3,7,6)],mat)
-    course(0,span,0,height,.0,-1.45,"ink")
+    course(0,span,0,height,.0,-thickness,"ink")
     for row in range(math.ceil(height/.28)):
         top=min(height,row*.28+.274)
         u=-.42*(row%2)
@@ -417,13 +418,32 @@ def ashlar_wall(x1,y1,x2,y2,height):
                 course(max(0,u),end,row*.28,top,rng.uniform(.014,.044),-.03,
                        rng.choice(("stone","stone","ash","slate","lichen")))
             u=end+.015
-    course(0,span,height-.24,height-.13,.12,-1.50,"trim")
-    course(0,span,height-.12,height,.16,-1.51,"stone")
+    if board_camera:
+        # The board camera can see the return and the inside of the curtain.
+        # Continue the courses onto those faces and pave the walk between them.
+        for row in range(math.ceil(height/.28)):
+            top=min(height,row*.28+.274)
+            for j in range(math.ceil(span/.83)+1):
+                start=max(0,j*.83-.39*(row%2))
+                end=min(span,(j+1)*.83-.02-.39*(row%2))
+                if end>start:
+                    course(start,end,row*.28,top,-thickness+.025,-thickness-.02,
+                           rng.choice(("slate","stone","ash","lichen")))
+            for u1,u2 in ((-.022,.018),(span-.018,span+.022)):
+                split=-thickness*(.46+.14*(row%2))
+                for far,near in ((-thickness,split-.015),(split,.0)):
+                    course(u1,u2,row*.28,top,near,far,rng.choice(("slate","stone","ash")))
+        for j in range(math.ceil(span/.62)):
+            start=j*.62
+            course(start,min(span,start+.60),height+.003,height+.024,-.20,-thickness+.18,
+                   rng.choice(("slate","stone","lichen")))
+    course(0,span,height-.24,height-.13,.12,-thickness-.05,"trim")
+    course(0,span,height-.12,height,.16,-thickness-.06,"stone")
     for j in range(math.ceil(span/.65)):
         u=(j+.5)*span/math.ceil(span/.65)
         course(u-.185,u+.185,height,height+.33,.13,-.23,"stone")
         course(u-.211,u+.211,height+.29,height+.39,.165,-.26,"trim")
-        course(u-.15,u+.15,height,height+.22,-1.19,-1.44,"slate")
+        course(u-.15,u+.15,height,height+.22,-thickness+.26,-thickness+.01,"slate")
     # Blind arcading and carved corbels beneath the wall-walk cast shadows
     # onto the coursed stone. A few arrow slits interrupt the rank.
     for j in range(12):
@@ -682,17 +702,18 @@ def gateway(yf):
                 block(i*.118,yf+.083,z+.02,.033,.027,.029,"bronze")
 
 
-def gate():
+def gate(*,board_camera=False):
     global layer
     # Curtain and grounded rubble. The path continues directly off the centre stair.
     for s in (-1,1):
         layer="gate"
-        escarpment(*((-25,-1.42) if s<0 else (1.42,25)))
-        if s<0:
-            ashlar_wall(-23,-.45,-2.07,-3.03,2.47)
-        else:
-            ashlar_wall(2.07,-3.03,12,-.5,2.47)
-            ashlar_wall(12,-.5,24,5.5,3.36)
+        if not board_camera:
+            escarpment(*((-25,-1.42) if s<0 else (1.42,25)))
+            if s<0:
+                ashlar_wall(-23,-.45,-2.07,-3.03,2.47)
+            else:
+                ashlar_wall(2.07,-3.03,12,-.5,2.47)
+                ashlar_wall(12,-.5,24,5.5,3.36)
         # Gun platforms occupy the two low salients of the curtain. A short
         # dogleg stair connects each actual walkable deck to the higher wall.
         xx=s*3.87
@@ -730,11 +751,11 @@ def gate():
         for j in range(8):
             block(xx+s*(.23+j*.095),-3.66+j*.15,.32,.77,.22,.58+j*.15,"slate")
             block(xx+s*(.23+j*.095),-3.71+j*.15,.88+j*.15,.79,.12,.05,"trim")
-        for xx in (4.65,8.17,12.08,16.1,20.48):
+        for xx in ((4.65,) if board_camera else (4.65,8.17,12.08,16.1,20.48)):
             yy=-3.03+(xx-1.46)*.19
             drum(s*xx,yy,.0,.55 if xx<5 else .77,2.49 if xx<5 else 2.87,8,1)
             merlons(s*xx,yy,2.48 if xx<5 else 2.86,.58 if xx<5 else .80,10)
-        for j in range(10):
+        for j in range(0 if board_camera else 10):
             xx=3.5+j*1.89
             yy=-3.07+(xx-2.07)*(.122 if s<0 else .254)
             # Tapered foundations that sink between the fractured faces.
@@ -749,7 +770,7 @@ def gate():
             xx=s*(1.38+.14*k)
             pinnacle(xx,-3.36+k*.16,3.10,.105,.57+.09*k)
         layer="gate"
-        for j in range(35):
+        for j in range(0 if board_camera else 35):
             xx=2.0+j*.59
             yy=-3.12+(xx-1.46)*(.121 if s<0 else .254)
             r=rng.uniform(.43,.80)
@@ -785,22 +806,24 @@ def gate():
             profile(s*(.91+j*.035),-3.77-j*.155,[(-.52,.076),(.18-j*.049,.076)],6,"trim")
 
 
-def watch_gallery(x,y,z,r,hand):
+def watch_gallery(x,y,z,r,hand,*,board_camera=False,footing=-1.12):
     """Built-out tower stations, with a rear landing tied into the gate."""
-    drum(x,y,-1.12,r*.74,z+.77,8,1,"slate")
-    profile(x,y,[(-1.27,r*.92),(-1.03,r*.88),(-.93,r*.74)],8,"rock")
+    drum(x,y,footing,r*.74,z-footing-.35,8,1,"slate")
+    profile(x,y,[(footing-.15,r*.92),(footing+.09,r*.88),(footing+.19,r*.74)],8,"rock")
     # Behind the cage the short, barrel-vaulted gallery returns into the wall.
     block(x,y+.59,z-.29,r*1.28,1.35,.24,"slate")
     for side in (-1,1):
         rod((x+side*r*.44,y+.95,z-1.18),(x+side*r*.66,y-.04,z-.21),.09,"trim",.13)
+    slope=0 if board_camera else .57
+    lit, dark = ("deck-stone", "deck-shade") if board_camera else ("ash", "slate")
     ring=[]
     for j in range(8):
         a=TAU*(j+.5)/8
         dx,dy=r*math.sin(a),r*math.cos(a)
-        ring.append((x+dx,y+dy,z+.57*dy))
+        ring.append((x+dx,y+dy,z+slope*dy))
     for j,a in enumerate(ring):
         b=ring[(j+1)%8]
-        panel([a,b,(x,y,z)],"slate" if j%3 else "ash")
+        panel([a,b,(x,y,z)],dark if j%3 else lit)
         panel([a,b,(b[0],b[1],b[2]-.22),(a[0],a[1],a[2]-.22)],"ash")
         rod(a,b,.039,"trim",n=4)
         if a[1]>y+.19 or (hand*(a[0]-x)>.72*r):
@@ -808,10 +831,10 @@ def watch_gallery(x,y,z,r,hand):
             block(a[0],a[1],a[2]+.13,.175,.15,.044,"bone")
     for j in (-2,-1,0,1,2):
         yy=r*j*.20
-        rod((x-r*.72,y+yy,z+yy*.57+.008),(x+r*.72,y+yy,z+yy*.57+.008),.013,"ash",n=4)
+        rod((x-r*.72,y+yy,z+yy*slope+.008),(x+r*.72,y+yy,z+yy*slope+.008),.013,"ash",n=4)
     for side in (-1,1):
         dx=side*r*.32
-        rod((x+dx,y-r*.70,z-r*.70*.57+.01),(x+dx,y+r*.70,z+r*.70*.57+.01),.014,"ash",n=4)
+        rod((x+dx,y-r*.70,z-r*.70*slope+.01),(x+dx,y+r*.70,z+r*.70*slope+.01),.014,"ash",n=4)
     # A shield and keel corbel anchor the projecting machinery to the pier.
     front=y-r*.70
     panel([(x-r*.23,front-.03,z-.68),(x+r*.23,front-.03,z-.68),
@@ -821,10 +844,10 @@ def watch_gallery(x,y,z,r,hand):
     rod((x,front-.044,z-.88),(x+r*.16,front-.044,z-.79),.021,"gold")
 
 
-def assemble():
+def assemble(*,board_camera=False):
     for (name,mat),(verts,faces) in geometry.items():
         mesh=bpy.data.meshes.new(name+" "+mat)
-        if name=="gate":
+        if name=="gate" and not board_camera:
             verts=[(x,y,z+wall_rise(x)) for x,y,z in verts]
         mesh.from_pydata(verts,[],faces)
         mesh.materials.append(materials[mat])
@@ -1194,8 +1217,221 @@ def run():
         registration_file.write_text(json.dumps(registration,indent=2)+"\n")
 
 
+BOARD_SCALE = 32
+STAIR_TOE = Vector((0, -4.88, -.479 * 2.12))
+BOARD_KEY = (-3, 2.6, 9.5)
+BOARD_LAYOUTS = {
+    "portrait": {
+        "frame": (-176, 214, 832, 568),
+        "angle": 63, "heading": 0, "size": .55, "foot": (208, 556),
+        "decks": ((48, 496, 2.1), (336, 496, 2.25), (224, 432, 5.55)),
+        "portal_deck": (224, 432),
+        "turrets": ((-112, 514), (-30, 505), (418, 503), (539, 512), (618, 518)),
+        "gate": (232, 714), "gate_deck": (224, 720),
+        "walls": (
+            ((-186, 522), (48, 496), (140, 486)),
+            ((285, 482), (336, 496), (667, 521)),
+            ((336, 496), (285, 601), (244, 653), (232, 714)),
+        ),
+    },
+    "wide": {
+        "frame": (40, 12, 748, 500),
+        "angle": 65, "heading": 36, "size": .53, "foot": (553, 274),
+        "decks": ((496, 432, 2.1), (496, 144, 7.2), (432, 240, 3.75)),
+        "turrets": ((108, 198), (92, 253), (204, 244), (306, 219), (410, 324), (643, 157)),
+        "gate": (715, 237), "gate_deck": (720, 240),
+        "walls": (
+            ((108, 198), (92, 253), (204, 244), (317, 215), (432, 240), (496, 144),
+             (571, 139), (643, 157), (715, 237)),
+            ((432, 240), (406, 329), (496, 432)),
+        ),
+    },
+}
+
+
+def build_board_keep(config):
+    """Place the same miniature and its new curtain in map-local pixels."""
+    global layer
+    left, top, width, height = config["frame"]
+    center_x, center_y = left+width/2, top+height/2
+    angle = math.radians(config["angle"])
+    cot = 1/math.tan(angle)
+
+    def ground(point, lift=0):
+        x, y = point
+        return Vector(((x-center_x)/BOARD_SCALE, (center_y-y)/BOARD_SCALE-lift*cot, 0))
+
+    def at(point):
+        return {"x": point[0], "y": point[1]}
+
+    stone_palette()
+    pigment("deck-stone", "E5DFC9")
+    pigment("deck-shade", "D4CFC3")
+    for name in ("deck-stone", "deck-shade"):
+        shader = materials[name].node_tree.nodes.get("Principled BSDF")
+        shader.inputs["Emission Color"].default_value = (.48, .46, .39, 1)
+        shader.inputs["Emission Strength"].default_value = .12
+    layer = "crown"
+    crown()
+    lower_ward()
+    # The wide arrangement shows the western roofs at a slight yaw. Carry
+    # the eave trim, slate ridges, masonry and windows around that face.
+    layer = "crown"
+    west_x, west_y, eaves, peak = -7.0, .4, 3.65, 5.15
+    for j in range(1, 8):
+        t = j/8
+        x = west_x-1.16*t
+        z = peak-(peak-eaves)*t
+        rod((x, west_y-1.44, z), (x, west_y+1.44, z), .024, "patina", n=4)
+    for y in (west_y-1.44, west_y+1.44):
+        rod((west_x-1.17, y, eaves), (west_x, y, peak), .042, "trim", n=4)
+    for y in (west_y-.77, west_y+.75):
+        lancet(west_x-1.004, y, 2.05, .42, 1.04, -math.pi/2, "amber")
+        lancet(west_x-1.004, y, .80, .31, .83, -math.pi/2, "smoke")
+    for z in (.35, 1.79, 3.35):
+        block(west_x-1.01, west_y, z, .07, 2.7, .09, "ash")
+    gate(board_camera=True)
+    # The steep lens sees behind the portal. A low, coursed podium supports
+    # the upper ward, where the original eye-level plate relied on the crag.
+    layer = "ward base"
+    block(0, .15, -1.10, 14.8, 4.15, 3.32, "slate")
+    for side in (-1, 1):
+        x = side*7.4
+        ashlar_wall(x, -1.9, x, 2.2, 3.12, board_camera=True, thickness=.68)
+    transform = (Matrix.Translation(ground(config["foot"])) @
+                 Matrix.Rotation(math.radians(config["heading"]), 4, "Z") @
+                 Matrix.Scale(config["size"], 4) @ Matrix.Translation(-STAIR_TOE))
+
+    wall_height = 1.48
+    layer = "board walls"
+    for wall in config["walls"]:
+        for start, end in zip(wall, wall[1:]):
+            a, b = ground(start, wall_height-.05), ground(end, wall_height-.05)
+            run = b-a
+            thickness = 1.03 if end == config["gate"] else 1.25
+            front_offset = Vector((run.y, -run.x, 0)).normalized()*thickness/2
+            a += front_offset
+            b += front_offset
+            ashlar_wall(a.x, a.y, b.x, b.y, wall_height, board_camera=True, thickness=thickness)
+
+    layer = "board decks"
+    for i, (px, py, deck_height) in enumerate(config["decks"]):
+        x, y, _ = ground((px, py), deck_height)
+        # The central portrait landing is a shallow corbel on the portal,
+        # while the other gun terraces occupy the roofs of their own towers.
+        footing = 2.52 if (px, py) == config.get("portal_deck") else -1.12
+        watch_gallery(x, y, deck_height-1.23, .86, -1 if i == 0 else 1,
+                      board_camera=True, footing=footing)
+    # Only bake the coping at the junction. The live gate has the shaft and
+    # jambs, so a second stone support here would intrude into the approach.
+    x, y, _ = ground(config["gate_deck"], 1.6)
+    profile(x, y, [(.02, .81), (.20, .81)], 8, "ash")
+    profile(x, y, [(.20, .81), (.37, .86)], 8, "deck-shade")
+    for point in config["turrets"]:
+        x, y, _ = ground(point, 1.97)
+        drum(x, y, -1.23, .51, 1.97, 8, 1, "slate")
+        merlons(x, y, .72, .52, 8)
+        watch_brazier(x+.51, y-.33, .60)
+    assemble(board_camera=True)
+    bpy.context.view_layer.update()
+    for name, objects in plates.items():
+        for obj in objects:
+            if name == "board decks":
+                obj.location.z = 1.23
+            elif name == "board walls":
+                obj.location.z = .32
+            else:
+                obj.matrix_world = transform @ obj.matrix_world
+    bpy.context.view_layer.update()
+
+    arch_out = (transform.to_3x3() @ Vector((0, -1, 0))).normalized()
+    return {
+        "foot": at(config["foot"]),
+        "approach": {"x": round(arch_out.x, 6), "y": round(-arch_out.y, 6)},
+        "wallWalk": [at(point) for point in (*config["decks"], config["gate_deck"])],
+        "gateJoin": at(config["gate"]),
+    }
+
+
+def render_board_camera(scratch):
+    scratch.mkdir(parents=True, exist_ok=True)
+    registration = {}
+    for orientation, config in BOARD_LAYOUTS.items():
+        geometry.clear()
+        plates.clear()
+        materials.clear()
+        rng.seed(51)
+        scene = render.studio("painted", True, "CYCLES")
+        scene.cycles.samples = 20
+        scene.view_settings.exposure = -.2
+        scene.world.node_tree.nodes["Background"].inputs[1].default_value = .25
+        registration[orientation] = build_board_keep(config)
+
+        # The painted sprite studio, enlarged for architecture. Lift the
+        # wide key to shorten its cast, and dial it down for the dusk board.
+        key = bpy.data.objects["Daylight key"]
+        key.location = Vector(BOARD_KEY)*6
+        key.rotation_euler = (-key.location).to_track_quat('-Z', 'Y').to_euler()
+        for lamp, energy, size in ((key, .92, 2.15),
+                                   (bpy.data.objects["Blue bounce"], .86, 4),
+                                   (bpy.data.objects["Varnish rim"], .66, 2)):
+            if lamp != key:
+                lamp.location *= 6
+            lamp.data.energy *= energy*36
+            lamp.data.size = size*6
+
+        cam = scene.camera
+        angle = math.radians(config["angle"])
+        cam.location = Vector((0, -math.cos(angle), math.sin(angle)))*90
+        cam.rotation_euler = (-cam.location).to_track_quat('-Z', 'Y').to_euler()
+        cam.data.clip_end = 240
+        _, _, width, height = config["frame"]
+        render_size = (width*2, round(height*2*math.sin(angle)))
+        scene.render.resolution_x, scene.render.resolution_y = render_size
+        cam.data.ortho_scale = max(render_size)/(2*BOARD_SCALE)
+        scene.render.filepath = str(scratch/f"{orientation}-castle.png")
+        bpy.ops.render.render(write_still=True)
+
+        for obj in list(scene.objects):
+            if obj.type == "MESH":
+                obj.visible_camera = False
+            elif obj.type == "LIGHT" and obj != key:
+                obj.hide_render = True
+        bpy.ops.mesh.primitive_plane_add(size=200)
+        catcher = bpy.context.object
+        catcher.is_shadow_catcher = True
+        scene.render.filepath = str(scratch/f"{orientation}-shadow.png")
+        bpy.ops.render.render(write_still=True)
+
+        # Measure the original silhouette on the ground plane separately.
+        # Its centroid and the cast alpha centroid share ground coordinates,
+        # so the visible height of a spire cannot skew the cast direction.
+        bpy.data.objects.remove(catcher, do_unlink=True)
+        for obj in scene.objects:
+            if obj.type == "MESH":
+                obj.visible_camera = True
+            elif obj.type == "LIGHT":
+                obj.hide_render = True
+        scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0
+        scene.cycles.samples = 1
+        scene.cycles.use_denoising = False
+        cam.location = (0, 0, 90)
+        cam.rotation_euler = (0, 0, 0)
+        cam.data.ortho_scale = max(width, height)/BOARD_SCALE
+        scene.render.resolution_x, scene.render.resolution_y = width*2, height*2
+        scene.render.filepath = str(scratch/f"{orientation}-footprint.png")
+        bpy.ops.render.render(write_still=True)
+
+    source = scratch/"board-projection.json"
+    source.write_text(json.dumps(registration))
+    subprocess.run(["python3", str(HERE/"keep_board_plate.py"), str(scratch),
+                    json.dumps({name: config["frame"] for name, config in BOARD_LAYOUTS.items()})], check=True)
+
+
 if __name__=="__main__":
-    if "--siege-gates" in sys.argv or "--siege-barbican" in sys.argv:
+    if "--board-camera" in sys.argv:
+        render_board_camera(Path(sys.argv[sys.argv.index("--board-camera")+1]).resolve())
+    elif "--siege-gates" in sys.argv or "--siege-barbican" in sys.argv:
         render_barbican("--siege-barbican" in sys.argv)
     else:
         run()

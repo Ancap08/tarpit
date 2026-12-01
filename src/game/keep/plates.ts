@@ -7,9 +7,12 @@ export const widePlates = ['landscape', 'far-wide', 'crown-wide', 'gate-wide', '
 const siegeSkies = { dusk: 'sky', 'night storm': 'sky-night', dawn: 'sky-dawn' } as const;
 const siegePortrait = ['siege-portrait', 'far', 'crown', 'gate', 'strike'] as const;
 const siegeWide = ['siege-wide', 'siege-east-deck', 'far-wide', 'crown-wide', 'gate-wide', 'strike-wide'] as const;
+const rentPortrait = ['rent-keep-portrait', 'rent-shadow-portrait'] as const;
+const rentWide = ['rent-keep-wide', 'rent-shadow-wide'] as const;
 
 export type Plate = typeof sharedPlates[number] | typeof portraitPlates[number] | typeof widePlates[number]
   | typeof siegeSkies[KeepSky] | typeof siegePortrait[number] | typeof siegeWide[number]
+  | typeof rentPortrait[number] | typeof rentWide[number]
   | 'siege-gates' | 'siege-blockade' | 'siege-barbican' | 'siege-machines';
 
 export function keepPlateSet(portrait: boolean, pixelWidth: number, weather?: KeepSky, closedRoad = false,
@@ -19,9 +22,8 @@ export function keepPlateSet(portrait: boolean, pixelWidth: number, weather?: Ke
   // the logical frame, and the broad castle occupies the full viewport.
   const half = siegeArt && phone || pixelWidth <= (portrait ? 1280 : 2048);
   const gates = siegeArt ? ['siege-barbican', 'siege-machines'] as const : ['siege-gates'] as const;
-  const names: Plate[] = rentOverdue && weather
-    ? [siegeSkies[weather], 'siege-machines', 'siege-blockade', ...(portrait ? siegePortrait : siegeWide)
-      .filter(plate => !plate.startsWith('siege-') && (weather === 'night storm' || !plate.startsWith('strike')))]
+  const names: Plate[] = rentOverdue
+    ? ['siege-machines', 'siege-blockade', ...(portrait ? rentPortrait : rentWide)]
     : weather
     ? [siegeSkies[weather], 'mist', 'glow', 'plinth', ...gates, ...(closedRoad ? ['siege-blockade'] as const : []),
       ...(weather === 'dawn' ? [] : ['drift'] as const), ...(portrait ? siegePortrait : siegeWide)
