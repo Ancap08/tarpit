@@ -22,7 +22,6 @@ async function geometry(page) {
     const map = s.map;
     const toPage = p => t.worldToPage(p.x, p.y);
     const out = { layout: t.layout(), path: (map.path || []).map(toPage), sites: [], gate: null, uiRects: t.uiRects() };
-    const cell = map.cellSize || 30;
     for (const site of (map.buildSites || [])) out.sites.push({ ...t.cellToPage(site.col, site.row), col: site.col, row: site.row });
     if (s.gate) out.gate = { ...s.gate, page: toPage({ x: s.gate.x ?? s.gate.pos?.x ?? 0, y: s.gate.y ?? s.gate.pos?.y ?? 0 }) };
     out.enemies = s.enemies.map(e => ({ type: e.type, page: toPage(e.pos || e) }));
