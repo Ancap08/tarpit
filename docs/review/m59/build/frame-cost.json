@@ -1,0 +1,243 @@
+{
+  "fixture": {
+    "renderer": "Phaser Canvas in Playwright Chromium 159.0.8154.6",
+    "viewport": "390x844 DPR 3",
+    "scene": "Level 21, frozen wave 3 at tick 1472 with six towers and 25 enemies",
+    "frameCost": "Median of 60-frame Chromium main-thread TaskDuration intervals. Five intervals per run and ten per pooled condition.",
+    "retainedBytes": "Unique retained Phaser texture sources and panorama canvases, in decoded RGBA bytes. Excludes hidden test-only masks that the live renderer releases."
+  },
+  "revisions": {
+    "a": {
+      "commit": "a8181f5",
+      "serviceWorker": "ac95781f7d5a"
+    },
+    "b": {
+      "commit": "1324a68",
+      "serviceWorker": "801c0b7c6fc6"
+    }
+  },
+  "order": [
+    "a1",
+    "b1",
+    "b2",
+    "a2"
+  ],
+  "runs": {
+    "a1": {
+      "new": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 46888408,
+        "battle": 47262396,
+        "mainThreadMsPerFrame": 5.529733333333331,
+        "samples": [
+          5.512966666666666,
+          5.575749999999999,
+          5.529733333333331,
+          5.613299999999999,
+          5.370283333333333
+        ]
+      },
+      "old": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 19408540,
+        "battle": 24180120,
+        "mainThreadMsPerFrame": 4.823966666666668,
+        "samples": [
+          4.962033333333334,
+          4.579333333333333,
+          4.823966666666668,
+          4.681866666666667,
+          4.9906500000000005
+        ]
+      }
+    },
+    "b1": {
+      "new": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 46416016,
+        "battle": 46790004,
+        "mainThreadMsPerFrame": 5.603816666666666,
+        "samples": [
+          5.490633333333333,
+          5.603816666666666,
+          5.694950000000002,
+          5.662016666666665,
+          5.557350000000001
+        ]
+      },
+      "old": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 18912724,
+        "battle": 23684304,
+        "mainThreadMsPerFrame": 4.6505166666666655,
+        "samples": [
+          4.6505166666666655,
+          4.5752999999999995,
+          4.768433333333333,
+          4.680050000000002,
+          4.602416666666665
+        ]
+      }
+    },
+    "b2": {
+      "new": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 46416016,
+        "battle": 46790004,
+        "mainThreadMsPerFrame": 5.398949999999998,
+        "samples": [
+          5.328683333333334,
+          5.398949999999998,
+          5.347716666666669,
+          5.499883333333333,
+          5.401483333333334
+        ]
+      },
+      "old": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 18912724,
+        "battle": 23684304,
+        "mainThreadMsPerFrame": 4.514733333333333,
+        "samples": [
+          4.3878,
+          4.514733333333333,
+          4.586550000000001,
+          4.353900000000001,
+          5.249683333333333
+        ]
+      }
+    },
+    "a2": {
+      "new": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 46888408,
+        "battle": 47262396,
+        "mainThreadMsPerFrame": 5.3776333333333355,
+        "samples": [
+          5.357,
+          5.27615,
+          5.409100000000001,
+          5.3776333333333355,
+          5.4051
+        ]
+      },
+      "old": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 19408540,
+        "battle": 24180120,
+        "mainThreadMsPerFrame": 4.489683333333333,
+        "samples": [
+          4.540066666666666,
+          4.514316666666668,
+          4.475266666666666,
+          4.489683333333333,
+          4.064699999999998
+        ]
+      }
+    }
+  },
+  "initialUnbakedRun": {
+    "baseline": {
+      "new": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 46888408,
+        "battle": 47262396,
+        "mainThreadMsPerFrame": 5.109933333333335,
+        "samples": [
+          4.526466666666668,
+          4.9277,
+          5.109933333333335,
+          5.325416666666665,
+          5.135983333333334
+        ]
+      },
+      "old": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 19408540,
+        "battle": 24180120,
+        "mainThreadMsPerFrame": 4.808983333333331,
+        "samples": [
+          5.677033333333332,
+          4.745983333333332,
+          4.561700000000002,
+          4.876116666666666,
+          4.808983333333331
+        ]
+      }
+    },
+    "built": {
+      "new": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 49088400,
+        "battle": 49462388,
+        "mainThreadMsPerFrame": 4.820450000000003,
+        "samples": [
+          4.838783333333334,
+          4.7404,
+          4.820450000000003,
+          4.887816666666667,
+          4.809200000000002
+        ]
+      },
+      "old": {
+        "wave": 3,
+        "ticks": 1472,
+        "enemies": 25,
+        "towers": 6,
+        "setup": 21585108,
+        "battle": 26356688,
+        "mainThreadMsPerFrame": 4.942066666666668,
+        "samples": [
+          5.127016666666666,
+          5.051033333333335,
+          4.942066666666668,
+          4.501866666666669,
+          4.904849999999998
+        ]
+      }
+    }
+  },
+  "pooledMedianMsPerFrame": {
+    "new": {
+      "baseline": 5.407100000000001,
+      "built": 5.495258333333333
+    },
+    "old": {
+      "baseline": 4.559699999999999,
+      "built": 4.594483333333333
+    }
+  }
+}
