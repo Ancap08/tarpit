@@ -4,12 +4,14 @@ import type { Layout } from '../layout';
 import { paintGateFooting, type GateFooting } from './footing';
 import { paintFork } from './keepMotion';
 import type { Plate } from './plates';
-import { paintRentCastle, paintRentGround, paintRentSky, rentCastleBox, rentHorizon } from './rentOverdueArt';
+import { paintRentGround, paintRentRoad } from './rentOverdueArt';
+import rentKeepProjection from './rentKeepProjection.json';
 
 const WING = 120;
 const CLEAN_WING = 168;
 const HEADROOM = 120;
 type ImageSource = (plate: Plate) => HTMLImageElement;
+export type RentField = { map: MapDef; inspect: boolean };
 
 /** Crop transparent padding while keeping a pixel for scaled edge sampling. */
 function trimAlpha(sheet: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
@@ -42,12 +44,14 @@ function trimAlpha(sheet: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
 /** Static exposures are rasterized once. The compositor moves the finished
  * layers behind the transparent battle canvas, including past its side edges. */
 export class KeepSurround {
+  readonly rentStair?: Point;
+  readonly rentShadow?: HTMLCanvasElement;
   private readonly backdrop = document.createElement('div');
   private readonly frame = document.createElement('div');
   private readonly camera = document.createElement('div');
   private readonly observer: ResizeObserver;
   private readonly fit: () => void;
-  private readonly sky: HTMLCanvasElement;
+  private readonly sky?: HTMLCanvasElement;
   private readonly ground: HTMLCanvasElement;
   private readonly litGround?: HTMLCanvasElement;
   private readonly castle: HTMLCanvasElement[];
@@ -55,7 +59,7 @@ export class KeepSurround {
   private readonly gateBed?: HTMLCanvasElement;
   private readonly storm?: HTMLCanvasElement;
   private readonly bolts: HTMLCanvasElement[];
-  private readonly skyFlash: HTMLDivElement;
+  private readonly skyFlash?: HTMLDivElement;
   private readonly clouds: HTMLCanvasElement[];
   private still?: HTMLCanvasElement;
   private fittings?: HTMLCanvasElement;
@@ -72,7 +76,8 @@ export class KeepSurround {
   constructor(canvas: HTMLCanvasElement, private layout: Layout,
       image: ImageSource, gate: Point,
       size: {width:number;height:number}, foot: number[], private readonly weather?: KeepSky, footing?: GateFooting,
-      private readonly rentMap?: MapDef) {
+      private readonly rent?: RentField) {
+    const rentMap = rent?.map;
     const host = canvas.parentElement!;
     this.backdrop.ariaHidden = 'true';
     this.backdrop.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:linear-gradient(#0a1421,#232637 67%,#171a20 87%,#15151a)';
@@ -87,26 +92,24 @@ export class KeepSurround {
     // the original width of the painted routes and extend the rock beyond them.
     this.widerPortrait = layout.turned && layout.map.x > 0;
     this.inset = this.widerPortrait ? CLEAN_WING : wing;
-    const skyline = rentMap ? rentHorizon(layout.turned) + 20 : gate.y + 30;
+    const skyline = gate.y + 30;
     const skyInset = weather ? this.inset : 0;
     const skyWidth = width + skyInset * 2;
     const grade = weather === 'night storm' ? 'brightness(.76) contrast(1.08) saturate(1.13)'
       : weather === 'dawn' ? 'brightness(1.12) contrast(1.02) saturate(.88)' : 'none';
-    this.sky = this.paint(-skyInset, -HEADROOM, skyWidth, skyline + HEADROOM, ctx => {
-      if (rentMap) {
-        paintRentSky(ctx, image, layout.turned, skyInset, weather!);
-        return;
-      }
-      const sky = image(weather === 'dawn' ? 'sky-dawn' : weather === 'night storm' ? 'sky-night' : 'sky');
-      if (!layout.turned) {
-        ctx.save();
-        ctx.scale(1, -1);
+    if (!rentMap) {
+      this.sky = this.paint(-skyInset, -HEADROOM, skyWidth, skyline + HEADROOM, ctx => {
+        const sky = image(weather === 'dawn' ? 'sky-dawn' : weather === 'night storm' ? 'sky-night' : 'sky');
+        if (!layout.turned) {
+          ctx.save();
+          ctx.scale(1, -1);
+          ctx.drawImage(sky, -skyInset, 0, skyWidth, skyline);
+          ctx.restore();
+        }
         ctx.drawImage(sky, -skyInset, 0, skyWidth, skyline);
-        ctx.restore();
-      }
-      ctx.drawImage(sky, -skyInset, 0, skyWidth, skyline);
-    }, this.camera, this.widerPortrait);
-    const strikes = !weather || weather === 'night storm';
+      }, this.camera, this.widerPortrait);
+    }
+    const strikes = !rentMap && (!weather || weather === 'night storm');
 
     const cloudMask = document.createElement('div');
     cloudMask.style.cssText = `position:absolute;width:${width}px;height:${skyline}px;overflow:hidden`;
@@ -117,17 +120,21 @@ export class KeepSurround {
       cloud.style.opacity = i ? '.33' : '.52';
       return cloud;
     });
-    this.skyFlash = document.createElement('div');
-    this.skyFlash.style.cssText = `position:absolute;top:0;left:${-skyInset}px;width:${skyWidth}px;height:${skyline}px;background:${weather ? 'radial-gradient(ellipse at 24% 10%,#9dbcf9,transparent 76%)' : '#d2ddff'};visibility:hidden`;
-    this.camera.append(this.skyFlash);
+    if (!rentMap) {
+      this.skyFlash = document.createElement('div');
+      this.skyFlash.style.cssText = `position:absolute;top:0;left:${-skyInset}px;width:${skyWidth}px;height:${skyline}px;background:${weather ? 'radial-gradient(ellipse at 24% 10%,#9dbcf9,transparent 76%)' : '#d2ddff'};visibility:hidden`;
+      this.camera.append(this.skyFlash);
+    }
     this.bolts = (strikes ? [0, 1] : []).map(side =>
       this.paint(0, 0, width, Math.ceil(gate.y / 2), ctx => paintFork(ctx, width, gate.y, side)));
     this.bolts.forEach(bolt => { bolt.hidden = true; });
 
-    const groundTop = rentMap ? rentHorizon(layout.turned) - 55 : 0;
+    const orientation = layout.turned ? 'portrait' : 'wide';
+    const rentView = rentKeepProjection[orientation];
+    const groundTop = rentMap ? -HEADROOM : 0;
     this.ground = this.paint(-this.inset, groundTop, width + this.inset * 2, height - groundTop, ctx => {
       if (rentMap) {
-        paintRentGround(ctx, layout, rentMap, this.inset, weather!);
+        paintRentGround(ctx, layout, this.inset, groundTop);
         return;
       }
       if (weather) {
@@ -152,7 +159,7 @@ export class KeepSurround {
         ctx.drawImage(wings, 0, 0, half, wings.naturalHeight, -WING, 0, WING, height);
         ctx.drawImage(wings, half, 0, half, wings.naturalHeight, width, 0, WING, height);
       }
-    }, this.camera, this.widerPortrait);
+    }, this.camera, this.widerPortrait && !rentMap);
     if (weather === 'night storm' && !rentMap) {
       const left = -this.inset, span = width + this.inset * 2;
       this.litGround = this.paint(left, 0, span, height, ctx => {
@@ -196,17 +203,34 @@ export class KeepSurround {
         ctx.filter = filter;
         ctx.drawImage(image(name), x, y, size.width, size.height);
       }, this.camera, this.widerPortrait);
-    const rentCastle = (flash: boolean) => {
-      const { x, y, width, height } = rentCastleBox(layout.turned);
-      const layer = this.paint(x, y, width, height,
-        ctx => paintRentCastle(ctx, image, layout.turned, weather!, flash), this.camera, true);
-      this.camera.insertBefore(layer, this.ground);
-      return layer;
-    };
-    this.castle = rentMap ? [rentCastle(false)] : names.map(name => architecture(name, grade));
+    if (rent) {
+      const plate = (name: Plate, { x, y, width, height }: Rect) => this.paint(x, y, width, height,
+        ctx => ctx.drawImage(image(name), x, y, width, height));
+      this.rentStair = rentView.foot;
+      const shadow = plate(`rent-shadow-${orientation}`, rentView.shadow);
+      const masonry = plate(`rent-keep-${orientation}`, rentView.castle);
+      // One opaque surface follows the camera. Keep the actual alpha inputs
+      // only for browser measurements of the castle and its cast shadow.
+      const ground = this.ground.getContext('2d')!;
+      ground.drawImage(shadow, rentView.shadow.x, rentView.shadow.y);
+      paintRentRoad(ground, layout, rent.map, rentView.foot, rentView.approach);
+      ground.drawImage(masonry, rentView.castle.x, rentView.castle.y);
+      const { inspect } = rent;
+      for (const layer of [shadow, masonry]) {
+        if (inspect) layer.hidden = true;
+        else {
+          layer.remove();
+          layer.width = layer.height = 0;
+        }
+      }
+      this.rentShadow = inspect ? shadow : undefined;
+      this.castle = inspect ? [masonry] : [];
+    } else {
+      this.castle = names.map(name => architecture(name, grade));
+    }
     if (strikes) {
       const strike = weather ? 'strike' : 'lightning';
-      this.storm = rentMap ? rentCastle(true) : architecture(layout.turned ? strike : `${strike}-wide`, 'none');
+      this.storm = architecture(layout.turned ? strike : `${strike}-wide`, 'none');
       this.storm.hidden = true;
     }
     if (!layout.turned && !rentMap) {
@@ -279,10 +303,9 @@ export class KeepSurround {
   }
 
   stillSurface(lens?: Rect): HTMLCanvasElement {
-    const crop = this.widerPortrait || this.rentMap ? lens : undefined;
+    const crop = this.widerPortrait || this.rent ? lens : undefined;
     const paint = (ctx: CanvasRenderingContext2D) => {
-      const layers = this.rentMap ? [this.sky, ...this.castle, this.ground]
-        : [this.sky, this.ground, ...this.castle, this.road, this.gateBed];
+      const layers = this.rent ? [this.ground] : [this.sky, this.ground, ...this.castle, this.road, this.gateBed];
       for (const layer of layers) {
         if (layer) ctx.drawImage(layer, parseFloat(layer.style.left), parseFloat(layer.style.top));
       }
@@ -327,7 +350,7 @@ export class KeepSurround {
   }
 
   update(push: number, flash: number, side: number, opening: number, t: number, high: boolean, calm: boolean): void {
-    if (!this.rentMap && !this.widerPortrait) this.setStill(!high && !opening && flash === 0);
+    if (!this.rent && !this.widerPortrait) this.setStill(!high && !opening && flash === 0);
     if (push !== this.lastPush) {
       this.lastPush = push;
       this.camera.style.transform = push ? `scale(${1 + push})` : '';
@@ -335,7 +358,7 @@ export class KeepSurround {
       if (this.gateBed) this.gateBed.style.transform = push ? `scale(${1 / (1 + push)})` : '';
     }
     const parallax = high && !calm ? Math.sin(t * .19) : 0;
-    if (!this.rentMap && !this.stillActive) this.castle.slice(0, 2).forEach((layer, i) => {
+    if (!this.rent && !this.stillActive) this.castle.slice(0, 2).forEach((layer, i) => {
       const depth = 2 - i;
       layer.style.translate = `${depth * (parallax * .7 + opening * 1.2)}px ${depth * opening * 5}px`;
     });
@@ -350,8 +373,10 @@ export class KeepSurround {
     if (flash !== this.lastFlash || side !== this.lastSide) {
       this.lastFlash = flash;
       this.lastSide = side;
-      this.skyFlash.style.visibility = flash > 0 ? '' : 'hidden';
-      this.skyFlash.style.opacity = String(flash * (this.weather ? .29 : .55));
+      if (this.skyFlash) {
+        this.skyFlash.style.visibility = flash > 0 ? '' : 'hidden';
+        this.skyFlash.style.opacity = String(flash * (this.weather ? .29 : .55));
+      }
       if (this.storm) {
         this.storm.hidden = flash === 0;
         this.storm.style.opacity = String(flash);

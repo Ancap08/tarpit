@@ -1395,6 +1395,47 @@ three-direction pictures were stopped; B and C are not drawn.
 - Rules, roads, tower sites, waves, wording and sound do not change.
   Levels 1 to 20 stay pixel-identical. The art caps hold.
 
+## Milestone 59: the Old Keep on the board (direction C2)
+
+Kyle, on level 21 with the castle pushed to the horizon (2026-11-27): "No,
+this is a step back. What can we do to incorporate the castle and find a
+happy medium?" Research (Claude Opus, `docs/review/m59`) showed the castle
+can be rendered from the board's own angle and light, where it lands on
+the map: its tower tops on the wall-walk spots, its stair at the road's
+end, its shadow on the ground. Kyle chose **C2, the whole keep, compact**
+(2026-11-28): "I think that's the right call."
+
+In scope, art and its layering only, level 21 first, both orientations and
+both interfaces:
+
+- The whole keep, spires included, drawn from the board's angle and in the
+  board's light, standing on the ground at the head of the board and
+  casting its shadow there. One viewpoint and one light on the screen.
+- The wall-walk build spots stand on its towers or walls. A wall joins the
+  castle to the gate the enemies attack. The road ends at the castle's
+  stair and door, not in a field.
+- Everything milestone 58 fixed for reading the board stays: the ground
+  and road, the build spots, the enemies' contour and shadow, the count at
+  the gate, the towers' bases, the door kept visible. Its checks stay and
+  pass.
+- The castle covers no ground build spot and no enemy, and no more of the
+  road than its last step at the stair.
+
+Not in scope: the board, the road's path, spot and gate positions, waves,
+rules, wording, sound, the interface's panels. `src/sim` is not touched.
+No second switch. No new tools, no downloaded or generated imagery. Art
+caps (60 MB, 70 MB on level 25) and the 20 MB size budget hold. Levels 1 to
+20, Free play and levels 22 to 25 stay byte-identical until Kyle has
+played level 21.
+
+Then, on Kyle's word: levels 22 to 25, with storm and dawn, the pillow
+windows (larger tap areas than the drawn windows), the west road where it
+meets the wall, and Quartering and the Survey on the spot towers.
+
+Evidence: pictures of level 21 from the game beside the C2 mock-up, at
+390x656, 390x844 and 1280x800; memory and frame cost before and after; the
+full checks. Kyle judges by playing it.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |

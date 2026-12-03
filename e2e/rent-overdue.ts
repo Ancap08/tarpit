@@ -25,8 +25,6 @@ async function measureField(page: Page) {
       canvas.height = Math.ceil(height);
       return canvas.getContext('2d', { willReadFrequently: true })!;
     };
-    const ground = surface(width, height);
-    const castle = surface(width, height);
     const board = surface(width, height);
     const rendered = surface(layout.width, layout.height);
     rendered.drawImage(api.game.canvas, 0, 0, layout.width, layout.height);
@@ -34,13 +32,8 @@ async function measureField(page: Page) {
       ctx.drawImage(art, parseFloat(art.style.left), parseFloat(art.style.top));
     const slab = surround['ground'];
     const keep = surround['castle'];
-    align(ground, slab);
-    for (const piece of keep) align(castle, piece);
-    if (keep[0].compareDocumentPosition(slab) & Node.DOCUMENT_POSITION_FOLLOWING) {
-      castle.globalCompositeOperation = 'destination-out';
-      align(castle, slab);
-    }
-    const layers = [slab, ...keep, surround['road'], surround['gateBed']].filter(layer => !!layer)
+    const layers = [slab, ...keep, surround['road'], surround['gateBed']]
+      .filter((layer): layer is HTMLCanvasElement => layer !== undefined && !layer.hidden)
       .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
     for (const layer of layers) align(board, layer);
     const linear = Array.from({ length: 256 }, (_, i) => i <= 10 ? i / 3294.6 : ((i / 255 + .055) / 1.055) ** 2.4);
@@ -70,20 +63,6 @@ async function measureField(page: Page) {
       return { cell, contrast: Math.min(...values) };
     });
 
-    const stats = (ctx: CanvasRenderingContext2D) => {
-      const data = ctx.getImageData(0, 0, width, height).data;
-      let count = 0, mean = 0, square = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const alpha = data[i + 3] / 255;
-        if (!alpha) continue;
-        const light = luma(data, i);
-        mean += light * alpha;
-        square += light ** 2 * alpha;
-        count += alpha;
-      }
-      return { count, rms: Math.sqrt(Math.max(0, square / count - (mean / count) ** 2)) };
-    };
-    const architecture = stats(castle), terrain = stats(ground);
     const gate = scene['keep']!.outerGate!;
     function sourceOf(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) {
       const f = image.frame;
@@ -148,7 +127,6 @@ async function measureField(page: Page) {
       spots, road, held: held.length, grouped: grouped.length, visible: visible.length, worstOverlap,
       count: badge?.badge.visible ? badge.number.text : null,
       offset: Math.max(...drawn.map(e => e.offset)),
-      castleArea: architecture.count / terrain.count, castleContrast: architecture.rms, boardContrast: terrain.rms,
       gateRatio: doorHeight / Math.max(...drawn.map(e => e.height)),
     };
   });
@@ -195,7 +173,7 @@ export function rentOverdueSuite(width: number, height: number, touch: boolean) 
         expect(highSupport, 'The gold socket stands on a masonry tower').toBeGreaterThan(30);
       });
 
-      test('the sockets, road enemies, held crowd, castle and gate are readable', async ({ page }) => {
+      test('the sockets, road enemies, held crowd and gate are readable', async ({ page }) => {
         await openRentOverdue(page, ui);
         const m = await measureField(page);
         expect(m.spots).toHaveLength(10);
@@ -208,13 +186,11 @@ export function rentOverdueSuite(width: number, height: number, touch: boolean) 
         expect.soft(m.worstOverlap, 'No two drawn held enemies overlap by more than one fifth of either silhouette').toBeLessThanOrEqual(.2);
         expect.soft(m.count, 'The icon displays the number of enemies represented by the formation').toBe(String(m.grouped));
         expect.soft(m.offset, 'Every drawn held foot stays within 40 px of the simulation point').toBeLessThanOrEqual(40);
-        expect.soft(m.castleArea, 'The visible castle occupies at most one quarter of the painted board').toBeLessThanOrEqual(.25);
-        expect.soft(m.castleContrast, 'The castle has lower RMS luminance contrast than the board').toBeLessThan(m.boardContrast);
         expect.soft(m.gateRatio, 'The gate leaves are at least 1.5 times as tall as a held enemy').toBeGreaterThanOrEqual(1.5);
         console.log(JSON.stringify(m));
       });
 
-      test('the inset ridge, road and sockets stay registered and the gate changes leaves at its sill', async ({ page }) => {
+      test('the road and sockets stay registered and the gate changes leaves at its sill', async ({ page }) => {
         await openRentOverdue(page, ui);
         const { map, gate } = await page.evaluate(() => {
           const state = window.__tarpit!.state!();
@@ -227,7 +203,7 @@ export function rentOverdueSuite(width: number, height: number, touch: boolean) 
           const layout = scene.boardLayout;
           const keep = scene['keep']!;
           const surround = keep['surround'];
-          const ground = surround['ground'], castle = surround['castle'][0];
+          const ground = surround['ground'];
           const ctx = ground.getContext('2d')!;
           const gap = road.some(point => {
             const p = layout.toScreen(point);
@@ -245,10 +221,8 @@ export function rentOverdueSuite(width: number, height: number, touch: boolean) 
             api.step(0);
             return { frame: sprite.frame.name, offset: Math.hypot(sprite.x + layout.map.x - sill.x, sprite.y + layout.map.y - sill.y) };
           });
-          const foregroundOccludesKeep = !!(castle.compareDocumentPosition(ground) & Node.DOCUMENT_POSITION_FOLLOWING);
-          return { gap, foregroundOccludesKeep, states };
+          return { gap, states };
         }, road);
-        expect(field.foregroundOccludesKeep, 'The foreground ridge paints over the base of the distant keep').toBe(true);
         expect(field.gap, 'The opaque paving reaches the gate sill along the unchanged inbound route').toBe(false);
         expect(field.states.map(s => s.frame)).toEqual(['0', '1', '2', '3', '0']);
         expect(field.states.map(s => s.offset)).toEqual([0, 0, 0, 0, 0]);

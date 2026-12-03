@@ -2716,17 +2716,24 @@ inside their landing radius with filled dots and show hollow dots for
 misses. Preview and cast use the same distance from each enemy's rule
 position. Wounded enemies carry short bars near their own heads.
 
-Level 21 uses a distant Keep behind the ridge and a continuous foreground
-road and yard. Low-contrast field walls, trees, a cart and tents sit
-off the roads and sockets. Small trees and rock break the ridge line
-where it meets the sky. The landscape East road sign sits west of
-the entrance. Three high sites stand on stone platforms and the fourth
-gold socket sits on the gate's near tower. The far pier clears the
-adjacent green socket. The six ground sites retain their positions. The portrait
-camera holds at the existing 1.15× setup projection through the wave so
-the ridge, ground and sites stay in view. The gate keeps its rule point
-and damage thresholds. The fallen leaves lie broken at the sill
-and the opening shows the existing road through the arch. One or two
+Level 21 uses separate portrait and landscape compositions of the Old
+Keep on the board. The orthographic camera is 63° above the ground in
+portrait and 65° in landscape. Each render is stretched vertically by
+the reciprocal of the sine of its elevation so ground points align
+with the board. A soft cast shadow runs down and right, in the
+direction of the walkers' contact shadows. The foreground paving follows
+the road and ends at the first stair tread. Low-contrast field walls,
+trees, a cart and tents sit off the roads and sockets. The landscape
+East road sign sits west of the entrance. Three high sites stand on
+the keep's wall-walks and the fourth gold socket sits on the gate's near
+tower. A curtain wall joins the keep to that tower. The far pier clears
+the adjacent green socket. The six ground sites retain their positions.
+The portrait camera holds at the existing 1.15× setup projection
+through the wave. The game bakes the terrain, cast shadow, paving and
+masonry in that order into one surface behind the battle canvas. The
+gate, sites, actors and their bases draw above that surface. The gate
+keeps its rule point and damage thresholds. The fallen leaves lie broken
+at the sill and the opening shows the existing road through the arch. One or two
 held walkers stand below and beside the door, within the 40 px draw cap.
 Their badge also counts the approaching walkers within 40 trail px of
 the sill. Ground walkers on the approach veer clear of that group.

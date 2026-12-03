@@ -2522,3 +2522,85 @@ can change it; "Kyle" means Kyle decided.
 - **The red disc** the verifier saw is the existing life-loss flash.
 - Tokens: Sol 433,058 for the build and 431,193 for the fixes; Sonnet
   191,587.
+
+## 2026-11-27, level 21 with the castle behind: "a step back" (milestone 59)
+
+- **Kyle, after seeing rebuilt level 21 live** (a wide browser window, old
+  interface): "No, this is a step back. What can we do to incorporate the
+  castle and find a happy medium? Task an opus subagent to see if they can
+  find something to help us figure this out."
+- **Observed (coordinator, his screenshot):** the castle is a small pale
+  shape on the horizon; most of the board is a plain green field with
+  tents and trees; the level has lost what made it the Old Keep. Reading
+  the board was fixed and the place was thrown away.
+- **Coordinator's read:** three looks have now been rejected. The castle
+  large and side-on over a top-down ground read as pasted on; seating its
+  foot did not help; pushing it to the horizon removed it. What has not
+  been tried is the castle large and present but drawn from the board's
+  own viewpoint and in the board's own light, with the road running into
+  its real gate.
+- **Decided (Kyle):** an Opus agent researches how to incorporate the
+  castle, before anything else is built.
+- **Research (Claude Opus), pictures in `docs/review/m59`.** No game code
+  changed.
+  - **Verified in the code:** the castle was rendered from ground height
+    looking 6 degrees up (`scripts/art/keep_castle.py`), the ground is
+    drawn straight down, towers and enemies are rendered at 48 and 65
+    degrees, the gatehouse at about 21, and the castle has its own warm
+    lights. Four viewpoints and two lights on one screen. From eye level a
+    wall has no visible top, so the wall-walk spots sat on a vertical
+    face.
+  - **Verified by test renders:** the castle is built entirely by script,
+    with no scene file, so it can be rendered from any camera. It holds up
+    from above to about 65 degrees: roofs, wall tops and battlements are
+    modelled. Straight down it does not, and its side is unfinished.
+    Rendered at the board's angle and stretched vertically by one over
+    the sine of that angle, its ground positions land on the board's map
+    positions; its two tower platforms land on wall-walk spots and its
+    stair foot about 17 px from the road's end. The sprite light with a
+    shadow catcher puts its shadow on the ground.
+  - **A limit:** in the rules the gate stands about 110 px in front of the
+    keep's door, so the gate enemies attack cannot be the castle's own
+    doorway. It can be joined to the castle by a wall.
+  - **Candidates, as pictures of level 21 at 390x656 and 1280x800:** C1,
+    the castle front at full size from the board's angle and light; C2,
+    the whole keep at about half size, same angle and light; C3, today's
+    side-on pictures larger and less hazed, as a control. In C1 and C2 no
+    castle art covers a ground spot or an enemy on the phone; the castle
+    covers about 2% of the road, at the stair.
+  - **The researcher recommends C2** (the whole keep is seen and the board
+    stays calm). **The coordinator leans to C1** (the castle has presence
+    again, and its windows are large enough to tap from level 22; C2's
+    are small on a phone). Both are the same build with a different
+    camera distance.
+  - **Not established:** memory (estimated 6 to 8 MB for a baked phone
+    plate, replacing the stacked castle pictures); storm, dawn and
+    lightning versions; the gatehouse at the new angle; other games'
+    screens, which the researcher could read about but not see.
+- **Not decided:** C1 or C2. Kyle's, from the pictures.
+- Tokens: Opus 289,026.
+- **Decided (Kyle, 2026-11-28): C2, the whole keep, compact.** "I want to
+  go with C2, I think that's the right call." To be built into level 21
+  first, then levels 22 to 25. The build had not started when Kyle
+  restarted his Mac.
+- **The researcher's scratch scripts are kept in `scripts/mockups/m59`**
+  (the board-camera render of `keep_castle.py`, the vertical stretch, the
+  shadow catcher, the compositing and the overlap measurement), copied
+  from a scratch folder that a restart clears. They are unreviewed
+  research code and the starting point for the build. The three
+  board-angle renders are in `docs/review/m59/boardcam`.
+
+## 2026-12-02, milestone 59 built and reviewed
+
+- **Built (Codex Sol, 2026-11-30)** on `m59-keep-happy-medium`: the compact
+  keep drawn from the board's angle and light on level 21, baked terrain,
+  and the evidence in `docs/review/m59/build`. The coordinator's session
+  ended (usage) before review; the work sat unpushed.
+- **Reviewed (Claude Opus, 2026-12-02):** lint, typecheck, 3,013 unit
+  tests, build, size budget and asset manifest pass locally. Level 21 was
+  opened in a browser at 390 x 844 and 1280 x 800, at setup and mid wave 1;
+  it matches the recorded pictures and the C2 mock-up on the phone.
+- **Noted, not changed:** in the wide view the keep sits left of centre
+  with long walls across the field; it reads, but is busier than the phone
+  view. The frame-cost target stays unverified, as the build notes say.
+- **Next:** Kyle plays level 21. Levels 22 to 25 stay untouched until then.
