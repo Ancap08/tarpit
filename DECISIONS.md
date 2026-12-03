@@ -2589,3 +2589,18 @@ can change it; "Kyle" means Kyle decided.
   from a scratch folder that a restart clears. They are unreviewed
   research code and the starting point for the build. The three
   board-angle renders are in `docs/review/m59/boardcam`.
+
+## 2026-12-02, milestone 59 built and reviewed
+
+- **Built (Codex Sol, 2026-11-30)** on `m59-keep-happy-medium`: the compact
+  keep drawn from the board's angle and light on level 21, baked terrain,
+  and the evidence in `docs/review/m59/build`. The coordinator's session
+  ended (usage) before review; the work sat unpushed.
+- **Reviewed (Claude Opus, 2026-12-02):** lint, typecheck, 3,013 unit
+  tests, build, size budget and asset manifest pass locally. Level 21 was
+  opened in a browser at 390 x 844 and 1280 x 800, at setup and mid wave 1;
+  it matches the recorded pictures and the C2 mock-up on the phone.
+- **Noted, not changed:** in the wide view the keep sits left of centre
+  with long walls across the field; it reads, but is busier than the phone
+  view. The frame-cost target stays unverified, as the build notes say.
+- **Next:** Kyle plays level 21. Levels 22 to 25 stay untouched until then.
