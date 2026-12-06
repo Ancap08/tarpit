@@ -452,3 +452,5 @@ the checker looks for it.
 | `assets/art-3d/longbow-archer.glb` | `scripts/art/m60_archer.py` | Tarpit agents | MIT | Milestone 60 spike: rigged Longbow archer, built by script in Blender and exported as glTF |
 | `assets/art-3d/goblin.glb` | `scripts/art/m60_goblin.py` | Tarpit agents | MIT | Milestone 60 spike: rigged Goblin, built by script in Blender and exported as glTF |
 | `assets/art-3d/meadow-kit.glb` | `scripts/art/m60_meadow_kit.py` | Tarpit agents | MIT | Milestone 60 spike: Meadow trees, cave and town from the existing Blender builders, exported as glTF |
+| `assets/art-3d/riverbend-kit.glb` | `scripts/art/m62_riverbend_kit.py` | Tarpit agents | MIT | Milestone 62: Riverbend's trees, cave and town from the existing Blender builders, with a willow, reeds, bank stones, lilies and a plank bridge made the same way, exported as glTF |
+| `assets/art-3d/switchback-kit.glb` | `scripts/art/m62_switchback_kit.py` | Tarpit agents | MIT | Milestone 62: Switchback's trees, cave and town from the existing Blender builders, with a pine, gorse, a boulder, an outcrop, a crag and a cairn made the same way, exported as glTF |
