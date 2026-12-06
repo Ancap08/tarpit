@@ -22,8 +22,8 @@ import { Lookahead } from './lookahead';
 export const FLIGHT_TICKS = 9;
 /** Ticks the archer takes to draw before loosing. */
 export const DRAW_TICKS = 10;
-const LOOSE_TICKS = 5;
-const RELOAD_TICKS = 9;
+export const LOOSE_TICKS = 5;
+export const RELOAD_TICKS = 9;
 /** A shot not foreseen (a tower built mid-wave fires at once) gets a short, late arrow. */
 const LATE_FLIGHT_TICKS = 4;
 /** Sim px per model unit: the archer is 1.75 units tall (56 px), the Goblin 1 (30 px). */

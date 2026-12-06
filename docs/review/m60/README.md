@@ -96,7 +96,14 @@ timing, scale, facing) was done in the main session and is not split out.
   declares it loosely. Kyle's call whether to add `@types/three`.
 - A shot the look-ahead could not foresee (a Longbow placed with a Goblin
   already in range) shows a short late arrow rather than a full draw.
-- The archer's Loose clip is 0.267 s, not 0.25 s.
+- **Corrected in milestone 61a.** This note first said only "the archer's
+  Loose clip is 0.267 s, not 0.25 s". That understated it: as built for
+  milestone 60 the Draw, Loose and Reload clips were made 0.5 s, 0.267 s and
+  0.6 s long and played in 10, 5 and 9 ticks (0.167 s, 0.083 s, 0.15 s),
+  3 to 4 times faster than made. The clips were made again in milestone 61a
+  at 10, 5 and 9 frames of 1/60 s, so one draw, loose and reload fills the
+  Longbow's 24-tick firing interval at the clips' own speed
+  (`src/game/look3d/clips.test.ts`).
 - Phaser's health bars sit slightly up and left of the 3D Goblins.
 - Portrait is not designed: the look forces the landscape layout.
 - Not verified: iPhone frame time, GPU memory, Safari and Firefox.

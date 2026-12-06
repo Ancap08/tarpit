@@ -20,7 +20,12 @@ import sys
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-FPS = 30
+# One frame is one sim tick (60 a second), so the game plays every clip at
+# the speed it was made.
+FPS = 60
+# Milestone 61a: one draw, loose and reload fills the Longbow's firing
+# interval exactly: 2.5 shots a second (src/sim/towers.ts) is 24 ticks.
+DRAW_FRAMES, LOOSE_FRAMES, RELOAD_FRAMES = 10, 5, 9
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.normpath(
     os.path.join(HERE, "..", "..", "assets", "art-3d", "longbow-archer.glb"))
@@ -594,11 +599,11 @@ def clips():
     ready_open = dict(ready, g=0.0)       # same pose: the hand rests on the straight string
     snap = dict(blend(full, follow, .5), g=0.0)
     return [
-        ("Idle", 60, lambda t: resolve(pose_idle(math.tau * t))),
-        ("Draw", 15, keyed([(0, ready, ""), (1, full, "smooth")])),
-        # 8 frames: 0.25 s is 7.5 frames at 30 fps, so Loose is 0.2667 s.
-        ("Loose", 8, keyed([(0, full, ""), (2 / 8, snap, "linear"), (1, follow, "out")])),
-        ("Reload", 18, keyed([(0, follow, ""), (.36, resolve(pose_quiver()), "smooth"),
+        ("Idle", 120, lambda t: resolve(pose_idle(math.tau * t))),
+        ("Draw", DRAW_FRAMES, keyed([(0, ready, ""), (1, full, "smooth")])),
+        # The string snaps forward in the first frame; the arm follows through.
+        ("Loose", LOOSE_FRAMES, keyed([(0, full, ""), (1 / LOOSE_FRAMES, snap, "linear"), (1, follow, "out")])),
+        ("Reload", RELOAD_FRAMES, keyed([(0, follow, ""), (.36, resolve(pose_quiver()), "smooth"),
                               (.68, pose_carry(), "in"), (1, ready_open, "out")])),
         ("Ready", 1, lambda t: ready),
     ]
@@ -715,7 +720,7 @@ def build():
     clear_scene()
     scene = bpy.context.scene
     scene.render.fps, scene.render.fps_base = FPS, 1
-    scene.frame_start, scene.frame_end = 0, 60
+    scene.frame_start, scene.frame_end = 0, 120
     arm = build_rig()
     mat = material("ArcherMat")
     arrow_mat = material("ArrowMat")
@@ -814,12 +819,12 @@ def previews(arm, folder):
     cam = setup_stage()
     views = [
         ("idle_f0", "Idle", 0, 40, 50), ("ready", "Draw", 0, 40, 50),
-        ("full_draw", "Draw", 15, 40, 50), ("follow_through", "Loose", 8, 40, 50),
-        ("loose_f2", "Loose", 2, 40, 50), ("reload_quiver", "Reload", 6, 40, 50),
-        ("reload_mid", "Reload", 12, 40, 50), ("full_draw_front", "Draw", 15, 0, 8),
-        ("full_draw_side", "Draw", 15, 90, 5), ("full_draw_behind", "Draw", 15, 215, 50),
-        ("idle_behind", "Idle", 0, 215, 50), ("mid_draw_side", "Draw", 8, 90, 5),
-        ("full_draw_back", "Draw", 15, 270, 15), ("idle_back", "Idle", 0, 150, 15),
+        ("full_draw", "Draw", DRAW_FRAMES, 40, 50), ("follow_through", "Loose", LOOSE_FRAMES, 40, 50),
+        ("loose_f1", "Loose", 1, 40, 50), ("reload_quiver", "Reload", 3, 40, 50),
+        ("reload_mid", "Reload", 6, 40, 50), ("full_draw_front", "Draw", DRAW_FRAMES, 0, 8),
+        ("full_draw_side", "Draw", DRAW_FRAMES, 90, 5), ("full_draw_behind", "Draw", DRAW_FRAMES, 215, 50),
+        ("idle_behind", "Idle", 0, 215, 50), ("mid_draw_side", "Draw", DRAW_FRAMES // 2, 90, 5),
+        ("full_draw_back", "Draw", DRAW_FRAMES, 270, 15), ("idle_back", "Idle", 0, 150, 15),
     ]
     nocked = bpy.data.objects.get("NockedArrow")
     for label, clip, frame, az, el in views:
@@ -847,7 +852,7 @@ def reimport(path, folder):
     flying = bpy.data.objects.get("Arrow")
     if flying:
         flying.hide_render = True
-    select_clip(arm, "Draw", 15)
+    select_clip(arm, "Draw", DRAW_FRAMES)
     shot(cam, os.path.join(folder, "reimport_full_draw.png"), 40, 50)
     shot(cam, os.path.join(folder, "reimport_full_draw_side.png"), 90, 5)
     select_clip(arm, "Idle", 0)
