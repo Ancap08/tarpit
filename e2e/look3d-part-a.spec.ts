@@ -154,7 +154,8 @@ test('a sold tower gives back what it held on the GPU', async ({ page }) => {
     api.step!(2);
     const standing = api.look3d!()!;
     api.sellAt!(col, row);
-    api.step!(2);
+    // Milestone 61b: a sold tower shrinks away over 14 ticks before it is given back.
+    api.step!(16);
     return { standing, sold: api.look3d!()! };
   }, cell);
   const first = await cycle();
