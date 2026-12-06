@@ -2724,3 +2724,39 @@ can change it; "Kyle" means Kyle decided.
   reach GitHub with `m60-3d-spike`.
 - **Not decided (Kyle):** bought or generated models. Night brightness
   waits for a board that has a night level.
+
+## 2026-12-06, part 61a verified (Claude Sonnet)
+
+- **Verdict: sound to build on.** At `3b2bd07`, in its own worktree: lint,
+  the asset manifest, typecheck, build, the size caps and the sim pass;
+  3,068 unit tests; the full browser run 2,426 passed, 12 skipped, none
+  failed; the four 3D specs passed together three times in a row. `src/sim`
+  is unchanged and no existing test was loosened.
+- **The three ordered fixes hold, proved by breaking them in a scratch
+  copy:** a changed field of view, a flipped axis or a moved target fails
+  12 of 19 camera tests; taking the 3D folder out of the on-demand list
+  fails the precache test; one byte over either size cap fails
+  `check:size`. The archer's clips are 10, 5 and 9 ticks, the Longbow's 24.
+- **Sent to the cast track as its first work in part b:** the tower table
+  is shaped like an archer (draw, loose, reload, one flight) and the
+  look-ahead is as long as the slowest tower's shot, so machines and the
+  Mortar need the table reshaped before they are added. The Longbow's
+  faster upgrade path fires every 13 ticks against a 24-tick animation and
+  is not tested.
+- **Sent to the boards track:** there is one camera per layout, not per
+  board; the ground draws one road in Meadow's colours and no water; the
+  scenario, the perf Load and the tests' build cells are Meadow's.
+- **For both tracks:** the model list and its URL record are single
+  declarations both will edit, and every model loads on every visit; one
+  entry per line now, models loaded by board and cast before the cap
+  matters. `view.ts` is 1,018 lines and both tracks change it; the
+  coordinator joins the branches when both stop.
+- **Smaller:** the quality gauge's limits (19 ms and 34 ms) assume a 60 Hz
+  screen, so a phone in Low Power Mode at 30 Hz would step down to no
+  benefit. Enemies are carried ahead at their last pace between ticks and
+  can overshoot by a tick when they slow. `@types/three` brought six
+  development-only packages, four of them libraries and not types; none
+  reaches the build.
+- **Not verified:** screenshot baselines are not compared on a local run
+  (CI does it); motion, a real GPU, Safari, Firefox.
+- Tokens: Sonnet 189,699.
