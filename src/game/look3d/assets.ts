@@ -11,8 +11,17 @@ import riverbendKitUrl from '../../../assets/art-3d/riverbend-kit.glb?url';
 import switchbackKitUrl from '../../../assets/art-3d/switchback-kit.glb?url';
 import type { KitName, ModelName } from './tables';
 
-const URLS: Record<ModelName, string> = { archer: archerUrl, goblin: goblinUrl };
-const KIT_URLS: Record<KitName, string> = { meadowKit: meadowKitUrl, riverbendKit: riverbendKitUrl, switchbackKit: switchbackKitUrl };
+/** Figures: fetched on every visit. */
+const URLS: Record<ModelName, string> = {
+  archer: archerUrl,
+  goblin: goblinUrl,
+};
+/** Boards: only the kit of the board in play is fetched. */
+const KIT_URLS: Record<KitName, string> = {
+  meadowKit: meadowKitUrl,
+  riverbendKit: riverbendKitUrl,
+  switchbackKit: switchbackKitUrl,
+};
 
 export interface Model {
   scene: Group;

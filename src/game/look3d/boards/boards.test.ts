@@ -12,7 +12,7 @@ import {
 import type { LayoutKind } from '../../layout';
 import type { CameraSpec } from '../camera';
 import { glbJson } from '../glb';
-import { roadReach, waterShapes } from '../ground';
+import { roadReach, trailLine, waterShapes } from '../ground';
 import { boardFor } from '../index';
 import { spikeLevel } from '../scenario';
 import { BOARDS, ENEMY_KINDS, laidUnit, type BoardKind, type KitName, type Laid } from '../tables';
@@ -184,6 +184,16 @@ const BEHIND_THE_COTTAGE: Record<string, string[]> = {
 describe('every board the 3D look draws', () => {
   it('has an entry for each map a player can pick', () => {
     for (const id of MAP_IDS) expect(BOARDS[id], id).toBeDefined();
+  });
+
+  it.each(boards)('%s: the road drawn is every road its enemies walk', (_id, _board, map) => {
+    // The ground paints one trail, along map.path, carried past the board at each end. A board with a second road would need it painted too.
+    expect(map.otherRoads).toBeUndefined();
+    const line = trailLine(map);
+    expect(line.slice(1, -1)).toEqual(map.path);
+    expect(line[0].x).toBeLessThan(0);
+    expect(line[line.length - 1].x).toBeGreaterThan(MAP_WIDTH);
+    for (const wave of spikeLevel(map.id as (typeof MAP_IDS)[number]).waves) for (const group of wave.groups) expect(group.road).toBeUndefined();
   });
 
   it.each(boards)('%s: nothing buildable is drawn as road', (_id, board, map) => {

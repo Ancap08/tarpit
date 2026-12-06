@@ -11,10 +11,15 @@ import { SWITCHBACK } from './boards/switchback';
 import type { CameraSpec } from './camera';
 import type { GroundKind } from './ground';
 
-/** A figure's model: a tower or an enemy. */
-export type ModelName = 'archer' | 'goblin';
-/** A board's scenery kit. Only the kit of the board being played is fetched. */
-export type KitName = 'meadowKit' | 'riverbendKit' | 'switchbackKit';
+/** A figure's model: a tower or an enemy. One to a line: the cast track adds here. */
+export type ModelName =
+  | 'archer'
+  | 'goblin';
+/** Boards: a board's scenery kit. Only the kit of the board being played is fetched. One to a line: the boards track adds here. */
+export type KitName =
+  | 'meadowKit'
+  | 'riverbendKit'
+  | 'switchbackKit';
 
 /** A tower drawn as a figure that turns to its target, readies, fires and reloads. Lengths are in model units. */
 export interface TowerKind {
