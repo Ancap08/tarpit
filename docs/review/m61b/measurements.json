@@ -1,0 +1,95 @@
+{
+  "measured": "2026-12-06",
+  "frames": [
+    {
+      "viewport": "1280 x 800 at 2x",
+      "quality": "full",
+      "enemies": 39,
+      "towers": 6,
+      "frames": 2896,
+      "medianMs": 3.8,
+      "p95Ms": 7.5,
+      "maxMs": 9.8,
+      "ticks": 720,
+      "drawCalls": 166,
+      "triangles": 1049346,
+      "drawn": "2560 x 1279"
+    },
+    {
+      "viewport": "1280 x 800 at 2x",
+      "quality": "light",
+      "enemies": 39,
+      "towers": 6,
+      "frames": 4325,
+      "medianMs": 2.9,
+      "p95Ms": 5.3,
+      "maxMs": 6.8,
+      "ticks": 721,
+      "drawCalls": 154,
+      "triangles": 515702,
+      "drawn": "1920 x 959"
+    },
+    {
+      "viewport": "390 x 844 at 3x",
+      "quality": "full",
+      "enemies": 40,
+      "towers": 6,
+      "frames": 4906,
+      "medianMs": 2.4,
+      "p95Ms": 4,
+      "maxMs": 6.9,
+      "ticks": 721,
+      "drawCalls": 154,
+      "triangles": 1059830,
+      "drawn": "678 x 1357"
+    },
+    {
+      "viewport": "390 x 844 at 3x",
+      "quality": "light",
+      "enemies": 40,
+      "towers": 6,
+      "frames": 5579,
+      "medianMs": 2.6,
+      "p95Ms": 3.4,
+      "maxMs": 6.3,
+      "ticks": 720,
+      "drawCalls": 146,
+      "triangles": 505705,
+      "drawn": "508 x 1017"
+    }
+  ],
+  "bytes": {
+    "look3d": 2662609,
+    "look3dBudget": 10485760,
+    "look3dFiles": [
+      {
+        "path": "assets/look3d/goblin-DJpSJ-MV.glb",
+        "bytes": 161824
+      },
+      {
+        "path": "assets/look3d/longbow-archer-BBNO2ZxK.glb",
+        "bytes": 246868
+      },
+      {
+        "path": "assets/look3d/longbow-archer-realistic-BF4CaIhd.glb",
+        "bytes": 568496
+      },
+      {
+        "path": "assets/look3d/look3d-C-72bsL9.js",
+        "bytes": 694421
+      },
+      {
+        "path": "assets/look3d/meadow-kit-D3Wm5xWy.glb",
+        "bytes": 460780
+      },
+      {
+        "path": "assets/look3d/tower-guns-D8hOFaMr.glb",
+        "bytes": 226788
+      },
+      {
+        "path": "assets/look3d/tower-pots-CgeM37bM.glb",
+        "bytes": 303432
+      }
+    ]
+  }
+}

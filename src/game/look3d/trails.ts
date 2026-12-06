@@ -79,3 +79,13 @@ export class Trails {
     return out;
   }
 }
+
+/**
+ * Where an enemy is drawn `alpha` of a tick after the sim's last tick: between
+ * its distance a tick ago and its distance now. It is drawn one tick behind
+ * the sim, so one that slows, stops or is thrown back never runs past where
+ * the sim has it and never jumps.
+ */
+export function between(before: number, now: number, alpha: number): number {
+  return before + (now - before) * Math.max(0, Math.min(1, alpha));
+}

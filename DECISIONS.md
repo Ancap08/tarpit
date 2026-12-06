@@ -2724,3 +2724,74 @@ can change it; "Kyle" means Kyle decided.
   reach GitHub with `m60-3d-spike`.
 - **Not decided (Kyle):** bought or generated models. Night brightness
   waits for a board that has a night level.
+
+## 2026-12-06, part 61a verified (Claude Sonnet)
+
+- **Verdict: sound to build on.** At `3b2bd07`, in its own worktree: lint,
+  the asset manifest, typecheck, build, the size caps and the sim pass;
+  3,068 unit tests; the full browser run 2,426 passed, 12 skipped, none
+  failed; the four 3D specs passed together three times in a row. `src/sim`
+  is unchanged and no existing test was loosened.
+- **The three ordered fixes hold, proved by breaking them in a scratch
+  copy:** a changed field of view, a flipped axis or a moved target fails
+  12 of 19 camera tests; taking the 3D folder out of the on-demand list
+  fails the precache test; one byte over either size cap fails
+  `check:size`. The archer's clips are 10, 5 and 9 ticks, the Longbow's 24.
+- **Sent to the cast track as its first work in part b:** the tower table
+  is shaped like an archer (draw, loose, reload, one flight) and the
+  look-ahead is as long as the slowest tower's shot, so machines and the
+  Mortar need the table reshaped before they are added. The Longbow's
+  faster upgrade path fires every 13 ticks against a 24-tick animation and
+  is not tested.
+- **Sent to the boards track:** there is one camera per layout, not per
+  board; the ground draws one road in Meadow's colours and no water; the
+  scenario, the perf Load and the tests' build cells are Meadow's.
+- **For both tracks:** the model list and its URL record are single
+  declarations both will edit, and every model loads on every visit; one
+  entry per line now, models loaded by board and cast before the cap
+  matters. `view.ts` is 1,018 lines and both tracks change it; the
+  coordinator joins the branches when both stop.
+- **Smaller:** the quality gauge's limits (19 ms and 34 ms) assume a 60 Hz
+  screen, so a phone in Low Power Mode at 30 Hz would step down to no
+  benefit. Enemies are carried ahead at their last pace between ticks and
+  can overshoot by a tick when they slow. `@types/three` brought six
+  development-only packages, four of them libraries and not types; none
+  reaches the build.
+- **Not verified:** screenshot baselines are not compared on a local run
+  (CI does it); motion, a real GPU, Safari, Firefox.
+- Tokens: Sonnet 189,699.
+
+## 2026-12-06, figure style and size chosen; a look pass and an interface track
+
+- **Shown to Kyle:** the figure study (two archers, four sizes, on his
+  iPhone), Riverbend and Switchback in 3D (`m62-boards`), and the six
+  towers without crews (`m61b-towers`). The coordinator reran typecheck,
+  lint, the build, the size caps and the 3D unit tests on each branch;
+  the browser runs are the implementers' reports (boards: 2,439 passed;
+  towers: 2,440 passed and one failed, an older sale test that did not
+  wait for the new shrink, fixed and rerun alone).
+- **Decided (Kyle):** stylised figures "with bolder shapes, a thicker bow
+  and brighter trim"; the realistic archer is dropped. 1.4 times size for
+  figures and machines in both layouts. Build on the new interface, not
+  the old bar. A "look better" pass in his order of payoff, with zoom-ins
+  and kill-cams left out. The interface feel work now, as a third track;
+  the visual restyle and 3D tower icons held until the figures are
+  settled. Pictures or a link before anything large is built.
+- **The coordinator's reading of the study, which Kyle's choice matches:**
+  from the game's high camera the realistic archer's detail did not show;
+  it read as a darker, slimmer figure at 2.6 times the triangles.
+- **Scoped (Fable):** milestone 63 (the look pass, split between the cast
+  and world tracks) and milestone 64 (interface feel) in
+  `docs/SCOPE-v5.md`. Offering the 3D look on the title moves to 65.
+- **Rulings by the coordinator:** the exit cottage hid two or three build
+  cells in landscape; it now fades while a tower is being placed or
+  selected there, and is not shrunk. The first scope said "both specials";
+  the game has five, and the Barricade and Guards are added to the cast
+  track. A fix outside the 3D look was accepted: winning a level with no
+  story line threw, found by the review scenarios, fixed with a test.
+- **CI:** pull request 74 (part a) passes. Pull request 73 (milestone 60)
+  fails on the 3D tests timing out beside other workers, the fault part a
+  fixed by running them one at a time; 73 cannot pass on its own.
+- **Not decided (Kyle):** the camera angle (pictures to come); whether
+  bloom stays (his iPhone decides); whether and when the new interface
+  becomes the default; merging the 3D pull requests; Act Three.

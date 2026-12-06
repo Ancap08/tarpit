@@ -1,20 +1,27 @@
 // The 3D look's models. Each is built by a script in scripts/art
-// (m60_archer.py, m60_goblin.py, m60_meadow_kit.py, m62_riverbend_kit.py,
-// m62_switchback_kit.py) and exported from Blender as binary glTF. They load
-// only with ?look=3d, and of the boards' kits only the one being played.
+// (m60_archer.py, m60_goblin.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
+// m62_riverbend_kit.py, m62_switchback_kit.py) and exported from Blender as binary glTF. They load
+// only with ?look=3d: of the boards' kits only the one being played, and of
+// the cast only what the level can show.
 import { Mesh, type AnimationClip, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import archerUrl from '../../../assets/art-3d/longbow-archer.glb?url';
+import archerRealisticUrl from '../../../assets/art-3d/longbow-archer-realistic.glb?url';
 import goblinUrl from '../../../assets/art-3d/goblin.glb?url';
 import meadowKitUrl from '../../../assets/art-3d/meadow-kit.glb?url';
 import riverbendKitUrl from '../../../assets/art-3d/riverbend-kit.glb?url';
 import switchbackKitUrl from '../../../assets/art-3d/switchback-kit.glb?url';
+import gunsUrl from '../../../assets/art-3d/tower-guns.glb?url';
+import potsUrl from '../../../assets/art-3d/tower-pots.glb?url';
 import type { KitName, ModelName } from './tables';
 
-/** Figures: fetched on every visit. */
+/** Cast: figures, machines and shots. A visit fetches those its level can show (needs.ts). */
 const URLS: Record<ModelName, string> = {
   archer: archerUrl,
+  archerRealistic: archerRealisticUrl,
   goblin: goblinUrl,
+  towerGuns: gunsUrl,
+  towerPots: potsUrl,
 };
 /** Boards: only the kit of the board in play is fetched. */
 const KIT_URLS: Record<KitName, string> = {
@@ -31,16 +38,17 @@ export interface Model {
 }
 
 export interface Look3dAssets {
-  models: Record<ModelName, Model>;
+  /** The models this visit draws (needs.ts); a model it does not is absent. */
+  models: Partial<Record<ModelName, Model>>;
   /** The scenery kit of the board being played. */
   kit: Model;
   /** Bytes of model data fetched, for the review notes. */
   bytes: number;
 }
 
-export async function loadAssets(kit: KitName): Promise<Look3dAssets> {
+/** Fetch `names` (what the level in play can show, needs.ts) and the board's `kit`, and no other model. */
+export async function loadAssets(names: readonly ModelName[], kit: KitName): Promise<Look3dAssets> {
   const loader = new GLTFLoader();
-  const names = Object.keys(URLS) as ModelName[];
   const urls = [...names.map((name) => URLS[name]), KIT_URLS[kit]];
   const loaded = await Promise.all(urls.map((url) => loader.loadAsync(url)));
   const made = loaded.map((gltf): Model => {
@@ -50,7 +58,7 @@ export async function loadAssets(kit: KitName): Promise<Look3dAssets> {
     });
     return { scene: gltf.scene, clips: new Map(gltf.animations.map((clip) => [clip.name, clip])), pieces };
   });
-  const models = {} as Record<ModelName, Model>;
+  const models: Partial<Record<ModelName, Model>> = {};
   names.forEach((name, i) => (models[name] = made[i]));
   const bytes = urls.reduce((sum, url) => {
     const entry = performance.getEntriesByName(new URL(url, location.href).href).at(-1) as PerformanceResourceTiming | undefined;

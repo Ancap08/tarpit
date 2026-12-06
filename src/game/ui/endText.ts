@@ -39,7 +39,8 @@ export function campaignResultText(state: GameState, progress: CampaignProgress,
   const complete = won && levelId === campaignLevels(actThree).at(-1)?.id ? CAMPAIGN_END.complete : '';
   return {
     kind, levelId, stars, lives, nextId, slots, hint, feat, actClose, complete,
-    story: won ? LEVEL_STORY[levelId].reply : STORY_TEXT.loss,
+    // A review scenario (the 3D look's) has no story of its own.
+    story: won ? LEVEL_STORY[levelId]?.reply ?? '' : STORY_TEXT.loss,
     title: won ? END_TEXT.wonTitle : END_TEXT.lostTitle,
     details: [won ? livesLeftText(lives) : reachedWaveText(state.wave, false, lastWave(state)), hint, feat, complete].filter(Boolean),
     buttons: [...(nextId ? [CAMPAIGN_END.next] : []), won ? END_TEXT.playAgain : CAMPAIGN_END.retry, CAMPAIGN_END.map],

@@ -35,6 +35,53 @@ const AWAY_MS = 1000;
 /** Too slow for 60 frames a second: the scope's target is a 16.7 ms median and at most 33 ms at the 95th percentile. */
 export const SLOW_MEDIAN_MS = 19;
 export const SLOW_P95_MS = 34;
+/** The target's frame, and the slowest display the limits are stretched for (20 frames a second). */
+export const TARGET_MS = 1000 / 60;
+const SLOWEST_DISPLAY_MS = 50;
+
+/**
+ * The limits for a display that shows a frame every `displayMs`. A screen
+ * slower than 60 Hz (an iPhone in Low Power Mode shows 30) cannot show the
+ * target however fast the device draws, and the light setting would gain
+ * nothing: the limits stretch with the display. A faster screen keeps the
+ * 60 Hz limits: the target is 60 frames a second, not 120.
+ */
+export function slowLimits(displayMs: number): { median: number; p95: number } {
+  const stretch = Math.max(1, Math.min(SLOWEST_DISPLAY_MS, displayMs) / TARGET_MS);
+  return { median: SLOW_MEDIAN_MS * stretch, p95: SLOW_P95_MS * stretch };
+}
+
+/** The interval of a run of frame gaps with little drawn: a low one, so a hitch while loading does not count. */
+export function displayInterval(gaps: readonly number[]): number {
+  const real = gaps.filter((gap) => gap > 2 && gap < 200).sort((a, b) => a - b);
+  return real.length < 8 ? TARGET_MS : real[Math.floor(real.length * 0.2)];
+}
+
+/**
+ * Measure this display's own frame interval: frames asked for with nothing
+ * to draw, before the look starts drawing. Resolves with 16.7 when the page
+ * is hidden or no frames come.
+ */
+export function measureDisplay(frames = 24, giveUpMs = 1200): Promise<number> {
+  return new Promise((resolve) => {
+    const gaps: number[] = [];
+    let last = -1, done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve(displayInterval(gaps));
+    };
+    const step = (now: number) => {
+      if (done) return;
+      if (last >= 0) gaps.push(now - last);
+      last = now;
+      if (gaps.length >= frames) finish();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    setTimeout(finish, giveUpMs);
+  });
+}
 
 export class SpeedGauge {
   private readonly gaps = new Float32Array(WINDOW);
@@ -49,6 +96,17 @@ export class SpeedGauge {
   private slowWindows = 0;
   median = 0;
   p95 = 0;
+  private limits = slowLimits(TARGET_MS);
+
+  /** `displayMs`: this display's own frame interval (measureDisplay), 16.7 when not measured. */
+  constructor(private displayMs = TARGET_MS) {
+    this.limits = slowLimits(displayMs);
+  }
+
+  /** The display's frame interval the limits are judged against. */
+  get display(): number {
+    return this.displayMs;
+  }
 
   /** Call once a drawn frame with a real clock (performance.now()). Returns true when the device is too slow for its setting. */
   frame(now: number): boolean {
@@ -67,7 +125,12 @@ export class SpeedGauge {
     if (++this.sinceCheck < WINDOW && this.sinceCheckMs < WINDOW_MS) return false;
     this.sinceCheck = this.sinceCheckMs = 0;
     this.measure();
-    this.slowWindows = this.median > SLOW_MEDIAN_MS || this.p95 > SLOW_P95_MS ? this.slowWindows + 1 : 0;
+    // A window of frames faster than the display was thought to be: it is a faster display (Low Power Mode went off).
+    if (this.median < this.displayMs * 0.75) {
+      this.displayMs = Math.max(TARGET_MS, this.median);
+      this.limits = slowLimits(this.displayMs);
+    }
+    this.slowWindows = this.median > this.limits.median || this.p95 > this.limits.p95 ? this.slowWindows + 1 : 0;
     return this.slowWindows >= 2;
   }
 

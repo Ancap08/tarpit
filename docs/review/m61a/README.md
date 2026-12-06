@@ -94,8 +94,10 @@ worker's precache (`scripts/sw-build.test.ts`).
 ## What was made
 
 - **Types.** `@types/three` 0.187.0 is a devDependency and
-  `src/game/look3d/three.d.ts` is gone. npm also installed the type packages
-  it depends on.
+  `src/game/look3d/three.d.ts` is gone. It brought six development-only
+  packages with it, four of them libraries and not type packages
+  (`@dimforge/rapier3d-compat`, `@tweenjs/tween.js`, `fflate`,
+  `meshoptimizer`). None is in the build.
 - **Camera test.** `lens.test.ts` compares the camera that draws with
   `BoardCamera` for every layout, landscape and portrait, both interfaces.
 - **Archer.** Draw, Loose and Reload are 10, 5 and 9 frames at 60 a second

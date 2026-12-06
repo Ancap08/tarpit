@@ -11,10 +11,13 @@ import { SWITCHBACK } from './boards/switchback';
 import type { CameraSpec } from './camera';
 import type { GroundKind } from './ground';
 
-/** A figure's model: a tower or an enemy. One to a line: the cast track adds here. */
+/** A figure's, machine's or shot's model. One to a line: the cast track adds here. */
 export type ModelName =
   | 'archer'
-  | 'goblin';
+  | 'archerRealistic'
+  | 'goblin'
+  | 'towerGuns'
+  | 'towerPots';
 /** Boards: a board's scenery kit. Only the kit of the board being played is fetched. One to a line: the boards track adds here. */
 export type KitName =
   | 'meadowKit'
@@ -26,6 +29,8 @@ export interface TowerKind {
   model: ModelName;
   /** Sim px per model unit. */
   scale: number;
+  /** Sim px per model unit of the stand, where the figure is drawn larger than it (study.ts). Otherwise `scale`. */
+  standScale?: number;
   /** How much larger an upgraded tower is drawn. */
   upgradedScale: number;
   /** Named nodes of the model: the stand it is on, the shot that flies, and the shot shown loaded. */
@@ -50,6 +55,69 @@ export interface TowerKind {
   /** Most radians turned in a tick. */
   turn: number;
 }
+
+/** A part of a machine moved when it fires: slid along, or turned about, one of its own axes (model units, radians). */
+export interface MachineMove {
+  node: string;
+  how: 'slide' | 'turn';
+  axis: 'x' | 'y' | 'z';
+  by: number;
+  /** `kick` snaps out as the shot leaves and eases back; `swing` builds up before the shot leaves, then returns. */
+  when: 'kick' | 'swing';
+}
+
+/** What a shot is in the air and what it does where it lands. */
+export interface ShotKind {
+  model: ModelName;
+  node: string;
+  /** Sim px per model unit. */
+  scale: number;
+  /** Radians it tumbles per tick; 0 keeps its nose along its path. */
+  tumble: number;
+  /** Puffs left behind in flight, one every `every` ticks. */
+  trail?: { colour: number; size: number; every: number };
+  /** `blast` rings out to the shot's splash radius; the others are a small mark where it struck. */
+  impact: 'blast' | 'tar' | 'fire' | 'dust';
+  colour: number;
+  /** Dust, sparks and smoke thrown up where it lands. */
+  debris: { dust: number; sparks: number; smoke: number };
+}
+
+/**
+ * A tower drawn as a machine of rigid parts (milestone 61b): it turns to its
+ * target, readies, fires on the sim's shot and settles. Its crew is a later
+ * figure; `crew` names the empty node where one will stand.
+ */
+export interface MachineKind {
+  model: ModelName;
+  /** The model's node for this tower. */
+  root: string;
+  /** Sim px per model unit. */
+  scale: number;
+  nodes: { turn?: string; muzzle?: string; crew?: string };
+  /** Where the shot leaves when the model names no muzzle: height above the ground and distance ahead, in model units. */
+  muzzleAt: { height: number; ahead: number };
+  moves: readonly MachineMove[];
+  /** Parts that never rest: tar bubbles swell and pop, flames flicker and flare when it fires. */
+  lively?: { nodes: readonly string[]; how: 'bubble' | 'flame' };
+  shot: ShotName;
+  /** Ticks before the shot leaves in which a `swing` builds, and ticks after in which every move returns. */
+  windTicks: number;
+  settleTicks: number;
+  /** Ticks the shot is in the air; it lands on the tick the sim fires. */
+  flightTicks: number;
+  /** A shot the look-ahead could not foresee is shown this many ticks, after the fact. */
+  lateFlightTicks: number;
+  /** How high the shot's arc rises: a share of the distance flown, held between `min` and `max` sim px. */
+  arc: { share: number; min: number; max: number };
+  /** Most radians turned in a tick. */
+  turn: number;
+  /** Muzzle flash size in sim px (0: none) and smoke puffs. */
+  flash: number;
+  smoke: number;
+}
+
+export type ShotName = 'ball' | 'musketBall' | 'shell' | 'glob' | 'flame';
 
 /** An enemy drawn as a figure that walks its road, flinches when hit and falls. Lengths are in model units. */
 export interface EnemyKind {
@@ -123,6 +191,58 @@ export const TOWER_KINDS: Partial<Record<TowerType, TowerKind>> = {
   },
 };
 
+/** Arcs and flight times follow the Painted look's (fx/fxMath.ts), in ticks; the Mortar's is longer, to be seen. */
+export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
+  // The Musketeer's figure waits for the figure style (milestone 61b): its stand, its shot and its marks are here.
+  musketeer: {
+    model: 'towerPots', root: 'MusketStand', scale: 32, nodes: {}, muzzleAt: { height: 1.55, ahead: 0.45 }, moves: [],
+    shot: 'musketBall', windTicks: 0, settleTicks: 8, flightTicks: 6, lateFlightTicks: 3, arc: { share: 0, min: 0, max: 0 }, turn: 0.6, flash: 8, smoke: 2,
+  },
+  cannon: {
+    model: 'towerGuns', root: 'Cannon', scale: 32,
+    nodes: { turn: 'CannonTurn', muzzle: 'CannonMuzzle', crew: 'CannonCrewSpot' }, muzzleAt: { height: 0.6, ahead: 0.7 },
+    moves: [
+      { node: 'CannonCarriage', how: 'slide', axis: 'z', by: 0.12, when: 'kick' },
+      { node: 'CannonBarrel', how: 'turn', axis: 'x', by: 0.1, when: 'kick' },
+    ],
+    shot: 'ball', windTicks: 0, settleTicks: 22, flightTicks: 16, lateFlightTicks: 6, arc: { share: 0.15, min: 6, max: 22 }, turn: 0.17, flash: 12, smoke: 4,
+  },
+  tarpit: {
+    model: 'towerPots', root: 'TarPit', scale: 32,
+    nodes: { turn: 'TarPitTurn', muzzle: 'TarPitMuzzle', crew: 'TarPitCrewSpot' }, muzzleAt: { height: 0.9, ahead: 0.2 },
+    moves: [{ node: 'TarPitArm', how: 'turn', axis: 'x', by: -1.2, when: 'swing' }],
+    lively: { nodes: ['TarBubble1', 'TarBubble2', 'TarBubble3'], how: 'bubble' },
+    shot: 'glob', windTicks: 7, settleTicks: 14, flightTicks: 14, lateFlightTicks: 5, arc: { share: 0.2, min: 6, max: 24 }, turn: 0.25, flash: 0, smoke: 0,
+  },
+  mortar: {
+    model: 'towerGuns', root: 'Mortar', scale: 32,
+    nodes: { turn: 'MortarTurn', muzzle: 'MortarMuzzle', crew: 'MortarCrewSpot' }, muzzleAt: { height: 0.8, ahead: 0.3 },
+    moves: [
+      { node: 'MortarSled', how: 'slide', axis: 'y', by: -0.05, when: 'kick' },
+      { node: 'MortarTube', how: 'slide', axis: 'z', by: 0.05, when: 'kick' },
+    ],
+    shot: 'shell', windTicks: 0, settleTicks: 26, flightTicks: 34, lateFlightTicks: 8, arc: { share: 0.45, min: 40, max: 90 }, turn: 0.12, flash: 12, smoke: 4,
+  },
+  firepot: {
+    model: 'towerPots', root: 'FirePot', scale: 32,
+    nodes: { turn: 'FirePotTurn', muzzle: 'FirePotMuzzle', crew: 'FirePotCrewSpot' }, muzzleAt: { height: 0.9, ahead: 0.3 },
+    moves: [{ node: 'FirePotSpout', how: 'turn', axis: 'x', by: 0.85, when: 'swing' }],
+    lively: { nodes: ['Flame1', 'Flame2', 'Flame3'], how: 'flame' },
+    shot: 'flame', windTicks: 8, settleTicks: 16, flightTicks: 9, lateFlightTicks: 4, arc: { share: 0.06, min: 2, max: 8 }, turn: 0.25, flash: 0, smoke: 0,
+  },
+};
+
+export const SHOT_KINDS: Record<ShotName, ShotKind> = {
+  ball: { model: 'towerGuns', node: 'Ball', scale: 32, tumble: 0, trail: { colour: 0x9a9a9a, size: 3.2, every: 2 }, impact: 'blast', colour: 0xffc070, debris: { dust: 10, sparks: 6, smoke: 0 } },
+  musketBall: { model: 'towerGuns', node: 'Ball', scale: 13, tumble: 0, trail: { colour: 0xffe9b0, size: 1.6, every: 1 }, impact: 'dust', colour: 0xd8c8a0, debris: { dust: 4, sparks: 0, smoke: 0 } },
+  shell: { model: 'towerGuns', node: 'Shell', scale: 32, tumble: 0.22, trail: { colour: 0x8a8a8a, size: 3.6, every: 2 }, impact: 'blast', colour: 0xd9a0ff, debris: { dust: 16, sparks: 8, smoke: 3 } },
+  glob: { model: 'towerPots', node: 'Glob', scale: 32, tumble: 0, trail: { colour: 0x1c1820, size: 2.2, every: 3 }, impact: 'tar', colour: 0x1c1820, debris: { dust: 0, sparks: 0, smoke: 0 } },
+  flame: { model: 'towerPots', node: 'FlameShot', scale: 32, tumble: 0, trail: { colour: 0xff8a2a, size: 3.4, every: 1 }, impact: 'fire', colour: 0xff7a1a, debris: { dust: 0, sparks: 5, smoke: 0 } },
+};
+
+/** Marks every upgraded tower carries, figure or machine: the gold ring of level 2 and 3 and the badge of the level-3 choice. */
+export const UPGRADE_MARKS = { model: 'towerPots' as ModelName, scale: 32, ring: 'MarkL2', path: { A: 'MarkA', B: 'MarkB' } };
+
 export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
   goblin: {
     model: 'goblin',
@@ -146,5 +266,25 @@ export const BOARDS: Partial<Record<string, BoardKind>> = {
   switchback: SWITCHBACK,
 };
 
-/** The furthest the view must see ahead: the longest draw and flight of any tower it draws. */
-export const LOOK_AHEAD_TICKS = Math.max(...Object.values(TOWER_KINDS).map((kind) => kind.drawTicks + kind.flightTicks));
+/**
+ * How far ahead the view must see for a tower of `type` to ready and its
+ * shot to land on the sim's tick; 0 for a type it does not draw. The view
+ * looks ahead as far as the towers on the board need (lookahead.ts).
+ */
+export function leadTicks(type: TowerType): number {
+  const figure = TOWER_KINDS[type], machine = MACHINE_KINDS[type];
+  if (figure) return figure.drawTicks + figure.flightTicks;
+  return machine ? machine.windTicks + machine.flightTicks : 0;
+}
+
+/** The furthest any tower needs. */
+export const LOOK_AHEAD_TICKS = Math.max(...(Object.keys({ ...TOWER_KINDS, ...MACHINE_KINDS }) as TowerType[]).map(leadTicks));
+
+/** The Longbow's Quick Draw fires faster than the archer's clips run: they are played faster, to at most twice their own speed. */
+export const MIN_PACE = 0.5;
+
+/** The share of their own length a figure's clips are played in, to fit one cycle into a tower firing `fireRate` times a second. */
+export function paceFor(kind: TowerKind, fireRate: number): number {
+  const interval = Math.round(60 / fireRate);
+  return Math.max(MIN_PACE, Math.min(1, interval / (kind.drawTicks + kind.looseTicks + kind.reloadTicks)));
+}
