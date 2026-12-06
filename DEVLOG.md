@@ -11625,3 +11625,26 @@ reach without `?act3=1` differs from `0bce563`.
   `src/game/ui/siege-verifier.test.ts` (10 tests). Full runs: lint,
   typecheck clean; `npm test` 3,004 passed in 143 files; e2e 1,385 passed,
   8 skipped, keep-cost 2 passed.
+
+## 2026-12-06: milestone 62, Riverbend and Switchback in the 3D look
+
+- The first hiding test used each piece's bounding box and failed on all
+  three boards, Meadow included: trees at the board's side edges, bushes on
+  the camera's side and the exit cottage. Placement now keeps a piece off
+  the ground the camera sees the board across (`boards/lay.ts`, `shades`),
+  and the test uses the kits' real triangles. Meadow lost the few pieces
+  that failed; the rest stand where they did.
+- The exit cottage still covers part of 2 or 3 build cells behind it in
+  landscape. It stands on the map's landmark, so it cannot be laid
+  elsewhere. The cells are listed in `boards.test.ts`; the coordinator
+  decides whether that stands.
+- The road was first drawn 43 px wide, as on Meadow. Riverbend and
+  Switchback have build cells whose edge is the 40 px path strip's edge, so
+  the test for "nothing buildable is drawn as road" set their road to 40.
+- The first water was dark and glittered: the ripples were steep and the
+  sun's highlight sharp. It took two rounds of stills to soften.
+- `GameScene` kept Meadow's six cells for the `?perf=1` load; on another
+  board it would have built fewer towers without saying so. The cells are
+  now in the board table.
+- A build while the review script was serving `dist` would have broken the
+  capture; the script and the build were run one after the other.
