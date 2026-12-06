@@ -15,6 +15,7 @@ import {
 import type { Figure, Look3dAssets } from './assets';
 import type { Layout3d } from './camera';
 import { boardPatch, grassTile, mulberry, PATCH, TRAIL_OVERRUN } from './ground';
+import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 
 /** Ticks an arrow is in the air. */
@@ -180,7 +181,7 @@ export class BoardView {
     private readonly assets: Look3dAssets,
   ) {
     // The host is the dark page behind the whole Phaser canvas (the HUD's
-    // backdrop); the WebGL canvas inside it covers the map box only.
+    // backdrop); the WebGL canvas inside it covers the layout's scene box.
     this.host.ariaHidden = 'true';
     this.host.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:-1;background:#111418';
     this.canvas.style.cssText = 'position:absolute;display:block';
@@ -193,12 +194,10 @@ export class BoardView {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(HAZE);
     // Distance haze: the far trees fade toward the sky's colour.
-    this.scene.fog = new THREE.Fog(HAZE, 1250, 2100);
-
-    const { spec, aspect } = layout.camera;
-    this.camera = new THREE.PerspectiveCamera(spec.fov, aspect, 60, 6000);
-    this.camera.position.set(spec.position.x, spec.position.y, spec.position.z);
-    this.camera.lookAt(spec.target.x, spec.target.y, spec.target.z);
+    const { haze } = layout.camera.spec;
+    this.scene.fog = new THREE.Fog(HAZE, haze.near, haze.far);
+    // The same numbers as the camera that places taps (lens.test.ts).
+    this.camera = drawingCamera(layout);
 
     this.light();
     this.ground();
@@ -701,7 +700,7 @@ export class BoardView {
     const key = `${box.left},${box.top},${box.width},${box.height},${ratio}`;
     if (key === this.lastFit || !box.width || !box.height) return;
     this.lastFit = key;
-    const { map, width, height } = this.layout;
+    const { scene: map, width, height } = this.layout;
     const sx = box.width / width, sy = box.height / height;
     this.host.style.left = `${box.left}px`;
     this.host.style.top = `${box.top}px`;

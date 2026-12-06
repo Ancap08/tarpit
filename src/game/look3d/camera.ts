@@ -10,7 +10,7 @@
 // No three.js here, so the projection is unit tested and the layout can be
 // built before the renderer exists.
 import { CELL, GRID_COLS, GRID_ROWS, MAP_HEIGHT, MAP_WIDTH, type Cell, type Point, type Rect } from '../../sim';
-import { Layout, LANDSCAPE, type Placeable } from '../layout';
+import { Layout, LANDSCAPE, type LayoutKind, type Placeable } from '../layout';
 
 export interface Vec3 { x: number; y: number; z: number }
 
@@ -27,6 +27,8 @@ export interface CameraSpec {
   fov: number;
   position: Vec3;
   target: Vec3;
+  /** Distance haze: where it starts and where it is whole, in px from the camera. */
+  haze: { near: number; far: number };
 }
 
 /**
@@ -39,7 +41,28 @@ export const BOARD_CAMERA: CameraSpec = {
   fov: 28,
   position: { x: MAP_WIDTH / 2, y: 860, z: 1010 },
   target: { x: MAP_WIDTH / 2, y: 0, z: 151 },
+  haze: { near: 1250, far: 2100 },
 };
+
+/**
+ * Portrait (milestone 61a): the board the portrait layout shows, turned the
+ * same way: the camera stands past the town (large x) and looks back along
+ * the board, so the cave is at the top of the screen, the town at the
+ * bottom and sim y runs right to left. 60 degrees above the horizon: the
+ * board is twice as deep as it is wide here, and a lower camera would draw
+ * the far half too small to tap. The near edge spans the view (8 px to
+ * spare each side, 12 px below); the far edge is drawn at about 0.8 of that
+ * size, 207 px under the top.
+ */
+export const PORTRAIT_CAMERA: CameraSpec = {
+  fov: 26,
+  position: { x: 1617.5, y: 2108.8, z: MAP_HEIGHT / 2 },
+  target: { x: 400, y: 0, z: MAP_HEIGHT / 2 },
+  haze: { near: 2750, far: 3700 },
+};
+
+/** One camera for each way the board is laid out. */
+export const BOARD_CAMERAS: Record<LayoutKind, CameraSpec> = { landscape: BOARD_CAMERA, portrait: PORTRAIT_CAMERA };
 
 export class BoardCamera {
   readonly aspect: number;
@@ -89,15 +112,19 @@ export class BoardCamera {
 const NOWHERE: Point = { x: -1e6, y: -1e6 };
 
 /**
- * The landscape layout seen through the board camera. The HUD keeps its
- * place (same canvas, same map box); every map conversion is the camera's.
+ * A layout seen through its board camera. The HUD keeps its place (same
+ * canvas, same map box as `base`); every map conversion is the camera's.
+ * `scene` is the part of the canvas the 3D picture covers: the map box, or
+ * more where the interface shows ground around it.
  */
 export class Layout3d extends Layout {
   readonly camera: BoardCamera;
+  readonly scene: Rect;
 
-  constructor(spec: CameraSpec = BOARD_CAMERA) {
-    super('landscape', { width: LANDSCAPE.width, height: LANDSCAPE.height }, LANDSCAPE.map);
+  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind]) {
+    super(base.kind, { width: base.width, height: base.height }, base.map);
     this.camera = new BoardCamera(spec, this.map);
+    this.scene = scene;
   }
 
   override toScreen(p: Point): Point {
