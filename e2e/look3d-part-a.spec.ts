@@ -5,8 +5,8 @@ import { openLook3d, placeLongbow, SPIKE_CELLS } from './look3d';
 // draw the same pixels everywhere): each check reads the game's and the
 // view's own state, or compares two pictures taken in the same run.
 
-// The runner draws WebGL in software, a few frames a second.
-test.describe.configure({ timeout: 120_000 });
+// The runner draws WebGL in software, a few frames a second: the look3d
+// project in playwright.config.ts gives these tests one worker and 120 s.
 
 /** The game scene's tick without a redraw: the runner draws a frame of WebGL in a sixth of a second. */
 type Quiet = { advance(n: number, redraw: boolean): void };

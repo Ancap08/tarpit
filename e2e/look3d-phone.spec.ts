@@ -2,13 +2,13 @@ import { expect, test } from '@playwright/test';
 import { openLook3d, SPIKE_CELLS } from './look3d';
 import { tap, tapCell } from './phone';
 
-// Milestone 61a, in the phone project (390 x 844, touch): the 3D look in
+// Milestone 61a, on the phone (390 x 844, touch): the 3D look in
 // portrait, seen through the portrait camera. A tap on a cell's drawn centre
 // must reach that cell in both interfaces. That the drawn centre is where
 // cellToPage says is held by src/game/look3d/lens.test.ts.
-// The test runner draws 3D in software, a few frames a second, and slower still
-// beside the rest of the suite.
-test.describe.configure({ timeout: 120_000 });
+// This file runs in the look3d project (one worker, see playwright.config.ts),
+// so it sets the phone project's device itself.
+test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
 
 for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
   test(`portrait taps reach their cells in ${name}`, async ({ page }) => {
