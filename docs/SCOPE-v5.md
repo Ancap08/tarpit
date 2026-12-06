@@ -1618,13 +1618,79 @@ Riverbend and Switchback; Act Three and the Old Keep; a Look choice on the
 title; any change of default; rules, waves, wording, sound. Swordplay, a
 moving camera and large armies remain Kyle's to choose later.
 
+### After Kyle's iPhone play of part a (2026-12-06)
+
+"Its smooth, I like the change but it could be a little better." His
+iPhone, portrait, full setting: 40 enemies and 18 towers, median 17.0 ms,
+95th percentile 25.0 ms; 40 enemies and 30 towers, 18.0 and 29.0. The
+target (40 and 6; 16.7 and at most 33) is met with room. Part a is built
+on `m61a-meadow-sound`.
+
+Kyle's choices, and what they change:
+
+- **A figure study comes before the towers.** He asked at the start for
+  realistic archers; the spike's figures are stylised low-poly. Before
+  eleven more models are made, the archer is made a second time: real
+  human proportions, more detail, textured clothing, at up to about three
+  times the triangles. Both archers can be played side by side by URL
+  (`figure=` in the query), and the phone numbers are read for each. Kyle
+  picks the style on his iPhone; every later figure follows it.
+- **Figures drawn larger than life, about 1.4 times,** in both layouts,
+  switchable by URL in the same study (`scale=`), so the size is chosen
+  from the phone and not from a picture. Footprints, taps and ranges do
+  not change; a figure may not hide the cell behind it from a tap.
+- **Two tracks at once (Kyle: "let's keep them both moving and do this
+  right").** The cast (the study, then parts b and c) and the boards
+  (milestone 62) are built at the same time by two implementer sessions in
+  two worktrees, with this session as coordinator. The tracks own
+  different files; `tables.ts` is the one shared file and each track adds
+  only its own entries.
+- While Kyle judges the study, the cast track builds what does not depend
+  on it: the Tar Pit, the machines of the Cannon, Mortar and Fire Pot
+  without their crews, shots in flight, and the upgrade, range, placement
+  and special states.
+
+Running two tracks on one Mac: the cast track tests on `PW_PORT=4173`, the
+boards track on `PW_PORT=4174`, a verifier on `PW_PORT=4175`. The test
+runner draws 3D in software, so only one full browser run goes at a time;
+a session checks that no other is running and waits.
+
+## Milestone 62: Riverbend and Switchback in 3D
+
+Brought forward to run beside milestone 61 (Kyle, 2026-12-06).
+
+In scope, on branch `m62-boards`:
+
+- **Riverbend and Switchback as 3D boards:** ground, road, trees and
+  scenery from the existing Blender builders where they exist, the town,
+  and for Riverbend the river as water that moves and takes the light.
+  Each is an entry beside `boards/meadow.ts`, with a landscape and a
+  portrait camera that pass the camera test.
+- **Playable with what exists:** each board runs the spike's kind of
+  scenario (Goblins, Longbow) by URL, `?look=3d&board=riverbend` and
+  `&board=switchback`, as a fixture through the existing level types.
+  When the cast track lands, the boards take the full cast with no further
+  work on the boards.
+- Nothing buildable is drawn as water or road, and nothing drawn hides a
+  build cell or the road from the camera, in either layout (a test).
+
+Limits: as milestone 61's. `src/sim` untouched. The two boards together use
+at most 2 MB of the 3D cap. The boards track does not edit figure models,
+tower or enemy entries, or the cast track's files.
+
+Evidence: each board beside Painted at 1280 x 800, 390 x 844 and
+844 x 390; Mac frame times at both settings; bytes; a link for Kyle's
+iPhone. Kyle judges by playing.
+
+Not in scope: Act Three and the Old Keep; new towers or enemies; a title
+choice; rules, waves, wording, sound.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |
 |---|---|---|
 | 36 | Tabletop-art spike | One tower, one enemy and one patch of map in the stop-motion tabletop style, rendered off the Mac, for Kyle to judge before any full art pass |
 | 37 | Themed HUD | Replace the placeholder bar and panels |
-| 62 | Riverbend and Switchback in 3D | The other two boards, water included, with the cast from milestone 61 |
 | 63 | The 3D look offered to players | A Look choice on the title once three boards are covered; then, on Kyle's word, the default |
 | later | The Old Keep in 3D | After Act Three's look is settled (milestone 59) |
 

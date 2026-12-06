@@ -2693,3 +2693,34 @@ can change it; "Kyle" means Kyle decided.
   Firefox. The coordinator spot-checked findings 1, 3 and the type file
   against the code; they are as described.
 - Tokens: Sonnet 153,850.
+
+## 2026-12-06, part 61a played; two tracks; the 3D work is pushed
+
+- **Built (61a):** on `m61a-meadow-sound`, ten commits. The coordinator
+  reran typecheck, lint, the build, the size caps, 50 unit tests and the
+  four 3D browser specs. One 3D test timed out when the four specs ran
+  side by side (2 of 2 runs) though the implementer had reported every
+  check passing; it was sent back, the 3D specs now run one at a time in
+  their own Playwright project (`a1d8715`), and the four specs passed
+  together on the coordinator's rerun. Verification by a second model is
+  under way.
+- **Played (Kyle, iPhone, portrait, full setting):** "Its smooth, I like
+  the change but it could be a little better." 40 enemies and 18 towers:
+  median 17.0 ms, 95th percentile 25.0 ms. 40 and 30: 18.0 and 29.0.
+- **Decided (Kyle), from the coordinator's options:** a figure study
+  before the towers, and figures about 1.4 times life size ("let's go
+  with your picks for 1 and 2"); the cast first but the boards moving
+  beside it ("let's keep them both moving and do this right"); push
+  ("yes, you can push").
+- **How the work is run (Kyle proposed, Fable agreed with one change):**
+  this session coordinates; implementer sessions are Fable at medium
+  effort with Opus subagents for the models. The change: two implementer
+  sessions, one per track, each in its own worktree, so the tracks cannot
+  overwrite each other. Verifiers stay Sonnet.
+- **Act Three:** Kyle will play it; he thinks it needs work. Nothing is
+  started on levels 22 to 25 in either look until he says what.
+- **Milestone 59 is merged to main** (pull request 72). The two scope
+  commits for milestone 60 were made on that branch after the merge and
+  reach GitHub with `m60-3d-spike`.
+- **Not decided (Kyle):** bought or generated models. Night brightness
+  waits for a board that has a night level.
