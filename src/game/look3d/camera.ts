@@ -1,0 +1,170 @@
+// Milestone 60: the 3D look's one fixed, tilted camera, as plain arithmetic.
+//
+// The board lies on the ground plane: a sim point (x, y) is the 3D point
+// (x, 0, y), with height up the second axis, in sim pixels. The camera stands
+// south of the board (larger y) and looks down at it. project() and
+// groundAt() are the only conversions between the board and the screen: the
+// three.js camera is built from the same numbers (view.ts), and Layout3d
+// routes every tap, panel and test hook through them.
+//
+// No three.js here, so the projection is unit tested and the layout can be
+// built before the renderer exists.
+import { CELL, GRID_COLS, GRID_ROWS, MAP_HEIGHT, MAP_WIDTH, type Cell, type Point, type Rect } from '../../sim';
+import { Layout, LANDSCAPE, type LayoutKind, type Placeable } from '../layout';
+
+export interface Vec3 { x: number; y: number; z: number }
+
+const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+function unit(a: Vec3): Vec3 {
+  const n = Math.hypot(a.x, a.y, a.z);
+  return { x: a.x / n, y: a.y / n, z: a.z / n };
+}
+
+export interface CameraSpec {
+  /** Vertical field of view in degrees. */
+  fov: number;
+  position: Vec3;
+  target: Vec3;
+  /** Distance haze: where it starts and where it is whole, in px from the camera. */
+  haze: { near: number; far: number };
+}
+
+/**
+ * The spike's camera: 45 degrees above the horizon. The near edge of the
+ * board spans the view (10 px to spare each side, 12 px below); the far edge
+ * is drawn at about three quarters of that size, 160 px under the top of the
+ * view, which leaves the trees and the haze behind the board in the picture.
+ */
+export const BOARD_CAMERA: CameraSpec = {
+  fov: 28,
+  position: { x: MAP_WIDTH / 2, y: 860, z: 1010 },
+  target: { x: MAP_WIDTH / 2, y: 0, z: 151 },
+  haze: { near: 1250, far: 2100 },
+};
+
+/**
+ * Portrait (milestone 61a): the board the portrait layout shows, turned the
+ * same way: the camera stands past the town (large x) and looks back along
+ * the board, so the cave is at the top of the screen, the town at the
+ * bottom and sim y runs right to left. 60 degrees above the horizon: the
+ * board is twice as deep as it is wide here, and a lower camera would draw
+ * the far half too small to tap. The near edge spans the view (8 px to
+ * spare each side, 12 px below); the far edge is drawn at about 0.8 of that
+ * size, 207 px under the top.
+ */
+export const PORTRAIT_CAMERA: CameraSpec = {
+  fov: 26,
+  position: { x: 1617.5, y: 2108.8, z: MAP_HEIGHT / 2 },
+  target: { x: 400, y: 0, z: MAP_HEIGHT / 2 },
+  haze: { near: 2750, far: 3700 },
+};
+
+/** One camera for each way the board is laid out. */
+export const BOARD_CAMERAS: Record<LayoutKind, CameraSpec> = { landscape: BOARD_CAMERA, portrait: PORTRAIT_CAMERA };
+
+export class BoardCamera {
+  readonly aspect: number;
+  private readonly forward: Vec3;
+  private readonly right: Vec3;
+  private readonly up: Vec3;
+  private readonly tan: number;
+
+  /** `view` is the camera's picture on the canvas, in canvas px. */
+  constructor(readonly spec: CameraSpec, readonly view: Rect) {
+    this.aspect = view.width / view.height;
+    this.forward = unit(sub(spec.target, spec.position));
+    this.right = unit(cross(this.forward, { x: 0, y: 1, z: 0 }));
+    this.up = cross(this.right, this.forward);
+    this.tan = Math.tan((spec.fov * Math.PI) / 360);
+  }
+
+  /** A board point at `height` px above the ground, as a canvas point. */
+  project(p: Point, height = 0): Point {
+    return this.projectInto(p.x, p.y, height, { x: 0, y: 0 });
+  }
+
+  /** project() into a point the caller keeps, for code that runs every frame. */
+  projectInto(x: number, y: number, height: number, out: Point): Point {
+    const o = this.spec.position, f = this.forward, r = this.right, u = this.up;
+    const dx = x - o.x, dy = height - o.y, dz = y - o.z;
+    const depth = dx * f.x + dy * f.y + dz * f.z;
+    const nx = (dx * r.x + dy * r.y + dz * r.z) / (depth * this.tan * this.aspect);
+    const ny = (dx * u.x + dy * u.y + dz * u.z) / (depth * this.tan);
+    out.x = this.view.x + ((nx + 1) / 2) * this.view.width;
+    out.y = this.view.y + ((1 - ny) / 2) * this.view.height;
+    return out;
+  }
+
+  /** Canvas px per sim px at board point `p` (how large a thing standing there is drawn). */
+  scaleAt(p: Point): number {
+    const depth = dot(sub({ x: p.x, y: 0, z: p.y }, this.spec.position), this.forward);
+    return this.view.height / (2 * depth * this.tan);
+  }
+
+  /** The ground point under a canvas point, or null where the view shows sky. */
+  groundAt(s: Point): Point | null {
+    const nx = ((s.x - this.view.x) / this.view.width) * 2 - 1;
+    const ny = 1 - ((s.y - this.view.y) / this.view.height) * 2;
+    const f = this.forward, r = this.right, u = this.up;
+    const kx = nx * this.tan * this.aspect, ky = ny * this.tan;
+    const dir = { x: f.x + r.x * kx + u.x * ky, y: f.y + r.y * kx + u.y * ky, z: f.z + r.z * kx + u.z * ky };
+    if (dir.y >= -1e-9) return null;
+    const t = -this.spec.position.y / dir.y;
+    return { x: this.spec.position.x + dir.x * t, y: this.spec.position.z + dir.z * t };
+  }
+}
+
+/** Far from every cell: where a tap on the sky lands. */
+const NOWHERE: Point = { x: -1e6, y: -1e6 };
+
+/**
+ * A layout seen through its board camera. The HUD keeps its place (same
+ * canvas, same map box as `base`); every map conversion is the camera's.
+ * `scene` is the part of the canvas the 3D picture covers: the map box, or
+ * more where the interface shows ground around it.
+ */
+export class Layout3d extends Layout {
+  readonly camera: BoardCamera;
+  readonly scene: Rect;
+
+  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind]) {
+    super(base.kind, { width: base.width, height: base.height }, base.map);
+    this.camera = new BoardCamera(spec, this.map);
+    this.scene = scene;
+  }
+
+  override toScreen(p: Point): Point {
+    return this.camera.project(p);
+  }
+
+  override toWorld(s: Point): Point {
+    return this.camera.groundAt(s) ?? NOWHERE;
+  }
+
+  override offset(p: Point, dx: number, dy: number): Point {
+    const s = this.toScreen(p);
+    return this.toWorld({ x: s.x + dx, y: s.y + dy });
+  }
+
+  /** World-space Graphics are not drawn in this look; they keep the identity. */
+  override placeWorld<T extends Placeable>(g: T): T {
+    return g;
+  }
+
+  override cellAt(x: number, y: number): Cell | null {
+    if (!this.onMap(x, y)) return null;
+    const w = this.camera.groundAt({ x, y });
+    if (!w || !(w.x >= 0 && w.x < MAP_WIDTH && w.y >= 0 && w.y < MAP_HEIGHT)) return null;
+    const col = Math.floor(w.x / CELL), row = Math.floor(w.y / CELL);
+    return col < GRID_COLS && row < GRID_ROWS ? { col, row } : null;
+  }
+
+  override cellRect(cell: Cell): Rect {
+    const c = { x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 };
+    const s = this.toScreen(c);
+    const size = CELL * this.camera.scaleAt(c);
+    return { x: s.x - size / 2, y: s.y - size / 2, width: size, height: size };
+  }
+}

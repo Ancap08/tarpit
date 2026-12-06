@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { CELL, GRID_COLS, GRID_ROWS } from '../../sim';
+import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, LANDSCAPE, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
+import { Layout3d } from './camera';
+import { drawingCamera } from './lens';
+
+/** Every layout the look is drawn in: both orientations, both interfaces. */
+const phone = cleanPortrait({ width: 390, height: 844 }, false);
+const wide = cleanPortrait({ width: 820, height: 1180 }, false);
+const cases: [string, Layout3d][] = [
+  ['landscape, old interface', new Layout3d(LANDSCAPE)],
+  ['landscape, new interface', new Layout3d(CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false))],
+  ['portrait, old interface', new Layout3d(PORTRAIT)],
+  ['portrait with the tax line', new Layout3d(TAXED_PORTRAIT)],
+  ['portrait, new interface, phone', new Layout3d(phone, cleanBattlefield(phone, false))],
+  ['portrait, new interface, tablet', new Layout3d(wide, cleanBattlefield(wide, false))],
+];
+
+/** Where the camera that draws puts a board point, in canvas px. */
+function drawn(layout: Layout3d, x: number, y: number, height: number): { x: number; y: number } {
+  const v = new Vector3(x, height, y).project(drawingCamera(layout));
+  const s = layout.scene;
+  return { x: s.x + ((v.x + 1) / 2) * s.width, y: s.y + ((1 - v.y) / 2) * s.height };
+}
+
+describe('the camera that draws and the camera that places taps', () => {
+  it.each(cases)('agree on every cell: %s', (_name, layout) => {
+    let worst = 0;
+    for (let col = 0; col < GRID_COLS; col++) {
+      for (let row = 0; row < GRID_ROWS; row++) {
+        const p = { x: col * CELL + CELL / 2, y: row * CELL + CELL / 2 };
+        for (const height of [0, 56]) {
+          const a = drawn(layout, p.x, p.y, height), b = layout.camera.project(p, height);
+          worst = Math.max(worst, Math.hypot(a.x - b.x, a.y - b.y));
+        }
+      }
+    }
+    expect(worst).toBeLessThan(0.01);
+  });
+
+  it.each(cases)('a tap on a drawn cell centre reaches that cell: %s', (_name, layout) => {
+    for (let col = 0; col < GRID_COLS; col++) {
+      for (let row = 0; row < GRID_ROWS; row++) {
+        const s = drawn(layout, col * CELL + CELL / 2, row * CELL + CELL / 2, 0);
+        expect(layout.cellAt(s.x, s.y)).toEqual({ col, row });
+      }
+    }
+  });
+
+  it('fails when the two cameras differ (a wrong field of view moves the corners)', () => {
+    const layout = new Layout3d(LANDSCAPE);
+    const other = new Layout3d(LANDSCAPE, LANDSCAPE.map, { ...layout.camera.spec, fov: layout.camera.spec.fov + 1 });
+    const a = drawn(other, 16, 16, 0), b = layout.camera.project({ x: 16, y: 16 });
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1);
+  });
+
+  it.each(cases)('the whole board is inside the map box: %s', (_name, layout: Layout) => {
+    for (const p of [{ x: 0, y: 0 }, { x: 960, y: 0 }, { x: 0, y: 480 }, { x: 960, y: 480 }]) {
+      const s = layout.toScreen(p);
+      expect(layout.onMap(s.x, s.y)).toBe(true);
+    }
+  });
+});

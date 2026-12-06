@@ -449,3 +449,6 @@ the checker looks for it.
 | `docs/review/m56/pieces-shots.png` | `scripts/art/m56-sheets.py` | Tarpit agents | MIT | Milestone 56 phone comparison |
 | `docs/review/m56/pieces-towers.png` | `scripts/art/m56-sheets.py` | Tarpit agents | MIT | Milestone 56 phone comparison |
 | `docs/review/m56/portraits-390x656.webp` | `scripts/art/m56-sheets.py` | Tarpit agents | MIT | Milestone 56 phone comparison |
+| `assets/art-3d/longbow-archer.glb` | `scripts/art/m60_archer.py` | Tarpit agents | MIT | Milestone 60 spike: rigged Longbow archer, built by script in Blender and exported as glTF |
+| `assets/art-3d/goblin.glb` | `scripts/art/m60_goblin.py` | Tarpit agents | MIT | Milestone 60 spike: rigged Goblin, built by script in Blender and exported as glTF |
+| `assets/art-3d/meadow-kit.glb` | `scripts/art/m60_meadow_kit.py` | Tarpit agents | MIT | Milestone 60 spike: Meadow trees, cave and town from the existing Blender builders, exported as glTF |

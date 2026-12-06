@@ -75,6 +75,7 @@ import { LOOKS, LookStore, paintedDensity, type Look } from './skin/look';
 import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import { duringKeepLoad } from './keep/status';
 import { actThreeEnabled, keepSelection } from './keep/switch';
+import { look3dRequested } from './look3d/switch';
 import { ownerMode } from './ownerMode';
 import { isTestMode } from './testMode';
 
@@ -173,6 +174,8 @@ export interface GameStartData {
   keep?: typeof import('./keep/oldKeep');
   keepAssets?: import('./keep/oldKeep').KeepAssets;
   showpiece?: typeof import('./showpiece/showpiece').Showpiece;
+  /** Milestone 60: the 3D look's chunk and models (?look=3d only). */
+  look3d?: import('./look3d/index').Look3d;
 }
 
 export class TitleScene extends Phaser.Scene {
@@ -210,6 +213,8 @@ export class TitleScene extends Phaser.Scene {
   private starting = false;
   private readonly actThree = actThreeEnabled(window.location.search, ownerMode);
   private enterKeep = keepSelection(window.location.search);
+  /** Milestone 60: ?look=3d opens the spike's scenario once; the title after it is the usual one. */
+  private enterLook3d = look3dRequested(window.location.search);
   /** True from the first render after create(); see "Ready" above. */
   private ready = false;
 
@@ -302,6 +307,12 @@ export class TitleScene extends Phaser.Scene {
       this.enterKeep = undefined;
       this.starting = true;
       void this.startKeep(level);
+      return;
+    }
+    if (this.enterLook3d) {
+      this.enterLook3d = false;
+      this.starting = true;
+      void this.startLook3d();
       return;
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -765,6 +776,24 @@ export class TitleScene extends Phaser.Scene {
       return { ...loaded, painted, difficulty: DEFAULT_DIFFICULTY, level, campaignKeep } satisfies GameStartData;
     }, () => this.scene.restart({ screen: 'first' }));
     if (data) this.scene.start('game', data);
+  }
+
+  /** Milestone 60: fetch the 3D look's chunk and models, then start its scenario. Without WebGL 2 the title opens instead. */
+  private async startLook3d(): Promise<void> {
+    try {
+      const module = await import('./look3d/index');
+      if (!module.supported()) throw new Error('WebGL 2 is not available');
+      // &sky=night shows the spike under the night light (milestone 61a, for review: no Meadow level is a night level yet).
+      const look3d = await module.loadLook3d(new URLSearchParams(location.search).get('sky') === 'night');
+      // The new interface's build bar uses the Classic tower icons.
+      const classicTowerIcons = newInterface() ? await loadClassicTowerIcons(this.textures, new AbortController().signal) : undefined;
+      // The title, which takes the new interface's loading card away, is skipped.
+      if (newInterface()) document.getElementById('loading')?.remove();
+      this.scene.start('game', { difficulty: DEFAULT_DIFFICULTY, level: look3d.level, look3d, classicTowerIcons } satisfies GameStartData);
+    } catch (error) {
+      console.warn('The 3D look could not start', error);
+      this.scene.restart({ screen: 'first' });
+    }
   }
 
   private startGame(data: GameStartData): void {

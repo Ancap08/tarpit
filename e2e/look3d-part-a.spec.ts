@@ -1,0 +1,282 @@
+import { expect, test } from '@playwright/test';
+import { openLook3d, placeLongbow, SPIKE_CELLS } from './look3d';
+
+// Milestone 61a: the spike made sound. No pixel baselines (a GPU does not
+// draw the same pixels everywhere): each check reads the game's and the
+// view's own state, or compares two pictures taken in the same run.
+
+// The runner draws WebGL in software, a few frames a second: the look3d
+// project in playwright.config.ts gives these tests one worker and 120 s.
+
+/** The game scene's tick without a redraw: the runner draws a frame of WebGL in a sixth of a second. */
+type Quiet = { advance(n: number, redraw: boolean): void };
+
+test('health bars hang over the figures the 3D camera draws', async ({ page }) => {
+  await openLook3d(page);
+  await placeLongbow(page, SPIKE_CELLS[0]);
+  await placeLongbow(page, SPIKE_CELLS[1]);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(5, 5);
+  await page.evaluate(() => window.__tarpit!.startWave!());
+  // Tick until a Goblin is hurt and still walking.
+  await page.evaluate(() => {
+    const api = window.__tarpit!;
+    const scene = api.game.scene.getScene('game') as unknown as Quiet;
+    for (let i = 0; i < 2000; i++) {
+      const enemies = api.state!().enemies;
+      if (enemies.length >= 2 && enemies.some((enemy) => enemy.hp < Math.max(...enemies.map((other) => other.hp)))) break;
+      scene.advance(1, false);
+    }
+    api.step!(0);
+  });
+  const hurt = await page.evaluate(() => {
+    const api = window.__tarpit!;
+    const scene = api.game.scene.getScene('game') as unknown as { boardLayout: { toScreen(p: { x: number; y: number }): { x: number; y: number } } };
+    const along = (distance: number): { x: number; y: number } => {
+      const path = api.state!().map.path;
+      let left = distance;
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i], length = Math.hypot(b.x - a.x, b.y - a.y);
+        if (left <= length) return { x: a.x + ((b.x - a.x) * left) / length, y: a.y + ((b.y - a.y) * left) / length };
+        left -= length;
+      }
+      return path[path.length - 1];
+    };
+    const full = Math.max(...api.state!().enemies.map((enemy) => enemy.hp));
+    return api.state!().enemies.filter((enemy) => enemy.hp < full).map((enemy) =>
+      ({ id: enemy.id, bar: api.look3dBar!(enemy.id), ground: scene.boardLayout.toScreen(along(enemy.distance)) }));
+  });
+  expect(hurt.length).toBeGreaterThan(0);
+  for (const { bar, ground } of hurt) {
+    expect(bar).not.toBeNull();
+    // Over the figure: within its lane of the trail's centre, and a figure's height above the ground it stands on.
+    expect(Math.abs(bar!.x - ground.x)).toBeLessThan(16);
+    expect(ground.y - bar!.y).toBeGreaterThan(14);
+    expect(ground.y - bar!.y).toBeLessThan(60);
+  }
+  // And a bar is really painted there: a level run of one flat colour just above the anchor.
+  const shot = (await page.screenshot()).toString('base64');
+  const runs = await page.evaluate(async ({ png, anchors }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    return anchors.map((anchor) => {
+      const at = window.__tarpit!.canvasToPage(anchor.x, anchor.y);
+      let best = 0;
+      for (let y = Math.round(at.y) - 12; y <= Math.round(at.y); y++) {
+        const row = ctx.getImageData(Math.round(at.x) - 18, y, 36, 1).data;
+        let run = 1;
+        for (let x = 1; x < 36; x++) {
+          const same = row[x * 4] === row[x * 4 - 4] && row[x * 4 + 1] === row[x * 4 - 3] && row[x * 4 + 2] === row[x * 4 - 2];
+          run = same ? run + 1 : 1;
+          best = Math.max(best, run);
+        }
+      }
+      return best;
+    });
+  }, { png: shot, anchors: hurt.map((entry) => entry.bar!) });
+  for (const run of runs) expect(run).toBeGreaterThanOrEqual(12);
+});
+
+test('a Longbow placed with a Goblin in range stands with its bow drawn and looses at once', async ({ page }) => {
+  await openLook3d(page);
+  const cell = SPIKE_CELLS[0];
+  await page.evaluate(() => window.__tarpit!.startWave!());
+  // A Goblin walks into the range of the cell before anything is built.
+  await page.evaluate(() => {
+    const api = window.__tarpit!;
+    const scene = api.game.scene.getScene('game') as unknown as Quiet;
+    const path = api.state!().map.path;
+    const near = () => api.state!().enemies.some((enemy) => {
+      let left = enemy.distance, p = path[path.length - 1];
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i], length = Math.hypot(b.x - a.x, b.y - a.y);
+        if (left <= length) {
+          p = { x: a.x + ((b.x - a.x) * left) / length, y: a.y + ((b.y - a.y) * left) / length };
+          break;
+        }
+        left -= length;
+      }
+      return Math.hypot(p.x - 112, p.y - 176) < 110;
+    });
+    for (let i = 0; i < 2000 && !near(); i++) scene.advance(1, false);
+    api.step!(0);
+  });
+  const points = await page.evaluate(({ col, row }) => {
+    const api = window.__tarpit!;
+    const bar = api.uiRects()['bar:longbow'];
+    return { bar: api.canvasToPage(bar.x + bar.width / 2, bar.y + bar.height / 2), cell: api.cellToPage(col, row) };
+  }, cell);
+  await page.mouse.click(points.bar.x, points.bar.y);
+  await page.mouse.move(points.cell.x, points.cell.y);
+  const start = await page.evaluate(() => {
+    window.__tarpit!.step!(0);
+    return window.__tarpit!.look3d!()!;
+  });
+  // The ghost has a target: it starts to draw, and after the draw's ten ticks it holds a full bow.
+  expect(start.ghostDraw).not.toBeNull();
+  expect(start.ghostDraw!).toBeLessThan(0.2);
+  const drawn = await page.evaluate(() => {
+    window.__tarpit!.step!(10);
+    return window.__tarpit!.look3d!()!;
+  });
+  expect(drawn.ghostDraw).toBe(1);
+  await page.mouse.click(points.cell.x, points.cell.y);
+  const placed = await page.evaluate(() => {
+    window.__tarpit!.step!(0);
+    return { view: window.__tarpit!.look3d!()!, towers: window.__tarpit!.state!().towers.length, tick: window.__tarpit!.state!().tick };
+  });
+  expect(placed.towers).toBe(1);
+  expect(placed.view.held).toBe(1);
+  // The sim fires on the very next tick; the archer looses then.
+  const fired = await page.evaluate(() => {
+    window.__tarpit!.step!(1);
+    const api = window.__tarpit!;
+    return { view: api.look3d!()!, shots: api.state!().shots.length, hits: api.events!().filter((event) => event.kind === 'hit').length };
+  });
+  expect(fired.shots).toBe(1);
+  expect(fired.hits).toBe(1);
+  expect(fired.view.held).toBe(0);
+  expect(fired.view.shots).toBe(1);
+});
+
+test('a sold tower gives back what it held on the GPU', async ({ page }) => {
+  await openLook3d(page);
+  const cell = SPIKE_CELLS[2];
+  const cycle = () => page.evaluate(({ col, row }) => {
+    const api = window.__tarpit!;
+    api.buildAt!(col, row, 'longbow');
+    api.step!(2);
+    const standing = api.look3d!()!;
+    api.sellAt!(col, row);
+    api.step!(2);
+    return { standing, sold: api.look3d!()! };
+  }, cell);
+  const first = await cycle();
+  expect(first.standing.towers).toBe(1);
+  expect(first.sold.towers).toBe(0);
+  // A standing archer holds a bone texture of its own; selling it gives that back.
+  expect(first.standing.textures).toBeGreaterThan(first.sold.textures);
+  for (let i = 0; i < 5; i++) {
+    const again = await cycle();
+    expect(again.sold.textures).toBe(first.sold.textures);
+    expect(again.sold.geometries).toBe(first.sold.geometries);
+    expect(again.standing.textures).toBe(first.standing.textures);
+  }
+});
+
+test.describe('on a screen with two device pixels to one', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('the light setting draws fewer pixels, fewer trees and a smaller shadow pass', async ({ page }) => {
+    await openLook3d(page);
+    const full = await page.evaluate(() => {
+      window.__tarpit!.step!(1);
+      return window.__tarpit!.look3d!()!;
+    });
+    expect(full).toMatchObject({ quality: 'full', auto: true, size: { width: 1920, height: 960 } });
+    const light = await page.evaluate(() => {
+      window.__tarpit!.look3dQuality!('light');
+      window.__tarpit!.step!(1);
+      return window.__tarpit!.look3d!()!;
+    });
+    expect(light).toMatchObject({ quality: 'light', auto: false, size: { width: 1440, height: 720 } });
+    expect(light.triangles).toBeLessThan(full.triangles * 0.6);
+    expect(light.colours).toBeGreaterThan(8);
+    const back = await page.evaluate(() => {
+      window.__tarpit!.look3dQuality!('auto');
+      window.__tarpit!.step!(1);
+      return window.__tarpit!.look3d!()!;
+    });
+    expect(back).toMatchObject({ quality: 'full', auto: true });
+    expect(back.triangles).toBe(full.triangles);
+  });
+});
+
+test('a device measured too slow is given the light setting, and keeps it', async ({ page }) => {
+  // Live play (no test mode), with the processor held to a quarter of its speed: no device name is involved.
+  const client = await page.context().newCDPSession(page);
+  await page.goto('/?look=3d');
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 90_000, polling: 1000 });
+  await client.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const after = await page.evaluate(() => window.__tarpit!.look3d!()!);
+  expect(after).toMatchObject({ quality: 'light', auto: true });
+  expect(await page.locator('[data-look3d-perf]').count()).toBe(0);
+});
+
+test('?perf=1 shows the frame time on the device and can load 40 enemies and 6 towers', async ({ page }) => {
+  await page.goto('/?look=3d&perf=1');
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  const readout = page.locator('[data-look3d-perf]');
+  await expect(readout).toBeVisible();
+  await page.locator('[data-look3d-load]').click();
+  await page.waitForFunction(() => {
+    const view = window.__tarpit!.look3d!()!;
+    return view.towers === 6 && view.enemies >= 40;
+  }, undefined, { timeout: 60_000 });
+  await expect(readout).toContainText(/median \d+\.\d ms\s+95th \d+\.\d ms/, { timeout: 30_000 });
+  await expect(readout).toContainText(/4\d enemies\s+6 towers/, { timeout: 30_000 });
+  // The setting button pins full, then light, then hands the choice back to the measured speed.
+  const setting = page.locator('[data-look3d-setting]');
+  await setting.click();
+  await expect(setting).toHaveText('Setting: full');
+  await setting.click();
+  await expect(setting).toHaveText('Setting: light');
+  expect((await page.evaluate(() => window.__tarpit!.look3d!()!)).quality).toBe('light');
+  await setting.click();
+  await expect(setting).toHaveText(/\(auto\)/);
+});
+
+test('night is the same board under a darker light', async ({ page }) => {
+  await openLook3d(page);
+  const day = await page.evaluate(() => window.__tarpit!.look3d!()!);
+  await openLook3d(page, 'test=1&sky=night');
+  const night = await page.evaluate(() => ({ view: window.__tarpit!.look3d!()!, keepSky: window.__tarpit!.state!().level?.keepSky, map: window.__tarpit!.state!().map.id }));
+  expect(day.sky).toBe('day');
+  expect(night.view.sky).toBe('night');
+  expect(night.keepSky).toBe('night storm');
+  expect(night.map).toBe('meadow');
+  expect(night.view.brightness).toBeLessThan(day.brightness * 0.7);
+  expect(night.view.colours).toBeGreaterThan(8);
+  // The same models: nothing more is drawn or fetched for night.
+  expect(night.view.triangles).toBe(day.triangles);
+  expect(night.view.modelBytes).toBe(day.modelBytes);
+});
+
+for (const look of ['classic', 'painted'] as const) {
+  test(`a ${look} game started from the title after a 3D session draws as it does on a fresh visit`, async ({ page }) => {
+    const play = async (after3d: boolean): Promise<Buffer> => {
+      if (after3d) {
+        await openLook3d(page);
+        await placeLongbow(page, SPIKE_CELLS[0]);
+        // Back to the title, as the pause menu does.
+        await page.evaluate(() => window.__tarpit!.game.scene.getScene('game').scene.start('title'));
+      } else await page.goto('/?test=1');
+      await page.waitForFunction(() => window.__tarpit?.titleReady?.());
+      await page.evaluate((look) => {
+        const title = window.__tarpit!.game.scene.getScene('title') as unknown as { selectLook(look: string): void };
+        title.selectLook(look);
+      }, look);
+      await page.evaluate(() => window.__tarpit!.startGame!());
+      await page.waitForFunction(() => window.__tarpit!.game.scene.isActive('game'));
+      await page.evaluate(() => {
+        const api = window.__tarpit!;
+        api.buildAt!(6, 4, 'longbow');
+        api.startWave!();
+        api.step!(240);
+      });
+      expect(await page.evaluate(() => document.querySelectorAll('canvas[data-look="3d"]').length)).toBe(0);
+      return page.screenshot();
+    };
+    const fresh = await play(false);
+    const after = await play(true);
+    expect(after.equals(fresh)).toBe(true);
+  });
+}

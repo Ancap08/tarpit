@@ -13,7 +13,7 @@ import { CLEAN } from '../ui/newTheme';
 // small hp bar (the HUD boss bar shows his hp).
 
 import type Phaser from 'phaser';
-import { ENEMY_STATS, enemyMaxHp, enemyPosition, isBoss, isTarred, type Enemy, type EnemyType, type GameState } from '../../sim';
+import { ENEMY_STATS, enemyMaxHp, enemyPosition, isBoss, isTarred, type Enemy, type EnemyType, type GameState, type Point } from '../../sim';
 import type { PaintedBody } from '../anim/enemySprites';
 import { SHEETS } from '../anim/sheets';
 import { LANDSCAPE, type Layout } from '../layout';
@@ -188,7 +188,8 @@ function paintedBars(g: Phaser.GameObjects.Graphics, state: GameState, layout: L
 
 /** Hp bars for hurt enemies, drawn over the sprites. Not for the boss: the HUD boss bar shows his. */
 export function drawHpBars(g: Phaser.GameObjects.Graphics, state: GameState, layout: Layout = LANDSCAPE,
-  stopped?: BlockedPositions, bodyTop?: (id: number) => PaintedBody | undefined, siege = false, clean = false): void {
+  stopped?: BlockedPositions, bodyTop?: (id: number) => PaintedBody | undefined, siege = false, clean = false,
+  anchor?: (id: number) => Point | null): void {
   if (bodyTop) return paintedBars(g, state, layout, bodyTop, siege, clean);
   // `g` is screen-space (milestone 32b): a bar stays level above its sprite in any layout.
   for (const enemy of state.enemies) {
@@ -202,8 +203,11 @@ export function drawHpBars(g: Phaser.GameObjects.Graphics, state: GameState, lay
       // In a rank, tuck a shorter bar against the top of its own body.
       const width = held ? Math.min(BAR_WIDTH, RING_RADIUS[enemy.type] + 4) : BAR_WIDTH;
       const above = held ? RING_RADIUS[enemy.type] + 1 : spriteHalfHeight(enemy.type) + BAR_GAP + BAR_HEIGHT + 1;
-      const left = Math.round(x - width / 2);
-      const top = Math.round(y - spriteLift(enemy.type) - above);
+      // Milestone 61a: the 3D look says where the top of each figure is drawn.
+      const over = anchor?.(enemy.id);
+      if (anchor && !over) continue;
+      const left = Math.round((over?.x ?? x) - width / 2);
+      const top = over ? Math.round(over.y - BAR_GAP - BAR_HEIGHT - 1) : Math.round(y - spriteLift(enemy.type) - above);
       if (clean) {
         cleanHealth(g, left, top, width, fraction);
         continue;

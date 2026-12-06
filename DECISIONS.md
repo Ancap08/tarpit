@@ -16,7 +16,7 @@ can change it; "Kyle" means Kyle decided.
   and targeting be unit tested and simulated headlessly for balance. An ESLint
   rule forbids importing Phaser from `src/sim`.
 - **Theme: fantasy with colonial-era weapon flavor.** Kyle. The game is for
-  Kyle and his nieces and nephews. A security theme was considered and
+  Kyle and younger family members. A security theme was considered and
   rejected for this project.
 - **Name: Tarpit.** Default (Fable). Short, memorable, and names the slow
   tower. Kyle accepted "for now".
@@ -2604,3 +2604,211 @@ can change it; "Kyle" means Kyle decided.
   with long walls across the field; it reads, but is busier than the phone
   view. The frame-cost target stays unverified, as the build notes say.
 - **Next:** Kyle plays level 21. Levels 22 to 25 stay untouched until then.
+
+## 2026-12-05, a 3D look is scoped as a spike (milestone 60)
+
+- **Asked (Kyle):** how far the graphics could be pushed, with the archers
+  and swordplay of the older Lord of the Rings games in mind. Fable answered
+  that the split between `src/sim` and `src/game` allows a second, 3D
+  renderer with no rules change, and proposed a spike on one board. Kyle:
+  "Yes, scope it."
+- **Scoped (Fable):** milestone 60 in `docs/SCOPE-v5.md`. Meadow, one rigged
+  archer, one rigged Goblin, behind `?look=3d`.
+- **Found while scoping:** the figures today are posed Blender meshes, one
+  mesh per pose, with no skeleton; smooth motion needs rigged models in
+  either look. `dist/` is 17 MB of the 20 MB budget.
+- **Decided (Kyle, 2026-12-05):** "Yes, add three." The `three` package
+  (MIT) may be added for milestone 60, loaded only with `?look=3d`. It is
+  the project's second runtime dependency.
+- **Not decided (Kyle):** bought or generated models for a later full cast;
+  when the spike runs. Swordplay is a rules change and is not in the spike.
+
+## 2026-12-05, the 3D look goes on; milestone 61 scoped
+
+- **Built (milestone 60):** on `m60-3d-spike`, in a new worktree
+  `tarpit-m60` cut from `a3417a4`, by a Claude session as implementer. The
+  coordinator (Fable) reran typecheck, lint, the build, the size check and
+  the six 3D browser tests; they pass, and `src/sim` is unchanged. The full
+  unit and browser suites are the implementer's report. Not yet verified by
+  a second model.
+- **Differences from the scope, accepted by the coordinator as details:**
+  the build is not byte-identical without `?look=3d` (the hooks change the
+  main chunks; nothing 3D is fetched without the parameter and every
+  baseline passes); the ground and trail are drawn in code; `three` ships
+  no types, so a loose declaration was written.
+- **Decided (Kyle, after playing on his Mac and iPhone):** "I like the way
+  this looks better and I want to proceed with this style." On the iPhone:
+  "basically smooth... it could use improvements obviously but it was good
+  overall."
+- **Decided (Kyle):** "Yes, we can add what we need", in answer to adding
+  `@types/three`. Read as that one development dependency, no wider.
+- **Decided (Kyle):** Painted stays the default look for now ("keep
+  painted as default like what you said").
+- **Size (Kyle: "tell me what a good number would be and then we'll move
+  forward with that"; number by Fable):** 3D files get their own cap of
+  10 MB; everything else keeps 20 MB. Reasoning: the 3D engine is 0.66 MB,
+  a rigged figure about 0.2 MB and a board kit about 0.5 MB, so three
+  boards and the full cast of Acts One and Two come to about 6 MB, and
+  10 MB leaves room for the Old Keep. A 3D player does not need the
+  Painted pictures (7.7 MB) or the Old Keep plates (9 MB), so if 3D one
+  day replaces them the game gets smaller than it is now, not larger.
+- **Changed from what Fable first proposed:** no Look choice on the title
+  in milestone 61. A look that covers one board would fall back on the
+  others, the fault recorded when Painted first shipped. It is offered
+  when three boards are covered (milestone 63).
+- **Scoped (Fable):** milestone 61 in `docs/SCOPE-v5.md`, in three parts,
+  with Kyle playing part a on his iPhone before part b.
+
+## 2026-12-05, milestone 60 verified (Claude Sonnet)
+
+- **Verdict: sound to build on, three things fixed first.** Every check in
+  `AGENTS.md` passed at the tip: 3,022 unit tests; 2,411 browser tests with
+  one failure, a load timeout in `maps-verifier.spec.ts` (Riverbend) that
+  passed twice on rerun. The parity record was reproduced. `src/sim` is
+  unchanged, `three` is the only new dependency, the download grew by
+  1,518,558 bytes (the base was rebuilt to measure it), nothing 3D is
+  precached, the look stores nothing, and all three models rebuild
+  byte-identical from their Blender scripts.
+- **Fix first, as the opening commits of part 61a:**
+  1. The tap tests check the board camera against itself; nothing compares
+     it with the camera that draws. A mismatch would pass every test and
+     put taps on the wrong cell, and portrait depends on this.
+  2. No test guards that the 3D files stay out of the service worker's
+     precache (true today, checked by hand).
+  3. The archer's Draw, Loose and Reload clips are played 3 to 4 times
+     faster than made, squeezed into the sim's tick windows. The build
+     notes' "0.267 s, not 0.25 s" understated it. **Coordinator's ruling:**
+     the rules do not move; the clips are made again to fill the Longbow's
+     firing interval at their own speed.
+- **For part 61a itself:** the renderer is written around one tower, one
+  enemy and Meadow; the loose type file hides mistakes (`@types/three`
+  first); sold archers leave small GPU leftovers; objects are made every
+  frame; Goblins move at 60 steps a second on a 120 Hz screen.
+- **Differences the build notes did not list:** `?look=3d` skips the title;
+  the bar shows the five other towers locked, not absent; the look leaves
+  the canvas transparent for the whole visit, untested for a Classic game
+  started afterwards.
+- **Not verified:** how it looks in motion (code read, not watched), a real
+  GPU (the verifier's browser drew in software), the iPhone, Safari,
+  Firefox. The coordinator spot-checked findings 1, 3 and the type file
+  against the code; they are as described.
+- Tokens: Sonnet 153,850.
+
+## 2026-12-06, part 61a played; two tracks; the 3D work is pushed
+
+- **Built (61a):** on `m61a-meadow-sound`, ten commits. The coordinator
+  reran typecheck, lint, the build, the size caps, 50 unit tests and the
+  four 3D browser specs. One 3D test timed out when the four specs ran
+  side by side (2 of 2 runs) though the implementer had reported every
+  check passing; it was sent back, the 3D specs now run one at a time in
+  their own Playwright project (`a1d8715`), and the four specs passed
+  together on the coordinator's rerun. Verification by a second model is
+  under way.
+- **Played (Kyle, iPhone, portrait, full setting):** "Its smooth, I like
+  the change but it could be a little better." 40 enemies and 18 towers:
+  median 17.0 ms, 95th percentile 25.0 ms. 40 and 30: 18.0 and 29.0.
+- **Decided (Kyle), from the coordinator's options:** a figure study
+  before the towers, and figures about 1.4 times life size ("let's go
+  with your picks for 1 and 2"); the cast first but the boards moving
+  beside it ("let's keep them both moving and do this right"); push
+  ("yes, you can push").
+- **How the work is run (Kyle proposed, Fable agreed with one change):**
+  this session coordinates; implementer sessions are Fable at medium
+  effort with Opus subagents for the models. The change: two implementer
+  sessions, one per track, each in its own worktree, so the tracks cannot
+  overwrite each other. Verifiers stay Sonnet.
+- **Act Three:** Kyle will play it; he thinks it needs work. Nothing is
+  started on levels 22 to 25 in either look until he says what.
+- **Milestone 59 is merged to main** (pull request 72). The two scope
+  commits for milestone 60 were made on that branch after the merge and
+  reach GitHub with `m60-3d-spike`.
+- **Not decided (Kyle):** bought or generated models. Night brightness
+  waits for a board that has a night level.
+
+## 2026-12-06, part 61a verified (Claude Sonnet)
+
+- **Verdict: sound to build on.** At `3b2bd07`, in its own worktree: lint,
+  the asset manifest, typecheck, build, the size caps and the sim pass;
+  3,068 unit tests; the full browser run 2,426 passed, 12 skipped, none
+  failed; the four 3D specs passed together three times in a row. `src/sim`
+  is unchanged and no existing test was loosened.
+- **The three ordered fixes hold, proved by breaking them in a scratch
+  copy:** a changed field of view, a flipped axis or a moved target fails
+  12 of 19 camera tests; taking the 3D folder out of the on-demand list
+  fails the precache test; one byte over either size cap fails
+  `check:size`. The archer's clips are 10, 5 and 9 ticks, the Longbow's 24.
+- **Sent to the cast track as its first work in part b:** the tower table
+  is shaped like an archer (draw, loose, reload, one flight) and the
+  look-ahead is as long as the slowest tower's shot, so machines and the
+  Mortar need the table reshaped before they are added. The Longbow's
+  faster upgrade path fires every 13 ticks against a 24-tick animation and
+  is not tested.
+- **Sent to the boards track:** there is one camera per layout, not per
+  board; the ground draws one road in Meadow's colours and no water; the
+  scenario, the perf Load and the tests' build cells are Meadow's.
+- **For both tracks:** the model list and its URL record are single
+  declarations both will edit, and every model loads on every visit; one
+  entry per line now, models loaded by board and cast before the cap
+  matters. `view.ts` is 1,018 lines and both tracks change it; the
+  coordinator joins the branches when both stop.
+- **Smaller:** the quality gauge's limits (19 ms and 34 ms) assume a 60 Hz
+  screen, so a phone in Low Power Mode at 30 Hz would step down to no
+  benefit. Enemies are carried ahead at their last pace between ticks and
+  can overshoot by a tick when they slow. `@types/three` brought six
+  development-only packages, four of them libraries and not types; none
+  reaches the build.
+- **Not verified:** screenshot baselines are not compared on a local run
+  (CI does it); motion, a real GPU, Safari, Firefox.
+- Tokens: Sonnet 189,699.
+
+## 2026-12-06, figure style and size chosen; a look pass and an interface track
+
+- **Shown to Kyle:** the figure study (two archers, four sizes, on his
+  iPhone), Riverbend and Switchback in 3D (`m62-boards`), and the six
+  towers without crews (`m61b-towers`). The coordinator reran typecheck,
+  lint, the build, the size caps and the 3D unit tests on each branch;
+  the browser runs are the implementers' reports (boards: 2,439 passed;
+  towers: 2,440 passed and one failed, an older sale test that did not
+  wait for the new shrink, fixed and rerun alone).
+- **Decided (Kyle):** stylised figures "with bolder shapes, a thicker bow
+  and brighter trim"; the realistic archer is dropped. 1.4 times size for
+  figures and machines in both layouts. Build on the new interface, not
+  the old bar. A "look better" pass in his order of payoff, with zoom-ins
+  and kill-cams left out. The interface feel work now, as a third track;
+  the visual restyle and 3D tower icons held until the figures are
+  settled. Pictures or a link before anything large is built.
+- **The coordinator's reading of the study, which Kyle's choice matches:**
+  from the game's high camera the realistic archer's detail did not show;
+  it read as a darker, slimmer figure at 2.6 times the triangles.
+- **Scoped (Fable):** milestone 63 (the look pass, split between the cast
+  and world tracks) and milestone 64 (interface feel) in
+  `docs/SCOPE-v5.md`. Offering the 3D look on the title moves to 65.
+- **Rulings by the coordinator:** the exit cottage hid two or three build
+  cells in landscape; it now fades while a tower is being placed or
+  selected there, and is not shrunk. The first scope said "both specials";
+  the game has five, and the Barricade and Guards are added to the cast
+  track. A fix outside the 3D look was accepted: winning a level with no
+  story line threw, found by the review scenarios, fixed with a test.
+- **CI:** pull request 74 (part a) passes. Pull request 73 (milestone 60)
+  fails on the 3D tests timing out beside other workers, the fault part a
+  fixed by running them one at a time; 73 cannot pass on its own.
+- **Not decided (Kyle):** the camera angle (pictures to come); whether
+  bloom stays (his iPhone decides); whether and when the new interface
+  becomes the default; merging the 3D pull requests; Act Three.
+- **Decided (Kyle), after playing the three builds on his iPhone:** the
+  bolder archer is the model for the rest of the cast; any change goes
+  further in that direction. Camera B from the study. Interface feel,
+  the plan's eleven questions: click as the finger lands; the soft tock;
+  the thud alone, without the chime; press depth and dust as built; a dry
+  double knock for a refused build; gold counts silently and the Start
+  Wave pulse shows only once a tower stands and nothing else is open,
+  both to be looked at again later; panels move silently; no dust on the
+  Old Keep for now, though he is not happy with how the Keep's placement
+  looks and wants it improved; the other six items go ahead.
+- **Decided (Kyle):** pull request 74 is retargeted to `main` and merged,
+  and 73 closed. Public text (pull requests, commits, documents) should
+  read as Kyle's project, and says "younger family members".
+- **Decided (Kyle):** once this work is done, keep building levels; Act
+  Three may move later, or be finished first if that is the shorter road.
+- **Not decided (Kyle):** whether bloom stays; whether and when the new
+  interface becomes the default; full-screen 3D on phones.

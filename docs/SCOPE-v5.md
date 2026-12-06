@@ -1436,12 +1436,361 @@ Evidence: pictures of level 21 from the game beside the C2 mock-up, at
 390x656, 390x844 and 1280x800; memory and frame cost before and after; the
 full checks. Kyle judges by playing it.
 
+## Milestone 60: a 3D look (a spike on one board)
+
+Kyle (2026-12-05): "I'm looking for a serious and legitimate upgrade to the
+graphics", with the archers and swordplay of the older Lord of the Rings
+games in mind; then "Yes, scope it". Today every figure is a Blender model
+rendered to flat pictures, a few poses each. The spike asks one question:
+does a board drawn in real 3D, with figures that move like people, look
+enough better than Painted to be worth its download, its frame cost and a
+second art pipeline? It is built to be judged and may be thrown away.
+
+### What is built
+
+- **A third look, `?look=3d`, by URL only.** Not on the title, not stored.
+  Without it the game is byte-identical to today.
+- **One board: Meadow, landscape.** A spike scenario on Meadow's board with
+  Goblins only and the Longbow as the only tower offered. It is supplied as
+  a fixture through the existing level types. `src/sim` is not touched; if
+  the scenario cannot be made without touching it, the implementer says so
+  and stops.
+- **A second renderer beside Phaser,** in its own folder under `src/game`,
+  drawing to its own canvas under a transparent Phaser canvas (as the Old
+  Keep already does). It reads the same sim state each frame. Phaser keeps
+  the interface, input and sound. One fixed, tilted camera; taps reach cells
+  through that camera's projection, and the `cellToPage` test hook uses it.
+- **The Longbow's archer, rigged:** a skeleton, with idle, turn to target,
+  draw, loose and reload, timed from the sim's shots. Arrows fly an arc and
+  land when the sim says they land.
+- **The Goblin, rigged:** walk, hit and fall, with speed taken from the sim
+  (a slowed Goblin walks slower, not slides).
+- **The ground in 3D:** grass, the trail, trees and the town from the
+  existing Blender models, one sun with real shadows, and distance haze.
+- **Art is made as it is now:** by script in Blender, original designs,
+  exported as glTF with Blender's own exporter. No downloaded or generated
+  models.
+
+### Limits
+
+- **One new dependency, `three` (MIT).** Kyle, 2026-12-05: "Yes, add
+  three." It loads only with `?look=3d`, in its own chunk. WebGL 2; WebGPU
+  is not needed at this size.
+- The spike adds at most 2.5 MB to `dist/` (17 MB today, budget 20 MB).
+- The sim runs the same: a parity check plays the scenario in Classic and
+  in 3D with the same inputs and compares the event record (as
+  `scripts/art/m51SimParity.ts` did).
+- No pixel baselines for the 3D look (a GPU does not draw the same pixels
+  on every machine). A browser test proves it loads, draws something, ticks
+  and takes a tower placed through `cellToPage`.
+- All existing checks pass. Classic, Painted, the Old Keep and every
+  screenshot baseline are unchanged.
+- The phone is measured, not tuned.
+
+### Evidence
+
+- A 20-second capture at 1280 x 800, beside the same seconds in Painted.
+- Stills at 1280 x 800 and 390 x 844.
+- Frame time (median and 95th percentile) with 40 Goblins and 6 Longbows on
+  Kyle's Mac and on his iPhone; memory; bytes added to the download.
+- The cost in agent time and tokens of the archer and of the Goblin, as the
+  basis for pricing a full cast.
+- A link Kyle can play. Kyle judges by playing it.
+
+### Not in this milestone
+
+Other boards, towers or enemies; Act Three; the portrait layout; a title
+option; any change to rules, waves, wording or sound. Swordplay: it needs
+soldiers who meet enemies on the road, a rules change that is Kyle's to
+choose separately. Armies of thousands and a moving camera wait for the
+verdict on this spike.
+
+### Not decided (Kyle)
+
+- Whether a later full cast may use bought or generated models. The spike
+  does not need them.
+- When it runs. It touches none of milestone 59's files and can be built in
+  its own worktree while level 21 is being played.
+
+Then, on Kyle's word: the 3D look on more boards; or the rigged figures
+rendered back into Painted's pictures, for smoother motion with no new
+renderer; or stop.
+
+### Result (2026-12-05)
+
+Built on `m60-3d-spike`; evidence in `docs/review/m60`. Kyle played it on
+his Mac and his iPhone: "I like the way this looks better and I want to
+proceed with this style"; on the iPhone, "basically smooth... it could use
+improvements obviously but it was good overall." The 3D look goes on.
+Not yet verified by a second model.
+
+## Milestone 61: Meadow whole in 3D
+
+Kyle (2026-12-05): "You're good to scope milestone 61." The spike showed
+one tower and one enemy. This milestone makes Meadow a board that can be
+played from start to finish in the 3D look, with every tower and every
+enemy of Acts One and Two, on the phone as well as the Mac. It is still
+reached by `?look=3d` only: Painted fell back to Classic on seven of ten
+levels once, and a look is offered to players when it covers the boards,
+not before.
+
+### Before the build
+
+- **Milestone 60 is verified** by a model other than its implementer:
+  the checks, the parity record, the scope's limits and the listed
+  differences. Findings are fixed first.
+- **`@types/three` is added** as a development dependency (Kyle: "Yes, we
+  can add what we need") and replaces the hand-written
+  `src/game/look3d/three.d.ts`. No other dependency.
+
+### Part a: the spike made sound
+
+- The spike's flaws: health bars sit on their Goblins (placed through the
+  3D camera); a tower placed with an enemy already in range draws its bow
+  fully; the Loose clip matches the sim's time.
+- **Portrait.** The board the portrait layout shows today, from a camera
+  made for it, with taps reaching cells. Both interfaces.
+- **The phone is tuned, with a number.** A `?perf=1` readout shows frame
+  time on the device. With 40 enemies and 6 towers on Kyle's iPhone:
+  median 16.7 ms, 95th percentile at most 33 ms. A lighter setting
+  (shadow size, tree detail, triangles per frame) is chosen by the device's
+  measured speed, not by its name.
+- **Night is a change of light.** Levels that use the moon pictures in
+  Painted are lit as night in 3D from the same models.
+
+Kyle plays part a on his iPhone before part b starts.
+
+### Part b: the towers
+
+Musketeer, Cannon, Tar Pit, Mortar and Fire Pot join the Longbow. Each
+has what its Painted pictures show, moving: crew or machine that turns to
+its target, fires when the sim fires, and shows its shot in flight
+(ball, shell, glob, flame) landing when the sim says. Every state Painted
+shows has a 3D counterpart: upgrade levels and choices, range and
+placement previews, the two specials, selling. The implementer lists
+those states from `src/game/draw` and `src/game/fx`; the verifier checks
+the list against Painted.
+
+### Part c: the enemies and the town
+
+Wolf, Troll, Shieldbearer, Harpy (in the air, with its shadow on the
+ground), Grumblefoot and Grumblemaw join the Goblin, each rigged with
+walk, hit and fall, and each slowed, burning or shielded where the rules
+say so. The town shows its condition as lives are lost, and the coin sacks
+and living-map details Painted has.
+
+Then Meadow in Free play, and every campaign level on Meadow in Acts One
+and Two, plays in the 3D look under the full rules. The spike scenario
+stays as a test.
+
+### Limits
+
+- **Size (Kyle asked for a number; Fable chose it).** 3D files
+  (`dist/assets/look3d/`) get their own cap of **10 MB**, checked by
+  `npm run check:size`. Everything else keeps the 20 MB budget, now
+  counted without that folder. This milestone uses at most 5 MB of the
+  10. A player downloads the 3D files only in the 3D look.
+- `src/sim` is not touched. The parity check grows to a full Meadow level
+  with all six towers and every enemy kind.
+- Art is made by script in Blender, original designs, exported as glTF. No
+  downloaded or generated models.
+- Classic, Painted, the Old Keep and every existing baseline are
+  unchanged. Painted stays the default look (Kyle).
+- No pixel baselines for 3D. Each part adds browser tests that can fail:
+  every tower placed and firing, every enemy kind walking and falling,
+  the portrait taps, the size caps.
+
+### Evidence
+
+For each part: captures at 1280 x 800, 390 x 844 and 844 x 390 beside
+Painted; frame time on the Mac and, from Kyle, the iPhone readout; bytes
+used of the 10 MB; tokens and time per model. Kyle judges by playing.
+
+### Cost, estimated
+
+The spike's figures cost about 150,000 tokens and 13 minutes each. Eleven
+more models at that rate is about 1.7 million tokens for models alone;
+the renderer work is on top and is not estimated.
+
+### Not in this milestone
+
+Riverbend and Switchback; Act Three and the Old Keep; a Look choice on the
+title; any change of default; rules, waves, wording, sound. Swordplay, a
+moving camera and large armies remain Kyle's to choose later.
+
+### After Kyle's iPhone play of part a (2026-12-06)
+
+"Its smooth, I like the change but it could be a little better." His
+iPhone, portrait, full setting: 40 enemies and 18 towers, median 17.0 ms,
+95th percentile 25.0 ms; 40 enemies and 30 towers, 18.0 and 29.0. The
+target (40 and 6; 16.7 and at most 33) is met with room. Part a is built
+on `m61a-meadow-sound`.
+
+Kyle's choices, and what they change:
+
+- **A figure study comes before the towers.** He asked at the start for
+  realistic archers; the spike's figures are stylised low-poly. Before
+  eleven more models are made, the archer is made a second time: real
+  human proportions, more detail, textured clothing, at up to about three
+  times the triangles. Both archers can be played side by side by URL
+  (`figure=` in the query), and the phone numbers are read for each. Kyle
+  picks the style on his iPhone; every later figure follows it.
+- **Figures drawn larger than life, about 1.4 times,** in both layouts,
+  switchable by URL in the same study (`scale=`), so the size is chosen
+  from the phone and not from a picture. Footprints, taps and ranges do
+  not change; a figure may not hide the cell behind it from a tap.
+- **Two tracks at once (Kyle: "let's keep them both moving and do this
+  right").** The cast (the study, then parts b and c) and the boards
+  (milestone 62) are built at the same time by two implementer sessions in
+  two worktrees, with this session as coordinator. The tracks own
+  different files; `tables.ts` is the one shared file and each track adds
+  only its own entries.
+- While Kyle judges the study, the cast track builds what does not depend
+  on it: the Tar Pit, the machines of the Cannon, Mortar and Fire Pot
+  without their crews, shots in flight, and the upgrade, range, placement
+  and special states.
+
+Running two tracks on one Mac: the cast track tests on `PW_PORT=4173`, the
+boards track on `PW_PORT=4174`, a verifier on `PW_PORT=4175`. The test
+runner draws 3D in software, so only one full browser run goes at a time;
+a session checks that no other is running and waits.
+
+## Milestone 62: Riverbend and Switchback in 3D
+
+Brought forward to run beside milestone 61 (Kyle, 2026-12-06).
+
+In scope, on branch `m62-boards`:
+
+- **Riverbend and Switchback as 3D boards:** ground, road, trees and
+  scenery from the existing Blender builders where they exist, the town,
+  and for Riverbend the river as water that moves and takes the light.
+  Each is an entry beside `boards/meadow.ts`, with a landscape and a
+  portrait camera that pass the camera test.
+- **Playable with what exists:** each board runs the spike's kind of
+  scenario (Goblins, Longbow) by URL, `?look=3d&board=riverbend` and
+  `&board=switchback`, as a fixture through the existing level types.
+  When the cast track lands, the boards take the full cast with no further
+  work on the boards.
+- Nothing buildable is drawn as water or road, and nothing drawn hides a
+  build cell or the road from the camera, in either layout (a test).
+
+Limits: as milestone 61's. `src/sim` untouched. The two boards together use
+at most 2 MB of the 3D cap. The boards track does not edit figure models,
+tower or enemy entries, or the cast track's files.
+
+Evidence: each board beside Painted at 1280 x 800, 390 x 844 and
+844 x 390; Mac frame times at both settings; bytes; a link for Kyle's
+iPhone. Kyle judges by playing.
+
+Not in scope: Act Three and the Old Keep; new towers or enemies; a title
+choice; rules, waves, wording, sound.
+
+## After the figure study, the boards and the towers (Kyle, 2026-12-06)
+
+Kyle's decisions, in his words where quoted:
+
+- **Figure style:** "stylised, but with bolder shapes, a thicker bow and
+  brighter trim. Drop the realistic archer." Every figure follows this:
+  the remade archer, the Musketeer, the crews, the Guards and the enemies.
+  The realistic archer, its script and the `figure=` switch are removed.
+- **Size:** "1.4x for figures AND machines, both layouts." It becomes the
+  only size; the `scale=` switch is removed. Stands, footprints, taps and
+  ranges do not change.
+- **Interface:** "the new interface (ui=new) is the start of the direction
+  I want, so build on that one, not the old bar."
+- **How he wants to be shown work:** "Show me pictures or a link before
+  anything large is built, and tell me what decisions you need from me."
+
+The cast and boards branches are joined first (`m62-boards` into
+`m61b-towers`), and all three tracks below start from the joined tip.
+
+Milestone 61 goes on in the cast track: the Musketeer, the crews, the
+enemies and the town (parts b and c), and now also the Barricade and the
+Guards, which the first scope missed (the game has five specials).
+
+## Milestone 63: the 3D look made handsome
+
+Kyle listed these "in order of payoff". Each is shown to him as a picture
+or a link, before and after, at 1280 x 800, 844 x 390 and 390 x 844, and
+each holds the iPhone target (median 16.7 ms, 95th percentile at most
+33 ms with 40 enemies and 18 towers) on the setting it runs on.
+
+Cast track (figures, shots, effects):
+
+1. **Silhouette and contrast,** so towers and enemies pop off the ground:
+   the bolder figures, a darker contact under each, colours chosen against
+   the grass and the road in day and night. Measured, not judged: a
+   contrast figure for each tower and enemy against its ground, with a
+   floor that a test holds.
+4. (with the boards track) **Motion and feedback on figures:** a hit flash
+   and the tar and burn tints on enemies, arrows that stick where they
+   land and fade, a small shake on the Keg.
+
+World track (the boards session):
+
+2. **Lighting:** a warmer, lower sun and longer shadows, contact shadows,
+   a rim light on figures; **night made readable** (a figure at night
+   meets the same contrast floor as by day).
+3. **Ground:** worn road edges, grass tufts, colour variation.
+4. **Motion in the world:** swaying trees and grass, smoke from the town.
+5. **Camera:** a slightly lower, closer landscape angle, "so less of the
+   screen is unplayable forest". Shown first as pictures of the present
+   angle and two or three candidates on all three boards; Kyle picks.
+   Nothing may hide a build cell or the road, taps still reach cells, and
+   the camera test holds for the chosen angle. Portrait is not changed
+   unless the pictures show a gain.
+6. **Bloom and a colour grade, on the full setting only,** "if the iPhone
+   holds its frame time". Built last, behind a URL switch, with Kyle's
+   iPhone readout deciding whether it stays.
+
+Order of showing: the camera pictures first (they change what everything
+else is judged against), then lighting, then the rest.
+
+Not in this milestone (Kyle: "Leave zoom-ins and kill-cams out for now"):
+a moving camera, zoom, kill-cams. Also not: rules, waves, wording; any
+change to Classic or Painted.
+
+Limits: as milestone 61's. No new dependency: bloom and grading come from
+`three`'s own post-processing files or are written here. `src/sim`
+untouched. 3D files stay under the 10 MB cap.
+
+## Milestone 64: the new interface, made to feel good
+
+A third track, in its own worktree, on the new interface (`?ui=new`) and
+not the old bar. In scope, "the feel work":
+
+- Press feedback on every control, with a click.
+- Placing a tower: a thud and dust.
+- A clear "can't build here": seen, heard, and not mistaken for a tap that
+  did nothing.
+- Gold that ticks up or down to its new figure.
+- A pulse on Start Wave when it is the next thing to do.
+- The Special button filling as it recharges.
+- Panels that slide or fade in and out.
+- The fault from part 61a: build-site markers showing over placed towers
+  in the 3D look.
+
+Shown first: a one-page list of each item with its timing and sound, and a
+link where each can be tried, before the set is finished. Every sound is
+made by the game's own sound code (`src/game/audio`), no sound files
+brought in. Motion respects the device's reduce-motion setting. The old
+interface, Classic and Painted keep working and their baselines do not
+change; where the new interface has baselines, changed ones are listed
+with the reason.
+
+Held until the figures are settled (Kyle): the visual restyle and the 3D
+tower icons. Not in scope: making the new interface the default (Kyle's
+call, after he has played this); haptics, which iPhone browsers do not
+offer to a web page; rules, wording.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |
 |---|---|---|
 | 36 | Tabletop-art spike | One tower, one enemy and one patch of map in the stop-motion tabletop style, rendered off the Mac, for Kyle to judge before any full art pass |
 | 37 | Themed HUD | Replace the placeholder bar and panels |
+| 65 | The 3D look offered to players | A Look choice on the title once three boards are covered; then, on Kyle's word, the default |
+| later | The Old Keep in 3D | After Act Three's look is settled (milestone 59) |
 
 The game's theme is still loose (Kyle); milestones 31 to 34 do not depend
 on it.

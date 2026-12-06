@@ -1,16 +1,16 @@
 // `npm run check:size` (after `npm run build`): fail if the built site in
-// dist/ is over the v3 size budget (docs/SCOPE-v3.md, "Hard rules"). Prints
-// the total and the ten largest files.
+// dist/ is over a size budget (scripts/size-budget.ts): 20 MB for the site
+// without the 3D look's files (docs/SCOPE-v3.md, "Hard rules"), 10 MB for
+// the 3D look's files (docs/SCOPE-v5.md, milestone 61) and the Old Keep's
+// art cap. Prints each total and the ten largest files.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-/** 20 MB, the default budget from docs/SCOPE-v3.md. */
-export const SIZE_BUDGET_BYTES = 20 * 1024 * 1024;
+import { sizeLines, type BuiltFile } from './size-budget.ts';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 
-function walk(dir: string): { path: string; bytes: number }[] {
+function walk(dir: string): BuiltFile[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
     return e.isDirectory() ? walk(p) : [{ path: relative(dist, p).split(sep).join('/'), bytes: statSync(p).size }];
@@ -24,16 +24,13 @@ if (!existsSync(dist)) {
   process.exit(1);
 }
 const files = walk(dist).sort((a, b) => b.bytes - a.bytes);
-const keepArt = files.filter(file => (file.path.startsWith('assets/keep/') || file.path.startsWith('assets/act3/')) && !file.path.endsWith('.js'))
-  .reduce((sum, file) => sum + file.bytes, 0);
-const keepBudget = 10_000_000;
-console.log(`check:size: Old Keep art ${keepArt} bytes of ${keepBudget}`);
-if (keepArt > keepBudget) process.exitCode = 1;
-const total = files.reduce((s, f) => s + f.bytes, 0);
-console.log(`check:size: dist/ is ${mb(total)} (${total} bytes) in ${files.length} files; budget ${mb(SIZE_BUDGET_BYTES)}`);
+const { site, look3d, keepArt } = sizeLines(files);
+console.log(`check:size: ${keepArt.name} ${keepArt.bytes} bytes of ${keepArt.budget}`);
+console.log(`check:size: ${look3d.name} is ${mb(look3d.bytes)} (${look3d.bytes} bytes); budget ${mb(look3d.budget)}`);
+console.log(`check:size: ${site.name} is ${mb(site.bytes)} (${site.bytes} bytes) in ${files.length} files in all; budget ${mb(site.budget)}`);
 console.log('Largest files:');
 for (const f of files.slice(0, 10)) console.log(`  ${mb(f.bytes).padStart(9)}  ${f.path}`);
-if (total > SIZE_BUDGET_BYTES) {
-  console.error(`check:size: over budget by ${mb(total - SIZE_BUDGET_BYTES)}`);
-  process.exit(1);
+for (const line of [keepArt, look3d, site]) {
+  if (line.over) console.error(`check:size: ${line.name} is over budget by ${mb(line.bytes - line.budget)}`);
 }
+if (keepArt.over || look3d.over || site.over) process.exit(1);
