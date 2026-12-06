@@ -1,8 +1,11 @@
-# Milestone 64, step 1: evidence
+# Milestone 64: evidence
 
-`PLAN.md` is the one-page plan and the list of decisions. Built so far:
-press feedback with its click on every control of the new interface, and
-the placement thud with dust.
+`PLAN.md` is the one-page plan and the list of decisions. Step 1 is press
+feedback with its click on every control of the new interface, and the
+placement thud with dust. Items 3 to 8 of the plan are below, under
+"Items 3 to 8".
+
+## Step 1
 
 Made by `node docs/review/m64/capture.mjs` against the production build,
 in real play (no `?test=1`), at device scale 2, Free play on Meadow. The
@@ -42,3 +45,82 @@ wave and panel are identical, and so are the 12 of a control held down in
 the new interface. The old interface's held-down shot is not repeatable
 (two runs of the same build differ; holding the speed button starts a
 timed hold there), so it shows nothing either way.
+
+## Items 3 to 8
+
+Built for the new interface (`?ui=new`) only, with Kyle's answers to the
+plan's questions: the dry double knock for a refusal, Gold counting
+silently, the Start Wave pulse only once a tower stands and nothing else
+is open, panels moving silently, the Old Keep left alone.
+
+Made by `node docs/review/m64/capture-items.mjs [new-url] [old-url] [ids]`
+in real play at device scale 2, Free play on Meadow. Each strip has two
+rows: "before" is a build of step 1 (commit `a5a5acc`), "after" is this
+branch. Times under the frames are measured around each screenshot and are
+accurate to about 15 ms in the flat looks. In the 3D look a screenshot
+takes most of a second, so those strips have few frames and show only the
+state before and after, not the motion.
+
+| File (each at `-390x844` and `-844x390`) | What it shows |
+|---|---|
+| `deny-cell-painted`, `deny-cell-3d` | A mouse click on the trail with a tower picked: the rose mark on the cell, gone in 400 ms |
+| `deny-card` | A tap on the Mortar's card with 100 gold: the rose edge and the 2 px shake |
+| `deny-gold` | The same tap, the Gold readout: rose, 3 px shake |
+| `gold` | Gold counting 100 to 200 and 200 to 140 |
+| `pulse` | Start Wave with a tower standing and nothing touched for 1.2 s: one ring every 1.8 s; the last frame is after a touch |
+| `special` | The Special button filling over a 2 s recharge, then the flash when ready |
+| `panel-tower`, `panel-confirm`, `panel-pause`, `panel-reward`, `panel-special` | Each panel coming in and going out |
+| `marker-3d`, `marker-painted` | A tower built on a cell that carries a build-site marker, then sold |
+| `sounds-deny.png`, `sounds-deny.json` (one file each) | The knock (`deny`) drawn beside the two-note refusal it stands in for, with length, peak and loudness |
+
+What was measured:
+
+- The knock: 0.130 s, peak 0.304, loudness 0.069; a phone speaker keeps
+  0.52 of it. The old two-note refusal: 0.266 s, peak 0.155, loudness
+  0.080. `e2e/feel-items.spec.ts` holds the knock to 0.13 s and peak 0.5
+  and to no louder than the old refusal or a Cannon impact.
+- The timings (`src/game/ui/feel.ts`, unit-tested in `feel.test.ts`):
+  refusal mark 400 ms with a 240 ms shake; Gold count 200 ms plus 2 ms a
+  coin, 600 ms at most; pulse after 1.2 s idle, a 900 ms ring every 1.8 s;
+  ready flash 300 ms; panels in 180 ms over 14 px, out 120 ms over 8 px;
+  marker fade 120 ms.
+- Nothing waits for a motion: `e2e/feel-items.spec.ts` and
+  `e2e/feel-items-phone.spec.ts` tap a panel's controls in its first frame
+  in and check that a panel takes no input once it starts to leave.
+- Reduce Motion (`e2e` runs with `reducedMotion: 'reduce'` where named):
+  no shake and no travel; the rose edge and mark, a 100 ms fade for
+  panels, a still 2 px ring for the pulse, the Gold figure set at once.
+
+Where this differs from the plan:
+
+- Build-site markers under a tower are unchanged in test mode on the flat
+  boards (Classic, Painted), because hiding them there changes pixels the
+  screenshot baselines cover. In real play they fade in every look, and in
+  the 3D look they hide in test mode too (it has no baselines).
+- A touch on a blocked cell still snaps to the nearest free cell
+  (milestone 35), so the cell refusal is seen with a mouse, or when a
+  build fails for another reason. The evidence uses a mouse click.
+- A refused control also gets a rose edge. The plan asked for a clear
+  visual refusal; the edge is what remains of it under Reduce Motion.
+- Any greyed control of the new interface now knocks when pressed, not
+  only the tower cards.
+- The pulse starts again 1.2 s after a touch if its conditions still hold.
+- In Classic the tower icons are drawn into the bar's shared paint and do
+  not shake with their card; the card's plate, name and price do.
+
+Not verified:
+
+- Nobody has heard the knock. It was rendered offline in Chromium and
+  measured.
+- Nothing was run on a real iPhone. The phone runs are Chromium with a
+  phone-sized viewport and touch.
+- Whether the timings feel right is for Kyle to judge; only that they are
+  what the plan says was measured.
+- Screenshot baselines were not compared by the test runner locally (CI
+  does that on Linux). Instead 132 full-page test-mode screenshots (title,
+  game, a card the gold cannot buy, a tower picked, a click on the trail,
+  a tower built, its panel open and closed, mid-wave, paused, resumed;
+  Classic and Painted; old and new interface; 390 x 844, 844 x 390 and
+  960 x 580) were taken from a build of `a5a5acc` and from this branch and
+  compared byte for byte: all 132 are identical. The reward cards, the
+  Special menu and the 3D look were not part of that comparison.
