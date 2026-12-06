@@ -116,12 +116,12 @@ function lane(id: number): number {
 }
 
 function shadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
-  root.traverse((node: THREE.Object3D) => {
-    if (!node.isMesh) return;
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
     node.castShadow = cast;
     node.receiveShadow = receive;
     // A skinned mesh's bounds are its rest pose; these figures are always in view.
-    if (node.isSkinnedMesh) node.frustumCulled = false;
+    if (node instanceof THREE.SkinnedMesh) node.frustumCulled = false;
   });
 }
 
@@ -141,7 +141,7 @@ function actionsFor(mixer: THREE.AnimationMixer, figure: Figure): Record<string,
 /** Set a clip to a fraction of its length. */
 function scrub(action: THREE.AnimationAction | undefined, fraction: number, weight: number): void {
   if (!action) return;
-  const length = action.getClip().duration as number;
+  const length = action.getClip().duration;
   action.time = Math.max(0, Math.min(0.999, fraction)) * length;
   action.setEffectiveWeight(weight);
 }
@@ -164,7 +164,7 @@ export class BoardView {
   private readonly archerModel: THREE.Object3D;
   private readonly platformModel: THREE.Object3D | undefined;
   private readonly arrowModel: THREE.Object3D | undefined;
-  private readonly cellMark: THREE.Mesh;
+  private readonly cellMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly selectMark: THREE.Mesh;
   private readonly rings: THREE.Group[] = [];
   private readonly ghost: THREE.Group;
@@ -281,10 +281,11 @@ export class BoardView {
   private lay(name: string, height: number, spots: readonly { x: number; y: number; turn: number; scale: number }[]): void {
     const piece = this.assets.kit.get(name);
     if (!piece || !spots.length) return;
-    const geometry = piece.geometry.clone();
+    const geometry: THREE.BufferGeometry = piece.geometry.clone();
     geometry.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(), piece.quaternion, piece.scale));
     geometry.computeBoundingBox();
-    const unit = height / (geometry.boundingBox.max.y - Math.min(0, geometry.boundingBox.min.y));
+    const box = geometry.boundingBox!;
+    const unit = height / (box.max.y - Math.min(0, box.min.y));
     const mesh = new THREE.InstancedMesh(geometry, piece.material, spots.length);
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     spots.forEach((spot, i) => {
@@ -377,12 +378,13 @@ export class BoardView {
     }
     shadows(root, !faint, false);
     if (faint) {
-      root.traverse((node: THREE.Object3D) => {
-        if (!node.isMesh) return;
-        node.material = node.material.clone();
-        node.material.transparent = true;
-        node.material.opacity = 0.6;
-        node.material.depthWrite = false;
+      root.traverse((node) => {
+        if (!(node instanceof THREE.Mesh)) return;
+        const material = (node.material as THREE.Material).clone();
+        material.transparent = true;
+        material.opacity = 0.6;
+        material.depthWrite = false;
+        node.material = material;
         // After the painted ground, which is itself a transparent layer.
         node.renderOrder = 4;
       });
@@ -396,22 +398,22 @@ export class BoardView {
 
   private archer(cell: Cell): Archer {
     const key = cellKey(cell);
-    let archer = this.archers.get(key);
+    const archer = this.archers.get(key);
     if (archer) return archer;
     const root = this.stand(false);
-    const body = root.getObjectByName('body');
+    const body = root.getObjectByName('body')!;
     const mixer = new THREE.AnimationMixer(body);
     const c = cellCenter(cell);
     root.position.set(c.x, 0, c.y);
     // A new archer looks down the board, toward the trail's start.
     const yaw = yawTo(this.map.path[0].x - c.x, this.map.path[0].y - c.y);
-    archer = {
+    const made: Archer = {
       key, root, body, mixer, actions: actionsFor(mixer, this.assets.archer), nocked: body.getObjectByName('NockedArrow'),
       yaw, aim: yaw, next: null, lastLoose: -1e9,
     };
-    this.archers.set(key, archer);
+    this.archers.set(key, made);
     this.scene.add(root);
-    return archer;
+    return made;
   }
 
   private goblin(): Goblin {
@@ -749,12 +751,12 @@ export class BoardView {
     this.gone = true;
     this.observer.disconnect();
     window.removeEventListener('resize', this.fitNow);
-    this.scene.traverse((node: THREE.Object3D) => {
-      if (!node.isMesh) return;
-      node.geometry?.dispose?.();
-      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-        material?.map?.dispose?.();
-        material?.dispose?.();
+    this.scene.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      (node.geometry as THREE.BufferGeometry).dispose();
+      for (const material of (Array.isArray(node.material) ? node.material : [node.material]) as THREE.Material[]) {
+        (material as THREE.MeshLambertMaterial).map?.dispose();
+        material.dispose();
       }
     });
     this.renderer.dispose();
