@@ -4,21 +4,30 @@ import { SPIKE_LEVEL } from '../src/game/look3d/scenario';
 /** The build cells both looks use: beside the trail, in range of it. */
 export const SPIKE_CELLS = [{ col: 3, row: 5 }, { col: 6, row: 4 }, { col: 11, row: 5 }, { col: 14, row: 9 }, { col: 19, row: 10 }, { col: 22, row: 8 }];
 
-/** Open the 3D look (?look=3d goes straight to the spike's scenario) and wait for its first frame. */
+/** The boards the 3D look draws, and six build cells beside each one's road (each board's own `cells`, src/game/look3d/boards). */
+export const BOARD_CELLS = {
+  meadow: SPIKE_CELLS,
+  riverbend: [{ col: 3, row: 10 }, { col: 10, row: 6 }, { col: 12, row: 4 }, { col: 17, row: 4 }, { col: 19, row: 7 }, { col: 24, row: 10 }],
+  switchback: [{ col: 4, row: 4 }, { col: 12, row: 4 }, { col: 12, row: 7 }, { col: 15, row: 7 }, { col: 14, row: 10 }, { col: 22, row: 10 }],
+};
+export type Board3d = keyof typeof BOARD_CELLS;
+export const BOARDS_3D = Object.keys(BOARD_CELLS) as Board3d[];
+
+/** Open the 3D look (?look=3d goes straight to the spike's scenario; &board= picks its board) and wait for its first frame. */
 export async function openLook3d(page: Page, query = 'test=1'): Promise<void> {
   await page.goto(`/?${query}&look=3d`);
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
 }
 
-/** Open Classic on the same scenario, started with the fixture itself. */
-export async function openClassicSpike(page: Page): Promise<void> {
+/** Open Classic on the same scenario and board, started with the fixture itself. */
+export async function openClassicSpike(page: Page, board: Board3d = 'meadow'): Promise<void> {
   await page.goto('/?test=1&look=classic');
   await page.waitForFunction(() => window.__tarpit?.titleReady?.());
   await page.evaluate((level) => new Promise<void>((resolve) => {
     const game = window.__tarpit!.game;
     game.scene.getScene('game').events.once('create', () => resolve());
     game.scene.getScene('title').scene.start('game', { difficulty: 'normal', level });
-  }), SPIKE_LEVEL as unknown as Record<string, unknown>);
+  }), { ...SPIKE_LEVEL, map: board } as unknown as Record<string, unknown>);
 }
 
 /** Pick the Longbow on the bar and click a cell, through the look's own cellToPage. */
