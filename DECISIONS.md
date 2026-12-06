@@ -2622,3 +2622,39 @@ can change it; "Kyle" means Kyle decided.
   the project's second runtime dependency.
 - **Not decided (Kyle):** bought or generated models for a later full cast;
   when the spike runs. Swordplay is a rules change and is not in the spike.
+
+## 2026-12-05, the 3D look goes on; milestone 61 scoped
+
+- **Built (milestone 60):** on `m60-3d-spike`, in a new worktree
+  `tarpit-m60` cut from `a3417a4`, by a Claude session as implementer. The
+  coordinator (Fable) reran typecheck, lint, the build, the size check and
+  the six 3D browser tests; they pass, and `src/sim` is unchanged. The full
+  unit and browser suites are the implementer's report. Not yet verified by
+  a second model.
+- **Differences from the scope, accepted by the coordinator as details:**
+  the build is not byte-identical without `?look=3d` (the hooks change the
+  main chunks; nothing 3D is fetched without the parameter and every
+  baseline passes); the ground and trail are drawn in code; `three` ships
+  no types, so a loose declaration was written.
+- **Decided (Kyle, after playing on his Mac and iPhone):** "I like the way
+  this looks better and I want to proceed with this style." On the iPhone:
+  "basically smooth... it could use improvements obviously but it was good
+  overall."
+- **Decided (Kyle):** "Yes, we can add what we need", in answer to adding
+  `@types/three`. Read as that one development dependency, no wider.
+- **Decided (Kyle):** Painted stays the default look for now ("keep
+  painted as default like what you said").
+- **Size (Kyle: "tell me what a good number would be and then we'll move
+  forward with that"; number by Fable):** 3D files get their own cap of
+  10 MB; everything else keeps 20 MB. Reasoning: the 3D engine is 0.66 MB,
+  a rigged figure about 0.2 MB and a board kit about 0.5 MB, so three
+  boards and the full cast of Acts One and Two come to about 6 MB, and
+  10 MB leaves room for the Old Keep. A 3D player does not need the
+  Painted pictures (7.7 MB) or the Old Keep plates (9 MB), so if 3D one
+  day replaces them the game gets smaller than it is now, not larger.
+- **Changed from what Fable first proposed:** no Look choice on the title
+  in milestone 61. A look that covers one board would fall back on the
+  others, the fault recorded when Painted first shipped. It is offered
+  when three boards are covered (milestone 63).
+- **Scoped (Fable):** milestone 61 in `docs/SCOPE-v5.md`, in three parts,
+  with Kyle playing part a on his iPhone before part b.
