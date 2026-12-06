@@ -1,0 +1,72 @@
+{
+  "measured": "2026-12-06",
+  "frames": [
+    {
+      "look": "3d",
+      "viewport": "1280 x 800 at 2x",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "goblins": 40,
+      "longbows": 6,
+      "frames": 720,
+      "seconds": 12,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "ticks": 721,
+      "jsHeapMB": 33.47,
+      "drawCalls": 154,
+      "triangles": 881982
+    },
+    {
+      "look": "painted",
+      "viewport": "1280 x 800 at 2x",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "goblins": 40,
+      "longbows": 6,
+      "frames": 720,
+      "seconds": 12,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "ticks": 721,
+      "jsHeapMB": 24.8
+    },
+    {
+      "look": "3d",
+      "viewport": "1280 x 800 at 1x",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "goblins": 40,
+      "longbows": 6,
+      "frames": 720,
+      "seconds": 12,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "ticks": 721,
+      "jsHeapMB": 33.47,
+      "drawCalls": 154,
+      "triangles": 881982
+    }
+  ],
+  "dist": {
+    "total": 19374316,
+    "look3d": [
+      {
+        "path": "dist/assets/look3d/goblin-DJpSJ-MV.glb",
+        "bytes": 161824
+      },
+      {
+        "path": "dist/assets/look3d/longbow-archer-BMuebK_X.glb",
+        "bytes": 238764
+      },
+      {
+        "path": "dist/assets/look3d/look3d-CfEQCCmo.js",
+        "bytes": 655539
+      },
+      {
+        "path": "dist/assets/look3d/meadow-kit-D3Wm5xWy.glb",
+        "bytes": 460780
+      }
+    ]
+  }
+}
