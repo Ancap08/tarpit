@@ -1,13 +1,12 @@
-// Which models a visit fetches: the board in play, the towers the level
+// Which cast models a visit fetches: the towers the level
 // offers with their shots, the enemies its waves send, and the upgrade marks
-// when it allows an upgrade. Nothing else is downloaded.
+// when it allows an upgrade. The board's scenery kit is fetched beside them
+// (assets.ts); nothing else is downloaded.
 import type { LevelDef } from '../../sim';
-import { BOARDS, ENEMY_KINDS, MACHINE_KINDS, SHOT_KINDS, TOWER_KINDS, UPGRADE_MARKS, type ModelName } from './tables';
+import { ENEMY_KINDS, MACHINE_KINDS, SHOT_KINDS, TOWER_KINDS, UPGRADE_MARKS, type ModelName } from './tables';
 
-export function modelsFor(level: Pick<LevelDef, 'map' | 'allowedTowers' | 'maxTowerLevel' | 'waves'>): ModelName[] {
+export function modelsFor(level: Pick<LevelDef, 'allowedTowers' | 'maxTowerLevel' | 'waves'>): ModelName[] {
   const names = new Set<ModelName>();
-  const board = BOARDS[level.map];
-  if (board) names.add(board.kit);
   for (const type of level.allowedTowers) {
     const figure = TOWER_KINDS[type], machine = MACHINE_KINDS[type];
     if (figure) names.add(figure.model);

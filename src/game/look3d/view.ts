@@ -18,13 +18,15 @@ import type { Look3dAssets, Model } from './assets';
 import type { Layout3d } from './camera';
 import { BoardFx, type AimMark, type EnemySpot } from './fx';
 import { QUALITIES, SpeedGauge, type Quality } from './gauge';
-import { boardPatch, grassTile, PATCH } from './ground';
+import { boardPatch, grassTile, PATCH, waterShapes } from './ground';
 import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { Machines } from './machines';
 import { SKIES, type SkyName } from './sky';
-import { BOARDS, ENEMY_KINDS, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
+import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { between, Trails, type TrailSpot } from './trails';
+import { Water } from './water';
+import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
 const BLEND_TICKS = 3;
@@ -33,6 +35,10 @@ const SINK_TICKS = 55;
 /** Ticks a shot that missed stays in the ground. */
 const MISS_TICKS = 70;
 const NEVER = -1e9;
+/** How solid a piece that stands in front of build cells is drawn while the player builds there, and the share of the way it goes each frame. */
+export const SEE_THROUGH = 0.28;
+/** The fade is paced by the clock, not by frames or ticks: it answers the player's hand, at any frame rate and while paused. */
+const FADE_MS = 70;
 
 /** What the interface is pointing at, drawn on the ground. */
 export interface UiMarks {
@@ -73,6 +79,12 @@ export interface ViewState {
   sky: SkyName;
   medianMs: number;
   p95Ms: number;
+  /** Scenery pieces that stand in front of build cells, the cells they hide between them, and how solid the most see-through of them is now (1: solid). */
+  hiders: number;
+  hiddenCells: number;
+  solid: number;
+  /** How far the board's water has drifted downstream, in sim px; null on a board without water. */
+  water: number | null;
   /** Towers standing at full draw, waiting for the sim to fire. */
   held: number;
   /** The placement ghost: how far its bow is drawn (0 to 1), or null when none is shown. */
@@ -251,6 +263,10 @@ export class BoardView {
   private ghostCell = -1;
   private ghostTarget = false;
   private readonly sun = new THREE.DirectionalLight();
+  private water: Water | null = null;
+  private fadedAt = 0;
+  /** Scenery that stands between the camera and build cells (boards/sight.ts): each its own mesh, so it alone can fade. */
+  private readonly hiders: { mesh: THREE.Mesh; material: THREE.Material; cells: Set<number>; opacity: number }[] = [];
   private readonly gauge: SpeedGauge;
   private readonly readout: { root: HTMLDivElement; text: HTMLSpanElement; setting: HTMLButtonElement } | null;
   private quality: Quality;
@@ -358,7 +374,9 @@ export class BoardView {
   }
 
   private ground(): void {
-    const tile = grassTile();
+    const board = BOARDS[this.map.id];
+    if (!board) return;
+    const tile = grassTile(board.ground);
     const grass = new THREE.CanvasTexture(tile);
     grass.colorSpace = THREE.SRGBColorSpace;
     grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
@@ -371,7 +389,7 @@ export class BoardView {
     field.position.set(PATCH.x + PATCH.width / 2, 0, PATCH.y + PATCH.height / 2);
     field.receiveShadow = true;
 
-    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile));
+    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile, board.ground));
     painted.colorSpace = THREE.SRGBColorSpace;
     painted.anisotropy = 8;
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(PATCH.width, PATCH.height),
@@ -381,16 +399,21 @@ export class BoardView {
     patch.receiveShadow = true;
     patch.renderOrder = 1;
     this.scene.add(field, patch);
+    const shapes = waterShapes(this.map);
+    if (board.ground.water && shapes.length) {
+      this.water = new Water(shapes, board.ground.water);
+      this.scene.add(this.water.mesh);
+    }
   }
 
   /** The board's scenery, each kit piece as one instanced mesh. */
   private lay(): void {
     const board = BOARDS[this.map.id];
     if (!board) return;
-    const kit = this.assets.models[board.kit];
-    if (!kit) return;
+    const kit = this.assets.kit;
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const at = new THREE.Vector3(), size = new THREE.Vector3();
+    const eye = this.layout.camera.spec.position, cells = buildCells(this.map);
     for (const laid of board.scenery(this.map, this.layout.kind)) {
       const piece = kit.pieces.get(laid.piece);
       if (!piece || !laid.spots.length) continue;
@@ -398,17 +421,67 @@ export class BoardView {
       geometry.applyMatrix4(matrix.compose(at.set(0, 0, 0), piece.quaternion, piece.scale));
       geometry.computeBoundingBox();
       const box = geometry.boundingBox!;
-      const unit = laid.height / (box.max.y - Math.min(0, box.min.y));
-      const mesh = new THREE.InstancedMesh(geometry, piece.material, laid.spots.length);
-      laid.spots.forEach((spot, i) => {
+      const unit = laidUnit(laid, box.min, box.max);
+      // A spot that hides build cells from this camera is drawn as a mesh of its own; the rest of the piece's spots are one instanced mesh.
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+      const shape: Shape = { min: box.min, max: box.max, triangles: flat.getAttribute('position').array as Float32Array };
+      const open: typeof laid.spots[number][] = [];
+      for (const spot of laid.spots) {
+        const behind = cellsBehind(stand(laid.piece, shape, unit, spot), eye, cells);
+        if (!behind.length) {
+          open.push(spot);
+          continue;
+        }
+        const material = (piece.material as THREE.Material).clone();
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(spot.x, 0, spot.y);
+        mesh.quaternion.setFromAxisAngle(up, spot.turn);
+        mesh.scale.setScalar(unit * spot.scale);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        // See-through, it is drawn after the painted ground (order 1) and before the marks (order 3).
+        mesh.renderOrder = 2;
+        this.hiders.push({ mesh, material, cells: new Set(behind.map(cellKey)), opacity: 1 });
+        this.scene.add(mesh);
+      }
+      if (flat !== geometry) flat.dispose();
+      if (!open.length) continue;
+      const mesh = new THREE.InstancedMesh(geometry, piece.material, open.length);
+      open.forEach((spot, i) => {
         turn.setFromAxisAngle(up, spot.turn);
         matrix.compose(at.set(spot.x, 0, spot.y), turn, size.setScalar(unit * spot.scale));
         mesh.setMatrixAt(i, matrix);
       });
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      this.scenery.push({ mesh, spots: laid.spots.length, thins: laid.thins });
+      this.scenery.push({ mesh, spots: open.length, thins: laid.thins });
       this.scene.add(mesh);
+    }
+  }
+
+  /**
+   * Scenery in front of build cells steps aside: mostly see-through while a
+   * tower is being placed or moved, or while a tower on one of the cells it
+   * hides is selected, and solid again after. Nothing moves and its shadow
+   * stays; solid, it is drawn exactly as the rest of the scenery is.
+   */
+  private fade(marks: UiMarks): void {
+    if (!this.hiders.length) return;
+    const now = performance.now(), step = 1 - Math.exp(-Math.max(0, now - this.fadedAt) / FADE_MS);
+    this.fadedAt = now;
+    for (const hider of this.hiders) {
+      const want = marks.ghost || (marks.selected && hider.cells.has(cellKey(marks.selected))) ? SEE_THROUGH : 1;
+      if (hider.opacity === want) continue;
+      hider.opacity += (want - hider.opacity) * step;
+      if (Math.abs(want - hider.opacity) < 0.02) hider.opacity = want;
+      const material = hider.material, clear = hider.opacity < 1;
+      if (material.transparent !== clear) {
+        material.transparent = clear;
+        // See-through, it must not stop the marks and figures behind it from being drawn.
+        material.depthWrite = !clear;
+        material.needsUpdate = true;
+      }
+      material.opacity = hider.opacity;
     }
   }
 
@@ -758,6 +831,7 @@ export class BoardView {
     const t = state.tick + alpha;
     this.dt = Math.max(0, Math.min(30, t - this.time));
     this.time = t;
+    this.water?.flow(t);
     const dt = this.dt, frame = this.frames;
     this.fx.begin(t);
 
@@ -986,6 +1060,7 @@ export class BoardView {
     if (this.gone) return;
     if ((this.frames & 31) === 0) this.fit();
     this.mark(marks);
+    this.fade(marks);
     this.renderer.render(this.scene, this.camera);
     this.frames++;
     // Too slow, measured: step down to the light setting, once, for the rest of the visit.
@@ -1064,6 +1139,10 @@ export class BoardView {
       sky: this.options.sky,
       medianMs: this.gauge.median,
       p95Ms: this.gauge.p95,
+      water: this.water ? this.water.drift : null,
+      hiders: this.hiders.length,
+      hiddenCells: new Set(this.hiders.flatMap((hider) => [...hider.cells])).size,
+      solid: Math.min(1, ...this.hiders.map((hider) => hider.opacity)),
       held: [...this.towers.values()].filter((tower) => tower.heldFrom !== NEVER).length,
       ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),
       machines: this.machines.counts(),
@@ -1094,6 +1173,7 @@ export class BoardView {
       (node.geometry as THREE.BufferGeometry).dispose();
       for (const material of (Array.isArray(node.material) ? node.material : [node.material]) as THREE.Material[]) {
         (material as THREE.MeshLambertMaterial).map?.dispose();
+        (material as THREE.MeshPhongMaterial).normalMap?.dispose();
         material.dispose();
       }
     });

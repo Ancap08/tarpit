@@ -49,7 +49,7 @@ describe('the figure study switches', () => {
 
   it('a visit fetches the archer its tables draw, not both', () => {
     const { towers, enemies } = tables();
-    expect(modelsFor(SPIKE_LEVEL)).toEqual(['archer', 'goblin', 'meadowKit', 'towerPots']);
+    expect(modelsFor(SPIKE_LEVEL)).toEqual(['archer', 'goblin', 'towerPots']);
     applyStudy({ figure: 'realistic', scale: 1.4 }, towers, enemies);
     expect(towers.longbow.model).toBe('archerRealistic');
   });

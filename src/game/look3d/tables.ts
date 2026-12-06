@@ -3,19 +3,26 @@
 // tower type, enemy type or map id that has an entry here is drawn, and one
 // that has none is not. Parts b and c add entries (and models); the spike
 // has one of each.
-import type { EnemyType, MapDef, TowerType } from '../../sim';
+import type { Cell, EnemyType, MapDef, TowerType } from '../../sim';
 import type { LayoutKind } from '../layout';
-import { meadowScenery } from './boards/meadow';
+import { MEADOW } from './boards/meadow';
+import { RIVERBEND } from './boards/riverbend';
+import { SWITCHBACK } from './boards/switchback';
+import type { CameraSpec } from './camera';
+import type { GroundKind } from './ground';
 
+/** A figure's, machine's or shot's model. One to a line: the cast track adds here. */
 export type ModelName =
-  // cast: figures, machines and shots
   | 'archer'
   | 'archerRealistic'
   | 'goblin'
   | 'towerGuns'
-  | 'towerPots'
-  // boards: scenery kits
-  | 'meadowKit';
+  | 'towerPots';
+/** Boards: a board's scenery kit. Only the kit of the board being played is fetched. One to a line: the boards track adds here. */
+export type KitName =
+  | 'meadowKit'
+  | 'riverbendKit'
+  | 'switchbackKit';
 
 /** A tower drawn as a figure that turns to its target, readies, fires and reloads. Lengths are in model units. */
 export interface TowerKind {
@@ -132,17 +139,34 @@ export interface EnemyKind {
   turn: number;
 }
 
-/** One kit piece laid at spots on the board. `height` is its drawn height in sim px at scale 1. */
-export interface Laid {
+/**
+ * One kit piece laid at spots on the board. It is sized, at scale 1, by its
+ * drawn `height` in sim px, or (a flat piece: a bridge, a lily) by its
+ * `span`, its drawn length along its own X.
+ */
+export type Laid = {
   piece: string;
-  height: number;
   spots: readonly { x: number; y: number; turn: number; scale: number }[];
   /** Trees thin out on the light setting; the town and the cave do not. */
   thins: boolean;
+  /** The road runs over this piece (a bridge): it is part of the road as drawn. */
+  carriesRoad?: boolean;
+} & ({ height: number } | { span: number });
+
+/** Sim px per model unit for a laid piece whose model spans `min`..`max`. */
+export function laidUnit(laid: Laid, min: { x: number; y: number }, max: { x: number; y: number }): number {
+  return 'span' in laid ? laid.span / (max.x - min.x) : laid.height / (max.y - Math.min(0, min.y));
 }
 
+/** A board in the 3D look: everything that differs from one board to the next. */
 export interface BoardKind {
-  kit: ModelName;
+  kit: KitName;
+  /** How its ground, its trail and any water are painted (ground.ts, water.ts). */
+  ground: GroundKind;
+  /** The camera for each way the board is laid out (lens.test.ts holds each to the camera that draws). */
+  cameras: Record<LayoutKind, CameraSpec>;
+  /** Six build cells beside its road, in range of it: the ?perf=1 load and the tests build on them. */
+  cells: readonly Cell[];
   scenery(map: MapDef, kind: LayoutKind): Laid[];
 }
 
@@ -236,7 +260,9 @@ export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
 
 /** By map id. */
 export const BOARDS: Partial<Record<string, BoardKind>> = {
-  meadow: { kit: 'meadowKit', scenery: meadowScenery },
+  meadow: MEADOW,
+  riverbend: RIVERBEND,
+  switchback: SWITCHBACK,
 };
 
 /**

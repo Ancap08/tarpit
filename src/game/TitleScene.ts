@@ -784,7 +784,9 @@ export class TitleScene extends Phaser.Scene {
       const module = await import('./look3d/index');
       if (!module.supported()) throw new Error('WebGL 2 is not available');
       // &sky=night shows the spike under the night light (milestone 61a, for review: no Meadow level is a night level yet).
-      const look3d = await module.loadLook3d(new URLSearchParams(location.search).get('sky') === 'night');
+      // &board=riverbend or switchback plays the same scenario on that board (milestone 62).
+      const query = new URLSearchParams(location.search);
+      const look3d = await module.loadLook3d(query.get('sky') === 'night', query.get('board'));
       // The new interface's build bar uses the Classic tower icons.
       const classicTowerIcons = newInterface() ? await loadClassicTowerIcons(this.textures, new AbortController().signal) : undefined;
       // The title, which takes the new interface's loading card away, is skipped.
