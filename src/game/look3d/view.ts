@@ -17,12 +17,13 @@ import {
 import type { Look3dAssets, Model } from './assets';
 import type { Layout3d } from './camera';
 import { QUALITIES, SpeedGauge, type Quality } from './gauge';
-import { boardPatch, grassTile, PATCH } from './ground';
+import { boardPatch, grassTile, PATCH, waterShapes } from './ground';
 import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { SKIES, type SkyName } from './sky';
-import { BOARDS, ENEMY_KINDS, LOOK_AHEAD_TICKS, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
+import { BOARDS, ENEMY_KINDS, laidUnit, LOOK_AHEAD_TICKS, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { Trails, type TrailSpot } from './trails';
+import { Water } from './water';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
 const BLEND_TICKS = 3;
@@ -68,6 +69,8 @@ export interface ViewState {
   sky: SkyName;
   medianMs: number;
   p95Ms: number;
+  /** How far the board's water has drifted downstream, in sim px; null on a board without water. */
+  water: number | null;
   /** Towers standing at full draw, waiting for the sim to fire. */
   held: number;
   /** The placement ghost: how far its bow is drawn (0 to 1), or null when none is shown. */
@@ -236,6 +239,7 @@ export class BoardView {
   private ghostCell = -1;
   private ghostTarget = false;
   private readonly sun = new THREE.DirectionalLight();
+  private water: Water | null = null;
   private readonly gauge = new SpeedGauge();
   private readonly readout: { root: HTMLDivElement; text: HTMLSpanElement; setting: HTMLButtonElement } | null;
   private quality: Quality;
@@ -320,7 +324,9 @@ export class BoardView {
   }
 
   private ground(): void {
-    const tile = grassTile();
+    const board = BOARDS[this.map.id];
+    if (!board) return;
+    const tile = grassTile(board.ground);
     const grass = new THREE.CanvasTexture(tile);
     grass.colorSpace = THREE.SRGBColorSpace;
     grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
@@ -333,7 +339,7 @@ export class BoardView {
     field.position.set(PATCH.x + PATCH.width / 2, 0, PATCH.y + PATCH.height / 2);
     field.receiveShadow = true;
 
-    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile));
+    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile, board.ground));
     painted.colorSpace = THREE.SRGBColorSpace;
     painted.anisotropy = 8;
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(PATCH.width, PATCH.height),
@@ -343,13 +349,18 @@ export class BoardView {
     patch.receiveShadow = true;
     patch.renderOrder = 1;
     this.scene.add(field, patch);
+    const shapes = waterShapes(this.map);
+    if (board.ground.water && shapes.length) {
+      this.water = new Water(shapes, board.ground.water);
+      this.scene.add(this.water.mesh);
+    }
   }
 
   /** The board's scenery, each kit piece as one instanced mesh. */
   private lay(): void {
     const board = BOARDS[this.map.id];
     if (!board) return;
-    const kit = this.assets.models[board.kit];
+    const kit = this.assets.kit;
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const at = new THREE.Vector3(), size = new THREE.Vector3();
     for (const laid of board.scenery(this.map, this.layout.kind)) {
@@ -359,7 +370,7 @@ export class BoardView {
       geometry.applyMatrix4(matrix.compose(at.set(0, 0, 0), piece.quaternion, piece.scale));
       geometry.computeBoundingBox();
       const box = geometry.boundingBox!;
-      const unit = laid.height / (box.max.y - Math.min(0, box.min.y));
+      const unit = laidUnit(laid, box.min, box.max);
       const mesh = new THREE.InstancedMesh(geometry, piece.material, laid.spots.length);
       laid.spots.forEach((spot, i) => {
         turn.setFromAxisAngle(up, spot.turn);
@@ -697,6 +708,7 @@ export class BoardView {
     const t = state.tick + alpha;
     this.dt = Math.max(0, Math.min(30, t - this.time));
     this.time = t;
+    this.water?.flow(t);
     const dt = this.dt, frame = this.frames;
 
     // Towers: one figure for every tower the tables can draw.
@@ -986,6 +998,7 @@ export class BoardView {
       sky: this.options.sky,
       medianMs: this.gauge.median,
       p95Ms: this.gauge.p95,
+      water: this.water ? this.water.drift : null,
       held: [...this.towers.values()].filter((tower) => tower.heldFrom !== NEVER).length,
       ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),
     };
@@ -1008,6 +1021,7 @@ export class BoardView {
       (node.geometry as THREE.BufferGeometry).dispose();
       for (const material of (Array.isArray(node.material) ? node.material : [node.material]) as THREE.Material[]) {
         (material as THREE.MeshLambertMaterial).map?.dispose();
+        (material as THREE.MeshPhongMaterial).normalMap?.dispose();
         material.dispose();
       }
     });

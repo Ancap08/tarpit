@@ -444,7 +444,6 @@ type GameStartData = TitleStartData & { level?: GameState['level'] };
 
 /** ?perf=1 in the 3D look: the scope's measure is 40 enemies and 6 towers. */
 const PERF_HORDE_3D = 40;
-const PERF_CELLS_3D: readonly Cell[] = [{ col: 3, row: 5 }, { col: 6, row: 4 }, { col: 11, row: 5 }, { col: 14, row: 9 }, { col: 19, row: 10 }, { col: 22, row: 8 }];
 
 export class GameScene extends Phaser.Scene {
   state: GameState = createGame();
@@ -2141,12 +2140,12 @@ export class GameScene extends Phaser.Scene {
   /**
    * ?perf=1 in the 3D look (milestone 61a): the readout's load button. The
    * scope's measure is 40 enemies and 6 towers; a phone has no console to
-   * call spawnHorde from. It builds six Longbows on fixed cells (granting
+   * call spawnHorde from. It builds six Longbows on the board's cells (granting
    * their cost, in perf mode only) and keeps 40 Goblins on the trail.
    */
   private perfLoad3d(): void {
     if (!isPerfMode() || this.paused || this.perfHorde3d) return;
-    for (const cell of PERF_CELLS_3D) {
+    for (const cell of this.look3d?.cells ?? []) {
       if (towerAt(this.state, cell) || !isBuildable(this.state, cell)) continue;
       this.state.gold += TOWER_DEFS.longbow.cost;
       buildTower(this.state, cell, 'longbow');

@@ -1,21 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { CELL, GRID_COLS, GRID_ROWS } from '../../sim';
+import { CELL, GRID_COLS, GRID_ROWS, MAP_IDS } from '../../sim';
 import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, LANDSCAPE, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
 import { Layout3d } from './camera';
 import { drawingCamera } from './lens';
+import { BOARDS } from './tables';
 
 /** Every layout the look is drawn in: both orientations, both interfaces. */
 const phone = cleanPortrait({ width: 390, height: 844 }, false);
 const wide = cleanPortrait({ width: 820, height: 1180 }, false);
-const cases: [string, Layout3d][] = [
-  ['landscape, old interface', new Layout3d(LANDSCAPE)],
-  ['landscape, new interface', new Layout3d(CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false))],
-  ['portrait, old interface', new Layout3d(PORTRAIT)],
-  ['portrait with the tax line', new Layout3d(TAXED_PORTRAIT)],
-  ['portrait, new interface, phone', new Layout3d(phone, cleanBattlefield(phone, false))],
-  ['portrait, new interface, tablet', new Layout3d(wide, cleanBattlefield(wide, false))],
+const layouts: [string, Layout, { x: number; y: number; width: number; height: number } | undefined][] = [
+  ['landscape, old interface', LANDSCAPE, undefined],
+  ['landscape, new interface', CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false)],
+  ['portrait, old interface', PORTRAIT, undefined],
+  ['portrait with the tax line', TAXED_PORTRAIT, undefined],
+  ['portrait, new interface, phone', phone, cleanBattlefield(phone, false)],
+  ['portrait, new interface, tablet', wide, cleanBattlefield(wide, false)],
 ];
+/** Each board's own cameras (milestone 62), in every layout. */
+const cases: [string, Layout3d][] = MAP_IDS.flatMap((id) => layouts.map(([name, base, scene]): [string, Layout3d] =>
+  [`${id}, ${name}`, new Layout3d(base, scene, BOARDS[id]!.cameras[base.kind])]));
 
 /** Where the camera that draws puts a board point, in canvas px. */
 function drawn(layout: Layout3d, x: number, y: number, height: number): { x: number; y: number } {

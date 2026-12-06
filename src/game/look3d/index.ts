@@ -1,12 +1,13 @@
 // The 3D look's chunk. The main bundle imports this file only with
 // import(), and only when the page was opened with ?look=3d.
-import type { KeepSky, LevelDef, MapDef } from '../../sim';
+import { isMapId, type Cell, type KeepSky, type LevelDef, type MapDef, type MapId } from '../../sim';
 import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
 import type { Quality } from './gauge';
-import { SPIKE_LEVEL } from './scenario';
+import { spikeLevel } from './scenario';
 import { skyFor } from './sky';
+import { BOARDS } from './tables';
 import { BoardView } from './view';
 
 export type { BoardView, UiMarks, ViewState } from './view';
@@ -16,6 +17,8 @@ export type { Quality } from './gauge';
 /** What GameScene is started with for a 3D game. */
 export interface Look3d {
   level: LevelDef;
+  /** The board's six build cells beside its road: the ?perf=1 load builds on them. */
+  cells: readonly Cell[];
   /** `base` seen through the camera for its orientation. `scene` is the part of the canvas the picture covers. */
   layout(base: Layout, scene?: { x: number; y: number; width: number; height: number }): Layout3d;
   view(canvas: HTMLCanvasElement, layout: Layout3d, map: MapDef, keepSky: KeepSky | undefined, steady: boolean, perf?: { load(): void }): BoardView;
@@ -30,14 +33,25 @@ export function supported(): boolean {
   }
 }
 
-/** `night` asks for the spike under the night light (?look=3d&sky=night), for review: no Meadow level is a night level yet. */
-export async function loadLook3d(night = false): Promise<Look3d> {
-  const assets: Look3dAssets = await loadAssets();
+/** The board asked for by ?board=: a map the look has a table entry for, or Meadow. */
+export function boardFor(asked: string | null): MapId {
+  return isMapId(asked) && BOARDS[asked] ? asked : 'meadow';
+}
+
+/**
+ * `night` asks for the spike under the night light (?look=3d&sky=night), for
+ * review: no level on these boards is a night level yet. `asked` is the
+ * board (?board=riverbend); without one it is Meadow.
+ */
+export async function loadLook3d(night = false, asked: string | null = null): Promise<Look3d> {
+  const id = boardFor(asked), board = BOARDS[id]!, level = spikeLevel(id);
+  const assets: Look3dAssets = await loadAssets(board.kit);
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.
   const chosen: { quality: Quality; pinned: boolean } = { quality: 'full', pinned: false };
   return {
-    level: night ? { ...SPIKE_LEVEL, keepSky: 'night storm' } : SPIKE_LEVEL,
-    layout: (base, scene) => new Layout3d(base, scene),
+    level: night ? { ...level, keepSky: 'night storm' } : level,
+    cells: board.cells,
+    layout: (base, scene) => new Layout3d(base, scene, board.cameras[base.kind]),
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
       quality: chosen.quality,
