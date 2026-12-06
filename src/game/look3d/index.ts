@@ -13,6 +13,7 @@ import { skyFor } from './sky';
 import { applyStudy, parseStudy } from './study';
 import { BOARDS, ENEMY_KINDS, TOWER_KINDS } from './tables';
 import { BoardView } from './view';
+import { parseWorld } from './world';
 
 export type { BoardView, CastState, UiMarks, ViewState } from './view';
 export type { Layout3d } from './camera';
@@ -56,6 +57,8 @@ export async function loadLook3d(night = false, asked: string | null = null, cam
   const level = new URLSearchParams(location.search).get('towers') === 'all' ? castLevel(id) : spikeLevel(id);
   // The figure study (?figure= and ?scale=): read once for the visit, stored nowhere.
   const study = parseStudy(location.search);
+  // Milestone 63's review switches (?was= and ?grade=): read once, stored nowhere.
+  const world = parseWorld(location.search);
   applyStudy(study, TOWER_KINDS, ENEMY_KINDS);
   // Only the board's kit and what this level can show is fetched; the display's own frame interval is measured meanwhile, before anything is drawn.
   const [assets, displayMs]: [Look3dAssets, number] = await Promise.all([loadAssets(modelsFor(level), board.kit), measureDisplay()]);
@@ -67,6 +70,7 @@ export async function loadLook3d(night = false, asked: string | null = null, cam
     layout: (base, scene) => new Layout3d(base, scene, base.kind === 'landscape' ? landscapeCamera(camera, board.cameras.landscape) : board.cameras.portrait),
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
+      world,
       quality: chosen.quality,
       pinned: chosen.pinned,
       onQuality: (quality, pinned) => {

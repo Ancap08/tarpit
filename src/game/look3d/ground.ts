@@ -164,8 +164,11 @@ export function grassTile(ground: GroundKind, size = 256): HTMLCanvasElement {
   return canvas;
 }
 
-/** The board patch: grass, the trail with worn edges, ruts and stones, the banks of any water; its rim fades out to nothing. */
-export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: GroundKind): HTMLCanvasElement {
+/**
+ * The board patch: grass, the trail with worn edges, ruts and stones, the banks of any water; its rim fades out to nothing.
+ * `worn` (milestone 63) varies the grass's colour across the board and breaks the road's edges up.
+ */
+export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: GroundKind, worn = true): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = PATCH.width * DENSITY;
   canvas.height = PATCH.height * DENSITY;
@@ -178,6 +181,8 @@ export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: Ground
   ctx.fillStyle = ctx.createPattern(grass, 'repeat')!;
   ctx.fillRect(PATCH.x * DENSITY, PATCH.y * DENSITY, PATCH.width * DENSITY, PATCH.height * DENSITY);
   ctx.restore();
+
+  if (worn) varyGrass(ctx);
 
   const line = trailLine(map);
   const { trail } = ground;
@@ -225,6 +230,33 @@ export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: Ground
     const s = segments[segments.length - 1];
     return { ...s.b, angle: 0 };
   };
+  if (worn) {
+    // The road's edges, broken up: earth scuffed out onto the bank's rim, grass grown in over it, and bare trodden ground inside each bend.
+    const wear = mulberry(6363), edge = trail.bank.width / 2, reach = roadReach(ground);
+    for (let i = 0; i < 900; i++) {
+      const side = wear() < 0.5 ? -1 : 1, out = wear() < 0.4;
+      const r = out ? 1.2 + wear() * 2.2 : 1.5 + wear() * 3.2;
+      // Scuffs stay inside the road's reach (boards.test.ts holds build cells clear of it); grass bites up to 6 px in.
+      const p = along(wear() * total, side * (out ? Math.min(edge + wear() * 2, reach - r * 0.5) : edge - wear() * 6));
+      ctx.fillStyle = out ? trail.bank.colour : ground.grass.blades[Math.floor(wear() * ground.grass.blades.length)];
+      ctx.globalAlpha = out ? 0.75 : 0.8;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, r * (1.3 + wear()), r * 0.8, p.angle, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 1; i < line.length - 1; i++) {
+      const a = line[i - 1], b = line[i], c = line[i + 1];
+      const inx = (a.x - b.x) / (Math.hypot(a.x - b.x, a.y - b.y) || 1) + (c.x - b.x) / (Math.hypot(c.x - b.x, c.y - b.y) || 1);
+      const iny = (a.y - b.y) / (Math.hypot(a.x - b.x, a.y - b.y) || 1) + (c.y - b.y) / (Math.hypot(c.x - b.x, c.y - b.y) || 1);
+      const far = Math.hypot(inx, iny) || 1, x = b.x + (inx / far) * (edge * 0.8), y = b.y + (iny / far) * (edge * 0.8);
+      const bare = ctx.createRadialGradient(x, y, 2, x, y, edge * 0.75);
+      bare.addColorStop(0, `rgba(${trail.light}, 0.3)`);
+      bare.addColorStop(1, `rgba(${trail.light}, 0)`);
+      ctx.fillStyle = bare;
+      ctx.fillRect(x - edge, y - edge, edge * 2, edge * 2);
+    }
+  }
   for (let i = 0; i < 520; i++) {
     const p = along(rand() * total, (rand() - 0.5) * (trail.earth.width - 5));
     const r = 2 + rand() * 6;
@@ -287,6 +319,27 @@ export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: Ground
     ctx.fillRect(0, 0, w, h);
   }
   return canvas;
+}
+
+/** Colour variation across the board: broad soft patches of sun-bleached, lush and mossy grass over the tiled green. */
+function varyGrass(ctx: CanvasRenderingContext2D): void {
+  const rand = mulberry(6364);
+  const tints = ['214, 200, 104', '36, 70, 34', '150, 176, 72', '58, 96, 62'];
+  for (let i = 0; i < 110; i++) {
+    const x = PATCH.x + rand() * PATCH.width, y = PATCH.y + rand() * PATCH.height, r = 36 + rand() * 96;
+    const tint = tints[Math.floor(rand() * tints.length)], strength = 0.07 + rand() * 0.1;
+    const patch = ctx.createRadialGradient(x, y, r * 0.15, x, y, r);
+    patch.addColorStop(0, `rgba(${tint}, ${strength})`);
+    patch.addColorStop(1, `rgba(${tint}, 0)`);
+    ctx.fillStyle = patch;
+    ctx.save();
+    // Deeper than wide on the ground: the board is seen from low in the south, which draws depth squashed.
+    ctx.translate(x, y);
+    ctx.scale(1, 1.5);
+    ctx.translate(-x, -y);
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
 }
 
 /** Flat stone showing through the grass: clusters of pale slabs, none where `taken` says the trail or water is. */

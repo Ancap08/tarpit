@@ -18,11 +18,16 @@ import type { Look3dAssets, Model } from './assets';
 import type { Layout3d } from './camera';
 import { BoardFx, type AimMark, type EnemySpot } from './fx';
 import { QUALITIES, SpeedGauge, type Quality } from './gauge';
-import { boardPatch, grassTile, PATCH, waterShapes } from './ground';
+import { boardPatch, grassTile, mulberry, PATCH, waterShapes } from './ground';
 import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { Machines } from './machines';
-import { SKIES, type SkyName } from './sky';
+import { skyLight, type SkyName } from './sky';
+import { Grade } from './grade';
+import { Smoke } from './smoke';
+import { sways, WIND, WIND_PER_TICK } from './sway';
+import { tuftMesh } from './tufts';
+import type { World } from './world';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { between, Trails, type TrailSpot } from './trails';
 import { Water } from './water';
@@ -83,6 +88,11 @@ export interface ViewState {
   hiders: number;
   hiddenCells: number;
   solid: number;
+  /** Bloom and the colour grade are on this frame (asked for, and the setting is full). */
+  graded: boolean;
+  /** Grass tufts drawn, and whether the town smokes. */
+  tufts: number;
+  smoke: boolean;
   /** How far the board's water has drifted downstream, in sim px; null on a board without water. */
   water: number | null;
   /** Towers standing at full draw, waiting for the sim to fire. */
@@ -99,6 +109,8 @@ export type CastState = Pick<ViewState, 'machines' | 'fx'>;
 
 export interface ViewOptions {
   sky: SkyName;
+  /** Which steps of milestone 63's world are shown (review switches, world.ts). */
+  world: World;
   quality: Quality;
   /** Keep the setting whatever the measured speed. */
   pinned: boolean;
@@ -194,6 +206,50 @@ function lane(id: number, spread: number): number {
   return ((((id * 37) % 9) - 4) / 4) * spread;
 }
 
+/**
+ * Contact shadows for the scenery (milestone 63): one soft dark disc on the
+ * ground under each piece, all of them one instanced mesh and one draw. They
+ * do not depend on the sun's shadow map, so the light setting, where the
+ * wood casts no shadows, keeps its trees and rocks seated on the ground.
+ */
+function contactShadows(spots: readonly { x: number; y: number; radius: number }[]): THREE.InstancedMesh {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const pen = canvas.getContext('2d')!;
+  const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(20,28,14,0.55)');
+  fade.addColorStop(0.55, 'rgba(20,28,14,0.32)');
+  fade.addColorStop(1, 'rgba(20,28,14,0)');
+  pen.fillStyle = fade;
+  pen.fillRect(0, 0, 64, 64);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const disc = new THREE.PlaneGeometry(2, 2);
+  disc.rotateX(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), spots.length);
+  const matrix = new THREE.Matrix4();
+  spots.forEach((spot, i) => mesh.setMatrixAt(i, matrix.makeScale(spot.radius, 1, spot.radius).setPosition(spot.x, 0.7, spot.y)));
+  // Over the painted ground (order 1), under see-through scenery (2) and the marks (3).
+  mesh.renderOrder = 1.5;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** Town pieces with a roof that smokes. */
+const ROOFED = /^(Cottage|House)/;
+
+/** How far the top of a kit piece leans in the wind, in sim px: trees most, bushes and reeds a little, stone and timber not at all. */
+function leanOf(piece: string): number {
+  if (/^(Oak|Birch|Willow|Spruce|Pine)/.test(piece)) return 2.2;
+  return /^(Bush|Gorse|Reeds)/.test(piece) ? 0.8 : 0;
+}
+
+/** True when the device asks for less motion: the wind does not blow. */
+const stillness = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/** How many tufts a tuft mesh was made with. */
+const TUFTS_LAID = (mesh: THREE.InstancedMesh): number => mesh.instanceMatrix.count;
+
 function shadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
   root.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
@@ -264,6 +320,9 @@ export class BoardView {
   private ghostTarget = false;
   private readonly sun = new THREE.DirectionalLight();
   private water: Water | null = null;
+  private tufts: THREE.InstancedMesh | null = null;
+  private smoke: Smoke | null = null;
+  private grade: Grade | null = null;
   private fadedAt = 0;
   /** Scenery that stands between the camera and build cells (boards/sight.ts): each its own mesh, so it alone can fade. */
   private readonly hiders: { mesh: THREE.Mesh; material: THREE.Material; cells: Set<number>; opacity: number }[] = [];
@@ -319,7 +378,7 @@ export class BoardView {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    const sky = SKIES[options.sky];
+    const sky = skyLight(options.sky, options.world.lighting);
     this.scene.background = new THREE.Color(sky.haze);
     // Distance haze: the far trees fade toward the sky's colour.
     const { haze } = layout.camera.spec;
@@ -349,6 +408,10 @@ export class BoardView {
       start: map.path[0],
     });
 
+    if (options.world.grade) {
+      this.grade = new Grade(this.renderer, this.scene, this.camera);
+      this.renderer.info.autoReset = false;
+    }
     this.readout = options.perf ? this.makeReadout(options.perf.load) : null;
     this.applyQuality();
     this.observer = new ResizeObserver(this.fitNow);
@@ -358,7 +421,7 @@ export class BoardView {
   }
 
   private light(): void {
-    const sky = SKIES[this.options.sky];
+    const sky = skyLight(this.options.sky, this.options.world.lighting);
     this.scene.add(new THREE.HemisphereLight(sky.above, sky.below, sky.ambient));
     const sun = this.sun;
     sun.color.set(sky.key);
@@ -371,6 +434,12 @@ export class BoardView {
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.6;
     this.scene.add(sun, sun.target);
+    if (sky.rim) {
+      const rim = new THREE.DirectionalLight(sky.rim.colour, sky.rim.power);
+      rim.position.set(MAP_WIDTH / 2 + sky.rim.from.x, sky.rim.from.y, MAP_HEIGHT / 2 + sky.rim.from.z);
+      rim.target.position.set(MAP_WIDTH / 2, 0, MAP_HEIGHT / 2);
+      this.scene.add(rim, rim.target);
+    }
   }
 
   private ground(): void {
@@ -384,12 +453,23 @@ export class BoardView {
     // One tile covers 128 sim px, as in the patch.
     grass.repeat.set(far.width / 128, far.height / 128);
     grass.anisotropy = 4;
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(far.width, far.height), new THREE.MeshLambertMaterial({ map: grass }));
+    const world = this.options.world;
+    // With the ground step the far field's green varies too: broad patches in its corners' colours, at no cost in draws.
+    const plane = new THREE.PlaneGeometry(far.width, far.height, world.ground ? 60 : 1, world.ground ? 60 : 1);
+    if (world.ground) {
+      const rand = mulberry(6365), count = plane.getAttribute('position').count, colours = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const shade = 0.86 + rand() * 0.2, warm = (rand() - 0.5) * 0.12;
+        colours.set([shade + warm, shade, shade - warm * 1.5], i * 3);
+      }
+      plane.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    }
+    const field = new THREE.Mesh(plane, new THREE.MeshLambertMaterial({ map: grass, vertexColors: world.ground }));
     field.rotation.x = -Math.PI / 2;
     field.position.set(PATCH.x + PATCH.width / 2, 0, PATCH.y + PATCH.height / 2);
     field.receiveShadow = true;
 
-    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile, board.ground));
+    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile, board.ground, world.ground));
     painted.colorSpace = THREE.SRGBColorSpace;
     painted.anisotropy = 8;
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(PATCH.width, PATCH.height),
@@ -399,6 +479,10 @@ export class BoardView {
     patch.receiveShadow = true;
     patch.renderOrder = 1;
     this.scene.add(field, patch);
+    if (world.ground) {
+      this.tufts = tuftMesh(this.map, board.ground, world.motion && !stillness());
+      this.scene.add(this.tufts);
+    }
     const shapes = waterShapes(this.map);
     if (board.ground.water && shapes.length) {
       this.water = new Water(shapes, board.ground.water);
@@ -414,6 +498,11 @@ export class BoardView {
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const at = new THREE.Vector3(), size = new THREE.Vector3();
     const eye = this.layout.camera.spec.position, cells = buildCells(this.map);
+    // Where each piece meets the ground: a soft dark patch under it (milestone 63).
+    const contacts: { x: number; y: number; radius: number }[] = [];
+    const moving = this.options.world.motion, windy = moving && !stillness();
+    // Where smoke leaves each roof of the town.
+    const roofs: { x: number; y: number; z: number }[] = [];
     for (const laid of board.scenery(this.map, this.layout.kind, this.layout.camera.spec)) {
       const piece = kit.pieces.get(laid.piece);
       if (!piece || !laid.spots.length) continue;
@@ -426,7 +515,15 @@ export class BoardView {
       const flat = geometry.index ? geometry.toNonIndexed() : geometry;
       const shape: Shape = { min: box.min, max: box.max, triangles: flat.getAttribute('position').array as Float32Array };
       const open: typeof laid.spots[number][] = [];
+      // A piece on the road or on the water has no ground under it to darken.
+      const reach = laid.carriesRoad || laid.piece === 'Lily' ? 0 : Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * unit * 0.6;
       for (const spot of laid.spots) {
+        if (reach) contacts.push({ x: spot.x, y: spot.y, radius: reach * spot.scale });
+        if (moving && ROOFED.test(laid.piece)) {
+          // Toward one end of the ridge, a little under its top.
+          const along = box.max.x * 0.45 * unit * spot.scale, cos = Math.cos(spot.turn), sin = Math.sin(spot.turn);
+          roofs.push({ x: spot.x + cos * along, y: box.max.y * unit * spot.scale * 0.94, z: spot.y - sin * along });
+        }
         const behind = cellsBehind(stand(laid.piece, shape, unit, spot), eye, cells);
         if (!behind.length) {
           open.push(spot);
@@ -446,7 +543,14 @@ export class BoardView {
       }
       if (flat !== geometry) flat.dispose();
       if (!open.length) continue;
-      const mesh = new THREE.InstancedMesh(geometry, piece.material, open.length);
+      // What grows bends in the wind: a copy of the piece's material that leans its top a little (sway.ts).
+      const lean = windy ? leanOf(laid.piece) : 0;
+      let material = piece.material as THREE.Material;
+      if (lean) {
+        material = material.clone();
+        sways(material, box.max.y, lean / unit);
+      }
+      const mesh = new THREE.InstancedMesh(geometry, material, open.length);
       open.forEach((spot, i) => {
         turn.setFromAxisAngle(up, spot.turn);
         matrix.compose(at.set(spot.x, 0, spot.y), turn, size.setScalar(unit * spot.scale));
@@ -456,6 +560,11 @@ export class BoardView {
       mesh.receiveShadow = true;
       this.scenery.push({ mesh, spots: open.length, thins: laid.thins });
       this.scene.add(mesh);
+    }
+    if (this.options.world.lighting && contacts.length) this.scene.add(contactShadows(contacts));
+    if (roofs.length) {
+      this.smoke = new Smoke(roofs, this.camera.quaternion, this.options.sky === 'night');
+      this.scene.add(this.smoke.mesh);
     }
   }
 
@@ -506,6 +615,7 @@ export class BoardView {
       item.mesh.count = Math.max(1, Math.ceil(item.spots * spec.trees));
       item.mesh.castShadow = spec.sceneryShadows;
     }
+    if (this.tufts) this.tufts.count = Math.ceil(TUFTS_LAID(this.tufts) * spec.trees);
     this.lastFit = '';
     this.fit();
     this.gauge.reset();
@@ -832,6 +942,8 @@ export class BoardView {
     this.dt = Math.max(0, Math.min(30, t - this.time));
     this.time = t;
     this.water?.flow(t);
+    WIND.value = t * WIND_PER_TICK;
+    this.smoke?.pose(t);
     const dt = this.dt, frame = this.frames;
     this.fx.begin(t);
 
@@ -1061,7 +1173,7 @@ export class BoardView {
     if ((this.frames & 31) === 0) this.fit();
     this.mark(marks);
     this.fade(marks);
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     this.frames++;
     // Too slow, measured: step down to the light setting, once, for the rest of the visit.
     if (this.gauge.frame(performance.now()) && !this.pinned && !this.options.steady && this.quality === 'full') {
@@ -1098,6 +1210,19 @@ export class BoardView {
     this.canvas.style.height = `${h}px`;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    this.grade?.fit(w, h, ratio);
+  }
+
+  /** One picture: graded on the full setting when the grade is asked for (grade.ts), plain otherwise. */
+  private draw(): void {
+    if (this.grade && this.quality === 'full') {
+      // The grade draws several passes; the counts kept are all of them.
+      this.renderer.info.reset();
+      this.grade.render();
+    } else {
+      if (this.grade) this.renderer.info.reset();
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   /** Test hook. Draws nothing new: it reads back the frame just drawn. */
@@ -1105,7 +1230,7 @@ export class BoardView {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
     // The drawing buffer is cleared after it is shown, so draw once more and read at once.
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     const seen = new Set<number>();
     const pixel = new Uint8Array(4);
     let light = 0, count = 0;
@@ -1143,6 +1268,9 @@ export class BoardView {
       hiders: this.hiders.length,
       hiddenCells: new Set(this.hiders.flatMap((hider) => [...hider.cells])).size,
       solid: Math.min(1, ...this.hiders.map((hider) => hider.opacity)),
+      graded: !!this.grade && this.quality === 'full',
+      tufts: this.tufts?.count ?? 0,
+      smoke: !!this.smoke,
       held: [...this.towers.values()].filter((tower) => tower.heldFrom !== NEVER).length,
       ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),
       machines: this.machines.counts(),
@@ -1177,6 +1305,7 @@ export class BoardView {
         material.dispose();
       }
     });
+    this.grade?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.host.remove();

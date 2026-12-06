@@ -244,7 +244,8 @@ test('night is the same board under a darker light', async ({ page }) => {
   expect(night.view.sky).toBe('night');
   expect(night.keepSky).toBe('night storm');
   expect(night.map).toBe('meadow');
-  expect(night.view.brightness).toBeLessThan(day.brightness * 0.7);
+  // Milestone 63 lit the night to be read: plainly darker than day, no longer under 0.7 of it (it measures about 0.78).
+  expect(night.view.brightness).toBeLessThan(day.brightness * 0.85);
   expect(night.view.colours).toBeGreaterThan(8);
   // The same models: nothing more is drawn or fetched for night.
   expect(night.view.triangles).toBe(day.triangles);
