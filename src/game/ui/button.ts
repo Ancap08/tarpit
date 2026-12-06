@@ -241,14 +241,18 @@ export class Button {
     return pressDepth(performance.now(), this.pressAt, this.liftAt, this.feel === 'full');
   }
 
-  /** Redraw each frame until the press has eased back; then stop listening. */
+  /**
+   * Redraw each frame until the press has eased back; then stop listening.
+   * Before the scene's own update, so an owner that restyles a label each
+   * frame (the build bar's prices) still has the last word.
+   */
   private settle(): void {
     if (this.settling) return;
     this.settling = true;
     const events = this.scene.events;
     const stop = () => {
       this.settling = false;
-      events.off(Phaser.Scenes.Events.POST_UPDATE, step);
+      events.off(Phaser.Scenes.Events.PRE_UPDATE, step);
       events.off(Phaser.Scenes.Events.SHUTDOWN, stop);
     };
     const step = () => {
@@ -263,7 +267,7 @@ export class Button {
       if (depth !== this.depth) this.refresh();
       if (over) stop();
     };
-    events.on(Phaser.Scenes.Events.POST_UPDATE, step);
+    events.on(Phaser.Scenes.Events.PRE_UPDATE, step);
     events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
   }
 
