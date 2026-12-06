@@ -302,7 +302,7 @@ npm run check:assets  # every file in assets/ and docs/art/ is in assets/MANIFES
 npm run typecheck     # tsc --noEmit
 npm test              # Vitest unit tests
 npm run build         # production build into dist/
-npm run check:size    # after build: dist/ stays under 20 MB
+npm run check:size    # after build: dist/ stays under 20 MB without the 3D look's files, and those under 10 MB
 npm run test:e2e      # Playwright against the built dist/ (run build first)
 ```
 
