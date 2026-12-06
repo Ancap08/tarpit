@@ -2617,6 +2617,8 @@ can change it; "Kyle" means Kyle decided.
 - **Found while scoping:** the figures today are posed Blender meshes, one
   mesh per pose, with no skeleton; smooth motion needs rigged models in
   either look. `dist/` is 17 MB of the 20 MB budget.
-- **Not decided (Kyle):** the `three` dependency, without which the spike is
-  not built; bought or generated models for a later full cast; when it runs.
-  Swordplay is a rules change and is not in the spike.
+- **Decided (Kyle, 2026-12-05):** "Yes, add three." The `three` package
+  (MIT) may be added for milestone 60, loaded only with `?look=3d`. It is
+  the project's second runtime dependency.
+- **Not decided (Kyle):** bought or generated models for a later full cast;
+  when the spike runs. Swordplay is a rules change and is not in the spike.

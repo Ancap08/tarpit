@@ -1473,8 +1473,8 @@ second art pipeline? It is built to be judged and may be thrown away.
 
 ### Limits
 
-- **One new dependency, `three` (MIT), needs Kyle's word before the build
-  starts.** It loads only with `?look=3d`, in its own chunk. WebGL 2; WebGPU
+- **One new dependency, `three` (MIT).** Kyle, 2026-12-05: "Yes, add
+  three." It loads only with `?look=3d`, in its own chunk. WebGL 2; WebGPU
   is not needed at this size.
 - The spike adds at most 2.5 MB to `dist/` (17 MB today, budget 20 MB).
 - The sim runs the same: a parity check plays the scenario in Classic and
@@ -1507,7 +1507,6 @@ verdict on this spike.
 
 ### Not decided (Kyle)
 
-- `three` as a dependency: yes or no. No build without it.
 - Whether a later full cast may use bought or generated models. The spike
   does not need them.
 - When it runs. It touches none of milestone 59's files and can be built in
