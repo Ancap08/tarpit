@@ -2812,3 +2812,22 @@ can change it; "Kyle" means Kyle decided.
   Three may move later, or be finished first if that is the shorter road.
 - **Not decided (Kyle):** whether bloom stays; whether and when the new
   interface becomes the default; full-screen 3D on phones.
+
+- **Decided (Kyle), 2026-12-06:** all three of more levels, a new board
+  and the castle, with the castle last. Act Three becomes ten new levels,
+  21 to 25 on the three boards and 26 to 30 on a Mountain Pass; the Old
+  Keep becomes Act Four, 31 to 35, the finale. Testers' Keep stars move to
+  the new numbers. The Pass is campaign only for now. The goat track on
+  level 29 goes ahead. Levels 21 to 30 open once he has played them. The
+  pass layout in `docs/SCOPE-v5.md` is approved. A marsh causeway is kept
+  for later.
+- **Decided (Kyle):** the Keep is not built further until he picks from
+  concept pictures; three are in `docs/review/finale-options/` (an Opus
+  agent's blockouts, not checked in the game). He wants the last level to
+  be a castle defence, bold, without becoming a different game.
+- **Decided (Kyle):** the commit co-author line may stay. Pull requests,
+  the README opening and the repository description are written as his
+  project.
+- **Scoped (Fable):** milestones 66 to 70 from an Opus planning agent's
+  proposal. Its code references were not rechecked by the coordinator;
+  the implementer checks them as it goes.
