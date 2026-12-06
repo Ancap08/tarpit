@@ -1,9 +1,9 @@
-// Milestone 63: landscape camera angles for Kyle to pick from, reached only
-// by ?look=3d&camera=a|b|c (review; stored nowhere, default unchanged).
-// Each frames the board as today's camera does: the near edge spans the
-// view with 10 px to spare each side and 12 px below. docs/review/m63-camera
-// has the pictures and the figures. The one he picks becomes BOARD_CAMERA
-// and this file goes.
+// Milestone 63: the landscape camera angles of the camera study
+// (docs/review/m63-camera), reached only by ?look=3d&camera=was|a|b|c
+// (review; stored nowhere). Kyle picked b, which is now BOARD_CAMERA; the
+// others stay for comparison until the switch is taken out. Each frames the
+// board the same way: the near edge spans the view with 10 px to spare each
+// side and 12 px below.
 import { MAP_WIDTH } from '../../sim';
 import type { CameraSpec, Vec3 } from './camera';
 
@@ -19,8 +19,9 @@ export interface Candidate {
 const X = MAP_WIDTH / 2;
 
 export const CAMERA_CANDIDATES: Record<string, Candidate> = {
+  was: { note: 'the camera before milestone 63', fov: 28, position: { x: X, y: 860, z: 1010 }, target: { x: X, y: 0, z: 151 } },
   a: { note: 'a little lower and closer', fov: 32, position: { x: X, y: 728, z: 985 }, target: { x: X, y: 0, z: 118 } },
-  b: { note: 'lower and closer still', fov: 36, position: { x: X, y: 623, z: 964 }, target: { x: X, y: 0, z: 74 } },
+  b: { note: 'lower and closer still (the default since the pick)', fov: 36, position: { x: X, y: 623, z: 964 }, target: { x: X, y: 0, z: 74 } },
   c: { note: 'higher, same lens', fov: 28, position: { x: X, y: 939, z: 853 }, target: { x: X, y: 0, z: 196 } },
 };
 

@@ -70,7 +70,7 @@ function riverbendScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CA
       if (a.y === b.y && Math.min(a.x, b.x) < w.left && Math.max(a.x, b.x) > w.right && a.y < w.top) bridges.push({ x: mid, y: a.y, turn: 0, scale: 1 });
     }
   }
-  laid.push({ piece: 'Bridge', span: 128, spots: bridges, thins: false, carriesRoad: true });
+  laid.push({ piece: 'Bridge', span: 120, spots: bridges, thins: false, carriesRoad: true });
   laid.push(...settlement(map));
   return laid;
 }
@@ -106,7 +106,7 @@ const GROUND: GroundKind = {
 
 // Every board is the same 960 x 480 and is framed the same way; Riverbend's haze starts a little nearer, for the damp air over the river.
 const CAMERAS: Record<LayoutKind, CameraSpec> = {
-  landscape: { ...BOARD_CAMERA, haze: { near: 1200, far: 2050 } },
+  landscape: { ...BOARD_CAMERA, haze: { near: 1040, far: 1775 } },
   portrait: { ...PORTRAIT_CAMERA, haze: { near: 2700, far: 3650 } },
 };
 

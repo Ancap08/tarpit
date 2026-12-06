@@ -124,20 +124,19 @@ function roadPoints(map: MapDef): Point[] {
  * with milestone 62.
  */
 const BEHIND_THE_COTTAGE: Record<string, string[]> = {
-  'meadow, landscape': ['cell 28,3', 'cell 29,3'],
-  'riverbend, landscape': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
-  'switchback, landscape': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
-  // Milestone 63, the angles under review. A lower camera sees further over the roof, so the cottage covers cells further
-  // back; at the lowest (b) Riverbend's bridge also stands in front of four cells north of it. The view fades whatever
-  // hides a cell while a tower is being placed, at any angle.
+  'meadow, landscape': ['cell 28,3', 'cell 29,1', 'cell 29,3'],
+  'riverbend, landscape': ['cell 28,9', 'cell 29,7', 'cell 29,9'],
+  'switchback, landscape': ['cell 28,9', 'cell 29,7', 'cell 29,9'],
+  // Milestone 63, the camera study's angles (b is the default). A lower camera sees further over the roof, so the cottage
+  // covers cells further back. The view fades whatever hides a cell while a tower is being placed, at any angle.
+  'meadow, landscape, camera was': ['cell 28,3', 'cell 29,3'],
+  'riverbend, landscape, camera was': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
+  'switchback, landscape, camera was': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
   'meadow, landscape, camera a': ['cell 28,3', 'cell 29,1', 'cell 29,2', 'cell 29,3'],
   'meadow, landscape, camera b': ['cell 28,3', 'cell 29,1', 'cell 29,3'],
   'meadow, landscape, camera c': ['cell 28,3', 'cell 29,3'],
   'riverbend, landscape, camera a': ['cell 28,9', 'cell 29,9'],
-  'riverbend, landscape, camera b': [
-    'cell 13,1 behind Bridge at 480,96', 'cell 14,1 behind Bridge at 480,96', 'cell 15,1 behind Bridge at 480,96', 'cell 16,1 behind Bridge at 480,96',
-    'cell 28,9', 'cell 29,7', 'cell 29,9',
-  ],
+  'riverbend, landscape, camera b': ['cell 28,9', 'cell 29,7', 'cell 29,9'],
   'riverbend, landscape, camera c': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
   'switchback, landscape, camera a': ['cell 28,9', 'cell 29,9'],
   'switchback, landscape, camera b': ['cell 28,9', 'cell 29,7', 'cell 29,9'],

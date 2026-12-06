@@ -32,16 +32,18 @@ export interface CameraSpec {
 }
 
 /**
- * The spike's camera: 45 degrees above the horizon. The near edge of the
- * board spans the view (10 px to spare each side, 12 px below); the far edge
- * is drawn at about three quarters of that size, 160 px under the top of the
- * view, which leaves the trees and the haze behind the board in the picture.
+ * The landscape camera (milestone 63, Kyle's pick from the camera study,
+ * docs/review/m63-camera): 35 degrees above the horizon through a 36 degree
+ * lens, lower and closer than the spike's 45 degrees and 28. The near edge
+ * of the board spans the view (10 px to spare each side, 12 px below); the
+ * far edge is drawn at about two thirds of that size, 213 px under the top
+ * of the view, with the wood and the sky's edge above it.
  */
 export const BOARD_CAMERA: CameraSpec = {
-  fov: 28,
-  position: { x: MAP_WIDTH / 2, y: 860, z: 1010 },
-  target: { x: MAP_WIDTH / 2, y: 0, z: 151 },
-  haze: { near: 1250, far: 2100 },
+  fov: 36,
+  position: { x: MAP_WIDTH / 2, y: 623, z: 964 },
+  target: { x: MAP_WIDTH / 2, y: 0, z: 74 },
+  haze: { near: 1080, far: 1820 },
 };
 
 /**

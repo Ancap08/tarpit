@@ -16,9 +16,9 @@ export const BOARD_CELLS = {
  * (src/game/look3d/boards/boards.test.ts holds the same list against the kit's own triangles).
  */
 export const BEHIND_THE_COTTAGE = {
-  meadow: [{ col: 28, row: 3 }, { col: 29, row: 3 }],
-  riverbend: [{ col: 28, row: 9 }, { col: 29, row: 8 }, { col: 29, row: 9 }],
-  switchback: [{ col: 28, row: 9 }, { col: 29, row: 8 }, { col: 29, row: 9 }],
+  meadow: [{ col: 28, row: 3 }, { col: 29, row: 1 }, { col: 29, row: 3 }],
+  riverbend: [{ col: 28, row: 9 }, { col: 29, row: 7 }, { col: 29, row: 9 }],
+  switchback: [{ col: 28, row: 9 }, { col: 29, row: 7 }, { col: 29, row: 9 }],
 };
 export type Board3d = keyof typeof BOARD_CELLS;
 export const BOARDS_3D = Object.keys(BOARD_CELLS) as Board3d[];

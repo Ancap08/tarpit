@@ -71,7 +71,7 @@ const GROUND: GroundKind = {
 
 // Framed as every board is; the upland air is clearer, so its haze starts further off.
 const CAMERAS: Record<LayoutKind, CameraSpec> = {
-  landscape: { ...BOARD_CAMERA, haze: { near: 1350, far: 2250 } },
+  landscape: { ...BOARD_CAMERA, haze: { near: 1170, far: 1950 } },
   portrait: { ...PORTRAIT_CAMERA, haze: { near: 2850, far: 3850 } },
 };
 
