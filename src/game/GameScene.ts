@@ -114,6 +114,8 @@
 
 import Phaser from 'phaser';
 import { actThreeEnabled } from './keep/switch';
+import type { Layout3d } from './look3d/camera';
+import type { BoardView, Look3d, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
 import { broadsideStore } from './seenTips';
 import { duringKeepLoad, finishKeepLoad } from './keep/status';
@@ -236,7 +238,7 @@ import { makeTowerIcon, PaintedSkin, type PaintedState, type TowerIcon } from '.
 import { towerArt } from './skin/frames';
 import { releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import type { GameStartData as TitleStartData } from './TitleScene';
-import { GameClock } from './loop';
+import { GameClock, STEP_MS } from './loop';
 import { PausePanel } from './ui/pausePanel';
 import { BAR_TYPES, canPick } from './ui/buildBarModel';
 import { EndScreen } from './ui/endScreen';
@@ -548,6 +550,10 @@ export class GameScene extends Phaser.Scene {
   private paintedAssets?: PaintedAssets;
   private classicTowerIcons?: ClassicTowerIcons;
   private keepModule?: GameStartData['keep'];
+  /** Milestone 60: the 3D look (?look=3d), and its renderer under the transparent canvas. */
+  private look3d?: Look3d;
+  private view3d?: BoardView;
+  private rings3d: { cell: Cell; range: number }[] = [];
   private keep?: import('./keep/oldKeep').KeepView;
   private keepAssets?: GameStartData['keepAssets'];
   private keepLoading = false;
@@ -576,6 +582,7 @@ export class GameScene extends Phaser.Scene {
     this.classicTowerIcons = data?.classicTowerIcons;
     this.showpieceType = data?.showpiece;
     this.keepModule = data?.keep;
+    this.look3d = data?.look3d;
     this.campaignKeep = data?.campaignKeep ?? false;
     this.keepAssets = data?.keepAssets;
     this.paintedFallback = data?.paintedFallback ?? false;
@@ -597,7 +604,7 @@ export class GameScene extends Phaser.Scene {
     if (this.restartPending) return;
     this.restartPending = true;
     const data: GameStartData = {
-      difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep,
+      difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, look3d: this.look3d,
       paintedFallback: this.paintedFallback,
       keepAssets: this.keepAssets?.id === this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actThree || this.siegeScreens).id ? this.keepAssets : undefined,
     };
@@ -626,7 +633,7 @@ export class GameScene extends Phaser.Scene {
         if (this.modernInterface) document.getElementById('loading')?.remove();
       });
     }
-    if (this.keepModule) this.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
+    if (this.keepModule || this.look3d) this.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
     else if (this.game.config.transparent) this.cameras.main.setBackgroundColor('#111418');
     // Only a relayout's restart resumes; Play again, the title and a first start begin a new game.
     const resume = this.restartPending ? this.resume : null;
@@ -639,8 +646,9 @@ export class GameScene extends Phaser.Scene {
     const base = currentLayout();
     const rentOverdue = this.state.level?.id === 21;
     this.siegeView = undefined;
-    const clean = this.modernInterface && (this.state.map.id !== 'keep' || this.siegeScreens);
-    this.layout = clean ? (base.turned ? cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens)
+    const clean = !this.look3d && this.modernInterface && (this.state.map.id !== 'keep' || this.siegeScreens);
+    // Milestone 60: the 3D look is landscape only, seen through its own camera.
+    this.layout = this.look3d ? this.look3d.layout() : clean ? (base.turned ? cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens)
       : this.siegeScreens ? CLEAN_SIEGE_LANDSCAPE : CLEAN_LANDSCAPE)
       : base.turned && this.state.level?.taxes ? TAXED_PORTRAIT : base;
     this.clean = clean;
@@ -702,7 +710,7 @@ export class GameScene extends Phaser.Scene {
     // Milestone 34: the living map (decor/livingMap.ts): the baked ground, trees and bushes, and the moving things, under everything else.
     this.painted = this.paintedAssets ? new PaintedSkin(this, this.paintedAssets, this.layout, this.state.map, isTestMode(), this.clock, !this.keepModule, clean, rentOverdue) : undefined;
     if (this.state.cheated) this.painted?.unlockTowers();
-    this.living = this.painted ?? (this.keepModule ? null : new LivingMap(this, this.state.map, this.layout, isTestMode(), this.clock, clean));
+    this.living = this.painted ?? (this.keepModule || this.look3d ? null : new LivingMap(this, this.state.map, this.layout, isTestMode(), this.clock, clean));
     this.town = new Town(this, this.state.map, this.layout, isTestMode(), this.siegeScreens ? undefined : this.painted);
     this.ground = world();
     this.painted?.placeGround(this.ground);
@@ -726,6 +734,14 @@ export class GameScene extends Phaser.Scene {
         this.keep?.destroy();
         this.keep = undefined;
         if (this.keepAssets !== assets) assets.release();
+      });
+    }
+    if (this.look3d) {
+      this.town.layer.setVisible(false);
+      this.view3d = this.look3d.view(this.game.canvas, this.layout as Layout3d, this.state.map);
+      this.events.once('shutdown', () => {
+        this.view3d?.destroy();
+        this.view3d = undefined;
       });
     }
     if (clean && !this.siegeScreens) {
@@ -1017,6 +1033,10 @@ export class GameScene extends Phaser.Scene {
       const id = this.state.pendingBoon?.options[REWARD_KEYS.indexOf(key.key)];
       if (id) this.pickBoon(id);
     });
+    if (this.view3d) {
+      // The board is drawn in 3D: Phaser's own field layers stay empty of pixels.
+      for (const layer of [this.ground, this.overlay, this.dynamic, this.shotFx, this.aimCross, this.enemySprites.layer]) layer.setVisible(false);
+    }
     this.time.paused = this.paused;
     if (this.paused) this.freezePlay();
     this.redraw();
@@ -1626,7 +1646,7 @@ export class GameScene extends Phaser.Scene {
     this.leaving = true;
     this.restartPending = false;
     this.resume = null;
-    const data: GameStartData = { difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, keepAssets: this.keepAssets, paintedFallback: this.paintedFallback };
+    const data: GameStartData = { difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, keepAssets: this.keepAssets, paintedFallback: this.paintedFallback, look3d: this.look3d };
     this.scene.restart(data);
   }
 
@@ -1664,7 +1684,7 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (this.keepLoading) return;
     // Self-check (32b follow-up): a scene drawn for another layout than the window's rebuilds.
-    if (this.layout.kind !== currentLayout().kind && !this.leaving) {
+    if (this.layout.kind !== currentLayout().kind && !this.leaving && !this.look3d) {
       this.relayout();
       return;
     }
@@ -1695,6 +1715,7 @@ export class GameScene extends Phaser.Scene {
       if (this.state.phase === 'won' || this.state.phase === 'lost') break;
       const recharging = this.state.specialRechargeTicks > 0;
       tick(this.state);
+      this.view3d?.afterTick(this.state);
       // Milestone 33: the spent charge became ready again (a wave start's fresh charge has the horn).
       if (recharging && this.state.specialRechargeTicks === 0 && this.state.specialCharges > 0) sound.play('chargeReady');
       this.fx?.onTick(this.state.shots);
@@ -1726,7 +1747,8 @@ export class GameScene extends Phaser.Scene {
    * run too.
    */
   private recordScore(): void {
-    if (this.keepModule && !this.campaignKeep) return;
+    // Milestone 60: the spike's scenario is not a campaign level; nothing about it is stored.
+    if ((this.keepModule && !this.campaignKeep) || this.look3d) return;
     const cleared = wavesCleared(this.state);
     if (cleared <= this.recordedCleared) return;
     this.recordedCleared = cleared;
@@ -1751,6 +1773,7 @@ export class GameScene extends Phaser.Scene {
   private takeEvents(silentFeathers = false): void {
     if (!this.enemySprites) return;
     const { events, newTick } = this.eventCursor.take(this.state);
+    this.view3d?.onEvents(events, this.state);
     if (newTick) this.enemySprites.newTick();
     let puff = false;
     for (const event of events) {
@@ -2037,7 +2060,7 @@ export class GameScene extends Phaser.Scene {
       !isFlying(enemy) && enemy.distance === distanceOnRoad(this.state.map, enemy.road, blocker)).length : 0;
     this.barricadeFx.drawHp(this.bars, blocker, this.layout, held);
     this.guardFx.draw(this.bars, this.state, motion);
-    if (!this.painted && !this.clean) this.labels.update(this.state);
+    if (!this.painted && !this.clean && !this.view3d) this.labels.update(this.state);
     this.syncEndScreen();
     this.endScreen.animate(this.clock.nowMs);
     this.redrawUi();
@@ -2068,6 +2091,21 @@ export class GameScene extends Phaser.Scene {
     this.reward.update(this.paused ? null : this.state.pendingBoon);
     this.held.update(this.state.boons);
     this.drawBanner();
+    if (this.view3d) {
+      const drag = this.press?.active ? this.press : null;
+      const hover = this.hoverCell;
+      const placing = this.pick !== null || drag?.kind === 'move';
+      const home = drag?.kind === 'move' && drag.from !== null && hover !== null && sameCell(drag.from, hover);
+      this.view3d.frame(this.state, this.autoTick && !this.paused ? this.clock.accMs / STEP_MS : 0, {
+        hover, ok: hover !== null && (isBuildable(this.state, hover) || home), ghost: placing,
+        selected: this.panel.cell, rings: this.rings3d,
+      });
+    }
+  }
+
+  /** Test hook (milestone 60): the 3D view's state, or null in any other look. */
+  look3dState(): ViewState | null {
+    return this.view3d?.snapshot() ?? null;
   }
 
   /**
@@ -2246,6 +2284,7 @@ export class GameScene extends Phaser.Scene {
     this.painted?.clearGhost();
 
     this.drawnRange = null;
+    this.rings3d = [];
     const selected = this.panel.cell === null ? undefined : towerAt(this.state, this.panel.cell);
     if (selected) {
       this.rangeCircles(selected.cell, towerStatsAt(this.state, selected), this.panel.arrival);
@@ -2432,6 +2471,7 @@ export class GameScene extends Phaser.Scene {
    */
   private rangeCircles(cell: Cell, stats: TowerLevelStats, alpha = 1): void {
     this.drawnRange = stats.range;
+    this.rings3d.push({ cell, range: stats.range });
     const s = cellCenter(cell);
     const g = this.overlay;
     g.fillStyle(this.clean ? CLEAN.mint : COLORS.range, this.clean ? .075 * alpha : .12);
