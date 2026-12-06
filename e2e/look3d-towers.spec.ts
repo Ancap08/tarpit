@@ -49,7 +49,7 @@ test('each machine turns to its target, moves as it fires, and its shot lands on
     const scene = api.game.scene.getScene('game') as unknown as Quiet;
     const yaw0 = api.look3dCast!()!.machines.yaws;
     const fired: Record<string, number> = {}, turned: Record<number, number> = {}, moved: Record<number, number> = {};
-    let inAir = 0, impacts = 0, puffs = 0;
+    let inAir = 0, impacts = 0, puffs = 0, flashing = 0;
     api.startWave!();
     for (let i = 0; i < 2000 && api.state!().phase === 'wave'; i++) {
       // Each tick is posed (not drawn: the test runner's software GL takes seconds a frame) and read.
@@ -59,10 +59,11 @@ test('each machine turns to its target, moves as it fires, and its shot lands on
       inAir = Math.max(inAir, now.machines.shots);
       impacts = Math.max(impacts, now.fx.marks);
       puffs = Math.max(puffs, now.fx.puffs);
+      flashing = Math.max(flashing, now.tints.flashing);
       for (const [cell, yaw] of Object.entries(now.machines.yaws)) turned[+cell] = Math.max(turned[+cell] ?? 0, Math.abs(yaw - yaw0[+cell]));
       for (const [cell, by] of Object.entries(now.machines.moved)) moved[+cell] = Math.max(moved[+cell] ?? 0, by);
     }
-    return { fired, turned, moved, inAir, impacts, puffs, tally: api.look3dCast!()!.machines, machines };
+    return { fired, turned, moved, inAir, impacts, puffs, flashing, tally: api.look3dCast!()!.machines, machines };
   }, { machines: MACHINES });
   for (const type of CAST) expect(seen.fired[type], `${type} fired`).toBeGreaterThan(0);
   CAST.forEach((type, i) => {
@@ -76,6 +77,8 @@ test('each machine turns to its target, moves as it fires, and its shot lands on
   expect(seen.inAir).toBeGreaterThan(1);
   expect(seen.impacts).toBeGreaterThan(0);
   expect(seen.puffs).toBeGreaterThan(0);
+  // Milestone 63: an enemy that is hit flashes.
+  expect(seen.flashing).toBeGreaterThan(0);
   // With nobody touching the game every shot was foreseen: it left early and landed on the tick the sim fired.
   const machineShots = MACHINES.reduce((sum, type) => sum + seen.fired[type], 0);
   expect(seen.tally.late).toBe(0);
@@ -177,6 +180,7 @@ test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arro
         const fx = look();
         results.tarZones = fx.zones;
         results.tarred = fx.tarred;
+        results.coated = api.look3dCast!()!.tints.coated;
         results.simTarred = api.state!().enemies.filter((enemy) => (enemy.specialSlowTicksLeft ?? 0) > 0 || (enemy.slowTicksLeft ?? 0) > 0).length;
       }
       if (wave === 6) {
@@ -185,6 +189,7 @@ test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arro
         const fx = look();
         results.fireZones = fx.zones;
         results.burning = fx.burning;
+        results.glowing = api.look3dCast!()!.tints.glowing;
         results.simBurning = api.state!().enemies.filter((enemy) => (enemy.burnTicksLeft ?? 0) > 0).length;
       }
       for (let i = 0; i < 20_000 && api.state!().phase === 'wave'; i++) scene.advance(1, false);
@@ -199,6 +204,9 @@ test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arro
   expect(seen.tarred).toBe(seen.simTarred);
   expect(seen.simBurning as number).toBeGreaterThan(0);
   expect(seen.burning).toBe(seen.simBurning);
+  // Milestone 63: the tarred are drawn dark and the burning glow, each on its own figure.
+  expect(seen.coated).toBe(seen.simTarred);
+  expect(seen.glowing).toBe(seen.simBurning);
 });
 
 test('aiming a special shows its circle on the ground', async ({ page }) => {

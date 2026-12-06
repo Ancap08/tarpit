@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
-  CELL, cellKey, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
+  CELL, cellKey, isTarred, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
   type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TowerType,
 } from '../../sim';
 import type { Look3dAssets, Model } from './assets';
@@ -26,6 +26,7 @@ import { Lookahead } from './lookahead';
 import { Machines } from './machines';
 import { SKIES, type SkyName } from './sky';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
+import { enemyTint, NO_TINT, type Tint } from './tint';
 import { between, Trails, type TrailSpot } from './trails';
 import { Water } from './water';
 import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
@@ -94,10 +95,12 @@ export interface ViewState {
   /** Milestone 61b: the machines and their shots, and the effects showing. */
   machines: ReturnType<Machines['counts']>;
   fx: ReturnType<BoardFx['counts']>;
+  /** Milestone 63: live enemies drawn dark with tar, glowing with fire, and lit by a hit just now. */
+  tints: { coated: number; glowing: number; flashing: number };
 }
 
 /** Milestone 61b: the machines and effects alone, read without drawing a frame. */
-export type CastState = Pick<ViewState, 'machines' | 'fx'>;
+export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints'>;
 
 export interface ViewOptions {
   sky: SkyName;
@@ -162,6 +165,8 @@ interface EnemyFigure extends Clips {
   fresh: boolean;
   /** Where its health bar hangs, in canvas px. */
   bar: Point;
+  /** Its own copies of the model's materials, so it alone flashes, darkens and glows (tint.ts). */
+  skins: THREE.MeshStandardMaterial[];
 }
 
 interface Flight {
@@ -204,6 +209,29 @@ function shadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
     // A skinned mesh's bounds are its rest pose; these figures are always in view.
     if (node instanceof THREE.SkinnedMesh) node.frustumCulled = false;
   });
+}
+
+/** Give a figure its own copy of each material it wears, and return them. */
+function ownSkins(root: THREE.Object3D): THREE.MeshStandardMaterial[] {
+  const copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return;
+    let copy = copies.get(node.material);
+    if (!copy) {
+      copies.set(node.material, copy = node.material.clone());
+      copy.userData.base = copy.color.clone();
+    }
+    node.material = copy;
+  });
+  return [...copies.values()];
+}
+
+function paint(skins: readonly THREE.MeshStandardMaterial[], tint: Readonly<Tint>): void {
+  for (const skin of skins) {
+    const base = skin.userData.base as THREE.Color;
+    skin.color.setRGB(base.r * tint.r, base.g * tint.g, base.b * tint.b);
+    skin.emissive.setRGB(tint.er, tint.eg, tint.eb);
+  }
 }
 
 function clipsFor(root: THREE.Object3D, model: Model): Clips {
@@ -280,6 +308,7 @@ export class BoardView {
   private gone = false;
   // Scratch, so the hot paths make nothing.
   private readonly spot: TrailSpot = { x: 0, y: 0, angle: 0 };
+  private readonly tint: Tint = { ...NO_TINT };
   private readonly fx: BoardFx;
   private readonly machines: Machines;
   private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0 };
@@ -660,9 +689,11 @@ export class BoardView {
       const root = cloneSkinned(this.assets.models[kind.model]!.scene);
       root.scale.setScalar(kind.scale);
       shadows(root, true, false);
+      const skins = ownSkins(root);
       root.add(contactPatch(kind.scale * ENEMY_CONTACT, kind.scale, kind.altitude));
       this.scene.add(root);
       figure = {
+        skins,
         ...clipsFor(root, this.assets.models[kind.model]!), id, type, kind, root, road, distance, before: distance,
         x: 0, y: 0, yaw: 0, hitAt: NEVER, diedAt: NEVER, seen: -1, fresh: true, bar: { x: 0, y: 0 },
       };
@@ -886,6 +917,7 @@ export class BoardView {
       scrub(figure, kind.clips.hit, Math.max(0, flinch), hit);
       scrub(figure, kind.clips.fall, 0, 0);
       figure.mixer.update(0);
+      paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint));
       this.layout.camera.projectInto(figure.x, figure.y, kind.altitude + kind.top * kind.scale, figure.bar);
     }
     for (const [id, figure] of this.enemies) {
@@ -908,6 +940,8 @@ export class BoardView {
       scrub(figure, kind.clips.hit, 0, 0);
       scrub(figure, kind.clips.fall, since / 60 / (fall?.getClip().duration ?? 0.8), 1);
       figure.mixer.update(0);
+      // The blow that felled it still flashes; tar and fire are over.
+      paint(figure.skins, enemyTint(since, false, false, t, figure.id, this.tint));
       // It lies a moment, then sinks into the ground.
       figure.root.position.y = since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : 0;
     }
@@ -1151,6 +1185,7 @@ export class BoardView {
       ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),
       machines: this.machines.counts(),
       fx: this.fx.counts(),
+      tints: this.tints(),
     };
   }
 
@@ -1217,8 +1252,22 @@ export class BoardView {
     return contrastOf(ground, bare, full);
   }
 
+  private tints(): ViewState['tints'] {
+    let coated = 0, glowing = 0, flashing = 0;
+    for (const figure of this.enemies.values()) {
+      const skin = figure.skins[0];
+      if (!skin) continue;
+      const base = skin.userData.base as THREE.Color;
+      if (skin.color.r < base.r * 0.99) coated++;
+      // Fire glows orange (almost no blue); a hit flashes near white. Both can show at once, so the red the flash's blue accounts for is taken off first.
+      if (skin.emissive.r - skin.emissive.b / 0.82 > 0.1) glowing++;
+      if (skin.emissive.b > 0.04) flashing++;
+    }
+    return { coated, glowing, flashing };
+  }
+
   cast(): CastState {
-    return { machines: this.machines.counts(), fx: this.fx.counts() };
+    return { machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints() };
   }
 
   destroy(): void {
