@@ -94,13 +94,13 @@ both settings.
 
 | | Bytes | Cap |
 | --- | --- | --- |
-| 3D look (`dist/assets/look3d/`) | 2,586,471 | 10 MB (10,485,760) |
+| 3D look (`dist/assets/look3d/`) | 2,588,858 | 10 MB (10,485,760) |
 | Site without the 3D look | 17,858,797 | 20 MB |
 | Old Keep art | 8,074,772 | 10,000,000 |
 
 The 3D folder was 1,535,005 bytes before this milestone. The two boards add
-**1,051,466 bytes** (the limit is 2 MB): the Riverbend kit 536,972, the
-Switchback kit 499,764 and 14,730 more of renderer. A player downloads only
+**1,053,853 bytes** (the limit is 2 MB): the Riverbend kit 536,972, the
+Switchback kit 499,764 and 17,117 more of renderer. A player downloads only
 the kit of the board being played, so a visit to Riverbend fetches 76,192
 bytes more than a visit to Meadow and a visit to Switchback 38,984 more.
 
