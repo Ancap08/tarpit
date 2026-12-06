@@ -148,8 +148,4 @@ describe('the models a visit fetches (verifier finding 3, milestone 61a)', () =>
   it('a level with only the Cannon fetches the guns, and the pots only for the upgrade marks', () => {
     expect(modelsFor({ ...CAST_LEVEL, allowedTowers: ['cannon'], maxTowerLevel: 1 })).toEqual(['goblin', 'towerGuns']);
   });
-
-  it('never fetches both archers', () => {
-    for (const level of [SPIKE_LEVEL, CAST_LEVEL]) expect(modelsFor(level)).not.toContain('archerRealistic');
-  });
 });

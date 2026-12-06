@@ -9,14 +9,14 @@ import { measureDisplay, type Quality } from './gauge';
 import { modelsFor } from './needs';
 import { spikeLevel } from './scenario';
 import { skyFor } from './sky';
-import { applyStudy, parseStudy } from './study';
-import { BOARDS, ENEMY_KINDS, TOWER_KINDS } from './tables';
+import { BOARDS } from './tables';
 import { BoardView } from './view';
 
 export type { BoardView, CastState, UiMarks, ViewState } from './view';
 export type { Layout3d } from './camera';
 export type { Quality } from './gauge';
 export type { AimMark } from './fx';
+export type { Contrast } from './contrast';
 
 /** What GameScene is started with for a 3D game. */
 export interface Look3d {
@@ -51,9 +51,6 @@ export async function loadLook3d(night = false, asked: string | null = null): Pr
   const id = boardFor(asked), board = BOARDS[id]!;
   // ?towers=all: the scenario with all six towers (milestone 61b), on the same board.
   const level = new URLSearchParams(location.search).get('towers') === 'all' ? castLevel(id) : spikeLevel(id);
-  // The figure study (?figure= and ?scale=): read once for the visit, stored nowhere.
-  const study = parseStudy(location.search);
-  applyStudy(study, TOWER_KINDS, ENEMY_KINDS);
   // Only the board's kit and what this level can show is fetched; the display's own frame interval is measured meanwhile, before anything is drawn.
   const [assets, displayMs]: [Look3dAssets, number] = await Promise.all([loadAssets(modelsFor(level), board.kit), measureDisplay()]);
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.

@@ -449,8 +449,7 @@ the checker looks for it.
 | `docs/review/m56/pieces-shots.png` | `scripts/art/m56-sheets.py` | Tarpit agents | MIT | Milestone 56 phone comparison |
 | `docs/review/m56/pieces-towers.png` | `scripts/art/m56-sheets.py` | Tarpit agents | MIT | Milestone 56 phone comparison |
 | `docs/review/m56/portraits-390x656.webp` | `scripts/art/m56-sheets.py` | Tarpit agents | MIT | Milestone 56 phone comparison |
-| `assets/art-3d/longbow-archer.glb` | `scripts/art/m60_archer.py` | Tarpit agents | MIT | Milestone 60 spike: rigged Longbow archer, built by script in Blender and exported as glTF |
-| `assets/art-3d/longbow-archer-realistic.glb` | `scripts/art/m61b_archer_realistic.py` | Tarpit agents | MIT | Milestone 61b figure study: the Longbow archer again with real proportions and a script-made texture, built by script in Blender and exported as glTF |
+| `assets/art-3d/longbow-archer.glb` | `scripts/art/m61b_archer.py` | Tarpit agents | MIT | Rigged Longbow archer in the bolder style chosen on 2026-12-06 (bolder masses, a thicker bow and arrow, brighter trim), on the milestone 60 skeleton and clips; built by script in Blender and exported as glTF |
 | `assets/art-3d/tower-guns.glb` | `scripts/art/m61b_guns.py` | Tarpit agents | MIT | Milestone 61b: the Cannon and Mortar machines with their ball and shell, built by script in Blender and exported as glTF |
 | `assets/art-3d/tower-pots.glb` | `scripts/art/m61b_pots.py` | Tarpit agents | MIT | Milestone 61b: the Tar Pit and Fire Pot machines, the Musketeer's stand, the tar glob, the flame and the upgrade marks, built by script in Blender and exported as glTF |
 | `assets/art-3d/goblin.glb` | `scripts/art/m60_goblin.py` | Tarpit agents | MIT | Milestone 60 spike: rigged Goblin, built by script in Blender and exported as glTF |

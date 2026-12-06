@@ -758,7 +758,7 @@ DECK_Z = .25
 
 
 def musket_stand():
-    """Same deck size and height as the Longbow platform (m60_archer.py
+    """Same deck size and height as the Longbow platform (m61b_archer.py
     build_platform_geo, raised so its top is at Z=0.25), with a sandbag
     breastwork along the front and a notched musket rest."""
     g = Geo()

@@ -8,6 +8,7 @@
 // branch here on a tower's name. Nothing in the per-tick and per-frame paths
 // makes a new object.
 import * as THREE from 'three';
+import { contactPatch, TOWER_CONTACT } from './contact';
 import { CELL, cellKey, TOWER_DEFS, type Cell, type GameState, type Shot, type TowerType } from '../../sim';
 import type { Look3dAssets } from './assets';
 import type { BoardFx } from './fx';
@@ -166,6 +167,7 @@ export class Machines {
         node.renderOrder = 4;
       }
     });
+    if (!faint) root.add(contactPatch(TOWER_CONTACT));
     this.scene.add(root);
     return {
       key, type, kind, root, turn: find(kind.nodes.turn), muzzle: find(kind.nodes.muzzle), moving, lively, trim,
@@ -189,6 +191,12 @@ export class Machines {
     }
     this.machines.set(key, machine);
     return machine;
+  }
+
+  /** Test hook: a machine of `type` on its own, at rest, for the contrast measure. The caller places and removes it. */
+  specimen(type: TowerType): THREE.Object3D | null {
+    const kind = this.kindOf(type);
+    return kind ? this.build(type, kind, 0, false).root : null;
   }
 
   private drop(machine: Machine): void {

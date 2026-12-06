@@ -1,12 +1,11 @@
 // The 3D look's models. Each is built by a script in scripts/art
-// (m60_archer.py, m60_goblin.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
+// (m61b_archer.py, m60_goblin.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
 // m62_riverbend_kit.py, m62_switchback_kit.py) and exported from Blender as binary glTF. They load
 // only with ?look=3d: of the boards' kits only the one being played, and of
 // the cast only what the level can show.
 import { Mesh, type AnimationClip, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import archerUrl from '../../../assets/art-3d/longbow-archer.glb?url';
-import archerRealisticUrl from '../../../assets/art-3d/longbow-archer-realistic.glb?url';
 import goblinUrl from '../../../assets/art-3d/goblin.glb?url';
 import meadowKitUrl from '../../../assets/art-3d/meadow-kit.glb?url';
 import riverbendKitUrl from '../../../assets/art-3d/riverbend-kit.glb?url';
@@ -18,7 +17,6 @@ import type { KitName, ModelName } from './tables';
 /** Cast: figures, machines and shots. A visit fetches those its level can show (needs.ts). */
 const URLS: Record<ModelName, string> = {
   archer: archerUrl,
-  archerRealistic: archerRealisticUrl,
   goblin: goblinUrl,
   towerGuns: gunsUrl,
   towerPots: potsUrl,

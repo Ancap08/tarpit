@@ -5,8 +5,7 @@ import { clipSeconds } from './glb';
 import { TOWER_KINDS } from './tables';
 
 const kind = TOWER_KINDS.longbow!;
-// Both archers of the figure study (milestone 61b) are held to the same clips and timing.
-describe.each(['longbow-archer.glb', 'longbow-archer-realistic.glb'])('the clips of %s as built', (file) => {
+describe.each(['longbow-archer.glb'])('the clips of %s as built', (file) => {
   const archer = clipSeconds(readFileSync(new URL(`../../../assets/art-3d/${file}`, import.meta.url)));
 
   // Verifier finding 3 (milestone 60): the clips were played 3 to 4 times faster than made.

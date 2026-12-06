@@ -14,7 +14,6 @@ import type { GroundKind } from './ground';
 /** A figure's, machine's or shot's model. One to a line: the cast track adds here. */
 export type ModelName =
   | 'archer'
-  | 'archerRealistic'
   | 'goblin'
   | 'towerGuns'
   | 'towerPots';
@@ -29,7 +28,7 @@ export interface TowerKind {
   model: ModelName;
   /** Sim px per model unit. */
   scale: number;
-  /** Sim px per model unit of the stand, where the figure is drawn larger than it (study.ts). Otherwise `scale`. */
+  /** Sim px per model unit of the stand, which keeps its size under a figure drawn larger than life (FIGURE_SIZE). Otherwise `scale`. */
   standScale?: number;
   /** How much larger an upgraded tower is drawn. */
   upgradedScale: number;
@@ -170,13 +169,24 @@ export interface BoardKind {
   scenery(map: MapDef, kind: LayoutKind): Laid[];
 }
 
+/**
+ * Kyle's pick after the figure study (DECISIONS.md): figures and machines
+ * are drawn 1.4 times life size, in both layouts. Stands, footprints, taps
+ * and ranges keep the size of the cell.
+ */
+export const FIGURE_SIZE = 1.4;
+/** Sim px per model unit at life size: a cell is one unit. */
+const UNIT = 32;
+
 export const TOWER_KINDS: Partial<Record<TowerType, TowerKind>> = {
   longbow: {
     model: 'archer',
-    scale: 32,
+    scale: UNIT * FIGURE_SIZE,
+    // The stand stays a cell wide; the archer's feet stay on its top.
+    standScale: UNIT,
     upgradedScale: 1.1,
     parts: { stand: 'Platform', shot: 'Arrow', loaded: 'NockedArrow' },
-    lift: 0.25,
+    lift: 0.25 / FIGURE_SIZE,
     muzzle: { height: 1.42, ahead: 0.28 },
     clips: { idle: 'Idle', ready: 'Ready', draw: 'Draw', loose: 'Loose', reload: 'Reload' },
     drawTicks: 10,
@@ -194,11 +204,11 @@ export const TOWER_KINDS: Partial<Record<TowerType, TowerKind>> = {
 export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
   // The Musketeer's figure waits for the figure style (milestone 61b): its stand, its shot and its marks are here.
   musketeer: {
-    model: 'towerPots', root: 'MusketStand', scale: 32, nodes: {}, muzzleAt: { height: 1.55, ahead: 0.45 }, moves: [],
+    model: 'towerPots', root: 'MusketStand', scale: UNIT * FIGURE_SIZE, nodes: {}, muzzleAt: { height: 1.55, ahead: 0.45 }, moves: [],
     shot: 'musketBall', windTicks: 0, settleTicks: 8, flightTicks: 6, lateFlightTicks: 3, arc: { share: 0, min: 0, max: 0 }, turn: 0.6, flash: 8, smoke: 2,
   },
   cannon: {
-    model: 'towerGuns', root: 'Cannon', scale: 32,
+    model: 'towerGuns', root: 'Cannon', scale: UNIT * FIGURE_SIZE,
     nodes: { turn: 'CannonTurn', muzzle: 'CannonMuzzle', crew: 'CannonCrewSpot' }, muzzleAt: { height: 0.6, ahead: 0.7 },
     moves: [
       { node: 'CannonCarriage', how: 'slide', axis: 'z', by: 0.12, when: 'kick' },
@@ -207,14 +217,14 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
     shot: 'ball', windTicks: 0, settleTicks: 22, flightTicks: 16, lateFlightTicks: 6, arc: { share: 0.15, min: 6, max: 22 }, turn: 0.17, flash: 12, smoke: 4,
   },
   tarpit: {
-    model: 'towerPots', root: 'TarPit', scale: 32,
+    model: 'towerPots', root: 'TarPit', scale: UNIT * FIGURE_SIZE,
     nodes: { turn: 'TarPitTurn', muzzle: 'TarPitMuzzle', crew: 'TarPitCrewSpot' }, muzzleAt: { height: 0.9, ahead: 0.2 },
     moves: [{ node: 'TarPitArm', how: 'turn', axis: 'x', by: -1.2, when: 'swing' }],
     lively: { nodes: ['TarBubble1', 'TarBubble2', 'TarBubble3'], how: 'bubble' },
     shot: 'glob', windTicks: 7, settleTicks: 14, flightTicks: 14, lateFlightTicks: 5, arc: { share: 0.2, min: 6, max: 24 }, turn: 0.25, flash: 0, smoke: 0,
   },
   mortar: {
-    model: 'towerGuns', root: 'Mortar', scale: 32,
+    model: 'towerGuns', root: 'Mortar', scale: UNIT * FIGURE_SIZE,
     nodes: { turn: 'MortarTurn', muzzle: 'MortarMuzzle', crew: 'MortarCrewSpot' }, muzzleAt: { height: 0.8, ahead: 0.3 },
     moves: [
       { node: 'MortarSled', how: 'slide', axis: 'y', by: -0.05, when: 'kick' },
@@ -223,7 +233,7 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
     shot: 'shell', windTicks: 0, settleTicks: 26, flightTicks: 34, lateFlightTicks: 8, arc: { share: 0.45, min: 40, max: 90 }, turn: 0.12, flash: 12, smoke: 4,
   },
   firepot: {
-    model: 'towerPots', root: 'FirePot', scale: 32,
+    model: 'towerPots', root: 'FirePot', scale: UNIT * FIGURE_SIZE,
     nodes: { turn: 'FirePotTurn', muzzle: 'FirePotMuzzle', crew: 'FirePotCrewSpot' }, muzzleAt: { height: 0.9, ahead: 0.3 },
     moves: [{ node: 'FirePotSpout', how: 'turn', axis: 'x', by: 0.85, when: 'swing' }],
     lively: { nodes: ['Flame1', 'Flame2', 'Flame3'], how: 'flame' },
@@ -232,20 +242,20 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
 };
 
 export const SHOT_KINDS: Record<ShotName, ShotKind> = {
-  ball: { model: 'towerGuns', node: 'Ball', scale: 32, tumble: 0, trail: { colour: 0x9a9a9a, size: 3.2, every: 2 }, impact: 'blast', colour: 0xffc070, debris: { dust: 10, sparks: 6, smoke: 0 } },
-  musketBall: { model: 'towerGuns', node: 'Ball', scale: 13, tumble: 0, trail: { colour: 0xffe9b0, size: 1.6, every: 1 }, impact: 'dust', colour: 0xd8c8a0, debris: { dust: 4, sparks: 0, smoke: 0 } },
-  shell: { model: 'towerGuns', node: 'Shell', scale: 32, tumble: 0.22, trail: { colour: 0x8a8a8a, size: 3.6, every: 2 }, impact: 'blast', colour: 0xd9a0ff, debris: { dust: 16, sparks: 8, smoke: 3 } },
-  glob: { model: 'towerPots', node: 'Glob', scale: 32, tumble: 0, trail: { colour: 0x1c1820, size: 2.2, every: 3 }, impact: 'tar', colour: 0x1c1820, debris: { dust: 0, sparks: 0, smoke: 0 } },
-  flame: { model: 'towerPots', node: 'FlameShot', scale: 32, tumble: 0, trail: { colour: 0xff8a2a, size: 3.4, every: 1 }, impact: 'fire', colour: 0xff7a1a, debris: { dust: 0, sparks: 5, smoke: 0 } },
+  ball: { model: 'towerGuns', node: 'Ball', scale: UNIT * FIGURE_SIZE, tumble: 0, trail: { colour: 0x9a9a9a, size: 3.2, every: 2 }, impact: 'blast', colour: 0xffc070, debris: { dust: 10, sparks: 6, smoke: 0 } },
+  musketBall: { model: 'towerGuns', node: 'Ball', scale: 13 * FIGURE_SIZE, tumble: 0, trail: { colour: 0xffe9b0, size: 1.6, every: 1 }, impact: 'dust', colour: 0xd8c8a0, debris: { dust: 4, sparks: 0, smoke: 0 } },
+  shell: { model: 'towerGuns', node: 'Shell', scale: UNIT * FIGURE_SIZE, tumble: 0.22, trail: { colour: 0x8a8a8a, size: 3.6, every: 2 }, impact: 'blast', colour: 0xd9a0ff, debris: { dust: 16, sparks: 8, smoke: 3 } },
+  glob: { model: 'towerPots', node: 'Glob', scale: UNIT * FIGURE_SIZE, tumble: 0, trail: { colour: 0x1c1820, size: 2.2, every: 3 }, impact: 'tar', colour: 0x1c1820, debris: { dust: 0, sparks: 0, smoke: 0 } },
+  flame: { model: 'towerPots', node: 'FlameShot', scale: UNIT * FIGURE_SIZE, tumble: 0, trail: { colour: 0xff8a2a, size: 3.4, every: 1 }, impact: 'fire', colour: 0xff7a1a, debris: { dust: 0, sparks: 5, smoke: 0 } },
 };
 
 /** Marks every upgraded tower carries, figure or machine: the gold ring of level 2 and 3 and the badge of the level-3 choice. */
-export const UPGRADE_MARKS = { model: 'towerPots' as ModelName, scale: 32, ring: 'MarkL2', path: { A: 'MarkA', B: 'MarkB' } };
+export const UPGRADE_MARKS = { model: 'towerPots' as ModelName, scale: UNIT * FIGURE_SIZE, ring: 'MarkL2', path: { A: 'MarkA', B: 'MarkB' } };
 
 export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
   goblin: {
     model: 'goblin',
-    scale: 30,
+    scale: 30 * FIGURE_SIZE,
     stride: 1.1,
     chest: 0.55,
     top: 1.12,

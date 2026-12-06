@@ -114,7 +114,7 @@
 
 import Phaser from 'phaser';
 import { actThreeEnabled } from './keep/switch';
-import type { AimMark, BoardView, CastState, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
+import type { AimMark, BoardView, CastState, Contrast, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
 import { broadsideStore } from './seenTips';
 import { duringKeepLoad, finishKeepLoad } from './keep/status';
@@ -2152,6 +2152,11 @@ export class GameScene extends Phaser.Scene {
     if (!this.view3d) return null;
     this.view3d.pose(this.state, 0);
     return this.view3d.cast();
+  }
+
+  /** Test hook (milestone 63): how well a tower or an enemy stands out from the ground at a sim point, from drawn pixels. */
+  look3dContrast(what: { tower?: TowerType; enemy?: import('../sim').EnemyType }, x: number, y: number): Contrast | null {
+    return this.view3d?.contrast(what, x, y) ?? null;
   }
 
   /** Test hook (milestone 61a): where the 3D look hangs enemy `id`'s health bar, in canvas px. */

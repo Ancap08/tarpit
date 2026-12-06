@@ -19,6 +19,8 @@ import type { Layout3d } from './camera';
 import { BoardFx, type AimMark, type EnemySpot } from './fx';
 import { QUALITIES, SpeedGauge, type Quality } from './gauge';
 import { boardPatch, grassTile, PATCH, waterShapes } from './ground';
+import { contactPatch, disposeContact, ENEMY_CONTACT, TOWER_CONTACT } from './contact';
+import { contrastOf, type Contrast } from './contrast';
 import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { Machines } from './machines';
@@ -587,6 +589,7 @@ export class BoardView {
       root.add(stand);
     }
     shadows(root, !faint, false);
+    if (!faint) root.add(contactPatch(TOWER_CONTACT));
     if (faint) {
       root.traverse((node) => {
         if (!(node instanceof THREE.Mesh)) return;
@@ -657,6 +660,7 @@ export class BoardView {
       const root = cloneSkinned(this.assets.models[kind.model]!.scene);
       root.scale.setScalar(kind.scale);
       shadows(root, true, false);
+      root.add(contactPatch(kind.scale * ENEMY_CONTACT, kind.scale, kind.altitude));
       this.scene.add(root);
       figure = {
         ...clipsFor(root, this.assets.models[kind.model]!), id, type, kind, root, road, distance, before: distance,
@@ -1150,6 +1154,69 @@ export class BoardView {
     };
   }
 
+  /**
+   * Test hook (milestone 63): how well one tower or enemy stands out from
+   * the ground at (x, y), measured from three drawn frames (contrast.ts).
+   * The specimen is made for the measure and removed after it.
+   */
+  contrast(what: { tower?: TowerType; enemy?: EnemyType }, x: number, y: number): Contrast | null {
+    const roots: THREE.Object3D[] = [];
+    let held: (Clips & { root: THREE.Object3D }) | null = null;
+    if (what.tower) {
+      const kind = this.figureKind(what.tower);
+      if (kind) {
+        const tower = this.figure(kind, -77, false);
+        this.poseTower(tower, this.time, 0, false);
+        tower.mixer.update(0);
+        held = tower;
+        roots.push(tower.root);
+      }
+      const machine = this.machines.specimen(what.tower);
+      if (machine) roots.push(machine);
+    } else if (what.enemy) {
+      const kind = this.enemyKind(what.enemy);
+      if (kind) {
+        const root = cloneSkinned(this.assets.models[kind.model]!.scene);
+        root.scale.setScalar(kind.scale);
+        shadows(root, true, false);
+        root.add(contactPatch(kind.scale * ENEMY_CONTACT, kind.scale, kind.altitude));
+        this.scene.add(root);
+        const figure = { ...clipsFor(root, this.assets.models[kind.model]!), root };
+        scrub(figure, kind.clips.walk, 0.25, 1);
+        figure.mixer.update(0);
+        held = figure;
+        roots.push(root);
+      }
+    }
+    if (!roots.length) return null;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+    const draw = (): Uint8Array => {
+      const out = new Uint8Array(width * height * 4);
+      this.renderer.render(this.scene, this.camera);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, out);
+      return out;
+    };
+    const each = (fn: (node: THREE.Object3D) => void) => roots.forEach((root) => root.traverse(fn));
+    for (const root of roots) root.position.set(x, root.position.y, y);
+    for (const root of roots) root.visible = false;
+    const ground = draw();
+    for (const root of roots) root.visible = true;
+    each((node) => {
+      if (node.name === 'contact') node.visible = false;
+      else if (node instanceof THREE.Mesh) node.castShadow = false;
+    });
+    const bare = draw();
+    each((node) => {
+      if (node.name === 'contact') node.visible = true;
+      else if (node instanceof THREE.Mesh) node.castShadow = true;
+    });
+    const full = draw();
+    if (held) release(held, held.root);
+    for (const root of roots) root.removeFromParent();
+    return contrastOf(ground, bare, full);
+  }
+
   cast(): CastState {
     return { machines: this.machines.counts(), fx: this.fx.counts() };
   }
@@ -1167,6 +1234,7 @@ export class BoardView {
     for (const spare of this.spare.values()) for (const figure of spare) release(figure, figure.root);
     this.machines.destroy();
     this.fx.destroy();
+    disposeContact();
     this.sun.shadow.map?.dispose();
     this.scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
