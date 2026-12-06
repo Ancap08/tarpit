@@ -38,7 +38,7 @@ test('a Longbow placed through cellToPage stands on that cell, and the game tick
   const order = (a: { cell: { col: number } }, b: { cell: { col: number } }) => a.cell.col - b.cell.col;
   expect(built.sort(order)).toEqual(SPIKE_CELLS.slice(0, 3).map((cell) => ({ cell, type: 'longbow' })).sort(order));
   const before = await page.evaluate(() => window.__tarpit!.look3d!()!);
-  expect(before.archers).toBe(3);
+  expect(before.towers).toBe(3);
   const after = await page.evaluate(() => {
     const api = window.__tarpit!;
     api.startWave!();
@@ -48,8 +48,8 @@ test('a Longbow placed through cellToPage stands on that cell, and the game tick
   expect(after.state.tick).toBe(420);
   expect(after.state.phase).toBe('wave');
   expect(after.view.frames).toBeGreaterThan(before.frames);
-  expect(after.view.goblins).toBe(after.state.enemies.length);
-  expect(after.view.goblins).toBeGreaterThan(0);
+  expect(after.view.enemies).toBe(after.state.enemies.length);
+  expect(after.view.enemies).toBeGreaterThan(0);
   expect(after.view.triangles).toBeGreaterThan(before.triangles);
 });
 
