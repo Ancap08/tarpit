@@ -10,8 +10,8 @@ import { mulberry, type GroundKind } from '../ground';
 import type { BoardKind, Laid } from '../tables';
 import { cameraSide, depthOf, openGround, settlement, shades, undergrowth, wood, type Spot } from './lay';
 
-function switchbackScenery(map: MapDef, kind: LayoutKind): Laid[] {
-  const rand = mulberry(6200), camera = CAMERAS[kind];
+function switchbackScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS[kind]): Laid[] {
+  const rand = mulberry(6200);
   // Crags stand back from the board, behind the first trees: the hills the road climbs out of.
   const crags: Spot[] = [];
   for (let i = 0; i < 900 && crags.length < 13; i++) {

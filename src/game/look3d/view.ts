@@ -376,7 +376,7 @@ export class BoardView {
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const at = new THREE.Vector3(), size = new THREE.Vector3();
     const eye = this.layout.camera.spec.position, cells = buildCells(this.map);
-    for (const laid of board.scenery(this.map, this.layout.kind)) {
+    for (const laid of board.scenery(this.map, this.layout.kind, this.layout.camera.spec)) {
       const piece = kit.pieces.get(laid.piece);
       if (!piece || !laid.spots.length) continue;
       const geometry: THREE.BufferGeometry = piece.geometry.clone();

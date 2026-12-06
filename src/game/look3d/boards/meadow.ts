@@ -4,7 +4,7 @@
 import { MAP_HEIGHT, MAP_WIDTH, type MapDef, type Point } from '../../../sim';
 import { PATH_WIDTH } from '../../draw/map';
 import type { LayoutKind } from '../../layout';
-import { BOARD_CAMERAS } from '../camera';
+import { BOARD_CAMERAS, type CameraSpec } from '../camera';
 import { mulberry, TRAIL_OVERRUN, type GroundKind } from '../ground';
 import type { BoardKind, Laid } from '../tables';
 import { settlement, shades } from './lay';
@@ -14,8 +14,8 @@ type Spot = { x: number; y: number; turn: number; scale: number };
 /** Most trees drawn. They are laid nearest the board first, so a thinner wood keeps its front rows. */
 const TREES = 150;
 
-function meadowScenery(map: MapDef, kind: LayoutKind): Laid[] {
-  const rand = mulberry(1960), camera = BOARD_CAMERAS[kind];
+function meadowScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = BOARD_CAMERAS[kind]): Laid[] {
+  const rand = mulberry(1960);
   const path = map.path;
   const start = path[0], exit = path[path.length - 1];
   const town = { x: MAP_WIDTH - 20, y: exit.y - 190, width: 420, height: 330 };

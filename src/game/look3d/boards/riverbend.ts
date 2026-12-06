@@ -11,8 +11,8 @@ import { inWater, mulberry, waterShapes, type GroundKind } from '../ground';
 import type { BoardKind, Laid } from '../tables';
 import { openGround, settlement, shades, undergrowth, wood, type Spot } from './lay';
 
-function riverbendScenery(map: MapDef, kind: LayoutKind): Laid[] {
-  const rand = mulberry(2727), camera = CAMERAS[kind];
+function riverbendScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS[kind]): Laid[] {
+  const rand = mulberry(2727);
   const rivers = waterShapes(map);
   // Nothing of the wood stands in the river or on its banks where it runs on past the board.
   const river = (x: number, y: number, margin: number): boolean => rivers.some((w) => x > w.left - margin && x < w.right + margin && y > w.top - margin && y < w.bottom + margin);

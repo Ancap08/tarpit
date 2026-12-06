@@ -99,7 +99,8 @@ export interface BoardKind {
   cameras: Record<LayoutKind, CameraSpec>;
   /** Six build cells beside its road, in range of it: the ?perf=1 load and the tests build on them. */
   cells: readonly Cell[];
-  scenery(map: MapDef, kind: LayoutKind): Laid[];
+  /** What stands on and around it, laid clear of `camera`'s view of the board (its own camera for `kind` when none is given). */
+  scenery(map: MapDef, kind: LayoutKind, camera?: CameraSpec): Laid[];
 }
 
 export const TOWER_KINDS: Partial<Record<TowerType, TowerKind>> = {

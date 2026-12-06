@@ -4,6 +4,7 @@ import { isMapId, type Cell, type KeepSky, type LevelDef, type MapDef, type MapI
 import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
+import { landscapeCamera } from './candidates';
 import type { Quality } from './gauge';
 import { spikeLevel } from './scenario';
 import { skyFor } from './sky';
@@ -41,9 +42,11 @@ export function boardFor(asked: string | null): MapId {
 /**
  * `night` asks for the spike under the night light (?look=3d&sky=night), for
  * review: no level on these boards is a night level yet. `asked` is the
- * board (?board=riverbend); without one it is Meadow.
+ * board (?board=riverbend); without one it is Meadow. `camera` names a
+ * landscape angle under review (?camera=a, milestone 63); without one it is
+ * the board's own.
  */
-export async function loadLook3d(night = false, asked: string | null = null): Promise<Look3d> {
+export async function loadLook3d(night = false, asked: string | null = null, camera: string | null = null): Promise<Look3d> {
   const id = boardFor(asked), board = BOARDS[id]!, level = spikeLevel(id);
   const assets: Look3dAssets = await loadAssets(board.kit);
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.
@@ -51,7 +54,7 @@ export async function loadLook3d(night = false, asked: string | null = null): Pr
   return {
     level: night ? { ...level, keepSky: 'night storm' } : level,
     cells: board.cells,
-    layout: (base, scene) => new Layout3d(base, scene, board.cameras[base.kind]),
+    layout: (base, scene) => new Layout3d(base, scene, base.kind === 'landscape' ? landscapeCamera(camera, board.cameras.landscape) : board.cameras.portrait),
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
       quality: chosen.quality,
