@@ -140,6 +140,7 @@ export const SOUND_NAMES = [
   'grumblemawFall',
   'press',
   'place',
+  'deny',
 ] as const;
 
 export type SoundName = (typeof SOUND_NAMES)[number];
@@ -627,19 +628,34 @@ export const RECIPES: Readonly<Record<SoundName, Recipe>> = {
       noise({ type: 'lowpass', f0: 1800, f1: 300 }, { a: 0.004, d: 0.14 }, 0.18, 0.02),
     ],
   },
+  // "Can't do that": two dull knocks, the second lower, each a triangle
+  // with a dry band-passed rap on its front that a phone speaker can play.
+  // Nothing is held for more than 18 ms, so it cannot be taken for a tune.
+  deny: {
+    gain: 0.57,
+    priority: PRIORITY.ui,
+    layers: [
+      tone('triangle', 180, 165, { a: 0.002, h: 0.018, d: 0.04 }, 0.3),
+      noise({ type: 'bandpass', f0: 680, q: 1 }, { a: 0.001, h: 0.006, d: 0.03 }, 1),
+      tone('triangle', 140, 128, { a: 0.002, h: 0.018, d: 0.04 }, 0.3, { at: 0.07 }),
+      noise({ type: 'bandpass', f0: 560, q: 1 }, { a: 0.001, h: 0.006, d: 0.03 }, 1, 0.07),
+    ],
+  },
 };
 
 /**
  * Milestone 64: in the new interface these sounds take the place of the old
  * ones wherever the old one is asked for (engine.ts useFeelSounds): the
- * click for the button tap, the thud for the build chime.
+ * click for the button tap, the thud for the build chime, the double knock
+ * for the two-note refusal.
  */
-export const FEEL_SOUNDS: Readonly<Partial<Record<SoundName, SoundName>>> = { tap: 'press', build: 'place' };
+export const FEEL_SOUNDS: Readonly<Partial<Record<SoundName, SoundName>>> = { tap: 'press', build: 'place', refuse: 'deny' };
 
-/** Milestone 64: the most the click and the thud may last (s) and peak alone, before the limiter. */
+/** Milestone 64: the most the click, the thud and the knock may last (s) and peak alone, before the limiter. */
 export const FEEL_LIMITS = {
   press: { length: 0.04, peak: 0.45 },
   place: { length: 0.2, peak: 0.6 },
+  deny: { length: 0.13, peak: 0.5 },
 } as const;
 
 /** When a layer ends (seconds from the sound's start). */
@@ -676,7 +692,7 @@ export function levelTier(name: SoundName): LevelTier {
   if (name === 'hit' || name === 'blockerHit' || name === 'guardStrike') return 'tick';
   if (name.startsWith('shot.')) return 'shot';
   if (name.startsWith('impact.') || name.startsWith('death.') || name === 'guardDown') return 'impact';
-  if (['build', 'upgrade', 'upgradePath', 'sell', 'refuse', 'tap', 'select', 'coin', 'boonOffer', 'boonPick', 'special.barricade', 'special.guards', 'press', 'place'].includes(name)) return 'action';
+  if (['build', 'upgrade', 'upgradePath', 'sell', 'refuse', 'tap', 'select', 'coin', 'boonOffer', 'boonPick', 'special.barricade', 'special.guards', 'press', 'place', 'deny'].includes(name)) return 'action';
   if (['exit', 'chargeReady', 'waveStart', 'waveClear', 'callNext', 'act2', 'packCall', 'blockerBreak', 'guardLeave'].includes(name)) return 'moment';
   return 'big';
 }
@@ -696,4 +712,5 @@ export const LOW_SOUNDS: readonly SoundName[] = [
   'grumblemawArrive',
   'grumblemawFall',
   'place',
+  'deny',
 ];
