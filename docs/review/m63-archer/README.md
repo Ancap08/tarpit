@@ -51,6 +51,11 @@ Press "Load: 40 enemies, 6 towers" in the readout for a full board at once.
   feet, radius 19 px under a tower and 0.3 of its size under an enemy, half
   dark in the middle. It is not a light: the lights are the world track's.
 - **A measured contrast figure with a floor** (below).
+- **Enemies answer what happens to them** (milestone 63 item 4, the part
+  that needs no new figure; `src/game/look3d/tint.ts`): a Goblin flashes
+  for 7 ticks when it is hit, is drawn dark while tarred and glows a
+  wavering orange while it burns. Sticking arrows and the Keg's camera
+  shake are not done yet.
 
 ## Pictures
 
@@ -111,7 +116,7 @@ little), and the old archer on grass by day (its line was not kept).
 
 | | Bytes |
 | --- | --- |
-| 3D look in `dist/` (`npm run check:size`) | 3,174,682 of 10,000,000 (it was 3,716,442 at the join, with the realistic archer) |
+| 3D look in `dist/` (`npm run check:size`) | 3,175,792 of 10,000,000 (it was 3,716,442 at the join, with the realistic archer) |
 | `longbow-archer.glb` | 271,332 |
 | `goblin.glb` | 161,824 |
 | `tower-guns.glb` | 226,788 |
