@@ -26,6 +26,13 @@ describe('end screen text', () => {
     });
   });
 
+  it('a won level with no story line (a review scenario) shows none, and does not throw', () => {
+    const s = createGame({ level: { ...LEVELS[0], id: 61 } });
+    s.phase = 'won';
+    expect(LEVEL_STORY[61]).toBeUndefined();
+    expect(campaignResultText(s, {})?.story).toBe('');
+  });
+
   it('lose: the wave reached', () => {
     const s = playAllWavesNoTowers();
     expect(endKind(s)).toBe('lost');
