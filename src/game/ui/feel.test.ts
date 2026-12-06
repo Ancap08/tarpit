@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DUST, PRESS, dustFrame, pressDepth, pressLiftsAt, pressShown } from './feel';
+import {
+  CHARGE, DENY, DUST, GOLD, MARKER, PANEL, PRESS, PULSE, chargeFlash, chargePop, clipLeft, denyAlpha, denyShown, dustFrame,
+  goldCountMs, goldShown, markerAlpha, panelIn, panelOut, pressDepth, pressLiftsAt, pressShown, pulseRing, shakeX,
+} from './feel';
 
 describe('press timing', () => {
   it('is fully down in the same instant as the press, with no ramp to wait for', () => {
@@ -108,5 +111,137 @@ describe('placement dust', () => {
     expect(b.ring!.rx).toBe(a.ring!.rx);
     expect(b.ring!.alpha).toBeLessThan(a.ring!.alpha);
     expect(dustFrame(DUST.stillMs, true)).toBeNull();
+  });
+});
+
+describe('refusal', () => {
+  it('shakes three swings that die out, then is still', () => {
+    expect(shakeX(0, DENY.cellPx)).toBe(0);
+    const samples = Array.from({ length: DENY.shakeMs }, (_, ms) => shakeX(ms, DENY.cellPx));
+    expect(Math.max(...samples.map(Math.abs))).toBeLessThanOrEqual(DENY.cellPx);
+    expect(Math.max(...samples.map(Math.abs))).toBeGreaterThan(DENY.cellPx * 0.7);
+    // Three swings: the offset changes side twice on the way.
+    const sides = samples.filter(x => Math.abs(x) > 1e-9).map(Math.sign);
+    expect(sides.filter((side, i) => i > 0 && side !== sides[i - 1])).toHaveLength(DENY.swings - 1);
+    // Each swing is smaller than the one before.
+    const peak = (from: number, to: number) => Math.max(...samples.slice(from, to).map(Math.abs));
+    expect(peak(80, 160)).toBeLessThan(peak(0, 80));
+    expect(peak(160, 240)).toBeLessThan(peak(80, 160));
+    expect(shakeX(DENY.shakeMs, DENY.cellPx)).toBe(0);
+    expect(shakeX(-1, DENY.cellPx)).toBe(0);
+  });
+
+  it('the mark is whole through the shake, fades after it and is gone at 400 ms', () => {
+    expect(denyAlpha(0)).toBe(1);
+    expect(denyAlpha(DENY.shakeMs - 1)).toBe(1);
+    expect(denyAlpha(320)).toBeCloseTo(0.5, 6);
+    expect(denyAlpha(DENY.ms)).toBeNull();
+    expect(denyAlpha(-1)).toBeNull();
+    expect(denyShown(0)).toBe(true);
+    expect(denyShown(DENY.shakeMs)).toBe(false);
+    expect(denyShown(Infinity)).toBe(false);
+  });
+});
+
+describe('gold count', () => {
+  it('takes 200 ms plus 2 ms a coin, 600 ms at most', () => {
+    expect(goldCountMs(100, 100)).toBe(GOLD.baseMs);
+    expect(goldCountMs(100, 150)).toBe(300);
+    expect(goldCountMs(150, 100)).toBe(300);
+    expect(goldCountMs(0, 1000)).toBe(GOLD.maxMs);
+  });
+
+  it('counts in whole coins from the old figure to the new one and never past either', () => {
+    expect(goldShown(100, 150, 0)).toBe(100);
+    expect(goldShown(100, 150, 300)).toBe(150);
+    expect(goldShown(100, 150, 1e6)).toBe(150);
+    let last = 100;
+    for (let ms = 0; ms <= 300; ms += 5) {
+      const shown = goldShown(100, 150, ms);
+      expect(Number.isInteger(shown)).toBe(true);
+      expect(shown).toBeGreaterThanOrEqual(last);
+      expect(shown).toBeLessThanOrEqual(150);
+      last = shown;
+    }
+    // Ease-out: more than half way by half time.
+    expect(goldShown(100, 150, 150)).toBeGreaterThan(125);
+    // Falling counts down the same way.
+    expect(goldShown(150, 100, 150)).toBeLessThan(125);
+    expect(goldShown(150, 100, 300)).toBe(100);
+  });
+});
+
+describe('Start Wave pulse', () => {
+  it('waits, then sends a ring out every 1.8 s', () => {
+    expect(pulseRing(0)).toBeNull();
+    expect(pulseRing(PULSE.waitMs - 1)).toBeNull();
+    expect(pulseRing(PULSE.waitMs)).toEqual({ grow: 0, alpha: PULSE.alpha });
+    const late = pulseRing(PULSE.waitMs + PULSE.ringMs - 1)!;
+    expect(late.grow).toBeCloseTo(PULSE.growPx, 1);
+    expect(late.alpha).toBeLessThan(0.01);
+    expect(pulseRing(PULSE.waitMs + PULSE.ringMs)).toBeNull();
+    expect(pulseRing(PULSE.waitMs + PULSE.everyMs - 1)).toBeNull();
+    expect(pulseRing(PULSE.waitMs + PULSE.everyMs)).toEqual({ grow: 0, alpha: PULSE.alpha });
+  });
+});
+
+describe('the charge coming back', () => {
+  it('flashes from 60% to nothing over 300 ms', () => {
+    expect(chargeFlash(0)).toBe(CHARGE.flash);
+    expect(chargeFlash(150)).toBeCloseTo(CHARGE.flash / 2, 6);
+    expect(chargeFlash(CHARGE.flashMs)).toBe(0);
+    expect(chargeFlash(Infinity)).toBe(0);
+  });
+
+  it('pops the bolt to 1.25 times and back in 220 ms', () => {
+    expect(chargePop(0)).toBe(1);
+    expect(chargePop(CHARGE.popMs / 2)).toBeCloseTo(CHARGE.pop, 6);
+    expect(chargePop(CHARGE.popMs)).toBe(1);
+    expect(chargePop(Infinity)).toBe(1);
+  });
+
+  it('the fill takes the part of the outline left of its edge', () => {
+    const square = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
+    expect(clipLeft(square, 4)).toEqual([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 10 }, { x: 0, y: 10 }]);
+    expect(clipLeft(square, -1)).toEqual([]);
+    expect(clipLeft(square, 10)).toEqual(square);
+    // A slanted edge is cut where it crosses.
+    expect(clipLeft([{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }], 5)).toEqual([{ x: 0, y: 0 }, { x: 5, y: 5 }, { x: 5, y: 10 }, { x: 0, y: 10 }]);
+  });
+});
+
+describe('panels', () => {
+  it('rise 14 px and fade in over 180 ms, and are at rest after', () => {
+    expect(panelIn(0)).toEqual({ offset: PANEL.risePx, alpha: 0 });
+    const half = panelIn(PANEL.inMs / 2);
+    expect(half.alpha).toBeCloseTo(0.875, 6);
+    expect(half.offset).toBeCloseTo(PANEL.risePx * 0.125, 6);
+    expect(panelIn(PANEL.inMs)).toEqual({ offset: 0, alpha: 1 });
+    expect(panelIn(1e6)).toEqual({ offset: 0, alpha: 1 });
+  });
+
+  it('drop 8 px and fade out over 120 ms, slowly at first', () => {
+    expect(panelOut(0)).toEqual({ offset: 0, alpha: 1 });
+    const half = panelOut(PANEL.outMs / 2)!;
+    expect(half.alpha).toBeCloseTo(0.875, 6);
+    expect(half.offset).toBeCloseTo(PANEL.dropPx * 0.125, 6);
+    expect(panelOut(PANEL.outMs)).toBeNull();
+  });
+
+  it('reduced motion: a 100 ms fade and no travel', () => {
+    expect(panelIn(0, false)).toEqual({ offset: 0, alpha: 0 });
+    expect(panelIn(50, false)).toEqual({ offset: 0, alpha: 0.5 });
+    expect(panelIn(PANEL.stillMs, false)).toEqual({ offset: 0, alpha: 1 });
+    expect(panelOut(50, false)).toEqual({ offset: 0, alpha: 0.5 });
+    expect(panelOut(PANEL.stillMs, false)).toBeNull();
+  });
+});
+
+describe('build-site markers', () => {
+  it('fade out and back over 120 ms and stop at the ends', () => {
+    expect(markerAlpha(1, 0, MARKER.fadeMs / 2)).toBeCloseTo(0.5, 6);
+    expect(markerAlpha(0.5, 0, MARKER.fadeMs)).toBe(0);
+    expect(markerAlpha(0, 1, MARKER.fadeMs / 4)).toBeCloseTo(0.25, 6);
+    expect(markerAlpha(0.9, 1, MARKER.fadeMs)).toBe(1);
   });
 });

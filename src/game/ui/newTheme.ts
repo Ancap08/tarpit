@@ -68,6 +68,12 @@ export function pressFeel(scene: Scene): PressFeel {
   return skins.get(scene)?.feel ?? 'none';
 }
 
+/** Milestone 64: the clock the feel work ages on, under reduced motion too; none in test mode and the old interface. */
+export function feelClock(scene: Scene): (() => number) | undefined {
+  const ui = skins.get(scene);
+  return ui && ui.feel !== 'none' ? ui.now : undefined;
+}
+
 export function motionClock(scene: Scene): (() => number) | undefined {
   const ui = skins.get(scene);
   return ui?.motion ? ui.now : undefined;

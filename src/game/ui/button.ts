@@ -13,6 +13,9 @@
 // eases back (feel.ts). The action still runs on release, at once, and is
 // never delayed by the animation. Reduced motion: the pressed colours and
 // the hold, no movement. Test mode: exactly as before.
+// A greyed control that is pressed does not go down: it knocks (the
+// refusal sound), its edge turns rose and it shakes sideways (DENY in
+// feel.ts). Reduced motion: the rose edge, no shake. Test mode: nothing.
 
 import Phaser from 'phaser';
 import { sound } from '../audio/engine';
@@ -20,12 +23,14 @@ import type { SoundName } from '../audio/recipes';
 import type { Rect } from '../input';
 import { COLORS, FONT, HUD_FONT, TEXT } from '../palette';
 import { DeviceTextFit, textInset, textSlot } from './deviceText';
-import { PRESS, pressDepth, pressLiftsAt, pressShown, type PressFeel } from './feel';
+import { DENY, PRESS, denyShown, pressDepth, pressLiftsAt, pressShown, shakeX, type PressFeel } from './feel';
 import { CLEAN, PRINT, battleFont, battleWeight, controlPaint, glyph, motionClock, pressFeel, rounded, skinFor, textMetrics, type ControlPaint, type Icon, type Skin } from './newTheme';
 import { fitPaperText, paperLabelRoom, paperPadding } from './paperText';
 
 /** Milestone 64: a pressed control in the new interface is lighter than a hovered or picked one, so the press reads on a picked card too. */
 const PRESSED_FILL = 0x3a6260;
+/** Milestone 64: the edge of a greyed paper control that was pressed (PRINT.red). */
+const DENIED_PAPER = 0x953c34;
 
 /** Emitted on the scene input plugin when a pause cancels any unfinished click. */
 export const CANCEL_UI_PRESS = 'cancel-ui-press';
@@ -40,6 +45,8 @@ export interface ButtonOptions {
   onHover?: (over: boolean) => void;
   /** Called when a press starts on the button (milestone 30: the speed button's hold), enabled or not. */
   onPress?: () => void;
+  /** Milestone 64: called when a press lands on the control while it is greyed (new interface, not test mode). */
+  onDenied?: () => void;
   /** Milestone 32b: the label's centre, in px from the button's top (default: the middle). */
   labelY?: number;
   /** Milestone 33: the sound a click plays: 'tap' when left out, none for null (a button whose action has its own sound). */
@@ -100,6 +107,13 @@ export class Button {
   private settling = false;
   /** This press already clicked on the way down. */
   private clicked = false;
+  /** Milestone 64: when a press last landed on the greyed control (real ms), its sideways shake now, and whether its rose edge shows. */
+  private denyAt = -Infinity;
+  private shake = 0;
+  private denied = false;
+  /** Milestone 64: a panel fades its controls (PanelMotion) and the Special button's bolt pops. */
+  private fade = 1;
+  private iconScale = 1;
   private readonly scene: Phaser.Scene;
   private rollAt = -Infinity;
   private r: Rect;
@@ -188,6 +202,12 @@ export class Button {
     this.box.on('pointerdown', () => {
       this.pressed = true;
       if (this.enabled && this.shown) this.pressDown();
+      else if (this.shown && !this.locked && this.feel !== 'none') {
+        this.denyAt = performance.now();
+        sound.play('refuse');
+        this.settle();
+        options.onDenied?.();
+      }
       this.refresh();
       if (this.enabled && this.shown) options.onPress?.();
     });
@@ -217,6 +237,11 @@ export class Button {
   get pressState(): { feel: PressFeel; depth: number; inset: number; shown: boolean } {
     const depth = this.pressNow();
     return { feel: this.feel, depth, inset: this.compress, shown: pressShown(depth) && this.enabled && !this.locked };
+  }
+
+  /** Milestone 64, for tests: whether the greyed control shows a refused press now, and its sideways shake in px. */
+  get denyState(): { denied: boolean; shake: number } {
+    return { denied: this.denied, shake: this.shake };
   }
 
   /** Milestone 64: the press lands. The click sounds now, not on release. */
@@ -264,8 +289,10 @@ export class Button {
       // A control hidden in mid-press has already dropped it.
       const over = this.pressAt === -Infinity || (depth === 0 && performance.now() >= pressLiftsAt(this.pressAt, this.liftAt));
       if (over) this.pressAt = -Infinity;
-      if (depth !== this.depth) this.refresh();
-      if (over) stop();
+      const denying = denyShown(performance.now() - this.denyAt);
+      if (!denying) this.denyAt = -Infinity;
+      if (depth !== this.depth || denying || this.denied) this.refresh();
+      if (over && !denying) stop();
     };
     events.on(Phaser.Scenes.Events.PRE_UPDATE, step);
     events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
@@ -383,6 +410,34 @@ export class Button {
     this.refresh();
   }
 
+  get visualOffset(): number {
+    return this.offsetY;
+  }
+
+  /** Milestone 64: fade every part of the control (a panel sliding in or out). */
+  setAlpha(alpha: number): void {
+    if (alpha === this.fade) return;
+    this.fade = alpha;
+    // The baked plate is drawn from `trim`, so `trim` itself keeps its alpha.
+    for (const object of [this.chrome ? this.chrome.image : this.trim, this.label, this.rightLabel]) object?.setAlpha(alpha);
+  }
+
+  /** Milestone 64: the control stays on screen but takes no more input (its panel is leaving). setShown() ends it. */
+  retire(): void {
+    if (this.box.input) this.box.input.enabled = false;
+    this.pressed = false;
+    this.clicked = false;
+    this.letGo();
+    this.setHover(false);
+  }
+
+  /** Milestone 64: draw the icon this many times its size (the bolt's pop when the charge is ready). */
+  setIconScale(scale: number): void {
+    if (scale === this.iconScale) return;
+    this.iconScale = scale;
+    this.refresh();
+  }
+
   /** Visual translation only. The pointer target stays at its final position. */
   setVisualOffset(y: number): void {
     if (y === this.offsetY) return;
@@ -397,7 +452,7 @@ export class Button {
     if (!this.clock || this.rollAt === -Infinity) return;
     const progress = Math.min(1, (this.clock() - this.rollAt) / 130);
     const label = this.rightLabel ?? this.label;
-    label.setAlpha(.5 + .5 * progress);
+    label.setAlpha(this.fade * (.5 + .5 * progress));
     const middle = this.r.y + this.offsetY + (this.labelY ?? this.r.height / 2);
     label.setY(this.downwardY(label, middle, (this.feel === 'none' ? (this.pressed && this.enabled ? 2 : 0) : this.compress) + 3 * (1 - progress)));
     if (progress === 1) this.rollAt = -Infinity;
@@ -425,7 +480,8 @@ export class Button {
   }
 
   private positionLabels(): void {
-    const { x, y } = this.r;
+    const { y } = this.r;
+    const x = this.r.x + this.shake;
     const shift = this.skin !== 'legacy' && this.icon ? Math.min(this.rightLabel ? 24 : 13, this.r.width * .075) : 0;
     let mid = this.labelY ?? this.r.height / 2;
     if (this.skin === 'paper' && this.labelY !== undefined) {
@@ -535,6 +591,7 @@ export class Button {
       // A hidden button gets no pointerout, so clear hover and press here.
       this.pressed = false;
       this.pressAt = -Infinity;
+      this.denyAt = -Infinity;
       this.clicked = false;
       this.setHover(false);
     } else this.refresh();
@@ -576,7 +633,12 @@ export class Button {
     const down = pressShown(depth) && available;
     const room = paper ? Math.min(PRESS.insetPx, this.paperPressRoom) : PRESS.insetPx;
     const compress = this.compress = available && this.clock ? depth * room : 0;
-    const { x, y, width, height } = this.r;
+    // Milestone 64: a press on the greyed control. Nothing sinks; the edge turns rose and the control shakes.
+    const denyAge = performance.now() - this.denyAt;
+    const denied = this.denied = !available && denyShown(denyAge);
+    const shake = this.shake = denied && this.feel === 'full' ? shakeX(denyAge, DENY.controlPx) : 0;
+    const { y, width, height } = this.r;
+    const x = this.r.x + shake;
     this.positionLabels();
     if (this.textFit && this.shown) this.fitText();
     const fill = paper
@@ -591,9 +653,11 @@ export class Button {
     this.trim.setVisible(!this.chrome && this.shown && (!!this.icon || plate));
     this.chrome?.image.setVisible(this.shown);
     if (this.shown) {
-      const paint = this.chrome ? this.chrome.begin(this.r) : this.trim.clear();
+      // The baked plate keeps room for the shake on either side.
+      const paint = this.chrome ? this.chrome.begin(denied ? { ...this.r, x: this.r.x - DENY.controlPx, width: width + 2 * DENY.controlPx } : this.r) : this.trim.clear();
       const offset = this.chrome ? 0 : this.offsetY;
-      const edge = paper ? active || this.picked && available ? PRINT.green : PRINT.edge : this.picked ? CLEAN.mint : CLEAN.edge;
+      const edge = denied ? paper ? DENIED_PAPER : CLEAN.rose
+        : paper ? active || this.picked && available ? PRINT.green : PRINT.edge : this.picked ? CLEAN.mint : CLEAN.edge;
       if (plate) rounded(paint, { x: x + 1, y: y + offset + 1, width: width - 2, height: height - 2 }, PRESSED_FILL, CLEAN.edge, 14);
       if (!this.bare || paper && (this.picked || this.hover || down)) rounded(paint, { x: x + compress, y: y + offset + compress, width: width - 2 * compress, height: height - 2 * compress }, fill, edge, paper ? 12 : 16);
       if (this.upgradeRow && this.icon && this.rightLabel) {
@@ -614,7 +678,7 @@ export class Button {
         const label = this.labelsFit ? this.label.text : '';
         const size = this.iconSize();
         const iconX = label ? this.rightLabel ? x + this.labelInset / 1.3 : x + (width - this.label.width) / 2 - size * .35 : x + width / 2;
-        glyph(paint, this.icon, iconX, y + offset + (this.iconY ?? this.labelY ?? height / 2) + compress, size, Number.parseInt(color.slice(1), 16));
+        glyph(paint, this.icon, iconX, y + offset + (this.iconY ?? this.labelY ?? height / 2) + compress, size * this.iconScale, Number.parseInt(color.slice(1), 16));
       }
     }
     if (this.shown) this.chrome?.finish(this.offsetY);

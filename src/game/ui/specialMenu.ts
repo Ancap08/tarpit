@@ -10,7 +10,8 @@ import { SPECIAL_TYPES, type SpecialType } from '../../sim';
 import type { Rect } from '../input';
 import { SPECIAL_NAMES, TAR_BARREL_DESCRIPTION } from '../names';
 import { panel, THEME } from './theme';
-import { CLEAN, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, pressFeel, rounded, skinFor, textMetrics } from './newTheme';
+import { PanelMotion } from './panelMotion';
 import { Button } from './button';
 import { STACK_SIZE, type StackSize } from './geometry';
 import { DeviceTextFit, minimumTextSize, textInset, textSlot } from './deviceText';
@@ -26,6 +27,8 @@ export class SpecialMenu {
   private readonly buttons: Record<SpecialType, Button>;
   private shownTypes: SpecialType[] = [];
   private box: Rect | null = null;
+  /** The box the backing was last drawn for; it outlives `box` while the popup fades out. */
+  private drawn: Rect | null = null;
   private readonly barrelCaption: Phaser.GameObjects.Text;
   private buttonH = 0;
   private columns = 1;
@@ -33,6 +36,9 @@ export class SpecialMenu {
   private readonly namesFit = new DeviceTextFit();
   private readonly captionFit = new DeviceTextFit();
   private readonly clean: boolean;
+  /** Milestone 64: the popup slides and fades in and out (new interface, not test mode). */
+  private readonly motion: PanelMotion;
+  private captionY = 0;
 
   /** `left` is the popup's left edge; `hudTop` the y it sits above. */
   constructor(
@@ -57,6 +63,17 @@ export class SpecialMenu {
       color: this.clean ? CLEAN.subdued : this.buttons.tarBarrel.labelObjects[0].style.color, align: 'center',
     }).setOrigin(0.5, 0).setVisible(false);
     for (const b of Object.values(this.buttons)) b.setShown(false);
+    this.motion = new PanelMotion(scene, this.clean ? pressFeel(scene) : 'none', () => Object.values(this.buttons),
+      (offset, alpha) => {
+        this.backing.setY(offset).setAlpha(alpha);
+        if (this.drawn) uiBounds(this.backing, { ...this.drawn, y: this.drawn.y + offset });
+        this.barrelCaption.setY(this.captionY + offset).setAlpha(alpha);
+      },
+      () => {
+        this.backing.setVisible(false);
+        this.barrelCaption.setVisible(false);
+        for (const b of Object.values(this.buttons)) b.setShown(false);
+      });
   }
 
   /** The popup's box while open, else null. Clicks inside belong to its buttons. */
@@ -96,16 +113,18 @@ export class SpecialMenu {
     this.captionSpace = extra;
     this.shownTypes = [...types];
     if (types.length === 0) {
+      // Closed for every tap at once; the picture drops and fades behind it.
       this.box = null;
-      this.backing.setVisible(false);
-      for (const b of Object.values(this.buttons)) b.setShown(false);
+      this.motion.leave();
       return;
     }
+    const opening = this.box === null;
+    if (opening && this.motion.leaving) this.motion.cut();
     const height = 2 * PAD + extra + rows * buttonH + (rows - 1) * GAP;
     const width = 2 * PAD + columns * cardWidth + (columns - 1) * GAP;
     const top = this.hudTop - MENU_GAP_ABOVE_HUD - height;
     const left = Math.min(this.left, this.scene.scale.width - width);
-    this.box = { x: left, y: top, width, height };
+    this.box = this.drawn = { x: left, y: top, width, height };
     this.backing.clear().setVisible(true);
     if (this.clean) {
       uiBounds(this.backing, this.box);
@@ -125,11 +144,14 @@ export class SpecialMenu {
         b.setShown(true);
         if (i === barrel) {
           b.labelObjects[0].setY(rowY + buttonH / 2);
-          this.barrelCaption.setPosition(x + cardWidth / 2, rowY + buttonH - (this.clean ? 0 : 3));
+          this.captionY = rowY + buttonH - (this.clean ? 0 : 3);
+          this.barrelCaption.setPosition(x + cardWidth / 2, this.captionY);
         }
       }
     }
     if (this.clean) this.fitText(types, barrel);
+    if (opening) this.motion.enter();
+    else this.motion.reapply();
   }
 
   private fitText(types: readonly SpecialType[], barrel: number): void {
