@@ -7,6 +7,8 @@ import { Layout3d } from './camera';
 import type { Quality } from './gauge';
 import { SPIKE_LEVEL } from './scenario';
 import { skyFor } from './sky';
+import { applyStudy, parseStudy, unusedModels } from './study';
+import { ENEMY_KINDS, TOWER_KINDS } from './tables';
 import { BoardView } from './view';
 
 export type { BoardView, UiMarks, ViewState } from './view';
@@ -32,7 +34,10 @@ export function supported(): boolean {
 
 /** `night` asks for the spike under the night light (?look=3d&sky=night), for review: no Meadow level is a night level yet. */
 export async function loadLook3d(night = false): Promise<Look3d> {
-  const assets: Look3dAssets = await loadAssets();
+  // The figure study (?figure= and ?scale=): read once for the visit, stored nowhere.
+  const study = parseStudy(location.search);
+  applyStudy(study, TOWER_KINDS, ENEMY_KINDS);
+  const assets: Look3dAssets = await loadAssets(unusedModels(study));
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.
   const chosen: { quality: Quality; pinned: boolean } = { quality: 'full', pinned: false };
   return {

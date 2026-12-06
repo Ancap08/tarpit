@@ -4,11 +4,12 @@
 import { Mesh, type AnimationClip, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import archerUrl from '../../../assets/art-3d/longbow-archer.glb?url';
+import archerRealisticUrl from '../../../assets/art-3d/longbow-archer-realistic.glb?url';
 import goblinUrl from '../../../assets/art-3d/goblin.glb?url';
 import kitUrl from '../../../assets/art-3d/meadow-kit.glb?url';
 import type { ModelName } from './tables';
 
-const URLS: Record<ModelName, string> = { archer: archerUrl, goblin: goblinUrl, meadowKit: kitUrl };
+const URLS: Record<ModelName, string> = { archer: archerUrl, archerRealistic: archerRealisticUrl, goblin: goblinUrl, meadowKit: kitUrl };
 
 export interface Model {
   scene: Group;
@@ -18,14 +19,16 @@ export interface Model {
 }
 
 export interface Look3dAssets {
+  /** Every model but the ones the visit was told it does not draw. */
   models: Record<ModelName, Model>;
   /** Bytes of model data fetched, for the review notes. */
   bytes: number;
 }
 
-export async function loadAssets(): Promise<Look3dAssets> {
+/** `unused` models are not fetched: of two figures for one tower (study.ts), a visit draws one. */
+export async function loadAssets(unused: readonly ModelName[] = []): Promise<Look3dAssets> {
   const loader = new GLTFLoader();
-  const names = Object.keys(URLS) as ModelName[];
+  const names = (Object.keys(URLS) as ModelName[]).filter((name) => !unused.includes(name));
   const loaded = await Promise.all(names.map((name) => loader.loadAsync(URLS[name])));
   const models = {} as Record<ModelName, Model>;
   names.forEach((name, i) => {

@@ -7,13 +7,15 @@ import type { EnemyType, MapDef, TowerType } from '../../sim';
 import type { LayoutKind } from '../layout';
 import { meadowScenery } from './boards/meadow';
 
-export type ModelName = 'archer' | 'goblin' | 'meadowKit';
+export type ModelName = 'archer' | 'archerRealistic' | 'goblin' | 'meadowKit';
 
 /** A tower drawn as a figure that turns to its target, readies, fires and reloads. Lengths are in model units. */
 export interface TowerKind {
   model: ModelName;
   /** Sim px per model unit. */
   scale: number;
+  /** Sim px per model unit of the stand, where the figure is drawn larger than it (study.ts). Otherwise `scale`. */
+  standScale?: number;
   /** How much larger an upgraded tower is drawn. */
   upgradedScale: number;
   /** Named nodes of the model: the stand it is on, the shot that flies, and the shot shown loaded. */

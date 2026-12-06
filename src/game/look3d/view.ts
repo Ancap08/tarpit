@@ -460,7 +460,7 @@ export class BoardView {
     if (parts.stand) {
       const stand = parts.stand.clone();
       stand.position.set(0, kind.lift * kind.scale, 0);
-      stand.scale.multiplyScalar(kind.scale);
+      stand.scale.multiplyScalar(kind.standScale ?? kind.scale);
       root.add(stand);
     }
     shadows(root, !faint, false);
