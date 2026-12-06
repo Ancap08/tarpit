@@ -11653,3 +11653,14 @@ reach without `?act3=1` differs from `0bce563`.
   clock. Faded, the cottage first vanished altogether: the painted ground is
   itself see-through and was drawn over it, until the cottage was given a
   later draw order.
+
+## Milestone 63, camera study: the brief's direction ran against its aim
+
+Kyle asked for a slightly lower, closer landscape camera "so less of the
+screen is unplayable forest". Measured, lower and closer does the opposite:
+the board is flat ground, so a lower camera draws it flatter and shows more
+of the wood behind (board share of a 1280 x 800 screen: 43.5% now, 38.8% at
+40 degrees, 34.6% at 35), and the far-row cells get shallower to tap. The
+study (docs/review/m63-camera) shows two lower candidates as asked and one
+higher candidate that does cut the forest, and says so at the top. Worth
+measuring a direction before building candidates around it.

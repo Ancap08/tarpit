@@ -1,6 +1,6 @@
 // Milestone 63 camera study: the present landscape angle and each angle under
-// review (src/game/look3d/candidates.ts), on all three boards, with six
-// Longbows and a wave on the road, as one contact sheet a board; the town
+// review (src/game/look3d/candidates.ts), on all three boards, with one of
+// each tower at 1.4x and a wave on the road, as one contact sheet a board; the town
 // corner with a Longbow held over a cell behind the cottage; and the figures
 // for each (measurements.json). Run after `npm run build`:
 //
@@ -26,6 +26,9 @@ const CELLS: Record<Board, { col: number; row: number }[]> = {
   riverbend: [{ col: 3, row: 10 }, { col: 10, row: 6 }, { col: 12, row: 4 }, { col: 17, row: 4 }, { col: 19, row: 7 }, { col: 24, row: 10 }],
   switchback: [{ col: 4, row: 4 }, { col: 12, row: 4 }, { col: 12, row: 7 }, { col: 15, row: 7 }, { col: 14, row: 10 }, { col: 22, row: 10 }],
 };
+/** One of each tower, in the order of the cells, drawn at 1.4 times life (the size Kyle chose; the cast track's review switch until it is the default). */
+const TOWERS = ['longbow', 'musketeer', 'cannon', 'tarpit', 'mortar', 'firepot'];
+const CAST = '&towers=all&scale=1.4';
 /** A build cell the exit cottage stands in front of at every angle. */
 const BEHIND_THE_COTTAGE: Record<Board, { col: number; row: number }> = { meadow: { col: 29, row: 3 }, riverbend: { col: 29, row: 9 }, switchback: { col: 29, row: 9 } };
 /** The cameras: the one in use, then candidates.ts's, with what each is (pitch above the horizon, camera to the point it looks at, vertical field of view). */
@@ -43,7 +46,7 @@ const VIEWS = [
 const GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
 
 async function open(page: Page, board: Board, query: string): Promise<void> {
-  await page.goto(`${origin}/?look=3d&board=${board}${query}`);
+  await page.goto(`${origin}/?look=3d&board=${board}${CAST}${query}`);
   await page.waitForFunction(() => window.__tarpit?.game.scene.isActive('game') && !!window.__tarpit.uiRects().startWave, undefined, { timeout: 60_000 });
   await page.evaluate(() => window.__tarpit!.setMuted(true));
   await page.waitForTimeout(600);
@@ -146,16 +149,16 @@ try {
           await open(page, board, camera.query + view.query);
           const found = await measure(page);
           figures.push({ board, camera: camera.name, view: view.name, ...found });
-          await click(page, 'bar:longbow');
-          for (const cell of CELLS[board]) {
+          for (const [i, cell] of CELLS[board].entries()) {
+            await click(page, `bar:${TOWERS[i]}`);
             const p = await page.evaluate(({ col, row }) => window.__tarpit!.cellToPage(col, row), cell);
             await page.mouse.click(p.x, p.y);
             await page.waitForTimeout(60);
+            await page.keyboard.press('Escape');
           }
-          await page.keyboard.press('Escape');
           await page.mouse.move(2, 2);
           const towers = await page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as unknown as { state: { towers: unknown[] } }).state.towers.length);
-          assert.equal(towers, 6, `${board} camera ${camera.name} ${view.name}: a tap on each of the six cells built a Longbow`);
+          assert.equal(towers, 6, `${board} camera ${camera.name} ${view.name}: a tap on each of the six cells built its tower`);
           await click(page, 'startWave');
           await page.mouse.move(2, 2);
           await page.waitForTimeout(10_000);
@@ -183,7 +186,7 @@ try {
       });
     }
     const name = board[0].toUpperCase() + board.slice(1);
-    await sheet(browser, `${name}: the landscape camera, present and three candidates. Six Longbows, ten seconds into wave 1.`, [...rows, ...town], join(output, `${board}-cameras.jpg`));
+    await sheet(browser, `${name}: the landscape camera, present and three candidates. One of each tower at 1.4x, ten seconds into wave 1.`, [...rows, ...town], join(output, `${board}-cameras.jpg`));
   }
   await writeFile(join(output, 'measurements.json'), JSON.stringify({ measured: new Date().toISOString().slice(0, 10), figures }, null, 2) + '\n');
   console.table(figures.map(({ smallestCell, largestCell, ...rest }) => ({ ...rest, smallest: `${smallestCell.across} x ${smallestCell.deep}`, largest: `${largestCell.across} x ${largestCell.deep}` })));
