@@ -2658,3 +2658,38 @@ can change it; "Kyle" means Kyle decided.
   when three boards are covered (milestone 63).
 - **Scoped (Fable):** milestone 61 in `docs/SCOPE-v5.md`, in three parts,
   with Kyle playing part a on his iPhone before part b.
+
+## 2026-12-05, milestone 60 verified (Claude Sonnet)
+
+- **Verdict: sound to build on, three things fixed first.** Every check in
+  `AGENTS.md` passed at the tip: 3,022 unit tests; 2,411 browser tests with
+  one failure, a load timeout in `maps-verifier.spec.ts` (Riverbend) that
+  passed twice on rerun. The parity record was reproduced. `src/sim` is
+  unchanged, `three` is the only new dependency, the download grew by
+  1,518,558 bytes (the base was rebuilt to measure it), nothing 3D is
+  precached, the look stores nothing, and all three models rebuild
+  byte-identical from their Blender scripts.
+- **Fix first, as the opening commits of part 61a:**
+  1. The tap tests check the board camera against itself; nothing compares
+     it with the camera that draws. A mismatch would pass every test and
+     put taps on the wrong cell, and portrait depends on this.
+  2. No test guards that the 3D files stay out of the service worker's
+     precache (true today, checked by hand).
+  3. The archer's Draw, Loose and Reload clips are played 3 to 4 times
+     faster than made, squeezed into the sim's tick windows. The build
+     notes' "0.267 s, not 0.25 s" understated it. **Coordinator's ruling:**
+     the rules do not move; the clips are made again to fill the Longbow's
+     firing interval at their own speed.
+- **For part 61a itself:** the renderer is written around one tower, one
+  enemy and Meadow; the loose type file hides mistakes (`@types/three`
+  first); sold archers leave small GPU leftovers; objects are made every
+  frame; Goblins move at 60 steps a second on a 120 Hz screen.
+- **Differences the build notes did not list:** `?look=3d` skips the title;
+  the bar shows the five other towers locked, not absent; the look leaves
+  the canvas transparent for the whole visit, untested for a Classic game
+  started afterwards.
+- **Not verified:** how it looks in motion (code read, not watched), a real
+  GPU (the verifier's browser drew in software), the iPhone, Safari,
+  Firefox. The coordinator spot-checked findings 1, 3 and the type file
+  against the code; they are as described.
+- Tokens: Sonnet 153,850.
