@@ -87,8 +87,11 @@ try {
   let html = `<style>body{margin:0;padding:24px;background:#1c1d1f;color:#eee;font:15px -apple-system,Helvetica,sans-serif}h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:22px 0 8px}
 .row{display:flex;gap:12px;align-items:flex-start}figure{margin:0}figcaption{font-size:12px;color:#bbb;margin-top:3px}img{display:block;height:auto}</style>
 <h1>${name}: one of each tower at 1.4x, ten seconds into wave 1${night ? ', night' : ''}</h1>`;
+  // M63_ONLY=meadow:1280x800 photographs one board at one size (a quick look while a step is being tuned).
+  const only = process.env.M63_ONLY;
   for (const board of BOARDS) {
     for (const size of SIZES) {
+      if (only && only !== `${board}:${size.width}x${size.height}`) continue;
       html += `<h2>${board[0].toUpperCase() + board.slice(1)}, ${size.width} x ${size.height}</h2><div class="row">`;
       for (const column of columns) {
         const file = join(output, `${name}-${board}-${size.width}x${size.height}${columns.length > 1 ? `-${column.name}` : ''}.jpg`);
