@@ -6,6 +6,9 @@ import { tap, tapCell } from './phone';
 // portrait, seen through the portrait camera. A tap on a cell's drawn centre
 // must reach that cell in both interfaces. That the drawn centre is where
 // cellToPage says is held by src/game/look3d/lens.test.ts.
+// The test runner draws 3D in software, a few frames a second, and slower still
+// beside the rest of the suite.
+test.describe.configure({ timeout: 120_000 });
 
 for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
   test(`portrait taps reach their cells in ${name}`, async ({ page }) => {
