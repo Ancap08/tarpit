@@ -241,6 +241,7 @@ import { releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } fr
 import type { GameStartData as TitleStartData } from './TitleScene';
 import { GameClock, STEP_MS } from './loop';
 import { PausePanel } from './ui/pausePanel';
+import { PlaceDust } from './ui/placeDust';
 import { BAR_TYPES, canPick } from './ui/buildBarModel';
 import { EndScreen } from './ui/endScreen';
 import { campaignResultText, endKind, type EndKind } from './ui/endText';
@@ -550,6 +551,8 @@ export class GameScene extends Phaser.Scene {
   private readonly autoTick = !isTestMode();
   /** Milestone 31: the play-mode effects; null in test mode. */
   private fx: Effects | null = null;
+  /** Milestone 64: the dust under a placed tower (new interface, flat boards, play only). */
+  private placeDust?: PlaceDust;
   /** Milestone 34: the map's ground, growth and moving things. */
   private living: LivingMap | PaintedSkin | null = null;
   private paintedAssets?: PaintedAssets;
@@ -789,6 +792,7 @@ export class GameScene extends Phaser.Scene {
     this.fx = this.autoTick ? new Effects(this, this.enemySprites, this.state.map, (flash, dx) => this.hud.livesFx(flash, dx), this.layout, this.clock,
       this.keep ? 'rgba(0,0,0,0)' : clean ? CLEAN.ground : undefined, this.siegeScreens && this.layout.turned,
       this.hitNumbers ? (point, damage) => this.hitNumbers?.hit(point, damage) : undefined) : null;
+    this.placeDust = clean && this.autoTick && !this.look3d && !this.keepModule ? new PlaceDust(this, this.layout, () => this.clock.nowMs) : undefined;
     if (this.showpieceType && this.paintedAssets) {
       // Put the entire town, including its sack and flag, under the pasture daylight.
       this.children.moveBelow(this.town.layer, this.ground);
@@ -1937,6 +1941,7 @@ export class GameScene extends Phaser.Scene {
     if (this.paused) return PAUSED;
     const result = buildTower(this.state, cell, type);
     if (!result.ok) sound.play('refuse');
+    else this.placeDust?.puff(cell);
     this.takeEvents();
     this.redraw();
     return result;

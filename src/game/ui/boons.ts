@@ -5,6 +5,7 @@ import { cleanBattlefield, type Layout } from '../layout';
 import { BOON_NAMES, REWARD_KEYS, boonDescription, rewardTitle } from '../names';
 import { COLORS, FONT, TEXT } from '../palette';
 import { ink, panel, THEME } from './theme';
+import { sound } from '../audio/engine';
 import { CANCEL_UI_PRESS } from './button';
 import { drawBoonIcon } from './boonIcons';
 import { CLEAN, battleFont, battleWeight, rounded, skinFor, textMetrics } from './newTheme';
@@ -92,6 +93,8 @@ export class BoonReward {
       card.on('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
         event.stopPropagation();
         pressed = true;
+        // Milestone 64: the new interface clicks as a card goes down.
+        if (clean) sound.play('tap');
         paint('press');
       });
       card.on('pointerup', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
@@ -207,6 +210,7 @@ export class HeldBoons {
       box.on('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
         event.stopPropagation();
         pressed = true;
+        if (this.clean && this.ids[i] !== undefined) sound.play('tap');
       });
       box.on('pointerup', (pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
         if (!pressed) return;

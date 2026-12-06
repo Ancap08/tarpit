@@ -6,6 +6,13 @@
 // A click is a pointerdown and pointerup on the same button. Pass `right` for
 // a two-part label (`text` on the left, `right` on the right, as in
 // "Musketeer      50"); otherwise `text` is centred.
+//
+// Milestone 64 (interface feel), the new interface only: a control answers
+// the press itself. It is fully down, and clicks, in the frame the pointer
+// lands; it stays down at least PRESS.holdMs so a quick tap is seen, then
+// eases back (feel.ts). The action still runs on release, at once, and is
+// never delayed by the animation. Reduced motion: the pressed colours and
+// the hold, no movement. Test mode: exactly as before.
 
 import Phaser from 'phaser';
 import { sound } from '../audio/engine';
@@ -13,8 +20,12 @@ import type { SoundName } from '../audio/recipes';
 import type { Rect } from '../input';
 import { COLORS, FONT, HUD_FONT, TEXT } from '../palette';
 import { DeviceTextFit, textInset, textSlot } from './deviceText';
-import { CLEAN, PRINT, battleFont, battleWeight, controlPaint, glyph, motionClock, rounded, skinFor, textMetrics, type ControlPaint, type Icon, type Skin } from './newTheme';
+import { PRESS, pressDepth, pressLiftsAt, pressShown, type PressFeel } from './feel';
+import { CLEAN, PRINT, battleFont, battleWeight, controlPaint, glyph, motionClock, pressFeel, rounded, skinFor, textMetrics, type ControlPaint, type Icon, type Skin } from './newTheme';
 import { fitPaperText, paperLabelRoom, paperPadding } from './paperText';
+
+/** Milestone 64: a pressed control in the new interface is lighter than a hovered or picked one, so the press reads on a picked card too. */
+const PRESSED_FILL = 0x3a6260;
 
 /** Emitted on the scene input plugin when a pause cancels any unfinished click. */
 export const CANCEL_UI_PRESS = 'cancel-ui-press';
@@ -80,6 +91,16 @@ export class Button {
   private readonly iconY?: number;
   private offsetY = 0;
   private readonly clock?: () => number;
+  private readonly feel: PressFeel;
+  /** Milestone 64: when the current press landed and when it was let go (real ms; null while held). */
+  private pressAt = -Infinity;
+  private liftAt: number | null = null;
+  private depth = 0;
+  private compress = 0;
+  private settling = false;
+  /** This press already clicked on the way down. */
+  private clicked = false;
+  private readonly scene: Phaser.Scene;
   private rollAt = -Infinity;
   private r: Rect;
   private enabled = true;
@@ -92,9 +113,15 @@ export class Button {
   private readonly click: () => void;
 
   constructor(scene: Phaser.Scene, rect: Rect, text: string, onClick: () => void, options: ButtonOptions = {}) {
+    this.scene = scene;
+    this.skin = options.skin ?? skinFor(scene);
+    this.feel = this.skin === 'legacy' ? 'none' : pressFeel(scene);
     this.click = () => {
       const cue = options.sound === undefined ? 'tap' : options.sound;
-      if (cue !== null) sound.play(cue);
+      // The new interface clicks as the control goes down; only its own sound is left for the release.
+      const heard = this.skin !== 'legacy' && this.clicked && cue === 'tap';
+      this.clicked = false;
+      if (cue !== null && !heard) sound.play(cue);
       onClick();
     };
     this.r = { ...rect };
@@ -104,7 +131,6 @@ export class Button {
     this.labelY = options.labelY;
     this.bare = options.bare ?? false;
     this.labelInset = options.labelInset ?? 10;
-    this.skin = options.skin ?? skinFor(scene);
     this.primary = options.primary ?? false;
     this.upgradeRow = options.upgradeRow ?? false;
     this.wrap = options.wrap ?? false;
@@ -149,29 +175,96 @@ export class Button {
 
     scene.input.on(CANCEL_UI_PRESS, () => {
       this.pressed = false;
+      this.letGo();
       this.setHover(false);
     });
     this.box.setInteractive({ useHandCursor: true });
     this.box.on('pointerover', () => this.setHover(true));
     this.box.on('pointerout', () => {
       this.pressed = false;
+      this.letGo();
       this.setHover(false);
     });
     this.box.on('pointerdown', () => {
       this.pressed = true;
+      if (this.enabled && this.shown) this.pressDown();
       this.refresh();
       if (this.enabled && this.shown) options.onPress?.();
     });
     this.box.on('pointerup', () => {
       const wasPressed = this.pressed;
       this.pressed = false;
+      this.letGo();
       this.refresh();
-      if (wasPressed) this.activate();
+      if (wasPressed && this.enabled && this.shown) this.click();
+      this.clicked = false;
     });
   }
 
+  /** Run the button's action without a pointer (a key): it clicks and shows a short press of its own. */
   activate(): void {
-    if (this.enabled && this.shown) this.click();
+    if (!this.enabled || !this.shown) return;
+    this.clicked = false;
+    if (this.feel !== 'none') {
+      this.pressAt = performance.now();
+      this.liftAt = this.pressAt;
+      this.settle();
+    }
+    this.click();
+  }
+
+  /** Milestone 64, for tests: how the control is drawn now (depth 0 to 1, the edge inset in px, whether the pressed colours show). */
+  get pressState(): { feel: PressFeel; depth: number; inset: number; shown: boolean } {
+    const depth = this.pressNow();
+    return { feel: this.feel, depth, inset: this.compress, shown: pressShown(depth) && this.enabled && !this.locked };
+  }
+
+  /** Milestone 64: the press lands. The click sounds now, not on release. */
+  private pressDown(): void {
+    if (this.skin === 'legacy') return;
+    this.clicked = true;
+    sound.play('tap');
+    if (this.feel === 'none') return;
+    this.pressAt = performance.now();
+    this.liftAt = null;
+    this.settle();
+  }
+
+  private letGo(): void {
+    if (this.pressAt !== -Infinity && this.liftAt === null) this.liftAt = performance.now();
+  }
+
+  /** How far down the control is drawn: the timed press, or the raw pointer state where nothing is timed. */
+  private pressNow(): number {
+    if (this.feel === 'none') return this.pressed ? 1 : 0;
+    if (this.pressAt === -Infinity) return 0;
+    return pressDepth(performance.now(), this.pressAt, this.liftAt, this.feel === 'full');
+  }
+
+  /** Redraw each frame until the press has eased back; then stop listening. */
+  private settle(): void {
+    if (this.settling) return;
+    this.settling = true;
+    const events = this.scene.events;
+    const stop = () => {
+      this.settling = false;
+      events.off(Phaser.Scenes.Events.POST_UPDATE, step);
+      events.off(Phaser.Scenes.Events.SHUTDOWN, stop);
+    };
+    const step = () => {
+      if (!this.box.scene) {
+        stop();
+        return;
+      }
+      const depth = this.pressNow();
+      // A control hidden in mid-press has already dropped it.
+      const over = this.pressAt === -Infinity || (depth === 0 && performance.now() >= pressLiftsAt(this.pressAt, this.liftAt));
+      if (over) this.pressAt = -Infinity;
+      if (depth !== this.depth) this.refresh();
+      if (over) stop();
+    };
+    events.on(Phaser.Scenes.Events.POST_UPDATE, step);
+    events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
   }
 
   get rect(): Rect {
@@ -302,7 +395,7 @@ export class Button {
     const label = this.rightLabel ?? this.label;
     label.setAlpha(.5 + .5 * progress);
     const middle = this.r.y + this.offsetY + (this.labelY ?? this.r.height / 2);
-    label.setY(this.downwardY(label, middle, (this.pressed && this.enabled ? 2 : 0) + 3 * (1 - progress)));
+    label.setY(this.downwardY(label, middle, (this.feel === 'none' ? (this.pressed && this.enabled ? 2 : 0) : this.compress) + 3 * (1 - progress)));
     if (progress === 1) this.rollAt = -Infinity;
   }
 
@@ -437,6 +530,8 @@ export class Button {
     if (!shown) {
       // A hidden button gets no pointerout, so clear hover and press here.
       this.pressed = false;
+      this.pressAt = -Infinity;
+      this.clicked = false;
       this.setHover(false);
     } else this.refresh();
   }
@@ -473,24 +568,29 @@ export class Button {
     const paper = this.skin === 'paper';
     if (paper && this.paperFitDirty) this.fitPaper();
     const active = this.primary && available;
-    const down = this.pressed && available;
-    const compress = down && this.clock ? paper ? Math.min(2, this.paperPressRoom) : 2 : 0;
+    const depth = this.depth = this.pressNow();
+    const down = pressShown(depth) && available;
+    const room = paper ? Math.min(PRESS.insetPx, this.paperPressRoom) : PRESS.insetPx;
+    const compress = this.compress = available && this.clock ? depth * room : 0;
     const { x, y, width, height } = this.r;
     this.positionLabels();
     if (this.textFit && this.shown) this.fitText();
     const fill = paper
       ? active ? (down ? 0x16372f : PRINT.green) : !available ? 0xf0eadd : this.picked || this.hover ? PRINT.inset : PRINT.sheet
       : !available ? CLEAN.panel : active ? (down ? 0x7bc7b1 : CLEAN.mint)
-        : this.picked || this.hover || down ? 0x2b4949 : CLEAN.raised;
+        : down && this.feel !== 'none' ? PRESSED_FILL : this.picked || this.hover || down ? 0x2b4949 : CLEAN.raised;
     const color = paper ? active ? '#fff9eb' : available ? PRINT.ink : PRINT.muted
       : active ? CLEAN.mintDark : available ? CLEAN.ink : CLEAN.subdued;
     this.box.setFillStyle();
-    this.trim.setVisible(!this.chrome && this.shown && !!this.icon);
+    // Milestone 64: a control with its own picture has no plate to press, so a soft one shows under it while it is down.
+    const plate = down && this.bare && !paper && this.feel !== 'none';
+    this.trim.setVisible(!this.chrome && this.shown && (!!this.icon || plate));
     this.chrome?.image.setVisible(this.shown);
     if (this.shown) {
       const paint = this.chrome ? this.chrome.begin(this.r) : this.trim.clear();
       const offset = this.chrome ? 0 : this.offsetY;
       const edge = paper ? active || this.picked && available ? PRINT.green : PRINT.edge : this.picked ? CLEAN.mint : CLEAN.edge;
+      if (plate) rounded(paint, { x: x + 1, y: y + offset + 1, width: width - 2, height: height - 2 }, PRESSED_FILL, CLEAN.edge, 14);
       if (!this.bare || paper && (this.picked || this.hover || down)) rounded(paint, { x: x + compress, y: y + offset + compress, width: width - 2 * compress, height: height - 2 * compress }, fill, edge, paper ? 12 : 16);
       if (this.upgradeRow && this.icon && this.rightLabel) {
         const tile = this.labelInset - 20;

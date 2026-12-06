@@ -1229,6 +1229,30 @@ depends on them (`npm run sim` is unchanged). The maths is in
   react at once. The reward, Act II, Grumblemaw's entrance and pack-call
   cues are available for frozen browser frames.
 
+### Interface feel (milestone 64, the new interface only)
+
+Drawing and sound only; no rule, number or outcome depends on it and no
+input waits for it. The timing is in `src/game/ui/feel.ts`.
+
+- **Press.** A control is fully down in the frame the pointer lands:
+  lighter fill (`0x3a6260`; a primary control darkens as before), every
+  edge 2 px in, its label and icon 2 px down. It stays down for at least
+  110 ms from the press, however short the tap, then eases back over
+  160 ms (ease-out cubic); the pressed colours go when it is half way
+  back. A control with its own picture (Mute, Pause) shows a soft plate
+  under it while down. The action runs on release, at once, as before. A
+  key that works a control shows the same short press. The click:
+  "Sound". Reduced motion: the colours and the hold, no movement. Test
+  mode: the raw pointer state, as before.
+- **Placement dust** (`ui/placeDust.ts`; Classic and Painted, not the
+  Old Keep, not the 3D look, which draws its own): from the tower's foot
+  (9 px below the cell's centre) a ring runs along the ground from 12 to
+  30 px radius, half as tall as wide, fading over 260 ms; seven puffs
+  roll out 10 to 28 px, grow from 5 to 10 px radius, rise 5 px and thin
+  to nothing over 420 ms (ease-out cubic). It ages on the pausable clock.
+  At most six at once. Reduced motion: one ring of 21 px that fades in
+  place over 200 ms. Test mode: none. The thud: "Sound".
+
 ## Map decoration
 
 Milestone 34. The Classic terrain is drawn in code; `npm run sim` is unchanged. The recipe is in
@@ -1554,10 +1578,17 @@ Sounds follow the renderer's events and change no rule, number or outcome
   pair (0.363 s). Act II starts with three brass notes (0.615 s).
   Grumblemaw's pack call is a two-part howl (0.510 s), his arrival a
   rising roar (1.298 s) and his fall a descending rumble (1.444 s).
+  Milestone 64, the new interface only (`?ui=new`): a control's click
+  (`press`, 0.035 s: a sine tock falling from 620 to 380 Hz with a 12 ms
+  grain of band-passed noise on its front; peak 0.39) and a tower's thud
+  (`place`, 0.164 s: a sine thump 120 to 52 Hz, a triangle body 260 to
+  130 Hz, a band-passed knock 700 to 260 Hz and a breath of low-passed
+  noise; peak 0.42). Stated limits (`FEEL_LIMITS`): the click at most
+  0.04 s and 0.45 peak, the thud at most 0.2 s and 0.6 peak.
 - **Small speakers.** Phones and tablets barely play below about 150 Hz,
   so every low sound (Cannon thump and boom, Mortar boom, Troll death,
-  exit warning, Powder Keg, Tar Barrel, both bosses' arrivals and falls:
-  `LOW_SOUNDS`) has a mid layer between 200 and 900 Hz: a triangle body an
+  exit warning, Powder Keg, Tar Barrel, both bosses' arrivals and falls,
+  and the new interface's placement thud, which keeps 0.58: `LOW_SOUNDS`) has a mid layer between 200 and 900 Hz: a triangle body an
   octave or two above the thump and a band-passed noise crack. Through the
   phone stand-in (a 200 Hz high-pass, 24 dB/octave) each keeps at least
   half its RMS (0.56 to 0.81; before the mid layers the Cannon boom kept
@@ -1572,7 +1603,7 @@ Sounds follow the renderer's events and change no rule, number or outcome
   | Tick | hit | 0.008 to 0.02 | 0.012 |
   | Shot | the six shots | 0.05 to 0.065 | 0.06 (Musketeer 0.055) |
   | Impact | the six impacts, the death pops | 0.068 to 0.11 | 0.09 (Musketeer 0.07, Fire Pot 0.08; deaths 0.08, 0.09, 0.10) |
-  | Action | build, both upgrades, sell, refused, tap, select, coin, reward offer and pick | 0.045 to 0.10 | 0.08 (tap 0.05, select 0.07) |
+  | Action | build, both upgrades, sell, refused, tap, select, coin, reward offer and pick; in the new interface the click and the thud | 0.045 to 0.10 | 0.08 (tap 0.05, select 0.07; click 0.05, thud 0.09) |
   | Moment | exit, charge ready, wave clear, Call next, wave horn, Act II, pack call | 0.11 to 0.17 | 0.12, 0.12, 0.14, 0.14, 0.165, 0.158, 0.148 |
   | Big | specials, both bosses' arrivals and falls, win, lose | 0.17 to 0.26 | 0.17 to 0.23, with Grumblemaw arrival 0.241 and fall 0.243 |
 
@@ -1596,6 +1627,13 @@ Sounds follow the renderer's events and change no rule, number or outcome
   cell with a pick) and the charge becoming ready (the recharge reaching
   0; a wave start's fresh charge has the horn). Every button click taps,
   except Start Wave (the horn) and the mute button.
+  In the new interface (milestone 64, `engine.ts` `useFeelSounds`,
+  `FEEL_SOUNDS`) the click takes the place of the tap and the thud the
+  place of the build chime wherever those are asked for, in every look.
+  The click sounds when the press lands, not on release: once for every
+  enabled control, Start Wave, Special, Pause and the reward cards
+  included; a control's own sound (the horn, an upgrade) still follows on
+  release. A key press that works a control clicks as it acts.
 - **Thinning** (`mixer.ts`, real time from `performance.now()`): the same
   sound started again within 50 ms is dropped; within 120 ms for the
   smallest sounds (hit tick, Musketeer tick, small death pop) and 400 ms
