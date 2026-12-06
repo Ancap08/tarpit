@@ -271,10 +271,19 @@ export async function renderBusyAudibility(rate = 22050): Promise<{ name: string
   return out;
 }
 
+/** Milestone 64: one sound's samples alone, before the master chain, for a picture of its waveform. */
+export async function renderSamples(name: SoundName, phone = false, rate = 22050): Promise<number[]> {
+  const recipe = RECIPES[name];
+  const ctx = new OfflineAudioContext(1, Math.ceil((recipeLength(recipe) + PAD_S) * rate), rate);
+  schedule(ctx, recipe, phone ? phoneFilter(ctx, ctx.destination) : ctx.destination, 0);
+  return Array.from((await ctx.startRendering()).getChannelData(0));
+}
+
 export const audioLab = {
   names: (): string[] => [...SOUND_NAMES],
   render: (name: string, phone = false) => renderOne(name as SoundName, phone),
   worstCase: (thin = true) => renderWorstCase(thin),
   busyAudibility: () => renderBusyAudibility(),
   reel: (phone = false) => renderReel(phone),
+  samples: (name: string, phone = false) => renderSamples(name as SoundName, phone),
 };

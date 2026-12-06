@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUDGET_PRIORITY } from './mixer';
-import { BLOCKER_HIT_THIN_MS, deathSound, EXIT_THIN_MS, GUARD_STRIKE_THIN_MS, LEVEL_TIERS, levelTier, LOW_SOUNDS, RECIPES, recipeLength, SMALL_THIN_MS, SOUND_NAMES, type SoundName } from './recipes';
+import { BLOCKER_HIT_THIN_MS, deathSound, EXIT_THIN_MS, FEEL_LIMITS, FEEL_SOUNDS, GUARD_STRIKE_THIN_MS, LEVEL_TIERS, levelTier, LOW_SOUNDS, RECIPES, recipeLength, SMALL_THIN_MS, SOUND_NAMES, type SoundName } from './recipes';
 
 /** The stated length limits (docs/DESIGN.md "Sound"): 0.6 s unless noted. */
 const LIMIT: Partial<Record<SoundName, number>> = {
@@ -74,6 +74,27 @@ describe('recipes', () => {
       );
       expect(mid, n).toBe(true);
     }
+  });
+
+  it('milestone 64: the click and the thud exist, are short, and cannot reach full scale', () => {
+    expect(FEEL_SOUNDS).toEqual({ tap: 'press', build: 'place' });
+    for (const name of ['press', 'place'] as const) {
+      const r = RECIPES[name];
+      expect(r, name).toBeDefined();
+      expect(recipeLength(r), `${name} length`).toBeLessThanOrEqual(FEEL_LIMITS[name].length);
+      // Even if every layer peaked together the sound would stay under full scale; the measured peak is checked in e2e/feel.spec.ts.
+      expect(r.gain * r.layers.reduce((sum, l) => sum + l.gain, 0), `${name} worst case`).toBeLessThan(1);
+      expect(r.priority).toBe(RECIPES.tap.priority);
+      expect(levelTier(name)).toBe('action');
+      expect(r.thin).toBeUndefined();
+    }
+    // The click is as short as the tap it replaces; the thud is shorter than the chime it replaces.
+    expect(recipeLength(RECIPES.press)).toBeLessThanOrEqual(0.04);
+    expect(recipeLength(RECIPES.place)).toBeLessThan(recipeLength(RECIPES.build));
+    expect(FEEL_LIMITS.press.peak).toBeLessThanOrEqual(0.45);
+    expect(FEEL_LIMITS.place.peak).toBeLessThanOrEqual(0.6);
+    // The thud rests on low frequencies, so it is held to the small-speaker rule.
+    expect(LOW_SOUNDS).toContain('place');
   });
 
   it('death pops fall in pitch with size', () => {
