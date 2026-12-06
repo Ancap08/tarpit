@@ -16,7 +16,7 @@ can change it; "Kyle" means Kyle decided.
   and targeting be unit tested and simulated headlessly for balance. An ESLint
   rule forbids importing Phaser from `src/sim`.
 - **Theme: fantasy with colonial-era weapon flavor.** Kyle. The game is for
-  Kyle and his nieces and nephews. A security theme was considered and
+  Kyle and younger family members. A security theme was considered and
   rejected for this project.
 - **Name: Tarpit.** Default (Fable). Short, memorable, and names the slow
   tower. Kyle accepted "for now".
@@ -2795,3 +2795,20 @@ can change it; "Kyle" means Kyle decided.
 - **Not decided (Kyle):** the camera angle (pictures to come); whether
   bloom stays (his iPhone decides); whether and when the new interface
   becomes the default; merging the 3D pull requests; Act Three.
+- **Decided (Kyle), after playing the three builds on his iPhone:** the
+  bolder archer is the model for the rest of the cast; any change goes
+  further in that direction. Camera B from the study. Interface feel,
+  the plan's eleven questions: click as the finger lands; the soft tock;
+  the thud alone, without the chime; press depth and dust as built; a dry
+  double knock for a refused build; gold counts silently and the Start
+  Wave pulse shows only once a tower stands and nothing else is open,
+  both to be looked at again later; panels move silently; no dust on the
+  Old Keep for now, though he is not happy with how the Keep's placement
+  looks and wants it improved; the other six items go ahead.
+- **Decided (Kyle):** pull request 74 is retargeted to `main` and merged,
+  and 73 closed. Public text (pull requests, commits, documents) should
+  read as Kyle's project, and says "younger family members".
+- **Decided (Kyle):** once this work is done, keep building levels; Act
+  Three may move later, or be finished first if that is the shorter road.
+- **Not decided (Kyle):** whether bloom stays; whether and when the new
+  interface becomes the default; full-screen 3D on phones.
