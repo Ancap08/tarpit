@@ -1685,13 +1685,111 @@ iPhone. Kyle judges by playing.
 Not in scope: Act Three and the Old Keep; new towers or enemies; a title
 choice; rules, waves, wording, sound.
 
+## After the figure study, the boards and the towers (Kyle, 2026-12-06)
+
+Kyle's decisions, in his words where quoted:
+
+- **Figure style:** "stylised, but with bolder shapes, a thicker bow and
+  brighter trim. Drop the realistic archer." Every figure follows this:
+  the remade archer, the Musketeer, the crews, the Guards and the enemies.
+  The realistic archer, its script and the `figure=` switch are removed.
+- **Size:** "1.4x for figures AND machines, both layouts." It becomes the
+  only size; the `scale=` switch is removed. Stands, footprints, taps and
+  ranges do not change.
+- **Interface:** "the new interface (ui=new) is the start of the direction
+  I want, so build on that one, not the old bar."
+- **How he wants to be shown work:** "Show me pictures or a link before
+  anything large is built, and tell me what decisions you need from me."
+
+The cast and boards branches are joined first (`m62-boards` into
+`m61b-towers`), and all three tracks below start from the joined tip.
+
+Milestone 61 goes on in the cast track: the Musketeer, the crews, the
+enemies and the town (parts b and c), and now also the Barricade and the
+Guards, which the first scope missed (the game has five specials).
+
+## Milestone 63: the 3D look made handsome
+
+Kyle listed these "in order of payoff". Each is shown to him as a picture
+or a link, before and after, at 1280 x 800, 844 x 390 and 390 x 844, and
+each holds the iPhone target (median 16.7 ms, 95th percentile at most
+33 ms with 40 enemies and 18 towers) on the setting it runs on.
+
+Cast track (figures, shots, effects):
+
+1. **Silhouette and contrast,** so towers and enemies pop off the ground:
+   the bolder figures, a darker contact under each, colours chosen against
+   the grass and the road in day and night. Measured, not judged: a
+   contrast figure for each tower and enemy against its ground, with a
+   floor that a test holds.
+4. (with the boards track) **Motion and feedback on figures:** a hit flash
+   and the tar and burn tints on enemies, arrows that stick where they
+   land and fade, a small shake on the Keg.
+
+World track (the boards session):
+
+2. **Lighting:** a warmer, lower sun and longer shadows, contact shadows,
+   a rim light on figures; **night made readable** (a figure at night
+   meets the same contrast floor as by day).
+3. **Ground:** worn road edges, grass tufts, colour variation.
+4. **Motion in the world:** swaying trees and grass, smoke from the town.
+5. **Camera:** a slightly lower, closer landscape angle, "so less of the
+   screen is unplayable forest". Shown first as pictures of the present
+   angle and two or three candidates on all three boards; Kyle picks.
+   Nothing may hide a build cell or the road, taps still reach cells, and
+   the camera test holds for the chosen angle. Portrait is not changed
+   unless the pictures show a gain.
+6. **Bloom and a colour grade, on the full setting only,** "if the iPhone
+   holds its frame time". Built last, behind a URL switch, with Kyle's
+   iPhone readout deciding whether it stays.
+
+Order of showing: the camera pictures first (they change what everything
+else is judged against), then lighting, then the rest.
+
+Not in this milestone (Kyle: "Leave zoom-ins and kill-cams out for now"):
+a moving camera, zoom, kill-cams. Also not: rules, waves, wording; any
+change to Classic or Painted.
+
+Limits: as milestone 61's. No new dependency: bloom and grading come from
+`three`'s own post-processing files or are written here. `src/sim`
+untouched. 3D files stay under the 10 MB cap.
+
+## Milestone 64: the new interface, made to feel good
+
+A third track, in its own worktree, on the new interface (`?ui=new`) and
+not the old bar. In scope, "the feel work":
+
+- Press feedback on every control, with a click.
+- Placing a tower: a thud and dust.
+- A clear "can't build here": seen, heard, and not mistaken for a tap that
+  did nothing.
+- Gold that ticks up or down to its new figure.
+- A pulse on Start Wave when it is the next thing to do.
+- The Special button filling as it recharges.
+- Panels that slide or fade in and out.
+- The fault from part 61a: build-site markers showing over placed towers
+  in the 3D look.
+
+Shown first: a one-page list of each item with its timing and sound, and a
+link where each can be tried, before the set is finished. Every sound is
+made by the game's own sound code (`src/game/audio`), no sound files
+brought in. Motion respects the device's reduce-motion setting. The old
+interface, Classic and Painted keep working and their baselines do not
+change; where the new interface has baselines, changed ones are listed
+with the reason.
+
+Held until the figures are settled (Kyle): the visual restyle and the 3D
+tower icons. Not in scope: making the new interface the default (Kyle's
+call, after he has played this); haptics, which iPhone browsers do not
+offer to a web page; rules, wording.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |
 |---|---|---|
 | 36 | Tabletop-art spike | One tower, one enemy and one patch of map in the stop-motion tabletop style, rendered off the Mac, for Kyle to judge before any full art pass |
 | 37 | Themed HUD | Replace the placeholder bar and panels |
-| 63 | The 3D look offered to players | A Look choice on the title once three boards are covered; then, on Kyle's word, the default |
+| 65 | The 3D look offered to players | A Look choice on the title once three boards are covered; then, on Kyle's word, the default |
 | later | The Old Keep in 3D | After Act Three's look is settled (milestone 59) |
 
 The game's theme is still loose (Kyle); milestones 31 to 34 do not depend
