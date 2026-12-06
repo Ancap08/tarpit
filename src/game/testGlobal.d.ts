@@ -230,6 +230,10 @@ export interface TarpitTestApi {
   look3dQuality?: (choice: 'full' | 'light' | 'auto') => void;
   /** Milestone 61a: where the 3D look hangs an enemy's health bar, in canvas px. */
   look3dBar?: (id: number) => { x: number; y: number } | null;
+  /** Milestone 61b: the range rings the 3D look draws this frame (`inner`: a least range). */
+  look3dRings?: () => { range: number; inner?: boolean }[];
+  /** Milestone 61b: the 3D look's machines and effects, posed for this tick. Unlike `look3d` it draws nothing, so it is cheap to call every tick. */
+  look3dCast?: () => import('./look3d/index').CastState | null;
 }
 
 export type TarpitGlobal = Pick<TarpitTestApi, 'paused' | 'pause' | 'resume' | 'game' | 'uiRects' | 'canvasToPage' | 'layout' | 'cellToPage' | 'worldToPage' | 'animState' | 'titleReady' | 'fx' | 'decor' | 'towerAngle' | 'pageLock' | 'audio' | 'setMuted' | 'audioLab'> &

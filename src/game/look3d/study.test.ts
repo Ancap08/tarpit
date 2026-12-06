@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyStudy, NO_STUDY, parseStudy, unusedModels } from './study';
+import { modelsFor } from './needs';
+import { SPIKE_LEVEL } from './scenario';
+import { applyStudy, NO_STUDY, parseStudy } from './study';
 import { ENEMY_KINDS, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 
 const tables = () => ({
@@ -45,8 +47,10 @@ describe('the figure study switches', () => {
     expect(enemies).toEqual(ENEMY_KINDS);
   });
 
-  it('a visit fetches one archer, not both', () => {
-    expect(unusedModels(NO_STUDY)).toEqual(['archerRealistic']);
-    expect(unusedModels({ figure: 'realistic', scale: 1.4 })).toEqual(['archer']);
+  it('a visit fetches the archer its tables draw, not both', () => {
+    const { towers, enemies } = tables();
+    expect(modelsFor(SPIKE_LEVEL)).toEqual(['archer', 'goblin', 'meadowKit', 'towerPots']);
+    applyStudy({ figure: 'realistic', scale: 1.4 }, towers, enemies);
+    expect(towers.longbow.model).toBe('archerRealistic');
   });
 });

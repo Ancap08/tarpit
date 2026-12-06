@@ -43,7 +43,24 @@ export class Lookahead {
   /** Handed back by afterTick and emptied on the next call. */
   private readonly fresh: ComingShot[] = [];
 
-  constructor(readonly ahead: number) {}
+  /** `ahead`: how many ticks to see ahead; see(n) changes it. */
+  constructor(private ahead: number) {}
+
+  /**
+   * See `ahead` ticks ahead from now on: as far as the slowest shot of the
+   * towers on the board needs, and no further (a Mortar's shell flies longer
+   * than an arrow, and a board without a Mortar does not pay for it). A
+   * change remakes the future on the next tick.
+   */
+  see(ahead: number): void {
+    if (ahead === this.ahead) return;
+    this.ahead = ahead;
+    this.ghost = null;
+  }
+
+  get reach(): number {
+    return this.ahead;
+  }
 
   /** The player may have acted: forget the future. */
   onEvents(events: readonly GameEvent[]): void {
@@ -59,7 +76,7 @@ export class Lookahead {
     for (const old of this.expected.keys()) if (old < state.tick) this.expected.delete(old);
     for (const [k, at] of this.announced) if (at < state.tick) this.announced.delete(k);
     this.fresh.length = 0;
-    if (state.phase !== 'wave') {
+    if (state.phase !== 'wave' || this.ahead <= 0) {
       this.ghost = null;
       return this.fresh;
     }

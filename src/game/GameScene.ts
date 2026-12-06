@@ -114,7 +114,7 @@
 
 import Phaser from 'phaser';
 import { actThreeEnabled } from './keep/switch';
-import type { BoardView, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
+import type { AimMark, BoardView, CastState, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
 import { broadsideStore } from './seenTips';
 import { duringKeepLoad, finishKeepLoad } from './keep/status';
@@ -558,8 +558,9 @@ export class GameScene extends Phaser.Scene {
   /** Milestone 60: the 3D look (?look=3d), and its renderer under the transparent canvas. */
   private look3d?: Look3d;
   private view3d?: BoardView;
-  private rings3d: { cell: Cell; range: number }[] = [];
+  private rings3d: { cell: Cell; range: number; inner?: boolean }[] = [];
   private readonly marks3d: UiMarks = { hover: null, ok: false, ghost: null, selected: null, rings: [] };
+  private readonly aim3d: AimMark = { type: 'keg', x: 0, y: 0, radius: 0 };
   private readonly barAnchor3d = (id: number): Point | null => this.view3d?.barAnchor(id) ?? null;
   private perfHorde3d = false;
   private keep?: import('./keep/oldKeep').KeepView;
@@ -2117,6 +2118,16 @@ export class GameScene extends Phaser.Scene {
       marks.ghost = !placing ? null : this.pick ?? (drag?.kind === 'move' && drag.from !== null ? towerAt(this.state, drag.from)?.type ?? null : null);
       marks.selected = this.panel.cell;
       marks.rings = this.rings3d;
+      // Milestone 61b: the circle of a special being aimed.
+      const centre = this.aiming === null ? null : this.aimCentre();
+      if (centre && this.aiming) {
+        const world = this.layout.toWorld(centre);
+        this.aim3d.type = this.aiming;
+        this.aim3d.x = world.x;
+        this.aim3d.y = world.y;
+        this.aim3d.radius = specialRadius(this.aiming, this.state.boons);
+        marks.aim = this.aim3d;
+      } else marks.aim = null;
       this.view3d.frame(marks);
     }
     if (this.perfHorde3d) this.keepPerfHorde3d();
@@ -2130,6 +2141,18 @@ export class GameScene extends Phaser.Scene {
   /** Test and review hook (milestone 61a): pin the 3D look's setting, or hand it back to the measured speed. */
   look3dQuality(choice: Quality | 'auto'): void {
     this.view3d?.setQuality(choice);
+  }
+
+  /** Test hook (milestone 61b): the range rings handed to the 3D view this frame. */
+  look3dRings(): { range: number; inner?: boolean }[] {
+    return this.rings3d.map(({ range, inner }) => (inner ? { range, inner } : { range }));
+  }
+
+  /** Test hook (milestone 61b): the 3D look's machines and effects, posed for this tick but not drawn. */
+  look3dCast(): CastState | null {
+    if (!this.view3d) return null;
+    this.view3d.pose(this.state, 0);
+    return this.view3d.cast();
   }
 
   /** Test hook (milestone 61a): where the 3D look hangs enemy `id`'s health bar, in canvas px. */
@@ -2526,6 +2549,7 @@ export class GameScene extends Phaser.Scene {
   private rangeCircles(cell: Cell, stats: TowerLevelStats, alpha = 1): void {
     this.drawnRange = stats.range;
     this.rings3d.push({ cell, range: stats.range });
+    if (stats.minRange > 0) this.rings3d.push({ cell, range: stats.minRange, inner: true });
     const s = cellCenter(cell);
     const g = this.overlay;
     g.fillStyle(this.clean ? CLEAN.mint : COLORS.range, this.clean ? .075 * alpha : .12);

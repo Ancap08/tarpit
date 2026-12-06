@@ -45,8 +45,3 @@ export function applyStudy(study: Study, towers: Partial<Record<string, TowerKin
     if (kind) kind.scale *= study.scale;
   }
 }
-
-/** The models a visit does not draw, so it does not fetch them. */
-export function unusedModels(study: Study): ModelName[] {
-  return study.figure === 'realistic' ? Object.keys(REALISTIC) as ModelName[] : Object.values(REALISTIC);
-}

@@ -7,9 +7,20 @@ import archerUrl from '../../../assets/art-3d/longbow-archer.glb?url';
 import archerRealisticUrl from '../../../assets/art-3d/longbow-archer-realistic.glb?url';
 import goblinUrl from '../../../assets/art-3d/goblin.glb?url';
 import kitUrl from '../../../assets/art-3d/meadow-kit.glb?url';
+import gunsUrl from '../../../assets/art-3d/tower-guns.glb?url';
+import potsUrl from '../../../assets/art-3d/tower-pots.glb?url';
 import type { ModelName } from './tables';
 
-const URLS: Record<ModelName, string> = { archer: archerUrl, archerRealistic: archerRealisticUrl, goblin: goblinUrl, meadowKit: kitUrl };
+const URLS: Record<ModelName, string> = {
+  // cast: figures, machines and shots
+  archer: archerUrl,
+  archerRealistic: archerRealisticUrl,
+  goblin: goblinUrl,
+  towerGuns: gunsUrl,
+  towerPots: potsUrl,
+  // boards: scenery kits
+  meadowKit: kitUrl,
+};
 
 export interface Model {
   scene: Group;
@@ -19,18 +30,17 @@ export interface Model {
 }
 
 export interface Look3dAssets {
-  /** Every model but the ones the visit was told it does not draw. */
-  models: Record<ModelName, Model>;
+  /** The models this visit draws (needs.ts); a model it does not is absent. */
+  models: Partial<Record<ModelName, Model>>;
   /** Bytes of model data fetched, for the review notes. */
   bytes: number;
 }
 
-/** `unused` models are not fetched: of two figures for one tower (study.ts), a visit draws one. */
-export async function loadAssets(unused: readonly ModelName[] = []): Promise<Look3dAssets> {
+/** Fetch `names` and no other model: what the level in play can show (needs.ts). */
+export async function loadAssets(names: readonly ModelName[]): Promise<Look3dAssets> {
   const loader = new GLTFLoader();
-  const names = (Object.keys(URLS) as ModelName[]).filter((name) => !unused.includes(name));
   const loaded = await Promise.all(names.map((name) => loader.loadAsync(URLS[name])));
-  const models = {} as Record<ModelName, Model>;
+  const models: Partial<Record<ModelName, Model>> = {};
   names.forEach((name, i) => {
     const pieces = new Map<string, Mesh>();
     loaded[i].scene.traverse((node) => {

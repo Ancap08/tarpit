@@ -183,6 +183,8 @@ export function installGlobal(game: Phaser.Game): void {
       look3d: () => activeGame()?.look3dState() ?? null,
       look3dQuality: (choice: 'full' | 'light' | 'auto') => activeGame()?.look3dQuality(choice),
       look3dBar: (id: number) => activeGame()?.look3dBar(id) ?? null,
+      look3dRings: () => activeGame()?.look3dRings() ?? [],
+      look3dCast: () => activeGame()?.look3dCast() ?? null,
     } : {}),
     ...(selection ? { keep: () => activeGame()?.keepState() ?? null } : {}),
     ...(showpieceVisit ? { showpiece: () => game.scene.isActive('game') ? (game.scene.getScene('game') as GameScene).showpieceState() : null } : {}),

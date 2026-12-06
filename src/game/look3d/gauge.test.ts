@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SpeedGauge, WARM_UP, WINDOW, WINDOW_MS } from './gauge';
+import { displayInterval, SLOW_MEDIAN_MS, slowLimits, SpeedGauge, TARGET_MS, WARM_UP, WINDOW, WINDOW_MS } from './gauge';
 
 /** Feed `frames` frames `gap(i)` ms apart; returns whether the gauge ever said "too slow". */
 function run(gauge: SpeedGauge, frames: number, gap: (i: number) => number, from = 0): { slow: boolean; now: number } {
@@ -69,5 +69,39 @@ describe('the frame-time gauge', () => {
     gauge.reset();
     expect(gauge.samples).toBe(0);
     expect(run(gauge, 2000, () => 16.7, before.now + 16.7).slow).toBe(false);
+  });
+});
+
+describe('a display slower than 60 Hz (verifier finding, milestone 61a)', () => {
+  it('reads the display\'s interval from frames with nothing drawn, ignoring hitches', () => {
+    expect(displayInterval([33.3, 33.4, 33.2, 120, 33.3, 33.3, 66.7, 33.3, 33.4, 33.3])).toBeCloseTo(33.3, 0);
+    expect(displayInterval([16.6, 16.7, 16.7, 16.8, 16.7, 50, 16.7, 16.7, 16.6])).toBeCloseTo(16.7, 0);
+    // Too few frames to say: the target's own.
+    expect(displayInterval([33, 33])).toBeCloseTo(TARGET_MS);
+  });
+
+  it('an iPhone in Low Power Mode holding its 30 frames a second keeps the full setting', () => {
+    expect(run(new SpeedGauge(33.3), 1500, () => 33.3).slow).toBe(false);
+  });
+
+  it('the same frames on a 60 Hz display are too slow', () => {
+    expect(run(new SpeedGauge(16.7), 1500, () => 33.3).slow).toBe(true);
+  });
+
+  it('a 30 Hz display that drops every other frame is too slow', () => {
+    expect(run(new SpeedGauge(33.3), 1500, () => 66.7).slow).toBe(true);
+  });
+
+  it('a faster display keeps the 60 Hz limits', () => {
+    expect(slowLimits(8.3)).toEqual(slowLimits(TARGET_MS));
+    expect(slowLimits(33.3).median).toBeCloseTo(SLOW_MEDIAN_MS * 2, 0);
+  });
+
+  it('when frames come faster than the display was thought to show, the limits follow', () => {
+    const gauge = new SpeedGauge(33.3);
+    const { now } = run(gauge, 600, () => 16.7);
+    expect(gauge.display).toBeCloseTo(16.7, 0);
+    // Now 33 ms frames are slow again.
+    expect(run(gauge, 600, () => 33.3, now).slow).toBe(true);
   });
 });
