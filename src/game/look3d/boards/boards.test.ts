@@ -6,28 +6,25 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  CELL, cellCenter, distanceToPath, GRID_COLS, GRID_ROWS, isBuildableTerrain, MAP_HEIGHT, MAP_IDS, MAP_WIDTH, MAPS, TOWER_DEFS,
+  CELL, cellCenter, distanceToPath, isBuildableTerrain, MAP_HEIGHT, MAP_IDS, MAP_WIDTH, MAPS, TOWER_DEFS,
   type Cell, type MapDef, type Point,
 } from '../../../sim';
 import type { LayoutKind } from '../../layout';
-import type { CameraSpec } from '../camera';
 import { glbJson } from '../glb';
 import { roadReach, trailLine, waterShapes } from '../ground';
 import { boardFor } from '../index';
 import { spikeLevel } from '../scenario';
 import { BOARDS, ENEMY_KINDS, laidUnit, type BoardKind, type KitName, type Laid } from '../tables';
+import { buildCells, cellsBehind, cellSights, hides, stand, type Shape, type Standing } from './sight';
 
 const KIT_FILES: Record<KitName, string> = { meadowKit: 'meadow-kit.glb', riverbendKit: 'riverbend-kit.glb', switchbackKit: 'switchback-kit.glb' };
 const LAYOUTS: LayoutKind[] = ['landscape', 'portrait'];
 const boards = MAP_IDS.map((id) => [id, BOARDS[id]!, MAPS[id]] as const);
 const cases = boards.flatMap(([id, board, map]) => LAYOUTS.map((kind) => [`${id}, ${kind}`, board, map, kind] as const));
 
-interface Box { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }
-/** A kit piece as built: its box and its triangles (nine numbers each), in model units. */
-interface Shape extends Box { triangles: Float32Array }
-
 /** Each piece in a kit file (the exporter leaves the pieces unturned and at scale 1). */
 function kitShapes(kit: KitName): Map<string, Shape> {
+  type Box = Pick<Shape, 'min' | 'max'>;
   const bytes = readFileSync(new URL(`../../../../assets/art-3d/${KIT_FILES[kit]}`, import.meta.url));
   const gltf = glbJson(bytes) as unknown as {
     nodes: { name: string; mesh?: number; rotation?: number[]; scale?: number[] }[];
@@ -71,74 +68,19 @@ function kitShapes(kit: KitName): Map<string, Shape> {
   return shapes;
 }
 
-/** A laid piece as it stands on the board: its shape, `unit` sim px to the model unit, turned about its spot. */
-interface Standing { piece: string; x: number; y: number; cos: number; sin: number; unit: number; shape: Shape; carriesRoad: boolean }
-
-function standing(board: BoardKind, map: MapDef, kind: LayoutKind): Standing[] {
+/** A board's scenery as it stands, each piece with whether the road runs over it. */
+function standing(board: BoardKind, map: MapDef, kind: LayoutKind): (Standing & { carriesRoad: boolean })[] {
   const shapes = kitShapes(board.kit);
   return board.scenery(map, kind).flatMap((laid: Laid) => {
     const shape = shapes.get(laid.piece);
     if (!shape) throw new Error(`${board.kit} has no piece named ${laid.piece}`);
     const unit = laidUnit(laid, shape.min, shape.max);
-    return laid.spots.map((spot) => ({ piece: laid.piece, x: spot.x, y: spot.y, cos: Math.cos(spot.turn), sin: Math.sin(spot.turn), unit: unit * spot.scale, shape, carriesRoad: !!laid.carriesRoad }));
+    return laid.spots.map((spot) => ({ ...stand(laid.piece, shape, unit, spot), carriesRoad: !!laid.carriesRoad }));
   });
 }
 
 /** The drawn height of a standing piece, in sim px. */
 const heightOf = (piece: Standing): number => piece.shape.max.y * piece.unit;
-
-/**
- * True when the straight line from the camera to a ground point passes
- * through the piece: through its box first, then through one of its
- * triangles. The last hundredth of the line is the ground point itself: a
- * piece may touch it, not cover it.
- */
-function hides(piece: Standing, camera: CameraSpec, target: Point): boolean {
-  // Into the piece's own axes and units: three.js turns a piece by `turn` about the up axis, so world = spot + R(turn) * unit * model.
-  const local = (wx: number, wy: number, wz: number): [number, number, number] => {
-    const dx = wx - piece.x, dz = wz - piece.y;
-    return [(dx * piece.cos - dz * piece.sin) / piece.unit, wy / piece.unit, (dx * piece.sin + dz * piece.cos) / piece.unit];
-  };
-  const o = local(camera.position.x, camera.position.y, camera.position.z), to = local(target.x, 0, target.y);
-  const d = [to[0] - o[0], to[1] - o[1], to[2] - o[2]];
-  const { min, max, triangles } = piece.shape;
-  const lo = [min.x, min.y, min.z], hi = [max.x, max.y, max.z];
-  let near = 0, far = 0.99;
-  for (let axis = 0; axis < 3; axis++) {
-    if (Math.abs(d[axis]) < 1e-9) {
-      if (o[axis] < lo[axis] || o[axis] > hi[axis]) return false;
-      continue;
-    }
-    const a = (lo[axis] - o[axis]) / d[axis], b = (hi[axis] - o[axis]) / d[axis];
-    near = Math.max(near, Math.min(a, b));
-    far = Math.min(far, Math.max(a, b));
-    if (near > far) return false;
-  }
-  // Moller and Trumbore's test against each triangle.
-  for (let i = 0; i < triangles.length; i += 9) {
-    const ax = triangles[i], ay = triangles[i + 1], az = triangles[i + 2];
-    const e1x = triangles[i + 3] - ax, e1y = triangles[i + 4] - ay, e1z = triangles[i + 5] - az;
-    const e2x = triangles[i + 6] - ax, e2y = triangles[i + 7] - ay, e2z = triangles[i + 8] - az;
-    const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
-    const det = e1x * px + e1y * py + e1z * pz;
-    if (Math.abs(det) < 1e-12) continue;
-    const tx = o[0] - ax, ty = o[1] - ay, tz = o[2] - az;
-    const u = (tx * px + ty * py + tz * pz) / det;
-    if (u < 0 || u > 1) continue;
-    const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
-    const v = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
-    if (v < 0 || u + v > 1) continue;
-    const t = (e2x * qx + e2y * qy + e2z * qz) / det;
-    if (t > 0 && t < 0.99) return true;
-  }
-  return false;
-}
-
-function buildCells(map: MapDef): Cell[] {
-  const cells: Cell[] = [];
-  for (let col = 0; col < GRID_COLS; col++) for (let row = 0; row < GRID_ROWS; row++) if (isBuildableTerrain({ col, row }, map)) cells.push({ col, row });
-  return cells;
-}
 
 /** The nearest a cell's square comes to the road's centre line. */
 function squareToRoad(cell: Cell, map: MapDef): number {
@@ -234,24 +176,22 @@ describe('every board the 3D look draws', () => {
   });
 
   it.each(cases)('%s: no scenery hides a build cell from the camera (but the exit cottage, the cells behind it listed)', (name, board, map, kind) => {
-    const camera = board.cameras[kind], pieces = standing(board, map, kind);
+    const eye = board.cameras[kind].position, pieces = standing(board, map, kind), cells = buildCells(map);
     const hidden: string[] = [];
-    for (const cell of buildCells(map)) {
-      const c = cellCenter(cell);
-      // The cell's centre and the middle of each of its quarters.
-      for (const p of [c, { x: c.x - 8, y: c.y - 8 }, { x: c.x + 8, y: c.y - 8 }, { x: c.x - 8, y: c.y + 8 }, { x: c.x + 8, y: c.y + 8 }]) {
-        const by = pieces.find((piece) => hides(piece, camera, p));
-        if (by) hidden.push(by.piece === 'Cottage' ? `cell ${cell.col},${cell.row}` : `cell ${cell.col},${cell.row} behind ${by.piece} at ${Math.round(by.x)},${Math.round(by.y)}`);
+    for (const piece of pieces) {
+      for (const cell of cellsBehind(piece, eye, cells)) {
+        hidden.push(piece.piece === 'Cottage' ? `cell ${cell.col},${cell.row}` : `cell ${cell.col},${cell.row} behind ${piece.piece} at ${Math.round(piece.x)},${Math.round(piece.y)}`);
       }
     }
+    hidden.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
     expect([...new Set(hidden)]).toEqual(BEHIND_THE_COTTAGE[name] ?? []);
   });
 
   it.each(cases)('%s: no scenery hides the road from the camera', (_name, board, map, kind) => {
-    const camera = board.cameras[kind], pieces = standing(board, map, kind);
+    const eye = board.cameras[kind].position, pieces = standing(board, map, kind);
     const hidden: string[] = [];
     for (const p of roadPoints(map)) {
-      const by = pieces.find((piece) => !piece.carriesRoad && hides(piece, camera, p));
+      const by = pieces.find((piece) => !piece.carriesRoad && hides(piece, eye, p));
       if (by) hidden.push(`road at ${Math.round(p.x)},${Math.round(p.y)} behind ${by.piece} at ${Math.round(by.x)},${Math.round(by.y)}`);
     }
     expect(hidden).toEqual([]);
@@ -263,9 +203,12 @@ describe('every board the 3D look draws', () => {
   it('the hiding test can fail: a tree stood south of a cell hides it from the landscape camera', () => {
     const board = BOARDS.meadow!, cell = buildCells(MAPS.meadow)[40], c = cellCenter(cell);
     const spruce = kitShapes(board.kit).get('Spruce')!;
-    const tree: Standing = { piece: 'Spruce', x: c.x, y: c.y + 30, cos: 1, sin: 0, carriesRoad: false, unit: 96 / spruce.max.y, shape: spruce };
-    expect(hides(tree, board.cameras.landscape, c)).toBe(true);
-    expect(hides({ ...tree, y: c.y - 60 }, board.cameras.landscape, c)).toBe(false);
+    const eye = board.cameras.landscape.position;
+    const tree = stand('Spruce', spruce, 96 / spruce.max.y, { x: c.x, y: c.y + 30, turn: 0, scale: 1 });
+    expect(hides(tree, eye, c)).toBe(true);
+    expect(cellsBehind(tree, eye, [cell])).toEqual([cell]);
+    expect(cellSights(cell)).toHaveLength(5);
+    expect(hides({ ...tree, y: c.y - 60 }, eye, c)).toBe(false);
   });
 });
 

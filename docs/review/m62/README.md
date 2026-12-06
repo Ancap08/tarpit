@@ -17,6 +17,7 @@ Reproduce everything here after `npm run build`:
 | `riverbend-3d-beside-painted-844x390.png` | The same on a phone held sideways. |
 | `switchback-3d-beside-painted-*.png` | Switchback at the same three sizes. |
 | `*-3d-new-interface-*.png` | Each board in 3D under `?ui=new` at the three sizes. |
+| `*-3d-cottage-steps-aside-*.png` | A Longbow held over a cell behind the exit cottage: the cottage goes see-through (landscape sizes). |
 | `measurements.json` | Raw frame, memory and byte numbers. |
 
 A still cannot show the river moving. Its surface drifts toward the bottom of
@@ -144,15 +145,18 @@ counted here.
 
 ## Differences you should know about
 
-- **The exit cottage hides part of the build cells behind it in landscape**
-  (2 cells on Meadow, 3 on each new board). It stands on the map's own
-  landmark box, and the cells straight behind it from a camera in the south
-  can be built on. Nothing else hides a build cell or the road in either
-  layout; the test lists these cells so any other hiding fails. A tower
-  built on one stands above the roof and a tap where the cell is drawn still
-  reaches it. Making the cottage small enough to hide nothing would make it
-  smaller than a Goblin. This is the one scope item not met as written, and
-  it is true of the Meadow Kyle played.
+- **The exit cottage steps aside** (coordinator's ruling). It stands on the
+  map's own landmark box, in front of build cells from the landscape camera:
+  2 on Meadow, 3 on each new board. It is not moved or shrunk. While a tower
+  is chosen for placement or being moved, or a tower on one of those cells
+  is selected, it fades to about a quarter solid in a fraction of a second,
+  and comes back after. Nothing moves and its shadow stays. See
+  `*-3d-cottage-steps-aside-*.png`. The view finds such pieces itself, from
+  the kit's triangles and the camera (today only the cottage, in landscape
+  only); the unit test still lists the cells, and browser tests hold the
+  fade and a click on each hidden cell on all three boards, in both
+  interfaces and on the light setting. Idle, the cottage is one draw call,
+  as before.
 - **Meadow lost a few trees and bushes.** The new test found pieces that
   stood between a camera and Meadow's edge cells. Those are left out; every
   other tree stands where it did.

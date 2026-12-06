@@ -19,6 +19,8 @@ for (const board of ['riverbend', 'switchback'] as const) {
         return { kind: scene.boardLayout.kind, map: scene.boardLayout.map, id: window.__tarpit!.state!().map.id };
       });
       expect(opened.id).toBe(board);
+      // From the portrait camera nothing stands in front of a build cell.
+      expect(await page.evaluate(() => window.__tarpit!.look3d!()!.hiders)).toBe(0);
       expect(opened.kind).toBe('portrait');
       expect(opened.map).toMatchObject({ width: 480, height: 960 });
       const cells = BOARD_CELLS[board];

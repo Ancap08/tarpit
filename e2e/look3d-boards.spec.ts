@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BOARD_CELLS, openLook3d, placeLongbow } from './look3d';
+import { BEHIND_THE_COTTAGE, BOARD_CELLS, BOARDS_3D, openLook3d, placeLongbow } from './look3d';
 
 // Milestone 62: Riverbend and Switchback in the 3D look, by URL
 // (?look=3d&board=riverbend). No pixel baselines: each board must load, draw,
@@ -84,6 +84,50 @@ for (const board of ['riverbend', 'switchback'] as const) {
       expect(point.y).toBeCloseTo(canvas.y, 3);
     }
   });
+}
+
+// The exit cottage stands on the map's landmark, in front of build cells from the landscape
+// camera. It is not moved or shrunk: it goes mostly see-through while the player builds or
+// has a tower selected there, and comes back after.
+const solid = (page: import('@playwright/test').Page) => page.evaluate(() => window.__tarpit!.look3d!()!.solid);
+
+for (const board of BOARDS_3D) {
+  for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
+    test(`${board}: the cottage steps aside for the cells behind it, and a click on each builds there, in ${name}`, async ({ page }) => {
+      const cells = BEHIND_THE_COTTAGE[board];
+      await openLook3d(page, `${query}&board=${board}`);
+      const idle = await page.evaluate(() => window.__tarpit!.look3d!()!);
+      expect(idle.hiders).toBe(1);
+      expect(idle.hiddenCells).toBe(cells.length);
+      expect(idle.solid).toBe(1);
+
+      // With a tower chosen for placement it fades, before any cell is hovered.
+      await placeLongbow(page, cells[0]);
+      await expect.poll(() => solid(page), { timeout: 20_000 }).toBeLessThanOrEqual(0.3);
+      for (const cell of cells.slice(1)) await placeLongbow(page, cell);
+      const built = await page.evaluate(() => window.__tarpit!.state!().towers.map((tower) => tower.cell));
+      expect(built.sort(order)).toEqual([...cells].sort(order));
+      const fading = await page.evaluate(() => window.__tarpit!.look3d!()!);
+      expect(fading.towers).toBe(cells.length);
+      // Fading splits nothing and adds nothing: the same one piece, where it stood.
+      expect(fading.hiders).toBe(1);
+
+      // The pick put down, it is solid again.
+      await page.keyboard.press('Escape');
+      await page.mouse.move(2, 2);
+      await expect.poll(() => solid(page), { timeout: 20_000 }).toBe(1);
+
+      // A tower selected on a cell behind it: see-through again; selected elsewhere or not at all: solid. The same on the light setting.
+      await page.evaluate(() => window.__tarpit!.look3dQuality!('light'));
+      expect(await page.evaluate(() => window.__tarpit!.look3d!()!.quality)).toBe('light');
+      const at = await page.evaluate(({ col, row }) => window.__tarpit!.cellToPage(col, row), cells[0]);
+      await page.mouse.click(at.x, at.y);
+      await expect.poll(() => solid(page), { timeout: 20_000 }).toBeLessThanOrEqual(0.3);
+      await page.keyboard.press('Escape');
+      await page.mouse.move(2, 2);
+      await expect.poll(() => solid(page), { timeout: 20_000 }).toBe(1);
+    });
+  }
 }
 
 test('a board the 3D look does not have is Meadow', async ({ page }) => {

@@ -30,6 +30,8 @@ const CELLS: Record<Board, { col: number; row: number }[]> = {
   riverbend: [{ col: 3, row: 10 }, { col: 10, row: 6 }, { col: 12, row: 4 }, { col: 17, row: 4 }, { col: 19, row: 7 }, { col: 24, row: 10 }],
   switchback: [{ col: 4, row: 4 }, { col: 12, row: 4 }, { col: 12, row: 7 }, { col: 15, row: 7 }, { col: 14, row: 10 }, { col: 22, row: 10 }],
 };
+/** A build cell the exit cottage stands in front of, from the landscape camera. */
+const BEHIND_THE_COTTAGE: Record<Board, { col: number; row: number }> = { riverbend: { col: 29, row: 9 }, switchback: { col: 29, row: 9 } };
 const TOWERS = 18;
 const HORDE = 40;
 const SIZES = [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 844, height: 390 }];
@@ -126,6 +128,17 @@ async function stills(browser: Browser): Promise<void> {
           await page.waitForTimeout(10_000);
           const path = file === '3d-new-interface' ? join(output, `${board}-${file}-${name}.png`) : join(scratch, `${board}-${file}-${name}.png`);
           await page.screenshot({ path, scale: 'css' });
+        });
+      }
+      // The exit cottage stepping aside: a Longbow chosen and held over a cell behind it (landscape only; nothing hides a cell in portrait).
+      if (size.width > size.height) {
+        await withPage(browser, size, 2, async (page) => {
+          await open(page, '3d', board);
+          await click(page, 'bar:longbow');
+          const p = await page.evaluate(({ col, row }) => window.__tarpit!.cellToPage(col, row), BEHIND_THE_COTTAGE[board]);
+          await page.mouse.move(p.x, p.y);
+          await page.waitForTimeout(1500);
+          await page.screenshot({ path: join(output, `${board}-3d-cottage-steps-aside-${name}.png`), scale: 'css' });
         });
       }
       ffmpeg('-i', join(scratch, `${board}-3d-${name}.png`), '-i', join(scratch, `${board}-painted-${name}.png`), '-filter_complex', 'hstack=inputs=2', join(output, `${board}-3d-beside-painted-${name}.png`));

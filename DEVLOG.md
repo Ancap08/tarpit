@@ -11648,3 +11648,8 @@ reach without `?act3=1` differs from `0bce563`.
   now in the board table.
 - A build while the review script was serving `dist` would have broken the
   capture; the script and the build were run one after the other.
+- The cottage's fade was first paced per frame; the software-drawn test
+  runner is slow enough that Meadow's test timed out, so it is paced by the
+  clock. Faded, the cottage first vanished altogether: the painted ground is
+  itself see-through and was drawn over it, until the cottage was given a
+  later draw order.
