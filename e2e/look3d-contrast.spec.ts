@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CONTRAST_FLOOR, PLAIN_FLOOR } from '../src/game/look3d/contrast';
+import { ENEMY_KINDS } from '../src/game/look3d/tables';
 import { openLook3d, SPIKE_CELLS } from './look3d';
 
 // Milestone 63, silhouette and contrast: every tower and enemy the look draws
@@ -9,12 +10,14 @@ import { openLook3d, SPIKE_CELLS } from './look3d';
 // them, and the part of them that differs plainly.
 
 const TOWERS = ['longbow', 'musketeer', 'cannon', 'mortar', 'tarpit', 'firepot'] as const;
-const ENEMIES = ['goblin'] as const;
+const ENEMIES = Object.keys(ENEMY_KINDS) as (keyof typeof ENEMY_KINDS)[];
+// The Guards stand on the road, and the Barricade lies across it.
+const ON_THE_ROAD = ['guard', 'barricade'] as const;
 
 for (const sky of ['day', 'night'] as const) {
   test(`every tower and enemy stands out from grass and road, ${sky}`, async ({ page }) => {
-    await openLook3d(page, `test=1&towers=all${sky === 'night' ? '&sky=night' : ''}`);
-    const table = await page.evaluate(({ towers, enemies, cell }) => {
+    await openLook3d(page, `test=1&enemies=all${sky === 'night' ? '&sky=night' : ''}`);
+    const table = await page.evaluate(({ towers, enemies, blockers, cell }) => {
       const api = window.__tarpit!;
       const path = api.state!().map.path;
       // The middle of the road's longest straight, and the middle of a build cell beside the road.
@@ -28,8 +31,9 @@ for (const sky of ['day', 'night'] as const) {
         for (const tower of towers) rows.push({ name: tower, ground, ...api.look3dContrast!({ tower }, at.x, at.y)! });
         for (const enemy of enemies) rows.push({ name: enemy, ground, ...api.look3dContrast!({ enemy }, at.x, at.y)! });
       }
+      for (const blocker of blockers) rows.push({ name: blocker, ground: 'road', ...api.look3dContrast!({ blocker }, grounds.road.x, grounds.road.y)! });
       return rows;
-    }, { towers: TOWERS, enemies: ENEMIES, cell: SPIKE_CELLS[1] });
+    }, { towers: TOWERS, enemies: ENEMIES, blockers: ON_THE_ROAD, cell: SPIKE_CELLS[1] });
     for (const row of table) {
       console.log(`look3d contrast ${sky} ${row.ground} ${row.name}: deltaE ${row.deltaE.toFixed(1)}, plain ${(row.plain * 100).toFixed(0)}%, L* ${row.figureL.toFixed(0)} on ${row.groundL.toFixed(0)}, ${row.pixels} px`);
     }

@@ -14,9 +14,13 @@ import type { GroundKind } from './ground';
 /** A figure's, machine's or shot's model. One to a line: the cast track adds here. */
 export type ModelName =
   | 'archer'
+  | 'crew'
   | 'goblin'
+  | 'guard'
   | 'musketeer'
   | 'towerGuns'
+  | 'troll'
+  | 'wolf'
   | 'towerPots';
 /** Boards: a board's scenery kit. Only the kit of the board being played is fetched. One to a line: the boards track adds here. */
 export type KitName =
@@ -119,9 +123,57 @@ export interface MachineKind {
   /** Muzzle flash size in sim px (0: none) and smoke puffs. */
   flash: number;
   smoke: number;
+  /** The figure that works it, standing on the `crew` node. */
+  crew?: CrewKind;
+}
+
+/** A machine's crew: a figure that stands by it at ease, touches it off and flinches from the blast. */
+export interface CrewKind {
+  model: ModelName;
+  /** Radians the figure is turned on its spot, about the vertical. */
+  turn: number;
+  clips: { idle: string; fire: string };
+  /** Ticks the fire clip is played in, and the tick of it on which the shot leaves. */
+  fireTicks: number;
+  touchTick: number;
 }
 
 export type ShotName = 'ball' | 'shell' | 'glob' | 'flame';
+
+/** The Guards special: soldiers who stand on the road, strike the enemies that reach them, fall, or stand down when their time is up. */
+export interface GuardKind {
+  model: ModelName;
+  /** The model's node for the figure; the model's other nodes are not part of it. */
+  rig: string;
+  /** Sim px per model unit. */
+  scale: number;
+  clips: { idle: string; strike: string; fall: string; leave: string };
+  /** Ticks each clip is played in (clips.test.ts holds these to the clips' own lengths). */
+  strikeTicks: number;
+  fallTicks: number;
+  leaveTicks: number;
+  /** Ticks a fallen guard lies before he sinks away, and ticks a guard who stood down takes to go. */
+  lieTicks: number;
+  goTicks: number;
+  /** Where each guard of a squad stands off his point on the road, in sim px (as draw/guards.ts places them). */
+  across: number;
+  along: number;
+}
+
+/** The Barricade special: a barrier across the road, and its wreck for a moment after it breaks. */
+export interface BarrierKind {
+  model: ModelName;
+  node: string;
+  broken: string;
+  scale: number;
+  /** How much taller and deeper than its span's scale it is drawn, to stand beside figures drawn larger than life. */
+  rise: number;
+  /** Ticks it shudders after a blow, and how far it leans at most, in radians. */
+  shakeTicks: number;
+  shake: number;
+  /** Ticks the wreck lies before it sinks away. */
+  wreckTicks: number;
+}
 
 /** An enemy drawn as a figure that walks its road, flinches when hit and falls. Lengths are in model units. */
 export interface EnemyKind {
@@ -136,6 +188,8 @@ export interface EnemyKind {
   altitude: number;
   /** Most px it walks off its road's centre line, so a crowd is a crowd. */
   spread: number;
+  /** Radius of the dark patch under it, in model units; 0.3 when not given. */
+  contact?: number;
   clips: { walk: string; hit: string; fall: string };
   /** Ticks the flinch lasts, and ticks a fallen figure lies before it sinks away. */
   hitTicks: number;
@@ -227,6 +281,9 @@ export const TOWER_KINDS: Partial<Record<TowerType, TowerKind>> = {
   },
 };
 
+/** The gunner of the Cannon and the Mortar. */
+const GUNNER: CrewKind = { model: 'crew', turn: 0, clips: { idle: 'Idle', fire: 'Fire' }, fireTicks: 30, touchTick: 10 };
+
 /** Arcs and flight times follow the Painted look's (fx/fxMath.ts), in ticks; the Mortar's is longer, to be seen. */
 export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
   cannon: {
@@ -236,7 +293,7 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
       { node: 'CannonCarriage', how: 'slide', axis: 'z', by: 0.12, when: 'kick' },
       { node: 'CannonBarrel', how: 'turn', axis: 'x', by: 0.1, when: 'kick' },
     ],
-    shot: 'ball', windTicks: 0, settleTicks: 22, flightTicks: 16, lateFlightTicks: 6, arc: { share: 0.15, min: 6, max: 22 }, turn: 0.17, flash: 12, smoke: 4,
+    shot: 'ball', windTicks: 0, settleTicks: 22, flightTicks: 16, lateFlightTicks: 6, arc: { share: 0.15, min: 6, max: 22 }, turn: 0.17, flash: 12, smoke: 4, crew: GUNNER,
   },
   tarpit: {
     model: 'towerPots', root: 'TarPit', scale: UNIT * FIGURE_SIZE,
@@ -252,7 +309,7 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
       { node: 'MortarSled', how: 'slide', axis: 'y', by: -0.05, when: 'kick' },
       { node: 'MortarTube', how: 'slide', axis: 'z', by: 0.05, when: 'kick' },
     ],
-    shot: 'shell', windTicks: 0, settleTicks: 26, flightTicks: 34, lateFlightTicks: 8, arc: { share: 0.45, min: 40, max: 90 }, turn: 0.12, flash: 12, smoke: 4,
+    shot: 'shell', windTicks: 0, settleTicks: 26, flightTicks: 34, lateFlightTicks: 8, arc: { share: 0.45, min: 40, max: 90 }, turn: 0.12, flash: 12, smoke: 4, crew: GUNNER,
   },
   firepot: {
     model: 'towerPots', root: 'FirePot', scale: UNIT * FIGURE_SIZE,
@@ -273,10 +330,13 @@ export const SHOT_KINDS: Record<ShotName, ShotKind> = {
 /** Marks every upgraded tower carries, figure or machine: the gold ring of level 2 and 3 and the badge of the level-3 choice. */
 export const UPGRADE_MARKS = { model: 'towerPots' as ModelName, scale: UNIT * FIGURE_SIZE, ring: 'MarkL2', path: { A: 'MarkA', B: 'MarkB' } };
 
+/** Sim px per model unit for every enemy. */
+const ENEMY_UNIT = 30 * FIGURE_SIZE;
+
 export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
   goblin: {
     model: 'goblin',
-    scale: 30 * FIGURE_SIZE,
+    scale: ENEMY_UNIT,
     stride: 1.1,
     chest: 0.55,
     top: 1.12,
@@ -287,6 +347,27 @@ export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
     lieTicks: 95,
     turn: 0.2,
   },
+  // Every enemy is drawn at the Goblin's scale: the models are made to size beside it (the Goblin is 1 unit tall).
+  wolf: {
+    model: 'wolf', scale: ENEMY_UNIT, stride: 1.1, chest: 0.545, top: 0.93, altitude: 0, spread: 9.6, contact: 0.36,
+    clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 80, turn: 0.3,
+  },
+  troll: {
+    model: 'troll', scale: ENEMY_UNIT, stride: 0.85, chest: 1.106, top: 1.65, altitude: 0, spread: 4, contact: 0.62,
+    clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 120, turn: 0.12,
+  },
+};
+
+/** A guard is a figure, drawn as large as the towers' (FIGURE_SIZE); the barrier keeps the size of the road it lies across. */
+export const GUARD_KIND: GuardKind = {
+  model: 'guard', rig: 'GuardRig', scale: UNIT * FIGURE_SIZE,
+  clips: { idle: 'Idle', strike: 'Strike', fall: 'Fall', leave: 'Leave' },
+  strikeTicks: 14, fallTicks: 28, leaveTicks: 36, lieTicks: 50, goTicks: 14,
+  across: 10, along: 5,
+};
+
+export const BARRIER_KIND: BarrierKind = {
+  model: 'guard', node: 'Barricade', broken: 'BarricadeBroken', scale: UNIT, rise: FIGURE_SIZE, shakeTicks: 10, shake: 0.07, wreckTicks: 80,
 };
 
 /** By map id. */
@@ -304,7 +385,8 @@ export const BOARDS: Partial<Record<string, BoardKind>> = {
 export function leadTicks(type: TowerType): number {
   const figure = TOWER_KINDS[type], machine = MACHINE_KINDS[type];
   if (figure) return figure.drawTicks + figure.flightTicks;
-  return machine ? machine.windTicks + machine.flightTicks : 0;
+  // A crew leans in to touch the gun off before the shot leaves.
+  return machine ? Math.max(machine.windTicks, machine.crew?.touchTick ?? 0) + machine.flightTicks : 0;
 }
 
 /** The furthest any tower needs. */

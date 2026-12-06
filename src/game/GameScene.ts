@@ -2051,8 +2051,12 @@ export class GameScene extends Phaser.Scene {
     else this.shots.draw(this.shotFx, this.painted);
     this.painted?.endEffects();
     this.specialFx.draw(this.shotFx);
-    this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
-    this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);
+    // Milestone 63: the 3D look draws the Barricade and the Guards as models; their bars stay here.
+    const drawn3d = this.view3d?.blockersDrawn;
+    if (!drawn3d?.barricade) {
+      this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
+      this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);
+    }
     this.bars.clear();
     if (this.siegeScreens && (this.aiming !== null || this.panel.cell !== null || this.pick !== null)) {
       this.enemySprites.drawSiegeFeet(this.bars);
@@ -2074,7 +2078,7 @@ export class GameScene extends Phaser.Scene {
     const held = blocker ? this.state.enemies.filter(enemy =>
       !isFlying(enemy) && enemy.distance === distanceOnRoad(this.state.map, enemy.road, blocker)).length : 0;
     this.barricadeFx.drawHp(this.bars, blocker, this.layout, held);
-    this.guardFx.draw(this.bars, this.state, motion);
+    this.guardFx.draw(this.bars, this.state, motion, !drawn3d?.guards);
     if (!this.painted && !this.clean && !this.view3d) this.labels.update(this.state);
     this.syncEndScreen();
     this.endScreen.animate(this.clock.nowMs);
@@ -2155,7 +2159,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Test hook (milestone 63): how well a tower or an enemy stands out from the ground at a sim point, from drawn pixels. */
-  look3dContrast(what: { tower?: TowerType; enemy?: import('../sim').EnemyType }, x: number, y: number): Contrast | null {
+  look3dContrast(what: { tower?: TowerType; enemy?: import('../sim').EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number): Contrast | null {
     return this.view3d?.contrast(what, x, y) ?? null;
   }
 

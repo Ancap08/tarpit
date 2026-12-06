@@ -14,11 +14,12 @@ import {
   CELL, cellKey, isTarred, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
   type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TowerType,
 } from '../../sim';
-import type { Look3dAssets, Model } from './assets';
+import type { Look3dAssets } from './assets';
 import type { Layout3d } from './camera';
 import { BoardFx, type AimMark, type EnemySpot } from './fx';
 import { QUALITIES, SpeedGauge, type Quality } from './gauge';
 import { boardPatch, grassTile, PATCH, waterShapes } from './ground';
+import { clipsFor, ownSkins, paint, release, scrub, shadows, yawTo, type Clips } from './figures';
 import { kegShake } from './shake';
 import { stickSlot, stuckOpacity } from './stick';
 import { contactPatch, disposeContact, ENEMY_CONTACT, TOWER_CONTACT } from './contact';
@@ -26,6 +27,7 @@ import { contrastOf, type Contrast } from './contrast';
 import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { Machines } from './machines';
+import { Blockers } from './blockers';
 import { SKIES, type SkyName } from './sky';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { enemyTint, NO_TINT, type Tint } from './tint';
@@ -103,10 +105,14 @@ export interface ViewState {
   stuck: number;
   /** Milestone 63: times the Keg has shaken the camera (none under reduce-motion). */
   shakes: number;
+  /** Milestone 63: the Guards and the Barricade on the road. */
+  blockers: ReturnType<Blockers['counts']>;
+  /** Milestone 63: the enemy kinds drawn walking (or flying) and drawn falling since the view was made. */
+  cast: { walked: EnemyType[]; fell: EnemyType[] };
 }
 
 /** Milestone 61b: the machines and effects alone, read without drawing a frame. */
-export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints' | 'stuck' | 'shakes'>;
+export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints' | 'stuck' | 'shakes' | 'blockers' | 'cast'>;
 
 export interface ViewOptions {
   sky: SkyName;
@@ -121,11 +127,6 @@ export interface ViewOptions {
   displayMs?: number;
   /** ?perf=1: show the frame-time readout; its first button calls this. */
   perf?: { load(): void };
-}
-
-interface Clips {
-  mixer: THREE.AnimationMixer;
-  actions: Map<string, THREE.AnimationAction>;
 }
 
 interface TowerFigure extends Clips {
@@ -203,11 +204,6 @@ interface Stuck {
   since: number;
 }
 
-/** The yaw that turns a model facing -Z (Blender's +Y) to the sim direction (dx, dy). */
-function yawTo(dx: number, dy: number): number {
-  return Math.atan2(-dx, -dy);
-}
-
 function turnToward(from: number, to: number, most: number): number {
   let d = (to - from) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -222,70 +218,6 @@ function lane(id: number, spread: number): number {
   return ((((id * 37) % 9) - 4) / 4) * spread;
 }
 
-function shadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
-  root.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    node.castShadow = cast;
-    node.receiveShadow = receive;
-    // A skinned mesh's bounds are its rest pose; these figures are always in view.
-    if (node instanceof THREE.SkinnedMesh) node.frustumCulled = false;
-  });
-}
-
-/** Give a figure its own copy of each material it wears, and return them. */
-function ownSkins(root: THREE.Object3D): THREE.MeshStandardMaterial[] {
-  const copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
-  root.traverse((node) => {
-    if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return;
-    let copy = copies.get(node.material);
-    if (!copy) {
-      copies.set(node.material, copy = node.material.clone());
-      copy.userData.base = copy.color.clone();
-    }
-    node.material = copy;
-  });
-  return [...copies.values()];
-}
-
-function paint(skins: readonly THREE.MeshStandardMaterial[], tint: Readonly<Tint>): void {
-  for (const skin of skins) {
-    const base = skin.userData.base as THREE.Color;
-    skin.color.setRGB(base.r * tint.r, base.g * tint.g, base.b * tint.b);
-    skin.emissive.setRGB(tint.er, tint.eg, tint.eb);
-  }
-}
-
-function clipsFor(root: THREE.Object3D, model: Model): Clips {
-  const mixer = new THREE.AnimationMixer(root);
-  const actions = new Map<string, THREE.AnimationAction>();
-  for (const [name, clip] of model.clips) {
-    const action = mixer.clipAction(clip);
-    // Every clip is scrubbed by hand (time and weight), never played by the mixer's clock.
-    action.timeScale = 0;
-    action.setEffectiveWeight(0);
-    action.play();
-    actions.set(name, action);
-  }
-  return { mixer, actions };
-}
-
-/** Set a clip to a fraction of its length. */
-function scrub(clips: Clips, name: string, fraction: number, weight: number): void {
-  const action = clips.actions.get(name);
-  if (!action) return;
-  action.time = Math.max(0, Math.min(0.999, fraction)) * action.getClip().duration;
-  action.setEffectiveWeight(weight);
-}
-
-/** Give back what a figure alone holds: its mixer's bindings and its skeletons' bone textures. Geometry and materials are the model's. */
-function release(figure: Clips, root: THREE.Object3D): void {
-  figure.mixer.stopAllAction();
-  figure.mixer.uncacheRoot(root);
-  root.traverse((node) => {
-    if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
-  });
-  root.removeFromParent();
-}
 
 export class BoardView {
   private readonly host = document.createElement('div');
@@ -304,6 +236,8 @@ export class BoardView {
   private readonly flights: Flight[] = [];
   private readonly spareFlights = new Map<TowerKind, Flight[]>();
   private readonly stuck: Stuck[] = [];
+  private readonly walked = new Set<EnemyType>();
+  private readonly fell = new Set<EnemyType>();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   private shakenAt = NEVER;
   private shakes = 0;
@@ -337,6 +271,7 @@ export class BoardView {
   private readonly tint: Tint = { ...NO_TINT };
   private readonly fx: BoardFx;
   private readonly machines: Machines;
+  private readonly blockers: Blockers;
   private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0 };
   /** Where enemy `id` is drawn this frame, for what the effects hang on it. */
   private readonly spotOf = (id: number): EnemySpot | null => {
@@ -400,6 +335,7 @@ export class BoardView {
     this.cellMark.visible = this.selectMark.visible = false;
 
     this.fx = new BoardFx(this.scene, assets);
+    this.blockers = new Blockers(this.scene, assets, this.fx);
     this.machines = new Machines(this.scene, assets, this.fx, {
       nearest: (x, y, range) => this.nearest(x, y, range),
       strike: (id, toX, toY, ground, out) => this.strike(id, toX, toY, ground, out),
@@ -716,7 +652,7 @@ export class BoardView {
       root.scale.setScalar(kind.scale);
       shadows(root, true, false);
       const skins = ownSkins(root);
-      root.add(contactPatch(kind.scale * ENEMY_CONTACT, kind.scale, kind.altitude));
+      root.add(contactPatch(kind.scale * (kind.contact ?? ENEMY_CONTACT), kind.scale, kind.altitude));
       this.scene.add(root);
       figure = {
         skins,
@@ -724,6 +660,7 @@ export class BoardView {
         x: 0, y: 0, yaw: 0, hitAt: NEVER, diedAt: NEVER, seen: -1, fresh: true, bar: { x: 0, y: 0 },
       };
     }
+    this.walked.add(type);
     figure.id = id;
     figure.type = type;
     figure.road = road;
@@ -808,10 +745,16 @@ export class BoardView {
     return out.set(toX - Math.sin(spot.angle) * side, struck && !ground ? struck.altitude + struck.chest * struck.scale : 1, toY + Math.cos(spot.angle) * side);
   }
 
+  /** Which of the Guards and the Barricade this view draws itself, so the scene does not draw them flat over it. */
+  get blockersDrawn(): { guards: boolean; barricade: boolean } {
+    return this.blockers.drawn;
+  }
+
   /** The player or the sim did something: recompute what is coming if it was the player. */
   onEvents(events: readonly GameEvent[], state: GameState): void {
     this.lookahead.onEvents(events);
     this.fx.onEvents(events);
+    this.blockers.onEvents(events, state);
     for (const event of events) {
       if (event.kind === 'special' && event.type === 'keg' && !this.calm.matches) {
         this.shakenAt = state.tick;
@@ -824,6 +767,7 @@ export class BoardView {
       else {
         this.enemies.delete(event.enemyId);
         if (event.kind === 'kill') {
+          this.fell.add(figure.type);
           figure.diedAt = state.tick;
           this.fallen.push(figure);
         } else this.retire(figure);
@@ -928,6 +872,7 @@ export class BoardView {
       }
     }
     this.machines.pose(state, t, dt);
+    this.blockers.pose(state, t);
 
     // Enemies: walk by distance covered, so a slowed enemy's legs slow with it.
     for (const enemy of state.enemies) {
@@ -1282,6 +1227,8 @@ export class BoardView {
       tints: this.tints(),
       stuck: this.stuckCount(),
       shakes: this.shakes,
+      blockers: this.blockers.counts(),
+      cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() },
     };
   }
 
@@ -1290,7 +1237,7 @@ export class BoardView {
    * the ground at (x, y), measured from three drawn frames (contrast.ts).
    * The specimen is made for the measure and removed after it.
    */
-  contrast(what: { tower?: TowerType; enemy?: EnemyType }, x: number, y: number): Contrast | null {
+  contrast(what: { tower?: TowerType; enemy?: EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number): Contrast | null {
     const roots: THREE.Object3D[] = [];
     let held: (Clips & { root: THREE.Object3D }) | null = null;
     if (what.tower) {
@@ -1304,13 +1251,19 @@ export class BoardView {
       }
       const machine = this.machines.specimen(what.tower);
       if (machine) roots.push(machine);
+    } else if (what.blocker) {
+      const made = this.blockers.specimen(what.blocker);
+      if (made) {
+        roots.push(made.root);
+        held = made.clips ? { ...made.clips, root: made.root } : null;
+      }
     } else if (what.enemy) {
       const kind = this.enemyKind(what.enemy);
       if (kind) {
         const root = cloneSkinned(this.assets.models[kind.model]!.scene);
         root.scale.setScalar(kind.scale);
         shadows(root, true, false);
-        root.add(contactPatch(kind.scale * ENEMY_CONTACT, kind.scale, kind.altitude));
+        root.add(contactPatch(kind.scale * (kind.contact ?? ENEMY_CONTACT), kind.scale, kind.altitude));
         this.scene.add(root);
         const figure = { ...clipsFor(root, this.assets.models[kind.model]!), root };
         scrub(figure, kind.clips.walk, 0.25, 1);
@@ -1369,7 +1322,7 @@ export class BoardView {
   }
 
   cast(): CastState {
-    return { machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints(), stuck: this.stuckCount(), shakes: this.shakes };
+    return { machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints(), stuck: this.stuckCount(), shakes: this.shakes, blockers: this.blockers.counts(), cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() } };
   }
 
   destroy(): void {
@@ -1388,6 +1341,7 @@ export class BoardView {
       for (const material of arrow.materials) material.dispose();
     }
     this.machines.destroy();
+    this.blockers.destroy();
     this.fx.destroy();
     disposeContact();
     this.sun.shadow.map?.dispose();

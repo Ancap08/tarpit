@@ -142,10 +142,10 @@ describe('the models a visit fetches (verifier finding 3, milestone 61a)', () =>
   });
 
   it('the six-tower scenario fetches every tower\'s model and its shot\'s', () => {
-    expect(modelsFor(CAST_LEVEL)).toEqual(['archer', 'goblin', 'musketeer', 'towerGuns', 'towerPots']);
+    expect(modelsFor(CAST_LEVEL)).toEqual(['archer', 'crew', 'goblin', 'guard', 'musketeer', 'towerGuns', 'towerPots']);
   });
 
-  it('a level with only the Cannon fetches the guns, and the pots only for the upgrade marks', () => {
-    expect(modelsFor({ ...CAST_LEVEL, allowedTowers: ['cannon'], maxTowerLevel: 1 })).toEqual(['goblin', 'towerGuns']);
+  it('a level with only the Cannon fetches the guns and their gunner, and the pots only for the upgrade marks', () => {
+    expect(modelsFor({ ...CAST_LEVEL, allowedTowers: ['cannon'], maxTowerLevel: 1, allowedSpecials: [] })).toEqual(['crew', 'goblin', 'towerGuns']);
   });
 });

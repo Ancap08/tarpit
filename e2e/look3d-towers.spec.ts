@@ -35,6 +35,8 @@ test('every tower is offered, placed and drawn: four machines beside the Longbow
   await buildCast(page);
   const after = await view(page);
   expect(after.machines.machines).toBe(MACHINES.length);
+  // Milestone 63: a gunner stands by the Cannon and by the Mortar.
+  expect(after.machines.crews).toBe(2);
   expect(after.towers).toBe(FIGURES.length);
   expect(after.triangles).toBeGreaterThan(before);
   // Nothing upgraded: no gold trim, no ring, no badge.

@@ -8,9 +8,11 @@
 // branch here on a tower's name. Nothing in the per-tick and per-frame paths
 // makes a new object.
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { contactPatch, TOWER_CONTACT } from './contact';
 import { CELL, cellKey, TOWER_DEFS, type Cell, type GameState, type Shot, type TowerType } from '../../sim';
 import type { Look3dAssets } from './assets';
+import { clipsFor, release, scrub, shadows, type Clips } from './figures';
 import type { BoardFx } from './fx';
 import type { ComingShot } from './lookahead';
 import { MACHINE_KINDS, SHOT_KINDS, type MachineKind, type MachineMove, type ShotKind } from './tables';
@@ -45,6 +47,8 @@ interface Machine {
   moving: Moving[];
   lively: THREE.Object3D[];
   trim: THREE.Object3D[];
+  /** The figure that works it, when the tables give it one and its model was fetched. */
+  crew: (Clips & { root: THREE.Object3D }) | null;
   yaw: number;
   aim: number;
   /** The next shot known to be coming. */
@@ -153,6 +157,18 @@ export class Machines {
     }
     const lively = (kind.lively?.nodes ?? []).map(find).filter((node): node is THREE.Object3D => !!node);
     const trim: THREE.Object3D[] = [];
+    let crew: Machine['crew'] = null;
+    const crewModel = kind.crew && this.assets.models[kind.crew.model], spot = find(kind.nodes.crew);
+    if (kind.crew && crewModel && spot) {
+      // On its spot, inside the machine's own scale: the figure is life size beside it and turns with it.
+      const root = cloneSkinned(crewModel.scene);
+      root.rotation.y = kind.crew.turn;
+      spot.add(root);
+      shadows(root, !faint, false);
+      crew = { ...clipsFor(root, crewModel), root };
+      scrub(crew, kind.crew.clips.idle, 0, 1);
+      crew.mixer.update(0);
+    }
     body.traverse((node) => {
       if (node.name.startsWith('L2_')) trim.push(node);
       if (!(node instanceof THREE.Mesh)) return;
@@ -170,7 +186,7 @@ export class Machines {
     if (!faint) root.add(contactPatch(TOWER_CONTACT));
     this.scene.add(root);
     return {
-      key, type, kind, root, turn: find(kind.nodes.turn), muzzle: find(kind.nodes.muzzle), moving, lively, trim,
+      key, type, kind, root, turn: find(kind.nodes.turn), muzzle: find(kind.nodes.muzzle), moving, lively, trim, crew,
       yaw: 0, aim: 0, coming: false, leave: 0, land: 0, toX: 0, toY: 0, targetId: -1, splash: 0, lastLeave: NEVER, seen: -1, level: 0,
     };
   }
@@ -201,6 +217,7 @@ export class Machines {
 
   private drop(machine: Machine): void {
     machine.root.removeFromParent();
+    if (machine.crew) release(machine.crew, machine.crew.root);
     if (machine.key < 0) {
       // The ghost's materials are its own.
       machine.root.traverse((node) => {
@@ -397,6 +414,16 @@ export class Machines {
       if (move.how === 'slide') node.position[move.axis] = value;
       else node.rotation[move.axis] = value;
     }
+    if (machine.crew && kind.crew) {
+      // The gunner leans in so the match touches as the shot leaves, flinches from the blast, and is at ease again.
+      const crew = kind.crew, clips = machine.crew;
+      const at = machine.coming && until <= crew.touchTick ? crew.touchTick - until : crew.touchTick + since;
+      const firing = at >= 0 && at < crew.fireTicks;
+      const length = clips.actions.get(crew.clips.idle)?.getClip().duration ?? 2;
+      scrub(clips, crew.clips.idle, (((t + machine.key * 13) / 60) % length) / length, firing ? 0 : 1);
+      scrub(clips, crew.clips.fire, firing ? at / crew.fireTicks : 0, firing ? 1 : 0);
+      clips.mixer.update(0);
+    }
     if (kind.lively) {
       for (let i = 0; i < machine.lively.length; i++) {
         const node = machine.lively[i], phase = t / 60 + machine.key * 0.37 + i * 1.9;
@@ -439,7 +466,7 @@ export class Machines {
   }
 
   /** Test hook. */
-  counts(): { machines: number; shots: number; ghost: TowerType | null; yaws: Record<number, number>; moved: Record<number, number>; trimmed: number; foreseen: number; late: number; missed: number } {
+  counts(): { machines: number; crews: number; shots: number; ghost: TowerType | null; yaws: Record<number, number>; moved: Record<number, number>; trimmed: number; foreseen: number; late: number; missed: number } {
     const yaws: Record<number, number> = {}, moved: Record<number, number> = {};
     for (const [key, machine] of this.machines) {
       yaws[key] = machine.yaw;
@@ -447,10 +474,11 @@ export class Machines {
         Math.max(most, Math.abs((move.how === 'slide' ? node.position[move.axis] : node.rotation[move.axis]) - rest)), 0);
     }
     const trimmed = [...this.machines.values()].filter((machine) => machine.trim.some((trim) => trim.visible)).length;
-    return { machines: this.machines.size, shots: this.flights.length, ghost: this.ghost?.type ?? null, yaws, moved, trimmed, ...this.tally };
+    return { machines: this.machines.size, crews: [...this.machines.values()].filter((machine) => machine.crew).length, shots: this.flights.length, ghost: this.ghost?.type ?? null, yaws, moved, trimmed, ...this.tally };
   }
 
   destroy(): void {
     for (const ghost of this.ghosts.values()) this.drop(ghost);
+    for (const machine of [...this.machines.values(), ...this.leavingNow]) if (machine.crew) release(machine.crew, machine.crew.root);
   }
 }

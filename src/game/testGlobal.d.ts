@@ -235,7 +235,7 @@ export interface TarpitTestApi {
   /** Milestone 61b: the 3D look's machines and effects, posed for this tick. Unlike `look3d` it draws nothing, so it is cheap to call every tick. */
   look3dCast?: () => import('./look3d/index').CastState | null;
   /** Milestone 63: how well a tower or an enemy stands out from the ground at a sim point (look3d/contrast.ts). It draws three frames. */
-  look3dContrast?: (what: { tower?: import('../sim').TowerType; enemy?: import('../sim').EnemyType }, x: number, y: number) => import('./look3d/index').Contrast | null;
+  look3dContrast?: (what: { tower?: import('../sim').TowerType; enemy?: import('../sim').EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number) => import('./look3d/index').Contrast | null;
 }
 
 export type TarpitGlobal = Pick<TarpitTestApi, 'paused' | 'pause' | 'resume' | 'game' | 'uiRects' | 'canvasToPage' | 'layout' | 'cellToPage' | 'worldToPage' | 'animState' | 'titleReady' | 'fx' | 'decor' | 'towerAngle' | 'pageLock' | 'audio' | 'setMuted' | 'audioLab'> &

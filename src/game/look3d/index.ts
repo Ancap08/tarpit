@@ -6,6 +6,7 @@ import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
 import { landscapeCamera } from './candidates';
 import { castLevel } from './castScenario';
+import { paradeLevel } from './paradeScenario';
 import { measureDisplay, type Quality } from './gauge';
 import { modelsFor } from './needs';
 import { spikeLevel } from './scenario';
@@ -53,7 +54,9 @@ export function boardFor(asked: string | null): MapId {
 export async function loadLook3d(night = false, asked: string | null = null, camera: string | null = null): Promise<Look3d> {
   const id = boardFor(asked), board = BOARDS[id]!;
   // ?towers=all: the scenario with all six towers (milestone 61b), on the same board.
-  const level = new URLSearchParams(location.search).get('towers') === 'all' ? castLevel(id) : spikeLevel(id);
+  const query = new URLSearchParams(location.search);
+  // ?enemies=all: that scenario with every enemy the look can draw (milestone 63).
+  const level = query.get('enemies') === 'all' ? paradeLevel(id) : query.get('towers') === 'all' ? castLevel(id) : spikeLevel(id);
   // Only the board's kit and what this level can show is fetched; the display's own frame interval is measured meanwhile, before anything is drawn.
   const [assets, displayMs]: [Look3dAssets, number] = await Promise.all([loadAssets(modelsFor(level), board.kit), measureDisplay()]);
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.

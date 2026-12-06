@@ -149,8 +149,13 @@ export class GuardEffects {
     return this.drawn;
   }
 
-  draw(bars: Graphics, state: GameState, motion: boolean): void {
+  /** `bodies` false (the 3D look draws the guards as models): only the live guards' health bars are drawn. */
+  draw(bars: Graphics, state: GameState, motion: boolean, bodies = true): void {
     this.drawn = [];
+    if (!bodies) {
+      for (const blocker of state.blockers) if (blocker.kind === 'guard') this.drawBar(bars, blocker);
+      return;
+    }
     for (const blocker of state.blockers) {
       if (blocker.kind !== 'guard') continue;
       const pose = motion && this.age - (this.strikes.get(blocker.id) ?? -Infinity) < STRIKE_MS ? 'strike' : 'idle';
@@ -165,6 +170,19 @@ export class GuardEffects {
       object.destroy();
       this.bodies.delete(id);
     }
+  }
+
+  /** A live guard's health bar over where his model stands. */
+  private drawBar(bars: Graphics, guard: Guard): void {
+    const p = this.layout.toScreen(guardFoot(guard, guard.id));
+    const width = BAR_WIDTH + 2;
+    const bar = {
+      x: Math.round(p.x - width / 2), y: Math.round(p.y - Math.ceil(28 * CLASSIC_SCALE) - BAR_HEIGHT - 12),
+      width, height: BAR_HEIGHT + 2, fillWidth: Math.max(1, Math.round(BAR_WIDTH * guard.hp / guard.maxHp)),
+    };
+    bars.fillStyle(PALETTE.edge).fillRect(bar.x, bar.y, bar.width, bar.height);
+    bars.fillStyle(COLORS.cellOk).fillRect(bar.x + 1, bar.y + 1, bar.fillWidth, BAR_HEIGHT);
+    this.drawn.push({ id: guard.id, point: p, hp: guard.hp, maxHp: guard.maxHp, hpBar: bar, animation: 'idle', texture: null, frame: null });
   }
 
   private drawOne(bars: Graphics, guard: GuardSpot, pose: Pose, t: number, motion: boolean, live?: Guard): void {
