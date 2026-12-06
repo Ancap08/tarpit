@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import { CELL, GRID_COLS, GRID_ROWS, MAP_IDS } from '../../sim';
 import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, LANDSCAPE, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
 import { Layout3d } from './camera';
+import { CAMERA_CANDIDATES, landscapeCamera } from './candidates';
 import { drawingCamera } from './lens';
 import { BOARDS } from './tables';
 
@@ -18,8 +19,12 @@ const layouts: [string, Layout, { x: number; y: number; width: number; height: n
   ['portrait, new interface, tablet', wide, cleanBattlefield(wide, false)],
 ];
 /** Each board's own cameras (milestone 62), in every layout. */
-const cases: [string, Layout3d][] = MAP_IDS.flatMap((id) => layouts.map(([name, base, scene]): [string, Layout3d] =>
-  [`${id}, ${name}`, new Layout3d(base, scene, BOARDS[id]!.cameras[base.kind])]));
+const cases: [string, Layout3d][] = MAP_IDS.flatMap((id) => layouts.flatMap(([name, base, scene]): [string, Layout3d][] => [
+  [`${id}, ${name}`, new Layout3d(base, scene, BOARDS[id]!.cameras[base.kind])],
+  // Milestone 63: each landscape angle under review.
+  ...(base.kind === 'landscape' ? Object.keys(CAMERA_CANDIDATES).map((camera): [string, Layout3d] =>
+    [`${id}, ${name}, camera ${camera}`, new Layout3d(base, scene, landscapeCamera(camera, BOARDS[id]!.cameras.landscape))]) : []),
+]));
 
 /** Where the camera that draws puts a board point, in canvas px. */
 function drawn(layout: Layout3d, x: number, y: number, height: number): { x: number; y: number } {

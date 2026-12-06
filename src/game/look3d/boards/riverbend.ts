@@ -11,8 +11,8 @@ import { inWater, mulberry, waterShapes, type GroundKind } from '../ground';
 import type { BoardKind, Laid } from '../tables';
 import { openGround, settlement, shades, undergrowth, wood, type Spot } from './lay';
 
-function riverbendScenery(map: MapDef, kind: LayoutKind): Laid[] {
-  const rand = mulberry(2727), camera = CAMERAS[kind];
+function riverbendScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS[kind]): Laid[] {
+  const rand = mulberry(2727);
   const rivers = waterShapes(map);
   // Nothing of the wood stands in the river or on its banks where it runs on past the board.
   const river = (x: number, y: number, margin: number): boolean => rivers.some((w) => x > w.left - margin && x < w.right + margin && y > w.top - margin && y < w.bottom + margin);
@@ -70,7 +70,7 @@ function riverbendScenery(map: MapDef, kind: LayoutKind): Laid[] {
       if (a.y === b.y && Math.min(a.x, b.x) < w.left && Math.max(a.x, b.x) > w.right && a.y < w.top) bridges.push({ x: mid, y: a.y, turn: 0, scale: 1 });
     }
   }
-  laid.push({ piece: 'Bridge', span: 128, spots: bridges, thins: false, carriesRoad: true });
+  laid.push({ piece: 'Bridge', span: 120, spots: bridges, thins: false, carriesRoad: true });
   laid.push(...settlement(map));
   return laid;
 }
@@ -106,7 +106,7 @@ const GROUND: GroundKind = {
 
 // Every board is the same 960 x 480 and is framed the same way; Riverbend's haze starts a little nearer, for the damp air over the river.
 const CAMERAS: Record<LayoutKind, CameraSpec> = {
-  landscape: { ...BOARD_CAMERA, haze: { near: 1200, far: 2050 } },
+  landscape: { ...BOARD_CAMERA, haze: { near: 1040, far: 1775 } },
   portrait: { ...PORTRAIT_CAMERA, haze: { near: 2700, far: 3650 } },
 };
 

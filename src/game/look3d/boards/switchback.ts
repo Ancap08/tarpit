@@ -10,8 +10,8 @@ import { mulberry, type GroundKind } from '../ground';
 import type { BoardKind, Laid } from '../tables';
 import { cameraSide, depthOf, openGround, settlement, shades, undergrowth, wood, type Spot } from './lay';
 
-function switchbackScenery(map: MapDef, kind: LayoutKind): Laid[] {
-  const rand = mulberry(6200), camera = CAMERAS[kind];
+function switchbackScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS[kind]): Laid[] {
+  const rand = mulberry(6200);
   // Crags stand back from the board, behind the first trees: the hills the road climbs out of.
   const crags: Spot[] = [];
   for (let i = 0; i < 900 && crags.length < 13; i++) {
@@ -71,7 +71,7 @@ const GROUND: GroundKind = {
 
 // Framed as every board is; the upland air is clearer, so its haze starts further off.
 const CAMERAS: Record<LayoutKind, CameraSpec> = {
-  landscape: { ...BOARD_CAMERA, haze: { near: 1350, far: 2250 } },
+  landscape: { ...BOARD_CAMERA, haze: { near: 1170, far: 1950 } },
   portrait: { ...PORTRAIT_CAMERA, haze: { near: 2850, far: 3850 } },
 };
 

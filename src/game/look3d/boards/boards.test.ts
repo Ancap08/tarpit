@@ -10,6 +10,8 @@ import {
   type Cell, type MapDef, type Point,
 } from '../../../sim';
 import type { LayoutKind } from '../../layout';
+import type { CameraSpec } from '../camera';
+import { CAMERA_CANDIDATES, landscapeCamera } from '../candidates';
 import { glbJson } from '../glb';
 import { roadReach, trailLine, waterShapes } from '../ground';
 import { boardFor } from '../index';
@@ -20,7 +22,11 @@ import { buildCells, cellsBehind, cellSights, hides, stand, type Shape, type Sta
 const KIT_FILES: Record<KitName, string> = { meadowKit: 'meadow-kit.glb', riverbendKit: 'riverbend-kit.glb', switchbackKit: 'switchback-kit.glb' };
 const LAYOUTS: LayoutKind[] = ['landscape', 'portrait'];
 const boards = MAP_IDS.map((id) => [id, BOARDS[id]!, MAPS[id]] as const);
-const cases = boards.flatMap(([id, board, map]) => LAYOUTS.map((kind) => [`${id}, ${kind}`, board, map, kind] as const));
+const cases: (readonly [string, BoardKind, MapDef, LayoutKind, CameraSpec])[] = boards.flatMap(([id, board, map]) => [
+  ...LAYOUTS.map((kind) => [`${id}, ${kind}`, board, map, kind, board.cameras[kind]] as const),
+  // Milestone 63: each landscape angle under review, with the scenery laid for it.
+  ...Object.keys(CAMERA_CANDIDATES).map((name) => [`${id}, landscape, camera ${name}`, board, map, 'landscape', landscapeCamera(name, board.cameras.landscape)] as const),
+]);
 
 /** Each piece in a kit file (the exporter leaves the pieces unturned and at scale 1). */
 function kitShapes(kit: KitName): Map<string, Shape> {
@@ -69,9 +75,9 @@ function kitShapes(kit: KitName): Map<string, Shape> {
 }
 
 /** A board's scenery as it stands, each piece with whether the road runs over it. */
-function standing(board: BoardKind, map: MapDef, kind: LayoutKind): (Standing & { carriesRoad: boolean })[] {
+function standing(board: BoardKind, map: MapDef, kind: LayoutKind, camera: CameraSpec = board.cameras[kind]): (Standing & { carriesRoad: boolean })[] {
   const shapes = kitShapes(board.kit);
-  return board.scenery(map, kind).flatMap((laid: Laid) => {
+  return board.scenery(map, kind, camera).flatMap((laid: Laid) => {
     const shape = shapes.get(laid.piece);
     if (!shape) throw new Error(`${board.kit} has no piece named ${laid.piece}`);
     const unit = laidUnit(laid, shape.min, shape.max);
@@ -118,9 +124,23 @@ function roadPoints(map: MapDef): Point[] {
  * with milestone 62.
  */
 const BEHIND_THE_COTTAGE: Record<string, string[]> = {
-  'meadow, landscape': ['cell 28,3', 'cell 29,3'],
-  'riverbend, landscape': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
-  'switchback, landscape': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
+  'meadow, landscape': ['cell 28,3', 'cell 29,1', 'cell 29,3'],
+  'riverbend, landscape': ['cell 28,9', 'cell 29,7', 'cell 29,9'],
+  'switchback, landscape': ['cell 28,9', 'cell 29,7', 'cell 29,9'],
+  // Milestone 63, the camera study's angles (b is the default). A lower camera sees further over the roof, so the cottage
+  // covers cells further back. The view fades whatever hides a cell while a tower is being placed, at any angle.
+  'meadow, landscape, camera was': ['cell 28,3', 'cell 29,3'],
+  'riverbend, landscape, camera was': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
+  'switchback, landscape, camera was': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
+  'meadow, landscape, camera a': ['cell 28,3', 'cell 29,1', 'cell 29,2', 'cell 29,3'],
+  'meadow, landscape, camera b': ['cell 28,3', 'cell 29,1', 'cell 29,3'],
+  'meadow, landscape, camera c': ['cell 28,3', 'cell 29,3'],
+  'riverbend, landscape, camera a': ['cell 28,9', 'cell 29,9'],
+  'riverbend, landscape, camera b': ['cell 28,9', 'cell 29,7', 'cell 29,9'],
+  'riverbend, landscape, camera c': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
+  'switchback, landscape, camera a': ['cell 28,9', 'cell 29,9'],
+  'switchback, landscape, camera b': ['cell 28,9', 'cell 29,7', 'cell 29,9'],
+  'switchback, landscape, camera c': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
 };
 
 describe('every board the 3D look draws', () => {
@@ -171,12 +191,12 @@ describe('every board the 3D look draws', () => {
     }
   });
 
-  it.each(cases)('%s: every piece laid is in the kit', (_name, board, map, kind) => {
-    expect(standing(board, map, kind).length).toBeGreaterThan(100);
+  it.each(cases)('%s: every piece laid is in the kit', (_name, board, map, kind, camera) => {
+    expect(standing(board, map, kind, camera).length).toBeGreaterThan(100);
   });
 
-  it.each(cases)('%s: no scenery hides a build cell from the camera (but the exit cottage, the cells behind it listed)', (name, board, map, kind) => {
-    const eye = board.cameras[kind].position, pieces = standing(board, map, kind), cells = buildCells(map);
+  it.each(cases)('%s: no scenery hides a build cell from the camera (but the exit cottage, the cells behind it listed)', (name, board, map, kind, camera) => {
+    const eye = camera.position, pieces = standing(board, map, kind, camera), cells = buildCells(map);
     const hidden: string[] = [];
     for (const piece of pieces) {
       for (const cell of cellsBehind(piece, eye, cells)) {
@@ -187,8 +207,8 @@ describe('every board the 3D look draws', () => {
     expect([...new Set(hidden)]).toEqual(BEHIND_THE_COTTAGE[name] ?? []);
   });
 
-  it.each(cases)('%s: no scenery hides the road from the camera', (_name, board, map, kind) => {
-    const eye = board.cameras[kind].position, pieces = standing(board, map, kind);
+  it.each(cases)('%s: no scenery hides the road from the camera', (_name, board, map, kind, camera) => {
+    const eye = camera.position, pieces = standing(board, map, kind, camera);
     const hidden: string[] = [];
     for (const p of roadPoints(map)) {
       const by = pieces.find((piece) => !piece.carriesRoad && hides(piece, eye, p));
