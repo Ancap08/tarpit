@@ -2604,3 +2604,19 @@ can change it; "Kyle" means Kyle decided.
   with long walls across the field; it reads, but is busier than the phone
   view. The frame-cost target stays unverified, as the build notes say.
 - **Next:** Kyle plays level 21. Levels 22 to 25 stay untouched until then.
+
+## 2026-12-05, a 3D look is scoped as a spike (milestone 60)
+
+- **Asked (Kyle):** how far the graphics could be pushed, with the archers
+  and swordplay of the older Lord of the Rings games in mind. Fable answered
+  that the split between `src/sim` and `src/game` allows a second, 3D
+  renderer with no rules change, and proposed a spike on one board. Kyle:
+  "Yes, scope it."
+- **Scoped (Fable):** milestone 60 in `docs/SCOPE-v5.md`. Meadow, one rigged
+  archer, one rigged Goblin, behind `?look=3d`.
+- **Found while scoping:** the figures today are posed Blender meshes, one
+  mesh per pose, with no skeleton; smooth motion needs rigged models in
+  either look. `dist/` is 17 MB of the 20 MB budget.
+- **Not decided (Kyle):** the `three` dependency, without which the spike is
+  not built; bought or generated models for a later full cast; when it runs.
+  Swordplay is a rules change and is not in the spike.

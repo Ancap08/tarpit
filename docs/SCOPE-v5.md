@@ -1436,6 +1436,87 @@ Evidence: pictures of level 21 from the game beside the C2 mock-up, at
 390x656, 390x844 and 1280x800; memory and frame cost before and after; the
 full checks. Kyle judges by playing it.
 
+## Milestone 60: a 3D look (a spike on one board)
+
+Kyle (2026-12-05): "I'm looking for a serious and legitimate upgrade to the
+graphics", with the archers and swordplay of the older Lord of the Rings
+games in mind; then "Yes, scope it". Today every figure is a Blender model
+rendered to flat pictures, a few poses each. The spike asks one question:
+does a board drawn in real 3D, with figures that move like people, look
+enough better than Painted to be worth its download, its frame cost and a
+second art pipeline? It is built to be judged and may be thrown away.
+
+### What is built
+
+- **A third look, `?look=3d`, by URL only.** Not on the title, not stored.
+  Without it the game is byte-identical to today.
+- **One board: Meadow, landscape.** A spike scenario on Meadow's board with
+  Goblins only and the Longbow as the only tower offered. It is supplied as
+  a fixture through the existing level types. `src/sim` is not touched; if
+  the scenario cannot be made without touching it, the implementer says so
+  and stops.
+- **A second renderer beside Phaser,** in its own folder under `src/game`,
+  drawing to its own canvas under a transparent Phaser canvas (as the Old
+  Keep already does). It reads the same sim state each frame. Phaser keeps
+  the interface, input and sound. One fixed, tilted camera; taps reach cells
+  through that camera's projection, and the `cellToPage` test hook uses it.
+- **The Longbow's archer, rigged:** a skeleton, with idle, turn to target,
+  draw, loose and reload, timed from the sim's shots. Arrows fly an arc and
+  land when the sim says they land.
+- **The Goblin, rigged:** walk, hit and fall, with speed taken from the sim
+  (a slowed Goblin walks slower, not slides).
+- **The ground in 3D:** grass, the trail, trees and the town from the
+  existing Blender models, one sun with real shadows, and distance haze.
+- **Art is made as it is now:** by script in Blender, original designs,
+  exported as glTF with Blender's own exporter. No downloaded or generated
+  models.
+
+### Limits
+
+- **One new dependency, `three` (MIT), needs Kyle's word before the build
+  starts.** It loads only with `?look=3d`, in its own chunk. WebGL 2; WebGPU
+  is not needed at this size.
+- The spike adds at most 2.5 MB to `dist/` (17 MB today, budget 20 MB).
+- The sim runs the same: a parity check plays the scenario in Classic and
+  in 3D with the same inputs and compares the event record (as
+  `scripts/art/m51SimParity.ts` did).
+- No pixel baselines for the 3D look (a GPU does not draw the same pixels
+  on every machine). A browser test proves it loads, draws something, ticks
+  and takes a tower placed through `cellToPage`.
+- All existing checks pass. Classic, Painted, the Old Keep and every
+  screenshot baseline are unchanged.
+- The phone is measured, not tuned.
+
+### Evidence
+
+- A 20-second capture at 1280 x 800, beside the same seconds in Painted.
+- Stills at 1280 x 800 and 390 x 844.
+- Frame time (median and 95th percentile) with 40 Goblins and 6 Longbows on
+  Kyle's Mac and on his iPhone; memory; bytes added to the download.
+- The cost in agent time and tokens of the archer and of the Goblin, as the
+  basis for pricing a full cast.
+- A link Kyle can play. Kyle judges by playing it.
+
+### Not in this milestone
+
+Other boards, towers or enemies; Act Three; the portrait layout; a title
+option; any change to rules, waves, wording or sound. Swordplay: it needs
+soldiers who meet enemies on the road, a rules change that is Kyle's to
+choose separately. Armies of thousands and a moving camera wait for the
+verdict on this spike.
+
+### Not decided (Kyle)
+
+- `three` as a dependency: yes or no. No build without it.
+- Whether a later full cast may use bought or generated models. The spike
+  does not need them.
+- When it runs. It touches none of milestone 59's files and can be built in
+  its own worktree while level 21 is being played.
+
+Then, on Kyle's word: the 3D look on more boards; or the rigged figures
+rendered back into Painted's pictures, for smoother motion with no new
+renderer; or stop.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |
