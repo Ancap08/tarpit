@@ -15,6 +15,7 @@ import type { GroundKind } from './ground';
 export type ModelName =
   | 'archer'
   | 'goblin'
+  | 'musketeer'
   | 'towerGuns'
   | 'towerPots';
 /** Boards: a board's scenery kit. Only the kit of the board being played is fetched. One to a line: the boards track adds here. */
@@ -36,8 +37,8 @@ export interface TowerKind {
   parts: { stand?: string; shot: string; loaded?: string };
   /** The height the figure stands at (the top of its stand). */
   lift: number;
-  /** Where the shot leaves: height above the figure's feet, and how far ahead of its centre. */
-  muzzle: { height: number; ahead: number };
+  /** Where the shot leaves: height above the figure's feet, how far ahead of its centre, and how far to its right. */
+  muzzle: { height: number; ahead: number; side?: number };
   clips: { idle: string; ready: string; draw: string; loose: string; reload: string };
   /** Ticks each clip is played in. clips.test.ts holds these to the clips' own lengths. */
   drawTicks: number;
@@ -53,6 +54,10 @@ export interface TowerKind {
   arc: number;
   /** Most radians turned in a tick. */
   turn: number;
+  /** Its shot stays in the enemy it strikes for a while, then fades (stick.ts). */
+  sticks?: boolean;
+  /** A gun: a flash (its size in sim px) and smoke puffs at the muzzle as the shot leaves, what the shot leaves behind it, and dust where it strikes. */
+  gun?: { flash: number; smoke: number; trail?: { colour: number; size: number; every: number }; dust: number };
 }
 
 /** A part of a machine moved when it fires: slid along, or turned about, one of its own axes (model units, radians). */
@@ -116,7 +121,7 @@ export interface MachineKind {
   smoke: number;
 }
 
-export type ShotName = 'ball' | 'musketBall' | 'shell' | 'glob' | 'flame';
+export type ShotName = 'ball' | 'shell' | 'glob' | 'flame';
 
 /** An enemy drawn as a figure that walks its road, flinches when hit and falls. Lengths are in model units. */
 export interface EnemyKind {
@@ -197,16 +202,32 @@ export const TOWER_KINDS: Partial<Record<TowerType, TowerKind>> = {
     lateFlightTicks: 4,
     arc: 0.16,
     turn: 0.3,
+    sticks: true,
+  },
+  // One shot a second: shoulder, fire, and a long reload with the ramrod. Rapid Fire plays the clips faster (paceFor).
+  musketeer: {
+    model: 'musketeer',
+    scale: UNIT * FIGURE_SIZE,
+    standScale: UNIT,
+    upgradedScale: 1.1,
+    parts: { stand: 'Platform', shot: 'MusketBall' },
+    lift: 0.25 / FIGURE_SIZE,
+    muzzle: { height: 1.397, ahead: 1.269, side: 0.189 },
+    clips: { idle: 'Idle', ready: 'Ready', draw: 'Draw', loose: 'Loose', reload: 'Reload' },
+    drawTicks: 8,
+    looseTicks: 6,
+    reloadTicks: 22,
+    loadedFrom: 1,
+    flightTicks: 6,
+    lateFlightTicks: 3,
+    arc: 0,
+    turn: 0.6,
+    gun: { flash: 15, smoke: 5, trail: { colour: 0x4a4a52, size: 1.8, every: 1 }, dust: 4 },
   },
 };
 
 /** Arcs and flight times follow the Painted look's (fx/fxMath.ts), in ticks; the Mortar's is longer, to be seen. */
 export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
-  // The Musketeer's figure waits for the figure style (milestone 61b): its stand, its shot and its marks are here.
-  musketeer: {
-    model: 'towerPots', root: 'MusketStand', scale: UNIT * FIGURE_SIZE, nodes: {}, muzzleAt: { height: 1.55, ahead: 0.45 }, moves: [],
-    shot: 'musketBall', windTicks: 0, settleTicks: 8, flightTicks: 6, lateFlightTicks: 3, arc: { share: 0, min: 0, max: 0 }, turn: 0.6, flash: 8, smoke: 2,
-  },
   cannon: {
     model: 'towerGuns', root: 'Cannon', scale: UNIT * FIGURE_SIZE,
     nodes: { turn: 'CannonTurn', muzzle: 'CannonMuzzle', crew: 'CannonCrewSpot' }, muzzleAt: { height: 0.6, ahead: 0.7 },
@@ -243,7 +264,6 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
 
 export const SHOT_KINDS: Record<ShotName, ShotKind> = {
   ball: { model: 'towerGuns', node: 'Ball', scale: UNIT * FIGURE_SIZE, tumble: 0, trail: { colour: 0x9a9a9a, size: 3.2, every: 2 }, impact: 'blast', colour: 0xffc070, debris: { dust: 10, sparks: 6, smoke: 0 } },
-  musketBall: { model: 'towerGuns', node: 'Ball', scale: 13 * FIGURE_SIZE, tumble: 0, trail: { colour: 0xffe9b0, size: 1.6, every: 1 }, impact: 'dust', colour: 0xd8c8a0, debris: { dust: 4, sparks: 0, smoke: 0 } },
   shell: { model: 'towerGuns', node: 'Shell', scale: UNIT * FIGURE_SIZE, tumble: 0.22, trail: { colour: 0x8a8a8a, size: 3.6, every: 2 }, impact: 'blast', colour: 0xd9a0ff, debris: { dust: 16, sparks: 8, smoke: 3 } },
   glob: { model: 'towerPots', node: 'Glob', scale: UNIT * FIGURE_SIZE, tumble: 0, trail: { colour: 0x1c1820, size: 2.2, every: 3 }, impact: 'tar', colour: 0x1c1820, debris: { dust: 0, sparks: 0, smoke: 0 } },
   flame: { model: 'towerPots', node: 'FlameShot', scale: UNIT * FIGURE_SIZE, tumble: 0, trail: { colour: 0xff8a2a, size: 3.4, every: 1 }, impact: 'fire', colour: 0xff7a1a, debris: { dust: 0, sparks: 5, smoke: 0 } },

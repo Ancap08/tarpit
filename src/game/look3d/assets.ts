@@ -1,5 +1,5 @@
 // The 3D look's models. Each is built by a script in scripts/art
-// (m61b_archer.py, m60_goblin.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
+// (m61b_archer.py, m63_musketeer.py, m60_goblin.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
 // m62_riverbend_kit.py, m62_switchback_kit.py) and exported from Blender as binary glTF. They load
 // only with ?look=3d: of the boards' kits only the one being played, and of
 // the cast only what the level can show.
@@ -10,6 +10,7 @@ import goblinUrl from '../../../assets/art-3d/goblin.glb?url';
 import meadowKitUrl from '../../../assets/art-3d/meadow-kit.glb?url';
 import riverbendKitUrl from '../../../assets/art-3d/riverbend-kit.glb?url';
 import switchbackKitUrl from '../../../assets/art-3d/switchback-kit.glb?url';
+import musketeerUrl from '../../../assets/art-3d/musketeer.glb?url';
 import gunsUrl from '../../../assets/art-3d/tower-guns.glb?url';
 import potsUrl from '../../../assets/art-3d/tower-pots.glb?url';
 import type { KitName, ModelName } from './tables';
@@ -18,6 +19,7 @@ import type { KitName, ModelName } from './tables';
 const URLS: Record<ModelName, string> = {
   archer: archerUrl,
   goblin: goblinUrl,
+  musketeer: musketeerUrl,
   towerGuns: gunsUrl,
   towerPots: potsUrl,
 };

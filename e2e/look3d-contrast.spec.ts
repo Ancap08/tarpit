@@ -10,9 +10,6 @@ import { openLook3d, SPIKE_CELLS } from './look3d';
 
 const TOWERS = ['longbow', 'musketeer', 'cannon', 'mortar', 'tarpit', 'firepot'] as const;
 const ENEMIES = ['goblin'] as const;
-// The Musketeer is still only its stand (its figure comes with the rest of the cast): pale wood on a pale road
-// at night is the one case under the floor, held here at what it measures until the figure stands on it.
-const UNTIL_ITS_FIGURE: Record<string, number> = { 'musketeer on road, night': 15 };
 
 for (const sky of ['day', 'night'] as const) {
   test(`every tower and enemy stands out from grass and road, ${sky}`, async ({ page }) => {
@@ -39,7 +36,7 @@ for (const sky of ['day', 'night'] as const) {
     for (const row of table) {
       const what = `${row.name} on ${row.ground}, ${sky}`;
       expect(row.pixels, what).toBeGreaterThan(150);
-      expect(row.deltaE, what).toBeGreaterThanOrEqual(UNTIL_ITS_FIGURE[what] ?? CONTRAST_FLOOR);
+      expect(row.deltaE, what).toBeGreaterThanOrEqual(CONTRAST_FLOOR);
       expect(row.plain, what).toBeGreaterThanOrEqual(PLAIN_FLOOR);
     }
   });

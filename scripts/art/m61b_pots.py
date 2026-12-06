@@ -1,5 +1,6 @@
-"""Milestone 61b: the Tar Pit and Fire Pot machines, their projectiles, the
-shared upgrade marks and the Musketeer's stand, built by script.
+"""Milestone 61b: the Tar Pit and Fire Pot machines, their projectiles and
+the shared upgrade marks, built by script. (The Musketeer's stand that was
+here is now part of its figure, scripts/art/m63_musketeer.py.)
 
 Run headless (Blender 4.5 LTS):
 
@@ -752,59 +753,6 @@ def mark_l2():
     return g
 
 
-# ------------------------------------------------------------ musket stand
-
-DECK_Z = .25
-
-
-def musket_stand():
-    """Same deck size and height as the Longbow platform (m61b_archer.py
-    build_platform_geo, raised so its top is at Z=0.25), with a sandbag
-    breastwork along the front and a notched musket rest."""
-    g = Geo()
-    up = V((0, 0, DECK_Z))
-    for i in range(5):
-        g.box(V(((i - 2) * .22, 0, -.03)) + up, (.212, 1.0, .06), OAK if i % 2 == 0 else OAK2)
-    g.box(V((0, 0, -.085)) + up, (1.0, .9, .05), WALNUT)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            g.loft([(V((sx*.41, sy*.36, -.08)) + up, .05, .05),
-                    (V((sx*.52, sy*.45, -.25)) + up, .058, .058)],
-                   WALNUT, sides=6, ref=(0, 1, 0))
-            g.box(V((sx * .52, sy * .45, .015)), (.13, .13, .03), SHAKO)
-        g.loft([(V((sx*.5, -.42, -.215)) + up, .028, .028), (V((sx*.44, .36, -.105)) + up, .028, .028)],
-               OAK2, sides=5, ref=(0, 0, 1))
-    # blue skirt boards front and back with brass studs
-    for sy in (-1, 1):
-        g.box(V((0, sy * .505, -.045)) + up, (1.02, .03, .09), COAT)
-        for x in (-.4, -.13, .13, .4):
-            g.box(V((x, sy * .525, -.045)) + up, (.035, .02, .035), GOLD)
-    # sandbag breastwork along the front edge: two courses, notch at left
-    def bag(x, y, z, w, col, k):
-        g.ellipsoid(V((x, y, z)) + up, (w * .5, .075, .055), col, sides=8,
-                    steps=(-75, -35, 10, 55), ref=(1, 0, 0), wobble=.03, phase=k)
-    xs = (-.42, -.21, 0, .21, .42)
-    for k, x in enumerate(xs):
-        bag(x, .40, .05, .22, CANVAS if k % 2 else CANVAS2, k)
-    top = (-.315, .105, .315)
-    for k, x in enumerate(top):
-        bag(x, .405, .145, .22 if x != -.315 else .2, CANVAS2 if k % 2 else CANVAS, k + 5)
-    # the notch at x=-0.1: a crimson cushion between the top bags
-    g.ellipsoid(V((-.105, .40, .118)) + up, (.075, .07, .03), CRIMSON, sides=8,
-                steps=(-60, 0, 60))
-    # tie cords
-    for x in xs:
-        g.box(V((x, .475, .05)) + up, (.03, .012, .1), WALNUT)
-    # gold cap on the right top bag, blue pennant post at the right corner
-    g.rod([V((.47, .30, 0)) + up, V((.47, .30, .55)) + up], .018, WALNUT, sides=6)
-    g.prism([(0, 0), (.16, -.04), (0, -.10)], .02, COAT, normal_axis="y",
-            centre=V((.48, .30, .53)) + up)
-    g.ellipsoid(V((.47, .30, .56)) + up, (.025, .025, .025), GOLD, sides=6, steps=(-50, 0, 50))
-    return g
-
-
-# ------------------------------------------------------------------- build
-
 def clear_scene():
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -825,7 +773,6 @@ def build():
     mesh_node("MarkL2", mark_l2())
     mesh_node("MarkA", mark_a())
     mesh_node("MarkB", mark_b())
-    mesh_node("MusketStand", musket_stand())
     report_tris()
     self_checks()
 
@@ -905,7 +852,7 @@ def export(path):
 
 # ----------------------------------------------------------------- preview
 
-TOPS = ("TarPit", "FirePot", "MusketStand", "MarkL2", "MarkA", "MarkB", "Glob", "FlameShot")
+TOPS = ("TarPit", "FirePot", "MarkL2", "MarkA", "MarkB", "Glob", "FlameShot")
 
 
 def setup_stage(res=(700, 700)):
@@ -998,8 +945,7 @@ def previews(folder):
     os.makedirs(folder, exist_ok=True)
     cam = setup_stage()
     O = bpy.data.objects
-    for tower, tgt in (("TarPit", (0, 0, .45)), ("FirePot", (0, 0, .55)),
-                       ("MusketStand", (0, 0, .2))):
+    for tower, tgt in (("TarPit", (0, 0, .45)), ("FirePot", (0, 0, .55))):
         key = tower.lower()
         show_only([tower])
         pose()
@@ -1068,7 +1014,6 @@ REQUIRED = {
     "FirePotTurn": "FirePot", "FirePotSpout": "FirePotTurn", "FirePotMuzzle": "FirePotSpout",
     "FirePotCrewSpot": "FirePotTurn",
     "Glob": None, "FlameShot": None, "MarkL2": None, "MarkA": None, "MarkB": None,
-    "MusketStand": None,
 }
 
 
