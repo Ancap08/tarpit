@@ -1,49 +1,44 @@
-// Milestone 60: the 3D look's renderer. It draws Meadow, the Longbow archers,
-// the Goblins and the arrows with three.js (WebGL 2) on its own canvas, under
-// the transparent Phaser canvas. It only reads the sim: GameScene hands it
-// the state after every tick, the events, and once a frame asks for a
-// picture. Phaser keeps the interface, the input and the sound.
+// The 3D look's renderer. It draws a board, its towers, its enemies and
+// their shots with three.js (WebGL 2) on its own canvas, under the
+// transparent Phaser canvas. It only reads the sim: GameScene hands it the
+// state after every tick, the events, and once a frame asks for a picture.
+// Phaser keeps the interface, the input and the sound.
 //
-// Everything is timed in sim ticks, so a paused or stepped game holds still
-// and 2x speed plays the same motion twice as fast.
+// What it can draw is in tables.ts: there is no branch here on a tower's,
+// an enemy's or a board's name. Everything is timed in sim ticks, so a paused
+// or stepped game holds still and 2x speed plays the same motion twice as
+// fast. Nothing in the per-tick and per-frame paths makes a new object.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
-  CELL, cellCenter, cellKey, MAP_HEIGHT, MAP_WIDTH, projectOntoTrail, trailPointAt,
-  type Cell, type GameEvent, type GameState, type MapDef, type Point,
+  CELL, cellKey, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS,
+  type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TowerType,
 } from '../../sim';
-import type { Figure, Look3dAssets } from './assets';
+import type { Look3dAssets, Model } from './assets';
 import type { Layout3d } from './camera';
-import { boardPatch, grassTile, mulberry, PATCH, TRAIL_OVERRUN } from './ground';
+import { QUALITIES, SpeedGauge, type Quality } from './gauge';
+import { boardPatch, grassTile, PATCH } from './ground';
 import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
+import { SKIES, type SkyName } from './sky';
+import { BOARDS, ENEMY_KINDS, LOOK_AHEAD_TICKS, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
+import { Trails, type TrailSpot } from './trails';
 
-/** Ticks an arrow is in the air. */
-export const FLIGHT_TICKS = 9;
-/** Ticks the archer takes to draw before loosing. */
-export const DRAW_TICKS = 10;
-export const LOOSE_TICKS = 5;
-export const RELOAD_TICKS = 9;
-/** A shot not foreseen (a tower built mid-wave fires at once) gets a short, late arrow. */
-const LATE_FLIGHT_TICKS = 4;
-/** Sim px per model unit: the archer is 1.75 units tall (56 px), the Goblin 1 (30 px). */
-const ARCHER_SCALE = 32;
-const GOBLIN_SCALE = 30;
-/** Sim px a Goblin travels in one Walk cycle (the model's stride, 1.1 units, at GOBLIN_SCALE). */
-const GOBLIN_STRIDE = 1.1 * GOBLIN_SCALE;
-/** Where an arrow leaves the bow and where it strikes, in px above the ground. */
-const BOW_HEIGHT = 1.42 * ARCHER_SCALE;
-const CHEST_HEIGHT = 0.55 * GOBLIN_SCALE;
-const PLATFORM_LIFT = 0.25 * ARCHER_SCALE;
-const HAZE = 0xb9cfc4;
+/** Ticks over which a clip that had to be cut short gives way to the next. */
+const BLEND_TICKS = 3;
+/** Ticks a fallen figure takes to sink away after it has lain. */
+const SINK_TICKS = 55;
+/** Ticks a shot that missed stays in the ground. */
+const MISS_TICKS = 70;
+const NEVER = -1e9;
 
 /** What the interface is pointing at, drawn on the ground. */
 export interface UiMarks {
   hover: Cell | null;
   /** The hovered cell can take the tower. */
   ok: boolean;
-  /** A tower is being placed or moved: show it on the hovered cell. */
-  ghost: boolean;
+  /** The tower being placed or moved, shown on the hovered cell. */
+  ghost: TowerType | null;
   selected: Cell | null;
   rings: readonly { cell: Cell; range: number }[];
 }
@@ -52,49 +47,103 @@ export interface UiMarks {
 export interface ViewState {
   webgl2: boolean;
   frames: number;
-  archers: number;
-  goblins: number;
+  towers: number;
+  enemies: number;
   fallen: number;
-  arrows: number;
+  shots: number;
   drawCalls: number;
   triangles: number;
+  /** GPU objects alive: a sold tower must give its own back. */
+  textures: number;
+  geometries: number;
   /** Distinct colours among sampled pixels of the last frame; 1 means blank. */
   colours: number;
+  /** Mean brightness (0 to 255) of those pixels: night is darker than day. */
+  brightness: number;
   size: { width: number; height: number };
   modelBytes: number;
+  quality: Quality;
+  /** The setting follows the measured speed (false when a test or the readout has pinned it). */
+  auto: boolean;
+  sky: SkyName;
+  medianMs: number;
+  p95Ms: number;
+  /** Towers standing at full draw, waiting for the sim to fire. */
+  held: number;
+  /** The placement ghost: how far its bow is drawn (0 to 1), or null when none is shown. */
+  ghostDraw: number | null;
 }
 
-interface Archer {
+export interface ViewOptions {
+  sky: SkyName;
+  quality: Quality;
+  /** Keep the setting whatever the measured speed. */
+  pinned: boolean;
+  /** The setting changed (by measurement or by hand): remembered for the visit. */
+  onQuality(quality: Quality, pinned: boolean): void;
+  /** Test mode: frames are stepped by hand, so their gaps say nothing about the device. The setting stays as it is. */
+  steady: boolean;
+  /** ?perf=1: show the frame-time readout; its first button calls this. */
+  perf?: { load(): void };
+}
+
+interface Clips {
+  mixer: THREE.AnimationMixer;
+  actions: Map<string, THREE.AnimationAction>;
+}
+
+interface TowerFigure extends Clips {
   key: number;
+  kind: TowerKind;
   root: THREE.Group;
   body: THREE.Object3D;
-  mixer: THREE.AnimationMixer;
-  actions: Record<string, THREE.AnimationAction>;
-  nocked: THREE.Object3D | undefined;
+  loaded: THREE.Object3D | undefined;
   yaw: number;
   aim: number;
-  next: { drawFrom: number; loose: number; land: number; to: Point; targetId: number } | null;
+  /** The next shot known to be coming. */
+  coming: boolean;
+  drawFrom: number;
+  loose: number;
+  land: number;
+  toX: number;
+  toY: number;
+  targetId: number;
   lastLoose: number;
+  /** Tick from which it draws and holds, waiting for the sim to fire (a tower placed with an enemy in range). */
+  heldFrom: number;
+  seen: number;
 }
 
-interface Goblin {
+interface EnemyFigure extends Clips {
+  id: number;
+  type: EnemyType;
+  kind: EnemyKind;
   root: THREE.Object3D;
-  mixer: THREE.AnimationMixer;
-  actions: Record<string, THREE.AnimationAction>;
+  road: string | undefined;
+  /** Distance along its road at the last tick and the one before. */
+  distance: number;
+  before: number;
+  /** Where it is drawn on the board, in sim px. */
+  x: number;
+  y: number;
   yaw: number;
   hitAt: number;
   diedAt: number;
   seen: number;
   fresh: boolean;
+  /** Where its health bar hangs, in canvas px. */
+  bar: Point;
 }
 
 interface Flight {
+  kind: TowerKind;
   holder: THREE.Group;
   from: THREE.Vector3;
   to: THREE.Vector3;
   launch: number;
   land: number;
   key: number;
+  due: boolean;
   hit: boolean;
   settled: boolean;
 }
@@ -111,9 +160,11 @@ function turnToward(from: number, to: number, most: number): number {
   return from + Math.max(-most, Math.min(most, d));
 }
 
-/** Goblins walk a little off the trail's centre line, by id, so a crowd is a crowd. */
-function lane(id: number): number {
-  return (((id * 37) % 9) - 4) * 2.4;
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
+
+/** How far off its road's centre line enemy `id` walks. */
+function lane(id: number, spread: number): number {
+  return ((((id * 37) % 9) - 4) / 4) * spread;
 }
 
 function shadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
@@ -126,25 +177,36 @@ function shadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
   });
 }
 
-function actionsFor(mixer: THREE.AnimationMixer, figure: Figure): Record<string, THREE.AnimationAction> {
-  const actions: Record<string, THREE.AnimationAction> = {};
-  for (const [name, clip] of figure.clips) {
+function clipsFor(root: THREE.Object3D, model: Model): Clips {
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = new Map<string, THREE.AnimationAction>();
+  for (const [name, clip] of model.clips) {
     const action = mixer.clipAction(clip);
     // Every clip is scrubbed by hand (time and weight), never played by the mixer's clock.
     action.timeScale = 0;
     action.setEffectiveWeight(0);
     action.play();
-    actions[name] = action;
+    actions.set(name, action);
   }
-  return actions;
+  return { mixer, actions };
 }
 
 /** Set a clip to a fraction of its length. */
-function scrub(action: THREE.AnimationAction | undefined, fraction: number, weight: number): void {
+function scrub(clips: Clips, name: string, fraction: number, weight: number): void {
+  const action = clips.actions.get(name);
   if (!action) return;
-  const length = action.getClip().duration;
-  action.time = Math.max(0, Math.min(0.999, fraction)) * length;
+  action.time = Math.max(0, Math.min(0.999, fraction)) * action.getClip().duration;
   action.setEffectiveWeight(weight);
+}
+
+/** Give back what a figure alone holds: its mixer's bindings and its skeletons' bone textures. Geometry and materials are the model's. */
+function release(figure: Clips, root: THREE.Object3D): void {
+  figure.mixer.stopAllAction();
+  figure.mixer.uncacheRoot(root);
+  root.traverse((node) => {
+    if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
+  });
+  root.removeFromParent();
 }
 
 export class BoardView {
@@ -155,31 +217,49 @@ export class BoardView {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly observer: ResizeObserver;
   private readonly fitNow = () => this.fit();
-  private readonly lookahead = new Lookahead(FLIGHT_TICKS + DRAW_TICKS);
-  private readonly archers = new Map<number, Archer>();
-  private readonly goblins = new Map<number, Goblin>();
-  private readonly fallen: Goblin[] = [];
-  private readonly spare: Goblin[] = [];
+  private readonly lookahead = new Lookahead(LOOK_AHEAD_TICKS);
+  private readonly trails: Trails;
+  private readonly towers = new Map<number, TowerFigure>();
+  private readonly enemies = new Map<number, EnemyFigure>();
+  private readonly fallen: EnemyFigure[] = [];
+  private readonly spare = new Map<EnemyKind, EnemyFigure[]>();
   private readonly flights: Flight[] = [];
-  private readonly spareArrows: THREE.Group[] = [];
-  private readonly archerModel: THREE.Object3D;
-  private readonly platformModel: THREE.Object3D | undefined;
-  private readonly arrowModel: THREE.Object3D | undefined;
+  private readonly spareFlights = new Map<TowerKind, Flight[]>();
+  /** Each tower kind's body, stand and shot, taken apart once. */
+  private readonly parts = new Map<TowerKind, { body: THREE.Object3D; stand: THREE.Object3D | undefined; shot: THREE.Object3D | undefined }>();
+  private readonly scenery: { mesh: THREE.InstancedMesh; spots: number; thins: boolean }[] = [];
   private readonly cellMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly selectMark: THREE.Mesh;
   private readonly rings: THREE.Group[] = [];
-  private readonly ghost: THREE.Group;
+  private readonly ghosts = new Map<TowerKind, TowerFigure>();
+  private ghost: TowerFigure | null = null;
+  private ghostCell = -1;
+  private ghostTarget = false;
+  private readonly sun = new THREE.DirectionalLight();
+  private readonly gauge = new SpeedGauge();
+  private readonly readout: { root: HTMLDivElement; text: HTMLSpanElement; setting: HTMLButtonElement } | null;
+  private quality: Quality;
+  private pinned: boolean;
   private frames = 0;
-  private lastTime = 0;
+  private time = 0;
+  private dt = 0;
   private lastFit = '';
   private gone = false;
+  // Scratch, so the hot paths make nothing.
+  private readonly spot: TrailSpot = { x: 0, y: 0, angle: 0 };
+  private readonly v1 = new THREE.Vector3();
+  private readonly v2 = new THREE.Vector3();
 
   constructor(
     private readonly phaserCanvas: HTMLCanvasElement,
     private readonly layout: Layout3d,
     private readonly map: MapDef,
     private readonly assets: Look3dAssets,
+    private readonly options: ViewOptions,
   ) {
+    this.quality = options.quality;
+    this.pinned = options.pinned;
+    this.trails = new Trails(map);
     // The host is the dark page behind the whole Phaser canvas (the HUD's
     // backdrop); the WebGL canvas inside it covers the layout's scene box.
     this.host.ariaHidden = 'true';
@@ -192,38 +272,31 @@ export class BoardView {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.background = new THREE.Color(HAZE);
+    const sky = SKIES[options.sky];
+    this.scene.background = new THREE.Color(sky.haze);
     // Distance haze: the far trees fade toward the sky's colour.
     const { haze } = layout.camera.spec;
-    this.scene.fog = new THREE.Fog(HAZE, haze.near, haze.far);
+    this.scene.fog = new THREE.Fog(sky.haze, haze.near, haze.far);
     // The same numbers as the camera that places taps (lens.test.ts).
     this.camera = drawingCamera(layout);
 
     this.light();
     this.ground();
-    this.scenery();
-
-    const archer = cloneSkinned(assets.archer.scene);
-    this.platformModel = archer.getObjectByName('Platform');
-    this.arrowModel = archer.getObjectByName('Arrow');
-    this.platformModel?.removeFromParent();
-    this.arrowModel?.removeFromParent();
-    this.archerModel = archer;
+    this.lay();
 
     const flat = (color: number, opacity: number) =>
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false });
     this.cellMark = new THREE.Mesh(new THREE.PlaneGeometry(CELL - 3, CELL - 3), flat(0xffffff, 0.4));
     this.cellMark.rotation.x = -Math.PI / 2;
-    this.cellMark.position.y = 1.2;
     this.cellMark.renderOrder = 3;
     this.selectMark = new THREE.Mesh(new THREE.RingGeometry(19, 22, 48), flat(0xfff2b0, 0.95));
     this.selectMark.rotation.x = -Math.PI / 2;
-    this.selectMark.position.y = 1.4;
     this.selectMark.renderOrder = 3;
-    this.ghost = this.stand(true);
-    this.scene.add(this.cellMark, this.selectMark, this.ghost);
-    this.cellMark.visible = this.selectMark.visible = this.ghost.visible = false;
+    this.scene.add(this.cellMark, this.selectMark);
+    this.cellMark.visible = this.selectMark.visible = false;
 
+    this.readout = options.perf ? this.makeReadout(options.perf.load) : null;
+    this.applyQuality();
     this.observer = new ResizeObserver(this.fitNow);
     this.observer.observe(phaserCanvas);
     window.addEventListener('resize', this.fitNow);
@@ -231,20 +304,16 @@ export class BoardView {
   }
 
   private light(): void {
-    this.scene.add(new THREE.HemisphereLight(0xd9e8ff, 0x55683f, 1.25));
-    // One sun, high and to the left, so shadows fall right and a little away.
-    const sun = new THREE.DirectionalLight(0xfff0d2, 2.6);
-    sun.position.set(MAP_WIDTH / 2 - 520, 900, MAP_HEIGHT / 2 + 330);
+    const sky = SKIES[this.options.sky];
+    this.scene.add(new THREE.HemisphereLight(sky.above, sky.below, sky.ambient));
+    const sun = this.sun;
+    sun.color.set(sky.key);
+    sun.intensity = sky.keyPower;
+    sun.position.set(MAP_WIDTH / 2 + sky.keyFrom.x, sky.keyFrom.y, MAP_HEIGHT / 2 + sky.keyFrom.z);
     sun.target.position.set(MAP_WIDTH / 2, 0, MAP_HEIGHT / 2);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    const box = sun.shadow.camera;
-    box.left = -700;
-    box.right = 700;
-    box.top = 470;
-    box.bottom = -470;
-    box.near = 200;
-    box.far = 2400;
+    sun.shadow.camera.near = 200;
+    sun.shadow.camera.far = 2600;
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.6;
     this.scene.add(sun, sun.target);
@@ -255,7 +324,7 @@ export class BoardView {
     const grass = new THREE.CanvasTexture(tile);
     grass.colorSpace = THREE.SRGBColorSpace;
     grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
-    const far = { width: 8000, height: 7000 };
+    const far = { width: 9000, height: 9000 };
     // One tile covers 128 sim px, as in the patch.
     grass.repeat.set(far.width / 128, far.height / 128);
     grass.anisotropy = 4;
@@ -276,104 +345,123 @@ export class BoardView {
     this.scene.add(field, patch);
   }
 
-  /** Lay copies of a kit piece; `height` is its drawn height in sim px at scale 1. */
-  private lay(name: string, height: number, spots: readonly { x: number; y: number; turn: number; scale: number }[]): void {
-    const piece = this.assets.kit.get(name);
-    if (!piece || !spots.length) return;
-    const geometry: THREE.BufferGeometry = piece.geometry.clone();
-    geometry.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(), piece.quaternion, piece.scale));
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
-    const unit = height / (box.max.y - Math.min(0, box.min.y));
-    const mesh = new THREE.InstancedMesh(geometry, piece.material, spots.length);
+  /** The board's scenery, each kit piece as one instanced mesh. */
+  private lay(): void {
+    const board = BOARDS[this.map.id];
+    if (!board) return;
+    const kit = this.assets.models[board.kit];
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    spots.forEach((spot, i) => {
-      turn.setFromAxisAngle(up, spot.turn);
-      const s = unit * spot.scale;
-      matrix.compose(new THREE.Vector3(spot.x, 0, spot.y), turn, new THREE.Vector3(s, s, s));
-      mesh.setMatrixAt(i, matrix);
-    });
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
+    const at = new THREE.Vector3(), size = new THREE.Vector3();
+    for (const laid of board.scenery(this.map, this.layout.kind)) {
+      const piece = kit.pieces.get(laid.piece);
+      if (!piece || !laid.spots.length) continue;
+      const geometry: THREE.BufferGeometry = piece.geometry.clone();
+      geometry.applyMatrix4(matrix.compose(at.set(0, 0, 0), piece.quaternion, piece.scale));
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      const unit = laid.height / (box.max.y - Math.min(0, box.min.y));
+      const mesh = new THREE.InstancedMesh(geometry, piece.material, laid.spots.length);
+      laid.spots.forEach((spot, i) => {
+        turn.setFromAxisAngle(up, spot.turn);
+        matrix.compose(at.set(spot.x, 0, spot.y), turn, size.setScalar(unit * spot.scale));
+        mesh.setMatrixAt(i, matrix);
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scenery.push({ mesh, spots: laid.spots.length, thins: laid.thins });
+      this.scene.add(mesh);
+    }
   }
 
-  /** Trees around the board, the cave at the trail's start and the town at its end. */
-  private scenery(): void {
-    const rand = mulberry(1960);
-    const path = this.map.path;
-    const start = path[0], exit = path[path.length - 1];
-    const town = { x: MAP_WIDTH - 20, y: exit.y - 190, width: 420, height: 330 };
-    const open = (x: number, y: number, margin: number): boolean => {
-      if (x > -margin && x < MAP_WIDTH + margin && y > -margin && y < MAP_HEIGHT + margin) return false;
-      if (x <= 0 && x > -TRAIL_OVERRUN - 90 && Math.abs(y - start.y) < 62) return false;
-      if (x >= MAP_WIDTH && Math.abs(y - exit.y) < 46) return false;
-      return !(x > town.x && x < town.x + town.width && y > town.y && y < town.y + town.height);
+  /** Put the current setting into effect: shadow size, what casts, how many trees, pixel density. */
+  private applyQuality(): void {
+    const spec = QUALITIES[this.quality];
+    const shadow = this.sun.shadow;
+    if (shadow.mapSize.x !== spec.shadowMap) {
+      shadow.mapSize.set(spec.shadowMap, spec.shadowMap);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    // With the wood out of the shadow pass the map only has to cover the board, so its texels are spent there.
+    const box = shadow.camera;
+    box.left = spec.sceneryShadows ? -760 : -560;
+    box.right = -box.left;
+    box.top = spec.sceneryShadows ? 560 : 340;
+    box.bottom = -box.top;
+    box.updateProjectionMatrix();
+    for (const item of this.scenery) {
+      if (!item.thins) continue;
+      item.mesh.count = Math.max(1, Math.ceil(item.spots * spec.trees));
+      item.mesh.castShadow = spec.sceneryShadows;
+    }
+    this.lastFit = '';
+    this.fit();
+    this.gauge.reset();
+    if (this.readout) this.readout.setting.textContent = `Setting: ${this.quality}${this.pinned ? '' : ' (auto)'}`;
+  }
+
+  /** Choose the setting by hand ('auto' lets the measured speed choose again, from full). */
+  setQuality(choice: Quality | 'auto'): void {
+    this.pinned = choice !== 'auto';
+    this.quality = choice === 'auto' ? 'full' : choice;
+    this.options.onQuality(this.quality, this.pinned);
+    this.applyQuality();
+  }
+
+  private makeReadout(load: () => void): { root: HTMLDivElement; text: HTMLSpanElement; setting: HTMLButtonElement } {
+    const root = document.createElement('div');
+    root.dataset.look3dPerf = '';
+    root.style.cssText = 'position:fixed;left:max(6px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top));z-index:5;'
+      + 'font:12px/1.35 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.72);padding:6px 8px;border-radius:6px;max-width:92vw';
+    const text = document.createElement('span');
+    text.style.cssText = 'display:block;white-space:pre';
+    text.textContent = '3D: measuring';
+    const button = (label: string, act: () => void): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = 'font:inherit;margin:4px 6px 0 0;padding:6px 8px;border-radius:5px;border:1px solid #888;background:#222;color:#fff';
+      b.addEventListener('click', act);
+      return b;
     };
-    type Spot = { x: number; y: number; turn: number; scale: number };
-    const trees: Record<string, Spot[]> = { Spruce: [], OakA: [], OakB: [], Birch: [] };
-    const placed: Point[] = [];
-    // The camera sees nothing south of the board, so the wood stands on the other three sides.
-    for (let i = 0; i < 2600 && placed.length < 150; i++) {
-      const x = -520 + rand() * (MAP_WIDTH + 1040), y = -480 + rand() * (MAP_HEIGHT + 480 + 40);
-      const depth = Math.max(-x, x - MAP_WIDTH, -y, 0);
-      if (y > MAP_HEIGHT + 24 || !open(x, y, 26) || placed.some((p) => Math.hypot(p.x - x, p.y - y) < 34 + depth * 0.04)) continue;
-      placed.push({ x, y });
-      const pick = rand();
-      const kind = pick < 0.46 ? 'Spruce' : pick < 0.68 ? 'OakA' : pick < 0.86 ? 'OakB' : 'Birch';
-      trees[kind].push({ x, y, turn: rand() * Math.PI * 2, scale: 0.8 + rand() * 0.5 });
-    }
-    this.lay('Spruce', 96, trees.Spruce);
-    this.lay('OakA', 84, trees.OakA);
-    this.lay('OakB', 78, trees.OakB);
-    this.lay('Birch', 88, trees.Birch);
-
-    const low: Record<string, Spot[]> = { Bush: [], BerryBush: [], Rock: [] };
-    for (let i = 0; i < 700; i++) {
-      const x = -260 + rand() * (MAP_WIDTH + 520), y = -330 + rand() * (MAP_HEIGHT + 360);
-      if (!open(x, y, 10) || placed.some((p) => Math.hypot(p.x - x, p.y - y) < 20)) continue;
-      const pick = rand();
-      low[pick < 0.5 ? 'Bush' : pick < 0.75 ? 'BerryBush' : 'Rock'].push({ x, y, turn: rand() * Math.PI * 2, scale: 0.7 + rand() * 0.6 });
-    }
-    this.lay('Bush', 17, low.Bush.slice(0, 70));
-    this.lay('BerryBush', 17, low.BerryBush.slice(0, 40));
-    this.lay('Rock', 13, low.Rock.slice(0, 36));
-
-    // The cave's mouth opens toward +X in the model: the Goblins walk out along the trail.
-    this.lay('Cave', 74, [{ x: start.x - 62, y: start.y, turn: 0, scale: 1 }]);
-    // The cottage stands in the map's landmark box; its door faces the arriving Goblins.
-    const landmark = this.map.landmarks?.[0];
-    const home = landmark ? { x: landmark.x + landmark.width / 2, y: landmark.y + landmark.height / 2 } : { x: exit.x - 34, y: exit.y - 42 };
-    this.lay('Cottage', 62, [{ ...home, turn: 0, scale: 1 }]);
-    this.lay('HouseA', 66, [
-      { x: MAP_WIDTH + 70, y: exit.y - 86, turn: 0.2, scale: 1 },
-      { x: MAP_WIDTH + 232, y: exit.y - 150, turn: -0.3, scale: 1.1 },
-    ]);
-    this.lay('HouseB', 60, [
-      { x: MAP_WIDTH + 150, y: exit.y - 72, turn: -0.15, scale: 1 },
-      { x: MAP_WIDTH + 96, y: exit.y + 92, turn: Math.PI + 0.2, scale: 1 },
-      { x: MAP_WIDTH + 300, y: exit.y - 60, turn: 0.4, scale: 0.95 },
-    ]);
-    const fences: Spot[] = [];
-    for (let x = MAP_WIDTH + 14; x < MAP_WIDTH + 330; x += 48) {
-      fences.push({ x, y: exit.y - 34, turn: 0, scale: 1 }, { x, y: exit.y + 34, turn: 0, scale: 1 });
-    }
-    this.lay('Fence', 13, fences);
+    const next: Record<string, Quality | 'auto'> = { auto: 'full', full: 'light', light: 'auto' };
+    const setting = button('', () => this.setQuality(next[this.pinned ? this.quality : 'auto']));
+    setting.dataset.look3dSetting = '';
+    const loadButton = button('Load: 40 enemies, 6 towers', load);
+    loadButton.dataset.look3dLoad = '';
+    root.append(text, loadButton, setting);
+    document.body.append(root);
+    return { root, text, setting };
   }
 
-  /** A platform with an archer on it. `faint` is the placement ghost. */
-  private stand(faint: boolean): THREE.Group {
+  /** A tower kind's model taken apart: the figure, its stand and the shot it fires. */
+  private partsOf(kind: TowerKind): { body: THREE.Object3D; stand: THREE.Object3D | undefined; shot: THREE.Object3D | undefined } {
+    let parts = this.parts.get(kind);
+    if (!parts) {
+      const body = cloneSkinned(this.assets.models[kind.model].scene);
+      const stand = kind.parts.stand ? body.getObjectByName(kind.parts.stand) : undefined;
+      const shot = body.getObjectByName(kind.parts.shot);
+      stand?.removeFromParent();
+      shot?.removeFromParent();
+      parts = { body, stand, shot };
+      this.parts.set(kind, parts);
+    }
+    return parts;
+  }
+
+  /** A tower's figure on its stand. `faint` is the placement ghost. */
+  private figure(kind: TowerKind, key: number, faint: boolean): TowerFigure {
+    const parts = this.partsOf(kind);
     const root = new THREE.Group();
-    const body = cloneSkinned(this.archerModel);
-    body.name = 'body';
-    body.scale.setScalar(ARCHER_SCALE);
-    body.position.y = PLATFORM_LIFT;
+    const body = cloneSkinned(parts.body);
+    body.scale.setScalar(kind.scale);
+    body.position.y = kind.lift * kind.scale;
     root.add(body);
-    if (this.platformModel) {
-      const platform = this.platformModel.clone();
-      platform.position.set(0, PLATFORM_LIFT, 0);
-      platform.scale.multiplyScalar(ARCHER_SCALE);
-      root.add(platform);
+    if (parts.stand) {
+      const stand = parts.stand.clone();
+      stand.position.set(0, kind.lift * kind.scale, 0);
+      stand.scale.multiplyScalar(kind.scale);
+      root.add(stand);
     }
     shadows(root, !faint, false);
     if (faint) {
@@ -387,109 +475,160 @@ export class BoardView {
         // After the painted ground, which is itself a transparent layer.
         node.renderOrder = 4;
       });
-      // The ghost stands ready, bow up.
-      const mixer = new THREE.AnimationMixer(body);
-      scrub(actionsFor(mixer, this.assets.archer).Ready, 0, 1);
-      mixer.update(0);
     }
-    return root;
-  }
-
-  private archer(cell: Cell): Archer {
-    const key = cellKey(cell);
-    const archer = this.archers.get(key);
-    if (archer) return archer;
-    const root = this.stand(false);
-    const body = root.getObjectByName('body')!;
-    const mixer = new THREE.AnimationMixer(body);
-    const c = cellCenter(cell);
-    root.position.set(c.x, 0, c.y);
-    // A new archer looks down the board, toward the trail's start.
-    const yaw = yawTo(this.map.path[0].x - c.x, this.map.path[0].y - c.y);
-    const made: Archer = {
-      key, root, body, mixer, actions: actionsFor(mixer, this.assets.archer), nocked: body.getObjectByName('NockedArrow'),
-      yaw, aim: yaw, next: null, lastLoose: -1e9,
+    this.scene.add(root);
+    return {
+      ...clipsFor(body, this.assets.models[kind.model]), key, kind, root, body,
+      loaded: kind.parts.loaded ? body.getObjectByName(kind.parts.loaded) : undefined,
+      yaw: 0, aim: 0, coming: false, drawFrom: 0, loose: 0, land: 0, toX: 0, toY: 0, targetId: -1,
+      lastLoose: NEVER, heldFrom: NEVER, seen: -1,
     };
-    this.archers.set(key, made);
-    this.scene.add(root);
-    return made;
   }
 
-  private goblin(): Goblin {
-    const spare = this.spare.pop();
-    if (spare) {
-      spare.root.visible = true;
-      return spare;
+  /** The live enemy nearest (x, y) within `range`, or null. */
+  private nearest(x: number, y: number, range: number): EnemyFigure | null {
+    let best: EnemyFigure | null = null;
+    let gap = range * range;
+    for (const enemy of this.enemies.values()) {
+      const d = (enemy.x - x) ** 2 + (enemy.y - y) ** 2;
+      if (d <= gap) {
+        gap = d;
+        best = enemy;
+      }
     }
-    const root = cloneSkinned(this.assets.goblin.scene);
-    root.scale.setScalar(GOBLIN_SCALE);
-    shadows(root, true, false);
-    const mixer = new THREE.AnimationMixer(root);
-    this.scene.add(root);
-    return { root, mixer, actions: actionsFor(mixer, this.assets.goblin), yaw: 0, hitAt: -1e9, diedAt: -1e9, seen: 0, fresh: true };
+    return best;
   }
 
-  private retire(goblin: Goblin): void {
-    goblin.root.visible = false;
-    goblin.hitAt = goblin.diedAt = -1e9;
-    goblin.fresh = true;
-    this.spare.push(goblin);
+  private tower(type: TowerType, kind: TowerKind, cell: Cell): TowerFigure {
+    const key = cellKey(cell);
+    let tower = this.towers.get(key);
+    if (tower) return tower;
+    tower = this.figure(kind, key, false);
+    const x = cell.col * CELL + CELL / 2, y = cell.row * CELL + CELL / 2;
+    tower.root.position.set(x, 0, y);
+    const ghost = this.ghost;
+    const target = this.nearest(x, y, TOWER_DEFS[type].base.range);
+    if (ghost && ghost.kind === kind && this.ghostCell === key) {
+      // It was shown here as the ghost: it keeps the ghost's stance and draw.
+      tower.yaw = tower.aim = ghost.yaw;
+      tower.heldFrom = ghost.heldFrom;
+    } else {
+      // A new tower looks down the board, toward the road's start, or at an enemy already in range.
+      const start = this.map.path[0];
+      tower.yaw = tower.aim = target ? yawTo(target.x - x, target.y - y) : yawTo(start.x - x, start.y - y);
+    }
+    // The sim fires a new tower's first shot on the next tick if an enemy is in
+    // range: there is no time to draw after it is placed. So it is placed with
+    // its bow already drawn (the ghost drew it while the player aimed) and
+    // looses at once.
+    if (target && tower.heldFrom === NEVER) tower.heldFrom = this.time - kind.drawTicks;
+    if (!target) tower.heldFrom = NEVER;
+    this.towers.set(key, tower);
+    return tower;
   }
 
-  private arrow(): THREE.Group {
-    const spare = this.spareArrows.pop();
+  private enemy(id: number, type: EnemyType, kind: EnemyKind, road: string | undefined, distance: number): EnemyFigure {
+    let figure = this.spare.get(kind)?.pop();
+    if (figure) figure.root.visible = true;
+    else {
+      const root = cloneSkinned(this.assets.models[kind.model].scene);
+      root.scale.setScalar(kind.scale);
+      shadows(root, true, false);
+      this.scene.add(root);
+      figure = {
+        ...clipsFor(root, this.assets.models[kind.model]), id, type, kind, root, road, distance, before: distance,
+        x: 0, y: 0, yaw: 0, hitAt: NEVER, diedAt: NEVER, seen: -1, fresh: true, bar: { x: 0, y: 0 },
+      };
+    }
+    figure.id = id;
+    figure.type = type;
+    figure.road = road;
+    figure.distance = figure.before = distance;
+    figure.hitAt = figure.diedAt = NEVER;
+    figure.fresh = true;
+    this.place(figure, 0);
+    this.enemies.set(id, figure);
+    return figure;
+  }
+
+  /** Where an enemy stands `alpha` of a tick past its last tick; returns the distance along its road. */
+  private place(figure: EnemyFigure, alpha: number): number {
+    // Between ticks it goes on at the pace of its last tick (never backwards).
+    const distance = figure.distance + Math.max(0, figure.distance - figure.before) * alpha;
+    const spot = this.trails.at(figure.road, distance, this.spot);
+    const side = lane(figure.id, figure.kind.spread);
+    figure.x = spot.x - Math.sin(spot.angle) * side;
+    figure.y = spot.y + Math.cos(spot.angle) * side;
+    return distance;
+  }
+
+  private retire(figure: EnemyFigure): void {
+    figure.root.visible = false;
+    figure.root.position.y = 0;
+    let spare = this.spare.get(figure.kind);
+    if (!spare) this.spare.set(figure.kind, spare = []);
+    spare.push(figure);
+  }
+
+  private flight(kind: TowerKind): Flight {
+    const spare = this.spareFlights.get(kind)?.pop();
     if (spare) {
-      spare.visible = true;
+      spare.holder.visible = true;
       return spare;
     }
     const holder = new THREE.Group();
-    if (this.arrowModel) {
-      const shaft = this.arrowModel.clone();
-      shaft.position.set(0, 0, 0);
+    const model = this.partsOf(kind).shot;
+    if (model) {
+      const shot = model.clone();
+      shot.position.set(0, 0, 0);
       // lookAt points +Z at the target; the model's tip is at -Z.
-      shaft.rotation.set(0, Math.PI, 0);
-      shaft.scale.setScalar(ARCHER_SCALE);
-      shaft.castShadow = true;
-      holder.add(shaft);
+      shot.rotation.set(0, Math.PI, 0);
+      shot.scale.setScalar(kind.scale);
+      shot.castShadow = true;
+      holder.add(shot);
     }
     this.scene.add(holder);
-    return holder;
+    return { kind, holder, from: new THREE.Vector3(), to: new THREE.Vector3(), launch: 0, land: 0, key: 0, due: false, hit: false, settled: false };
   }
 
-  /** Where a hit on enemy `id` at trail point `at` is drawn: its lane, chest high. */
-  private strike(at: Point, id: number): THREE.Vector3 {
-    const trail = projectOntoTrail(this.map, at);
-    const side = lane(id);
-    return new THREE.Vector3(at.x - Math.sin(trail.angle) * side, CHEST_HEIGHT, at.y + Math.cos(trail.angle) * side);
-  }
-
-  private launch(archer: Archer, to: Point, targetId: number, launch: number, land: number): void {
-    const dx = to.x - archer.root.position.x, dy = to.y - archer.root.position.z;
+  private launch(tower: TowerFigure, toX: number, toY: number, targetId: number, launch: number, land: number): Flight {
+    const kind = tower.kind, at = tower.root.position;
+    const dx = toX - at.x, dy = toY - at.z;
     const d = Math.hypot(dx, dy) || 1;
-    const from = new THREE.Vector3(archer.root.position.x + (dx / d) * 9, PLATFORM_LIFT + BOW_HEIGHT, archer.root.position.z + (dy / d) * 9);
-    this.flights.push({ holder: this.arrow(), from, to: this.strike(to, targetId), launch, land, key: archer.key, hit: false, settled: false });
-    archer.lastLoose = launch;
-    archer.aim = yawTo(dx, dy);
+    const flight = this.flight(kind);
+    const ahead = kind.muzzle.ahead * kind.scale;
+    flight.from.set(at.x + (dx / d) * ahead, (kind.lift + kind.muzzle.height) * kind.scale, at.z + (dy / d) * ahead);
+    // It strikes the target where that enemy is drawn: in its lane, chest high.
+    const target = this.enemies.get(targetId);
+    const struck = target?.kind;
+    const spot = this.trails.nearest(target?.road, toX, toY, this.spot);
+    const side = struck ? lane(targetId, struck.spread) : 0;
+    flight.to.set(toX - Math.sin(spot.angle) * side, struck ? struck.altitude + struck.chest * struck.scale : 0, toY + Math.cos(spot.angle) * side);
+    flight.launch = launch;
+    flight.land = land;
+    flight.key = tower.key;
+    flight.due = flight.hit = flight.settled = false;
+    this.flights.push(flight);
+    tower.lastLoose = launch;
+    tower.heldFrom = NEVER;
+    tower.aim = yawTo(dx, dy);
+    return flight;
   }
 
   /** The player or the sim did something: recompute what is coming if it was the player. */
   onEvents(events: readonly GameEvent[], state: GameState): void {
     this.lookahead.onEvents(events);
     for (const event of events) {
-      if (event.kind === 'hit') {
-        const goblin = this.goblins.get(event.enemyId);
-        if (goblin) goblin.hitAt = state.tick;
-      } else if (event.kind === 'kill') {
-        const goblin = this.goblins.get(event.enemyId);
-        if (!goblin) continue;
-        this.goblins.delete(event.enemyId);
-        goblin.diedAt = state.tick;
-        this.fallen.push(goblin);
-      } else if (event.kind === 'exit') {
-        const goblin = this.goblins.get(event.enemyId);
-        if (!goblin) continue;
-        this.goblins.delete(event.enemyId);
-        this.retire(goblin);
+      if (event.kind !== 'hit' && event.kind !== 'kill' && event.kind !== 'exit') continue;
+      const figure = this.enemies.get(event.enemyId);
+      if (!figure) continue;
+      if (event.kind === 'hit') figure.hitAt = state.tick;
+      else {
+        this.enemies.delete(event.enemyId);
+        if (event.kind === 'kill') {
+          figure.diedAt = state.tick;
+          this.fallen.push(figure);
+        } else this.retire(figure);
       }
     }
   }
@@ -497,160 +636,205 @@ export class BoardView {
   /** Call after every sim tick, before its events are handed out. */
   afterTick(state: GameState): void {
     const now = state.tick;
-    for (const shot of this.lookahead.afterTick(state)) {
-      const archer = this.archers.get(cellKey(shot.cell)) ?? (shot.tower === 'longbow' ? this.archer(shot.cell) : undefined);
-      if (!archer) continue;
-      const loose = shot.tick - FLIGHT_TICKS;
-      archer.next = { drawFrom: Math.max(now, loose - DRAW_TICKS), loose, land: shot.tick, to: shot.to, targetId: shot.targetId };
-      const c = archer.root.position;
-      archer.aim = yawTo(shot.to.x - c.x, shot.to.y - c.z);
-    }
-    for (const archer of this.archers.values()) {
-      const next = archer.next;
-      if (!next || now < next.loose) continue;
-      archer.next = null;
-      if (next.land > now) this.launch(archer, next.to, next.targetId, now, next.land);
-    }
-    // Arrows due now either struck (the sim fired that shot) or missed (the player changed the future).
-    const due = this.flights.filter((flight) => !flight.settled && flight.land <= now);
-    for (const shot of state.shots) {
-      if (shot.tower !== 'longbow') continue;
-      const key = cellKey(shot.cell);
-      const flight = due.find((f) => f.key === key && !f.hit);
-      if (flight) flight.hit = true;
-      else {
-        const archer = this.archers.get(key) ?? this.archer(shot.cell);
-        if (archer.next && archer.next.land === now) archer.next = null;
-        this.launch(archer, shot.to, shot.targetId, now, now + LATE_FLIGHT_TICKS);
-        this.flights[this.flights.length - 1].hit = true;
+    // Where each enemy is now and was a tick ago: frames between ticks carry it on at that pace.
+    for (const enemy of state.enemies) {
+      const figure = this.enemies.get(enemy.id);
+      if (figure) {
+        figure.before = figure.distance;
+        figure.distance = enemy.distance;
+        figure.road = enemy.road;
+      } else {
+        const kind = ENEMY_KINDS[enemy.type];
+        if (kind) this.enemy(enemy.id, enemy.type, kind, enemy.road, enemy.distance);
       }
     }
-    for (const flight of due) flight.settled = true;
+    for (const shot of this.lookahead.afterTick(state)) {
+      const kind = TOWER_KINDS[shot.tower];
+      if (!kind) continue;
+      const tower = this.tower(shot.tower, kind, shot.cell);
+      tower.coming = true;
+      tower.loose = shot.tick - kind.flightTicks;
+      tower.drawFrom = Math.max(now, tower.loose - kind.drawTicks);
+      tower.land = shot.tick;
+      tower.toX = shot.to.x;
+      tower.toY = shot.to.y;
+      tower.targetId = shot.targetId;
+      tower.aim = yawTo(shot.to.x - tower.root.position.x, shot.to.y - tower.root.position.z);
+    }
+    for (const tower of this.towers.values()) {
+      if (!tower.coming || now < tower.loose) continue;
+      tower.coming = false;
+      if (tower.land > now) this.launch(tower, tower.toX, tower.toY, tower.targetId, now, tower.land);
+    }
+    // Shots due now either struck (the sim fired that shot) or missed (the player changed the future).
+    for (const flight of this.flights) flight.due = !flight.settled && flight.land <= now;
+    for (const shot of state.shots) {
+      const kind = TOWER_KINDS[shot.tower];
+      if (!kind) continue;
+      const key = cellKey(shot.cell);
+      let struck = false;
+      for (const flight of this.flights) {
+        if (flight.due && !flight.hit && flight.key === key) {
+          flight.hit = struck = true;
+          break;
+        }
+      }
+      if (struck) continue;
+      // Not foreseen (a tower just placed fires at once): the shot is shown leaving now.
+      const tower = this.tower(shot.tower, kind, shot.cell);
+      if (tower.coming && tower.land === now) tower.coming = false;
+      this.launch(tower, shot.to.x, shot.to.y, shot.targetId, now, now + kind.lateFlightTicks).hit = true;
+    }
+    for (const flight of this.flights) if (flight.due) flight.settled = true;
   }
 
-  /** Draw one frame of `state`, `alpha` of a tick past its last tick. */
-  frame(state: GameState, alpha: number, marks: UiMarks): void {
+  /**
+   * Place everything for `state`, `alpha` of a tick past its last tick.
+   * After this, barAnchor() answers for this frame; frame() draws it.
+   */
+  pose(state: GameState, alpha: number): void {
     if (this.gone) return;
     const t = state.tick + alpha;
-    const dt = Math.max(0, Math.min(30, t - this.lastTime));
-    this.lastTime = t;
-    if ((this.frames & 31) === 0) this.fit();
+    this.dt = Math.max(0, Math.min(30, t - this.time));
+    this.time = t;
+    const dt = this.dt, frame = this.frames;
 
-    // Archers: one for every Longbow standing.
-    const standing = new Set<number>();
+    // Towers: one figure for every tower the tables can draw.
     for (const tower of state.towers) {
-      if (tower.type !== 'longbow') continue;
-      standing.add(cellKey(tower.cell));
-      const archer = this.archer(tower.cell);
-      archer.root.scale.setScalar(tower.upgraded ? 1.1 : 1);
+      const kind = TOWER_KINDS[tower.type];
+      if (!kind) continue;
+      const figure = this.tower(tower.type, kind, tower.cell);
+      figure.seen = frame;
+      figure.root.scale.setScalar(tower.upgraded ? kind.upgradedScale : 1);
     }
-    for (const [key, archer] of this.archers) {
-      if (!standing.has(key)) {
-        this.scene.remove(archer.root);
-        this.archers.delete(key);
-        continue;
-      }
-      this.pose(archer, t, dt);
+    for (const [key, tower] of this.towers) {
+      if (tower.seen !== frame) {
+        // Sold or moved: give back what it alone held.
+        release(tower, tower.root);
+        this.towers.delete(key);
+      } else this.poseTower(tower, t, dt, false);
     }
 
-    // Goblins: walk by distance covered, so a slowed Goblin's legs slow with it.
+    // Enemies: walk by distance covered, so a slowed enemy's legs slow with it.
     for (const enemy of state.enemies) {
-      let goblin = this.goblins.get(enemy.id);
-      if (!goblin) {
-        goblin = this.goblin();
-        this.goblins.set(enemy.id, goblin);
+      let figure = this.enemies.get(enemy.id);
+      if (!figure) {
+        const kind = ENEMY_KINDS[enemy.type];
+        if (!kind) continue;
+        figure = this.enemy(enemy.id, enemy.type, kind, enemy.road, enemy.distance);
       }
-      goblin.seen = this.frames;
-      const trail = trailPointAt(this.map, enemy.distance);
-      const side = lane(enemy.id);
-      goblin.root.position.set(trail.x - Math.sin(trail.angle) * side, 0, trail.y + Math.cos(trail.angle) * side);
-      const heading = yawTo(Math.cos(trail.angle), Math.sin(trail.angle));
-      goblin.yaw = goblin.fresh ? heading : turnToward(goblin.yaw, heading, 0.2 * dt);
-      goblin.fresh = false;
-      goblin.root.rotation.y = goblin.yaw;
-      const flinch = (t - goblin.hitAt) / 18;
+      figure.seen = frame;
+      const kind = figure.kind;
+      const distance = this.place(figure, alpha);
+      figure.root.position.set(figure.x, kind.altitude, figure.y);
+      const heading = yawTo(Math.cos(this.spot.angle), Math.sin(this.spot.angle));
+      figure.yaw = figure.fresh ? heading : turnToward(figure.yaw, heading, kind.turn * dt);
+      figure.fresh = false;
+      figure.root.rotation.y = figure.yaw;
+      const flinch = (t - figure.hitAt) / kind.hitTicks;
       const hit = flinch >= 0 && flinch < 1 ? Math.sin(Math.PI * flinch) * 0.85 : 0;
-      const step = (enemy.distance + enemy.id * 7.3) / GOBLIN_STRIDE;
-      scrub(goblin.actions.Walk, step - Math.floor(step), 1 - hit);
-      scrub(goblin.actions.Hit, Math.max(0, flinch), hit);
-      scrub(goblin.actions.Fall, 0, 0);
-      goblin.mixer.update(0);
+      const step = (distance + figure.id * 7.3) / (kind.stride * kind.scale);
+      scrub(figure, kind.clips.walk, step - Math.floor(step), 1 - hit);
+      scrub(figure, kind.clips.hit, Math.max(0, flinch), hit);
+      scrub(figure, kind.clips.fall, 0, 0);
+      figure.mixer.update(0);
+      this.layout.camera.projectInto(figure.x, figure.y, kind.altitude + kind.top * kind.scale, figure.bar);
     }
-    for (const [id, goblin] of this.goblins) {
+    for (const [id, figure] of this.enemies) {
       // Gone without a kill or an exit (a new game on the same view): put it away.
-      if (goblin.seen !== this.frames) {
-        this.goblins.delete(id);
-        this.retire(goblin);
+      if (figure.seen !== frame) {
+        this.enemies.delete(id);
+        this.retire(figure);
       }
     }
     for (let i = this.fallen.length - 1; i >= 0; i--) {
-      const goblin = this.fallen[i];
-      const since = t - goblin.diedAt;
-      if (since > 150 || since < 0) {
+      const figure = this.fallen[i], kind = figure.kind;
+      const since = t - figure.diedAt;
+      if (since > kind.lieTicks + SINK_TICKS || since < 0) {
         this.fallen.splice(i, 1);
-        goblin.root.position.y = 0;
-        this.retire(goblin);
+        this.retire(figure);
         continue;
       }
-      scrub(goblin.actions.Walk, 0, 0);
-      scrub(goblin.actions.Hit, 0, 0);
-      scrub(goblin.actions.Fall, since / 60 / (goblin.actions.Fall?.getClip().duration ?? 0.8), 1);
-      goblin.mixer.update(0);
-      // It lies a moment, then sinks into the grass.
-      goblin.root.position.y = since > 95 ? -(since - 95) * 0.22 : 0;
+      const fall = figure.actions.get(kind.clips.fall);
+      scrub(figure, kind.clips.walk, 0, 0);
+      scrub(figure, kind.clips.hit, 0, 0);
+      scrub(figure, kind.clips.fall, since / 60 / (fall?.getClip().duration ?? 0.8), 1);
+      figure.mixer.update(0);
+      // It lies a moment, then sinks into the ground.
+      figure.root.position.y = since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : 0;
     }
 
-    // Arrows: a straight run with an arc on top, nose along the path.
+    // Shots: a straight run with an arc on top, nose along the path.
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const flight = this.flights[i];
-      const f = Math.max(0, Math.min(1, (t - flight.launch) / Math.max(1, flight.land - flight.launch)));
-      if ((flight.settled && flight.hit) || t > flight.land + 70) {
+      if ((flight.settled && flight.hit) || t > flight.land + MISS_TICKS) {
         flight.holder.visible = false;
-        this.spareArrows.push(flight.holder);
+        let spare = this.spareFlights.get(flight.kind);
+        if (!spare) this.spareFlights.set(flight.kind, spare = []);
+        spare.push(flight);
         this.flights.splice(i, 1);
         continue;
       }
-      const rise = flight.from.distanceTo(flight.to) * 0.16;
-      const at = (u: number, out: THREE.Vector3) =>
-        out.lerpVectors(flight.from, flight.to, u).setY(flight.from.y + (flight.to.y - flight.from.y) * u + rise * 4 * u * (1 - u));
-      const spot = at(f, new THREE.Vector3());
+      const f = clamp01((t - flight.launch) / Math.max(1, flight.land - flight.launch));
+      const rise = flight.from.distanceTo(flight.to) * flight.kind.arc;
+      const spot = this.along(flight, f, rise, this.v1);
       // A miss ends nose down in the ground.
-      const ahead = at(Math.min(1.02, f + 0.04), new THREE.Vector3());
-      if (f >= 1 && !flight.hit) spot.y = Math.max(2, spot.y - CHEST_HEIGHT + 3);
+      if (f >= 1 && !flight.hit) spot.y = 2;
       flight.holder.position.copy(spot);
-      if (f < 1) flight.holder.lookAt(ahead);
+      if (f < 1) flight.holder.lookAt(this.along(flight, Math.min(1.02, f + 0.04), rise, this.v2));
     }
-
-    this.mark(state, marks);
-    this.renderer.render(this.scene, this.camera);
-    this.frames++;
   }
 
-  private pose(archer: Archer, t: number, dt: number): void {
-    archer.yaw = turnToward(archer.yaw, archer.aim, 0.3 * dt);
-    archer.body.rotation.y = archer.yaw;
-    const w: Record<string, [number, number]> = { Idle: [0, 0], Ready: [0, 0], Draw: [0, 0], Loose: [0, 0], Reload: [0, 0] };
-    let nocked = true;
-    const next = archer.next;
-    const since = t - archer.lastLoose;
-    if (next && t >= next.drawFrom) w.Draw = [(t - next.drawFrom) / Math.max(1, next.loose - next.drawFrom), 1];
-    else if (since < LOOSE_TICKS) {
-      w.Loose = [since / LOOSE_TICKS, 1];
-      nocked = false;
-    } else if (since < LOOSE_TICKS + RELOAD_TICKS) {
-      const f = (since - LOOSE_TICKS) / RELOAD_TICKS;
-      w.Reload = [f, 1];
-      nocked = f > 0.6;
-    } else {
-      // Bow up for a second after a shot, then at ease.
-      const ease = Math.max(0, Math.min(1, (since - 70) / 25));
-      const idle = this.assets.archer.clips.get('Idle')?.duration ?? 2;
-      w.Idle = [((t / 60) % idle) / idle, ease];
-      w.Ready = [0, 1 - ease];
+  private along(flight: Flight, u: number, rise: number, out: THREE.Vector3): THREE.Vector3 {
+    return out.lerpVectors(flight.from, flight.to, u).setY(flight.from.y + (flight.to.y - flight.from.y) * u + rise * 4 * u * (1 - u));
+  }
+
+  /** Where enemy `id`'s health bar hangs this frame (the top of its figure), in canvas px. */
+  barAnchor(id: number): Point | null {
+    return this.enemies.get(id)?.bar ?? null;
+  }
+
+  private poseTower(tower: TowerFigure, t: number, dt: number, ghost: boolean): void {
+    const kind = tower.kind, clips = kind.clips;
+    tower.yaw = turnToward(tower.yaw, tower.aim, kind.turn * dt);
+    tower.body.rotation.y = tower.yaw;
+    let idle = 0, ready = 0, draw = 0, drawAt = 0, loose = 0, looseAt = 0, reload = 0, reloadAt = 0, idleAt = 0;
+    let loaded = true;
+    const since = t - tower.lastLoose;
+    if (tower.coming && t >= tower.drawFrom) {
+      // If the last reload was cut short (the shot before came unforeseen), ease out of it instead of jumping.
+      const cut = tower.drawFrom < tower.lastLoose + kind.looseTicks + kind.reloadTicks - 0.5;
+      draw = cut ? clamp01((t - tower.drawFrom) / BLEND_TICKS) : 1;
+      drawAt = (t - tower.drawFrom) / Math.max(1, tower.loose - tower.drawFrom);
+      loose = 1 - draw;
+      looseAt = 1;
+    } else if (tower.heldFrom !== NEVER) {
+      // Bow drawn and held: the ghost of a tower being placed, or one just placed, with an enemy in range.
+      draw = 1;
+      drawAt = clamp01((t - tower.heldFrom) / kind.drawTicks);
+    } else if (since < kind.looseTicks) {
+      loose = 1;
+      looseAt = since / kind.looseTicks;
+      loaded = false;
+    } else if (since < kind.looseTicks + kind.reloadTicks) {
+      reload = 1;
+      reloadAt = (since - kind.looseTicks) / kind.reloadTicks;
+      loaded = reloadAt > kind.loadedFrom;
+    } else if (ghost) ready = 1;
+    else {
+      // Ready for a second after a shot, then at ease.
+      idle = clamp01((since - 70) / 25);
+      ready = 1 - idle;
+      const length = tower.actions.get(clips.idle)?.getClip().duration ?? 2;
+      idleAt = ((t / 60) % length) / length;
     }
-    for (const name of Object.keys(w)) scrub(archer.actions[name], w[name][0], w[name][1]);
-    if (archer.nocked) archer.nocked.visible = nocked;
-    archer.mixer.update(0);
+    scrub(tower, clips.idle, idleAt, idle);
+    scrub(tower, clips.ready, 0, ready);
+    scrub(tower, clips.draw, drawAt, draw);
+    scrub(tower, clips.loose, looseAt, loose);
+    scrub(tower, clips.reload, reloadAt, reload);
+    if (tower.loaded) tower.loaded.visible = loaded;
+    tower.mixer.update(0);
   }
 
   private ring(i: number): THREE.Group {
@@ -671,44 +855,92 @@ export class BoardView {
     return ring;
   }
 
-  private mark(state: GameState, marks: UiMarks): void {
-    const hover = marks.hover ? cellCenter(marks.hover) : null;
-    this.cellMark.visible = !!hover && marks.ghost;
+  private mark(marks: UiMarks): void {
+    const hover = marks.hover;
+    const kind = marks.ghost ? TOWER_KINDS[marks.ghost] : undefined;
+    const hx = hover ? hover.col * CELL + CELL / 2 : 0, hy = hover ? hover.row * CELL + CELL / 2 : 0;
+    this.cellMark.visible = !!hover && !!marks.ghost;
     if (hover) {
-      this.cellMark.position.set(hover.x, 1.2, hover.y);
+      this.cellMark.position.set(hx, 1.2, hy);
       this.cellMark.material.color.set(marks.ok ? 0x9be27c : 0xe2574a);
     }
-    this.ghost.visible = !!hover && marks.ghost && marks.ok;
-    if (hover) this.ghost.position.set(hover.x, 0, hover.y);
-    const selected = marks.selected ? cellCenter(marks.selected) : null;
+    // The ghost: the tower being placed, standing on the hovered cell.
+    let ghost: TowerFigure | null = null;
+    if (hover && kind && marks.ghost && marks.ok) {
+      ghost = this.ghosts.get(kind) ?? null;
+      if (!ghost) this.ghosts.set(kind, ghost = this.figure(kind, -1, true));
+      const key = cellKey(hover);
+      const target = this.nearest(hx, hy, TOWER_DEFS[marks.ghost].base.range);
+      if (ghost !== this.ghost || key !== this.ghostCell) {
+        const start = this.map.path[0];
+        ghost.yaw = ghost.aim = target ? yawTo(target.x - hx, target.y - hy) : yawTo(start.x - hx, start.y - hy);
+        ghost.heldFrom = NEVER;
+        this.ghostTarget = false;
+      }
+      this.ghostCell = key;
+      ghost.root.position.set(hx, 0, hy);
+      // With an enemy in range it draws its bow and holds it, as the tower will stand when placed.
+      if (target) {
+        ghost.aim = yawTo(target.x - hx, target.y - hy);
+        if (!this.ghostTarget) ghost.heldFrom = this.time;
+      } else ghost.heldFrom = NEVER;
+      this.ghostTarget = !!target;
+      this.poseTower(ghost, this.time, this.dt, true);
+    } else this.ghostCell = -1;
+    if (this.ghost && this.ghost !== ghost) this.ghost.root.visible = false;
+    if (ghost) ghost.root.visible = true;
+    this.ghost = ghost;
+
+    const selected = marks.selected;
     this.selectMark.visible = !!selected;
-    if (selected) this.selectMark.position.set(selected.x, 1.4, selected.y);
-    marks.rings.forEach((mark, i) => {
-      const ring = this.ring(i), c = cellCenter(mark.cell);
+    if (selected) this.selectMark.position.set(selected.col * CELL + CELL / 2, 1.4, selected.row * CELL + CELL / 2);
+    for (let i = 0; i < marks.rings.length; i++) {
+      const mark = marks.rings[i], ring = this.ring(i);
       ring.visible = true;
-      ring.position.set(c.x, 1, c.y);
+      ring.position.set(mark.cell.col * CELL + CELL / 2, 1, mark.cell.row * CELL + CELL / 2);
       ring.scale.setScalar(mark.range);
-    });
+    }
     for (let i = marks.rings.length; i < this.rings.length; i++) this.rings[i].visible = false;
-    void state;
   }
 
-  /** Keep the view over the Phaser canvas's map box, at the screen's pixel density (2 at most). */
+  /** Draw the frame placed by pose(), with the interface's marks on the ground. */
+  frame(marks: UiMarks): void {
+    if (this.gone) return;
+    if ((this.frames & 31) === 0) this.fit();
+    this.mark(marks);
+    this.renderer.render(this.scene, this.camera);
+    this.frames++;
+    // Too slow, measured: step down to the light setting, once, for the rest of the visit.
+    if (this.gauge.frame(performance.now()) && !this.pinned && !this.options.steady && this.quality === 'full') {
+      this.quality = 'light';
+      this.options.onQuality('light', false);
+      this.applyQuality();
+    }
+    if (this.readout && this.frames % 30 === 0) {
+      this.gauge.measure();
+      const info = this.renderer.info.render;
+      this.readout.text.textContent = `3D ${this.quality}${this.pinned ? '' : ' (auto)'}  ${this.options.sky}\n`
+        + `median ${this.gauge.median.toFixed(1)} ms  95th ${this.gauge.p95.toFixed(1)} ms  (${this.gauge.samples} frames)\n`
+        + `${this.enemies.size} enemies  ${this.towers.size} towers  ${Math.round(info.triangles / 1000)}k triangles`;
+    }
+  }
+
+  /** Keep the view over the Phaser canvas's scene box, at the screen's pixel density (as far as the setting allows). */
   private fit(): void {
     const box = this.phaserCanvas.getBoundingClientRect();
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const ratio = Math.min(QUALITIES[this.quality].pixelRatio, window.devicePixelRatio || 1);
     const key = `${box.left},${box.top},${box.width},${box.height},${ratio}`;
     if (key === this.lastFit || !box.width || !box.height) return;
     this.lastFit = key;
-    const { scene: map, width, height } = this.layout;
+    const { scene, width, height } = this.layout;
     const sx = box.width / width, sy = box.height / height;
     this.host.style.left = `${box.left}px`;
     this.host.style.top = `${box.top}px`;
     this.host.style.width = `${box.width}px`;
     this.host.style.height = `${box.height}px`;
-    const w = map.width * sx, h = map.height * sy;
-    this.canvas.style.left = `${map.x * sx}px`;
-    this.canvas.style.top = `${map.y * sy}px`;
+    const w = scene.width * sx, h = scene.height * sy;
+    this.canvas.style.left = `${scene.x * sx}px`;
+    this.canvas.style.top = `${scene.y * sy}px`;
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
     this.renderer.setPixelRatio(ratio);
@@ -723,25 +955,39 @@ export class BoardView {
     this.renderer.render(this.scene, this.camera);
     const seen = new Set<number>();
     const pixel = new Uint8Array(4);
+    let light = 0, count = 0;
     for (let i = 1; i < 12; i++) {
       for (let j = 1; j < 8; j++) {
         gl.readPixels(Math.floor((width * i) / 12), Math.floor((height * j) / 8), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
         seen.add((pixel[0] << 16) | (pixel[1] << 8) | pixel[2]);
+        light += (pixel[0] + pixel[1] + pixel[2]) / 3;
+        count++;
       }
     }
-    const info = this.renderer.info.render;
+    const info = this.renderer.info;
+    this.gauge.measure();
     return {
       webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
       frames: this.frames,
-      archers: this.archers.size,
-      goblins: this.goblins.size,
+      towers: this.towers.size,
+      enemies: this.enemies.size,
       fallen: this.fallen.length,
-      arrows: this.flights.length,
-      drawCalls: info.calls,
-      triangles: info.triangles,
+      shots: this.flights.length,
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      textures: info.memory.textures,
+      geometries: info.memory.geometries,
       colours: seen.size,
+      brightness: light / count,
       size: { width, height },
       modelBytes: this.assets.bytes,
+      quality: this.quality,
+      auto: !this.pinned,
+      sky: this.options.sky,
+      medianMs: this.gauge.median,
+      p95Ms: this.gauge.p95,
+      held: [...this.towers.values()].filter((tower) => tower.heldFrom !== NEVER).length,
+      ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),
     };
   }
 
@@ -750,6 +996,13 @@ export class BoardView {
     this.gone = true;
     this.observer.disconnect();
     window.removeEventListener('resize', this.fitNow);
+    this.readout?.root.remove();
+    for (const tower of this.towers.values()) release(tower, tower.root);
+    for (const ghost of this.ghosts.values()) release(ghost, ghost.root);
+    for (const figure of this.enemies.values()) release(figure, figure.root);
+    for (const figure of this.fallen) release(figure, figure.root);
+    for (const spare of this.spare.values()) for (const figure of spare) release(figure, figure.root);
+    this.sun.shadow.map?.dispose();
     this.scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
       (node.geometry as THREE.BufferGeometry).dispose();

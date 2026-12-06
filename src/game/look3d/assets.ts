@@ -1,37 +1,43 @@
-// Milestone 60: the 3D look's models. Each is built by a script in
-// scripts/art (m60_archer.py, m60_goblin.py, m60_meadow_kit.py) and exported
-// from Blender as binary glTF. They load only with ?look=3d.
+// The 3D look's models. Each is built by a script in scripts/art
+// (m60_archer.py, m60_goblin.py, m60_meadow_kit.py) and exported from
+// Blender as binary glTF. They load only with ?look=3d.
 import { Mesh, type AnimationClip, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import archerUrl from '../../../assets/art-3d/longbow-archer.glb?url';
 import goblinUrl from '../../../assets/art-3d/goblin.glb?url';
 import kitUrl from '../../../assets/art-3d/meadow-kit.glb?url';
+import type { ModelName } from './tables';
 
-export interface Figure {
+const URLS: Record<ModelName, string> = { archer: archerUrl, goblin: goblinUrl, meadowKit: kitUrl };
+
+export interface Model {
   scene: Group;
   clips: Map<string, AnimationClip>;
+  /** The model's meshes by name (a kit's pieces). */
+  pieces: Map<string, Mesh>;
 }
 
 export interface Look3dAssets {
-  archer: Figure;
-  goblin: Figure;
-  kit: Map<string, Mesh>;
+  models: Record<ModelName, Model>;
   /** Bytes of model data fetched, for the review notes. */
   bytes: number;
 }
 
 export async function loadAssets(): Promise<Look3dAssets> {
   const loader = new GLTFLoader();
-  const [archer, goblin, kit] = await Promise.all([archerUrl, goblinUrl, kitUrl].map((url) => loader.loadAsync(url)));
-  const figure = (gltf: { scene: Group; animations: AnimationClip[] }): Figure =>
-    ({ scene: gltf.scene, clips: new Map(gltf.animations.map((clip) => [clip.name, clip])) });
-  const pieces = new Map<string, Mesh>();
-  kit.scene.traverse((node) => {
-    if (node instanceof Mesh) pieces.set(node.name, node);
+  const names = Object.keys(URLS) as ModelName[];
+  const loaded = await Promise.all(names.map((name) => loader.loadAsync(URLS[name])));
+  const models = {} as Record<ModelName, Model>;
+  names.forEach((name, i) => {
+    const pieces = new Map<string, Mesh>();
+    loaded[i].scene.traverse((node) => {
+      if (node instanceof Mesh) pieces.set(node.name, node);
+    });
+    models[name] = { scene: loaded[i].scene, clips: new Map(loaded[i].animations.map((clip) => [clip.name, clip])), pieces };
   });
-  const bytes = [archerUrl, goblinUrl, kitUrl].reduce((sum, url) => {
-    const entry = performance.getEntriesByName(new URL(url, location.href).href).at(-1) as PerformanceResourceTiming | undefined;
+  const bytes = names.reduce((sum, name) => {
+    const entry = performance.getEntriesByName(new URL(URLS[name], location.href).href).at(-1) as PerformanceResourceTiming | undefined;
     return sum + (entry?.decodedBodySize ?? 0);
   }, 0);
-  return { archer: figure(archer), goblin: figure(goblin), kit: pieces, bytes };
+  return { models, bytes };
 }

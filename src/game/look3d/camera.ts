@@ -82,11 +82,19 @@ export class BoardCamera {
 
   /** A board point at `height` px above the ground, as a canvas point. */
   project(p: Point, height = 0): Point {
-    const d = sub({ x: p.x, y: height, z: p.y }, this.spec.position);
-    const depth = dot(d, this.forward);
-    const nx = dot(d, this.right) / (depth * this.tan * this.aspect);
-    const ny = dot(d, this.up) / (depth * this.tan);
-    return { x: this.view.x + ((nx + 1) / 2) * this.view.width, y: this.view.y + ((1 - ny) / 2) * this.view.height };
+    return this.projectInto(p.x, p.y, height, { x: 0, y: 0 });
+  }
+
+  /** project() into a point the caller keeps, for code that runs every frame. */
+  projectInto(x: number, y: number, height: number, out: Point): Point {
+    const o = this.spec.position, f = this.forward, r = this.right, u = this.up;
+    const dx = x - o.x, dy = height - o.y, dz = y - o.z;
+    const depth = dx * f.x + dy * f.y + dz * f.z;
+    const nx = (dx * r.x + dy * r.y + dz * r.z) / (depth * this.tan * this.aspect);
+    const ny = (dx * u.x + dy * u.y + dz * u.z) / (depth * this.tan);
+    out.x = this.view.x + ((nx + 1) / 2) * this.view.width;
+    out.y = this.view.y + ((1 - ny) / 2) * this.view.height;
+    return out;
   }
 
   /** Canvas px per sim px at board point `p` (how large a thing standing there is drawn). */

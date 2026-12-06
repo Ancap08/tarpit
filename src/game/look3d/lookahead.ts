@@ -24,14 +24,24 @@ const ACTIONS: ReadonlySet<GameEvent['kind']> = new Set([
   'boonPicked', 'endlessStart', 'squadPlaced',
 ]);
 
-const key = (atTick: number, shot: Shot): string => `${atTick}:${cellKey(shot.cell)}:${shot.targetId}`;
+/** One number for a shot on a tick. Cell keys and enemy ids are small whole numbers, so this stays exact. */
+const key = (atTick: number, shot: Shot): number => (atTick * 4096 + cellKey(shot.cell)) * 65536 + (shot.targetId & 0xffff);
+
+/** One number for everything fired on a tick, in order. */
+function signature(atTick: number, shots: readonly Shot[]): number {
+  let sum = shots.length;
+  for (const shot of shots) sum = (Math.imul(sum, 31) + (key(atTick, shot) % 2147483647)) | 0;
+  return sum;
+}
 
 export class Lookahead {
   private ghost: GameState | null = null;
   /** Shots already handed out, so a rebuilt future does not announce them twice. */
-  private readonly announced = new Map<string, number>();
+  private readonly announced = new Map<number, number>();
   /** What the ghost said each coming tick would fire, to check against what did. */
-  private readonly expected = new Map<number, string>();
+  private readonly expected = new Map<number, number>();
+  /** Handed back by afterTick and emptied on the next call. */
+  private readonly fresh: ComingShot[] = [];
 
   constructor(readonly ahead: number) {}
 
@@ -42,21 +52,24 @@ export class Lookahead {
 
   /**
    * Call after every real tick. Returns the shots newly known to be coming
-   * (each once), up to `ahead` ticks from `state.tick`.
+   * (each once), up to `ahead` ticks from `state.tick`. The array is reused:
+   * read it before the next call.
    */
   afterTick(state: GameState): ComingShot[] {
     for (const old of this.expected.keys()) if (old < state.tick) this.expected.delete(old);
     for (const [k, at] of this.announced) if (at < state.tick) this.announced.delete(k);
+    this.fresh.length = 0;
     if (state.phase !== 'wave') {
       this.ghost = null;
-      return [];
+      return this.fresh;
     }
     const said = this.expected.get(state.tick);
-    if (said !== undefined && said !== state.shots.map((shot) => key(state.tick, shot)).join()) this.ghost = null;
-    const fresh: ComingShot[] = [];
+    if (said !== undefined && said !== signature(state.tick, state.shots)) this.ghost = null;
+    const fresh = this.fresh;
+    fresh.length = 0;
     const step = (ghost: GameState) => {
       tick(ghost);
-      this.expected.set(ghost.tick, ghost.shots.map((shot) => key(ghost.tick, shot)).join());
+      this.expected.set(ghost.tick, signature(ghost.tick, ghost.shots));
       for (const shot of ghost.shots) {
         const k = key(ghost.tick, shot);
         if (this.announced.has(k)) continue;

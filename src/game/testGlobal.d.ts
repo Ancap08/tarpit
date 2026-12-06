@@ -226,6 +226,10 @@ export interface TarpitTestApi {
   audioLab: typeof audioLab;
   /** Milestone 60 (only with ?look=3d): the 3D view's state, or null outside a game. */
   look3d?: () => import('./look3d/index').ViewState | null;
+  /** Milestone 61a: pin the 3D look's setting, or hand it back to the measured speed. */
+  look3dQuality?: (choice: 'full' | 'light' | 'auto') => void;
+  /** Milestone 61a: where the 3D look hangs an enemy's health bar, in canvas px. */
+  look3dBar?: (id: number) => { x: number; y: number } | null;
 }
 
 export type TarpitGlobal = Pick<TarpitTestApi, 'paused' | 'pause' | 'resume' | 'game' | 'uiRects' | 'canvasToPage' | 'layout' | 'cellToPage' | 'worldToPage' | 'animState' | 'titleReady' | 'fx' | 'decor' | 'towerAngle' | 'pageLock' | 'audio' | 'setMuted' | 'audioLab'> &

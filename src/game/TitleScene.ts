@@ -783,8 +783,13 @@ export class TitleScene extends Phaser.Scene {
     try {
       const module = await import('./look3d/index');
       if (!module.supported()) throw new Error('WebGL 2 is not available');
-      const look3d = await module.loadLook3d();
-      this.scene.start('game', { difficulty: DEFAULT_DIFFICULTY, level: look3d.level, look3d } satisfies GameStartData);
+      // &sky=night shows the spike under the night light (milestone 61a, for review: no Meadow level is a night level yet).
+      const look3d = await module.loadLook3d(new URLSearchParams(location.search).get('sky') === 'night');
+      // The new interface's build bar uses the Classic tower icons.
+      const classicTowerIcons = newInterface() ? await loadClassicTowerIcons(this.textures, new AbortController().signal) : undefined;
+      // The title, which takes the new interface's loading card away, is skipped.
+      if (newInterface()) document.getElementById('loading')?.remove();
+      this.scene.start('game', { difficulty: DEFAULT_DIFFICULTY, level: look3d.level, look3d, classicTowerIcons } satisfies GameStartData);
     } catch (error) {
       console.warn('The 3D look could not start', error);
       this.scene.restart({ screen: 'first' });

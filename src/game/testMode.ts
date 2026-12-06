@@ -179,7 +179,11 @@ export function installGlobal(game: Phaser.Game): void {
   const reframed = showpieceVisit || actThreeEnabled(location.search, ownerMode) || cleanSiege;
   const displayed = (p: { x: number; y: number }) => reframed ? activeGame()?.displayedMapPoint(p) ?? p : p;
   const always = {
-    ...(look3dRequested(location.search) ? { look3d: () => activeGame()?.look3dState() ?? null } : {}),
+    ...(look3dRequested(location.search) ? {
+      look3d: () => activeGame()?.look3dState() ?? null,
+      look3dQuality: (choice: 'full' | 'light' | 'auto') => activeGame()?.look3dQuality(choice),
+      look3dBar: (id: number) => activeGame()?.look3dBar(id) ?? null,
+    } : {}),
     ...(selection ? { keep: () => activeGame()?.keepState() ?? null } : {}),
     ...(showpieceVisit ? { showpiece: () => game.scene.isActive('game') ? (game.scene.getScene('game') as GameScene).showpieceState() : null } : {}),
     paused: () => activeGame()?.paused ?? false,

@@ -1,18 +1,24 @@
-// Milestone 60: the 3D look's chunk. The main bundle imports this file only
-// with import(), and only when the page was opened with ?look=3d.
-import type { MapDef } from '../../sim';
+// The 3D look's chunk. The main bundle imports this file only with
+// import(), and only when the page was opened with ?look=3d.
+import type { KeepSky, LevelDef, MapDef } from '../../sim';
+import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
+import type { Quality } from './gauge';
 import { SPIKE_LEVEL } from './scenario';
+import { skyFor } from './sky';
 import { BoardView } from './view';
 
 export type { BoardView, UiMarks, ViewState } from './view';
+export type { Layout3d } from './camera';
+export type { Quality } from './gauge';
 
 /** What GameScene is started with for a 3D game. */
 export interface Look3d {
-  level: typeof SPIKE_LEVEL;
-  layout(): Layout3d;
-  view(canvas: HTMLCanvasElement, layout: Layout3d, map: MapDef): BoardView;
+  level: LevelDef;
+  /** `base` seen through the camera for its orientation. `scene` is the part of the canvas the picture covers. */
+  layout(base: Layout, scene?: { x: number; y: number; width: number; height: number }): Layout3d;
+  view(canvas: HTMLCanvasElement, layout: Layout3d, map: MapDef, keepSky: KeepSky | undefined, steady: boolean, perf?: { load(): void }): BoardView;
 }
 
 /** True when this browser can draw the look (WebGL 2). */
@@ -24,11 +30,24 @@ export function supported(): boolean {
   }
 }
 
-export async function loadLook3d(): Promise<Look3d> {
+/** `night` asks for the spike under the night light (?look=3d&sky=night), for review: no Meadow level is a night level yet. */
+export async function loadLook3d(night = false): Promise<Look3d> {
   const assets: Look3dAssets = await loadAssets();
+  // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.
+  const chosen: { quality: Quality; pinned: boolean } = { quality: 'full', pinned: false };
   return {
-    level: SPIKE_LEVEL,
-    layout: () => new Layout3d(),
-    view: (canvas, layout, map) => new BoardView(canvas, layout, map, assets),
+    level: night ? { ...SPIKE_LEVEL, keepSky: 'night storm' } : SPIKE_LEVEL,
+    layout: (base, scene) => new Layout3d(base, scene),
+    view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
+      sky: skyFor(keepSky),
+      quality: chosen.quality,
+      pinned: chosen.pinned,
+      onQuality: (quality, pinned) => {
+        chosen.quality = quality;
+        chosen.pinned = pinned;
+      },
+      steady,
+      perf,
+    }),
   };
 }
