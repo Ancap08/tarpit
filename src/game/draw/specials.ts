@@ -95,7 +95,8 @@ export class SpecialEffects {
     if (e.type === 'barricade' || e.type === 'guards') return;
     this.blasts.push({ type: e.type, x: e.x, y: e.y, radius: e.radius, ageMs: 0 });
     if (e.type === 'keg') this.scorches.push({ x: e.x, y: e.y, radius: e.radius * 0.7, ageMs: 0 });
-    const lift = this.aboveBlast ? Math.abs(this.layout.toScreen({ x: e.x + e.radius, y: e.y }).x - this.layout.toScreen(e).x) : 0;
+    // Half the circle's width on the screen: clear of the blast's middle, and still by the circle (a whole width put it over the trees).
+    const lift = this.aboveBlast ? Math.abs(this.layout.toScreen({ x: e.x + e.radius, y: e.y }).x - this.layout.toScreen(e).x) * 0.5 : 0;
     this.addLabel(e, specialResultText(e.hits), e.hits > 0, lift);
   }
 

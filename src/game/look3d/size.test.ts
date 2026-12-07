@@ -19,6 +19,9 @@ describe('figures and machines are drawn 1.4 times life size', () => {
 
   it('every machine and every enemy is that much larger', () => {
     for (const kind of Object.values(MACHINE_KINDS)) expect(kind.scale).toBeCloseTo(32 * FIGURE_SIZE);
-    expect(ENEMY_KINDS.goblin!.scale).toBeCloseTo(30 * FIGURE_SIZE);
+    // Every enemy kind, bosses too, is drawn at the Goblin's scale (the models are made to size beside it).
+    const kinds = Object.entries(ENEMY_KINDS);
+    expect(kinds.length).toBeGreaterThanOrEqual(7);
+    for (const [, kind] of kinds) expect(kind!.scale).toBeCloseTo(30 * FIGURE_SIZE);
   });
 });

@@ -22,6 +22,7 @@ import { QUALITIES, SpeedGauge, type Quality } from './gauge';
 import { boardPatch, grassTile, mulberry, PATCH, waterShapes } from './ground';
 import { clipsFor, ownSkins, paint, release, scrub, shadows, yawTo, type Clips } from './figures';
 import { kegShake } from './shake';
+import { VOLLEY } from './volley';
 import { stickSlot, stuckOpacity } from './stick';
 import { contactPatch, disposeContact, ENEMY_CONTACT, TOWER_CONTACT } from './contact';
 import { contrastOf, type Contrast } from './contrast';
@@ -34,7 +35,8 @@ import { Grade } from './grade';
 import { Smoke } from './smoke';
 import { castRock, coolSnow } from './snow';
 import { sways, WIND, WIND_PER_TICK } from './sway';
-import { tuftMesh } from './tufts';
+import { tuftMesh, tuftsUnder, type Pool } from './tufts';
+import { TAR_POOL, poolEdge, zoneAge } from './specials';
 import { stepDown, type World } from './world';
 import { Town } from './town';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
@@ -68,6 +70,8 @@ export interface UiMarks {
   rings: readonly { cell: Cell; range: number; inner?: boolean }[];
   /** The special being aimed and where, or null. */
   aim?: AimMark | null;
+  /** The special chosen and not yet used, whether or not it has a point yet (on touch the circle shows only on a hold). */
+  aiming?: import('../../sim').SpecialType | null;
 }
 
 /** Test hook: what the view holds and whether it has drawn. */
@@ -79,6 +83,8 @@ export interface ViewState {
   fallen: number;
   shots: number;
   drawCalls: number;
+  /** Shader programs the renderer holds: one made in play shows here. */
+  programs: number;
   triangles: number;
   /** GPU objects alive: a sold tower must give its own back. */
   textures: number;
@@ -103,6 +109,8 @@ export interface ViewState {
   graded: boolean;
   /** Grass tufts drawn, and whether the town smokes. */
   tufts: number;
+  /** Tufts laid flat under pools of tar. */
+  flatTufts: number;
   smoke: boolean;
   /** How far the board's water has drifted downstream, in sim px; null on a board without water. */
   water: number | null;
@@ -300,6 +308,13 @@ export class BoardView {
   private readonly flights: Flight[] = [];
   private readonly spareFlights = new Map<TowerKind, Flight[]>();
   private readonly stuck: Stuck[] = [];
+  /**
+   * Milestone 63: one arrow of each kind that sticks, made as stick() makes them (its own see-through material),
+   * drawn too small to see for a few frames at load and after a change of setting, so the first arrow to stick
+   * in play needs no new shader (it took 56 to 180 ms on this Mac). Hidden after; kept, so the shader stays.
+   */
+  private readonly warmArrows: THREE.Object3D[] = [];
+  private warmingArrows = 0;
   private readonly walked = new Set<EnemyType>();
   private readonly fell = new Set<EnemyType>();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -317,6 +332,10 @@ export class BoardView {
   private ghostCell = -1;
   private ghostTarget = false;
   private readonly sun = new THREE.DirectionalLight();
+  private above!: THREE.HemisphereLight;
+  /** The lights and the sky at full strength; the Fire Arrows dim them for a moment (dusk()). */
+  private bright = { key: 1, above: 1, haze: new THREE.Color() };
+  private dusked = 0;
   private water: Water | null = null;
   private tufts: THREE.InstancedMesh | null = null;
   private smoke: Smoke | null = null;
@@ -336,6 +355,9 @@ export class BoardView {
   // Scratch, so the hot paths make nothing.
   private readonly spot: TrailSpot = { x: 0, y: 0, angle: 0 };
   private readonly tint: Tint = { ...NO_TINT };
+  /** The pools of tar the tufts were last laid flat for, and how many lie flat. */
+  private tarKey = '';
+  private flatTufts = 0;
   private readonly fx: BoardFx;
   private readonly machines: Machines;
   private readonly blockers: Blockers;
@@ -406,7 +428,8 @@ export class BoardView {
     this.scene.add(this.cellMark, this.selectMark);
     this.cellMark.visible = this.selectMark.visible = false;
 
-    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', this.lift);
+    const exit = map.path[map.path.length - 1];
+    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', { x: MAP_WIDTH, y: exit.y, height: MAP_HEIGHT }, this.lift);
     this.blockers = new Blockers(this.scene, assets, this.fx);
     this.town = new Town(this.scene, assets, this.fx, map);
     this.machines = new Machines(this.scene, assets, this.fx, {
@@ -415,12 +438,14 @@ export class BoardView {
       start: map.path[0],
       lift: this.lift,
     });
+    this.warmStuck();
 
     if (options.world.grade) {
       this.grade = new Grade(this.renderer, this.scene, this.camera);
       this.renderer.info.autoReset = false;
     }
     this.readout = options.perf ? this.makeReadout(options.perf.load) : null;
+    this.fx.facing = this.camera.quaternion;
     this.applyQuality();
     this.observer = new ResizeObserver(this.fitNow);
     this.observer.observe(phaserCanvas);
@@ -430,7 +455,9 @@ export class BoardView {
 
   private light(): void {
     const sky = skyLight(this.options.sky, this.options.world.lighting);
-    this.scene.add(new THREE.HemisphereLight(sky.above, sky.below, sky.ambient));
+    this.above = new THREE.HemisphereLight(sky.above, sky.below, sky.ambient);
+    this.scene.add(this.above);
+    this.bright = { key: sky.keyPower, above: sky.ambient, haze: new THREE.Color(sky.haze) };
     const sun = this.sun;
     sun.color.set(sky.key);
     sun.intensity = sky.keyPower;
@@ -636,6 +663,8 @@ export class BoardView {
     }
     if (this.tufts) this.tufts.count = Math.ceil(TUFTS_LAID(this.tufts) * spec.trees);
     this.fx.setDetail(this.quality);
+    this.warmStuck();
+    this.blockers.warm();
     this.lastFit = '';
     this.fit();
     this.gauge.reset();
@@ -885,6 +914,11 @@ export class BoardView {
   }
 
   /** Which of the Guards and the Barricade this view draws itself, so the scene does not draw them flat over it. */
+  /** The Fire Arrows' showpiece is played: the full setting, and not under reduce-motion. */
+  get showpiece(): boolean {
+    return this.fx.showpiece && !this.calm.matches;
+  }
+
   get blockersDrawn(): { guards: boolean; barricade: boolean } {
     return this.blockers.drawn;
   }
@@ -901,6 +935,8 @@ export class BoardView {
       }
       // A boss arriving or going down jolts the camera too: the flat looks' map shake cannot run over this board (fx/effects.ts).
       if ((event.kind === 'bossSpawn' || event.kind === 'bossDown') && !this.calm.matches) this.shakenAt = state.tick;
+      // The Fire Arrows' volley lands a moment after the tap: the camera dips then (the full setting's showpiece).
+      if (event.kind === 'special' && event.type === 'fireArrows' && this.showpiece) this.shakenAt = state.tick + VOLLEY.land;
       if (event.kind !== 'hit' && event.kind !== 'kill' && event.kind !== 'exit') continue;
       const figure = this.enemies.get(event.enemyId);
       if (!figure) continue;
@@ -994,6 +1030,7 @@ export class BoardView {
     this.smoke?.pose(t);
     const dt = this.dt, frame = this.frames;
     this.fx.begin(t);
+    this.poseWarmArrows();
 
     // Towers: one figure for every tower the tables can draw.
     for (const tower of state.towers) {
@@ -1018,6 +1055,7 @@ export class BoardView {
       }
     }
     this.machines.pose(state, t, dt);
+    this.blockers.calm = this.calm.matches;
     this.blockers.pose(state, t);
     this.town.pose(state, t, this.calm.matches);
 
@@ -1036,7 +1074,12 @@ export class BoardView {
       const heading = yawTo(Math.cos(this.spot.angle), Math.sin(this.spot.angle));
       figure.yaw = figure.fresh ? heading : turnToward(figure.yaw, heading, kind.turn * dt);
       figure.fresh = false;
-      figure.root.rotation.y = figure.yaw;
+      // Caught in the Fire Arrows' circle it panics for a moment: it looks about and hops, where the sim has it.
+      const panic = this.calm.matches ? 0 : this.fx.panic(figure.x, figure.y);
+      if (panic > 0) {
+        figure.root.rotation.y = figure.yaw + Math.sin(t * 0.55 + figure.id * 2.1) * 0.9 * panic;
+        figure.root.position.y = kind.altitude + Math.abs(Math.sin(t * 0.42 + figure.id * 1.3)) * 5 * panic;
+      } else figure.root.rotation.y = figure.yaw;
       const flinch = (t - figure.hitAt) / kind.hitTicks;
       const hit = flinch >= 0 && flinch < 1 ? Math.sin(Math.PI * flinch) * 0.85 : 0;
       const step = (distance + figure.id * 7.3) / (kind.stride * kind.scale);
@@ -1044,7 +1087,7 @@ export class BoardView {
       scrub(figure, kind.clips.hit, Math.max(0, flinch), hit);
       scrub(figure, kind.clips.fall, 0, 0);
       figure.mixer.update(0);
-      paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint));
+      paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint, this.fx.lit(figure.x, figure.y)));
       this.layout.camera.projectInto(figure.x, figure.y, kind.altitude + kind.top * kind.scale, figure.bar);
     }
     for (const [id, figure] of this.enemies) {
@@ -1112,6 +1155,54 @@ export class BoardView {
       else for (const material of arrow.materials) material.opacity = solid;
     }
     this.fx.pose(state, t, this.spotOf);
+    // No grass pokes through a pool of tar: the tufts in it lie flat from the barrel's landing until the pool is gone.
+    if (this.tufts) {
+      let key = '';
+      for (const zone of state.zones) if (zone.type === 'tarBarrel' && zoneAge(zone, state.tick, t) >= TAR_POOL.flight) key += `${zone.id},`;
+      if (key !== this.tarKey) {
+        this.tarKey = key;
+        const pools: Pool[] = state.zones.filter((zone) => zone.type === 'tarBarrel' && zoneAge(zone, state.tick, t) >= TAR_POOL.flight)
+          .map((zone) => ({ x: zone.x, y: zone.y, radius: zone.radius, edge: (angle: number) => poolEdge(zone.id, angle) }));
+        this.flatTufts = tuftsUnder(this.tufts, pools);
+      }
+    }
+  }
+
+  /** The stuck arrows' see-through material for `model`'s meshes, as stick() and warmStuck() make it. */
+  private stuckCopy(model: THREE.Object3D): { mesh: THREE.Object3D; materials: THREE.Material[] } {
+    const mesh = model.clone();
+    const materials: THREE.Material[] = [];
+    mesh.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const material = (node.material as THREE.Material).clone();
+      material.transparent = true;
+      node.material = material;
+      node.castShadow = false;
+      materials.push(material);
+    });
+    return { mesh, materials };
+  }
+
+  private warmStuck(): void {
+    if (this.warmArrows.length === 0) {
+      for (const kind of Object.values(TOWER_KINDS)) {
+        const model = kind?.sticks ? this.partsOf(kind).shot : undefined;
+        if (!model) continue;
+        const { mesh } = this.stuckCopy(model);
+        mesh.position.set(MAP_WIDTH / 2, 1, MAP_HEIGHT / 2);
+        mesh.scale.setScalar(0.01);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        this.warmArrows.push(mesh);
+      }
+    }
+    this.warmingArrows = 3;
+  }
+
+  private poseWarmArrows(): void {
+    const on = this.warmingArrows > 0;
+    if (on) this.warmingArrows--;
+    for (const mesh of this.warmArrows) mesh.visible = on;
   }
 
   /** The arrow of `flight` stays in the enemy it struck, as it flew in. */
@@ -1122,16 +1213,7 @@ export class BoardView {
     const slot = stickSlot(this.stuck, host);
     let arrow = this.stuck[slot];
     if (!arrow) {
-      const mesh = model.clone();
-      const materials: THREE.Material[] = [];
-      mesh.traverse((node) => {
-        if (!(node instanceof THREE.Mesh)) return;
-        const material = (node.material as THREE.Material).clone();
-        material.transparent = true;
-        node.material = material;
-        node.castShadow = false;
-        materials.push(material);
-      });
+      const { mesh, materials } = this.stuckCopy(model);
       this.stuck[slot] = arrow = { mesh, materials, host: null, since: 0 };
     }
     arrow.host = host;
@@ -1225,7 +1307,8 @@ export class BoardView {
     const hover = marks.hover;
     const kind = marks.ghost ? this.figureKind(marks.ghost) : undefined;
     this.machines.mark(marks.ghost, hover, marks.ok, this.dt);
-    this.fx.aim(marks.aim ?? null);
+    // Real time in play, so the archers raise their arrows at one speed whatever the game's; tick time in a stepped game.
+    this.fx.aim(marks.aim ?? null, this.options.steady ? this.time * (1000 / 60) : performance.now(), marks.aiming);
     const hx = hover ? hover.col * CELL + CELL / 2 : 0, hy = hover ? hover.row * CELL + CELL / 2 : 0, hz = this.lift(hx, hy);
     this.cellMark.visible = !!hover && !!marks.ghost;
     if (hover) {
@@ -1282,6 +1365,7 @@ export class BoardView {
     this.mark(marks);
     this.fade(marks);
     // The Keg's shake: the camera is moved for this picture only (not in test mode, where frames are stepped by hand).
+    this.dusk(this.fx.dusk);
     const jolt = kegShake(this.options.steady ? -1 : this.time - this.shakenAt, this.jolt);
     this.camera.position.x += jolt.x;
     this.camera.position.y += jolt.y;
@@ -1366,6 +1450,17 @@ export class BoardView {
     this.grade?.fit(w, h, ratio);
   }
 
+  /** Hold back `share` of the sky's light (0 for none): the lights' own strengths and the haze, nothing added. */
+  private dusk(share: number): void {
+    if (share === this.dusked) return;
+    this.dusked = share;
+    const keep = 1 - share;
+    this.sun.intensity = this.bright.key * keep;
+    this.above.intensity = this.bright.above * keep;
+    (this.scene.background as THREE.Color).copy(this.bright.haze).multiplyScalar(keep);
+    this.scene.fog?.color.copy(this.bright.haze).multiplyScalar(keep);
+  }
+
   /** Bloom and the grade are drawn: on the full setting, unless turned off (?grade=0) or this device was measured too slow with them. */
   private get graded(): boolean {
     return !!this.grade && this.quality === 'full' && !this.options.world.tooSlowForGrade;
@@ -1410,6 +1505,7 @@ export class BoardView {
       fallen: this.fallen.length,
       shots: this.flights.length,
       drawCalls: info.render.calls,
+      programs: info.programs?.length ?? 0,
       triangles: info.render.triangles,
       textures: info.memory.textures,
       geometries: info.memory.geometries,
@@ -1428,6 +1524,7 @@ export class BoardView {
       solid: Math.min(1, ...this.hiders.map((hider) => hider.opacity)),
       graded: this.graded,
       tufts: this.tufts?.count ?? 0,
+      flatTufts: this.flatTufts,
       smoke: !!this.smoke,
       held: [...this.towers.values()].filter((tower) => tower.heldFrom !== NEVER).length,
       ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),

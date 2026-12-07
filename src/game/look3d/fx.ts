@@ -9,14 +9,19 @@
 // here makes a new object per frame: puffs are one instanced mesh, marks come
 // from a pool.
 import * as THREE from 'three';
-import { CELL, cellKey, isTarred, type GameEvent, type GameState, type SpecialType } from '../../sim';
+import { CELL, MAP_HEIGHT, MAP_WIDTH, cellKey, isTarred, type GameEvent, type GameState, type SpecialType } from '../../sim';
 import type { Look3dAssets } from './assets';
 import { DETAIL, KEG, Specials, softSpot, type Puffer } from './specials';
-import { UPGRADE_MARKS, type ShotKind } from './tables';
+import { GUARD_KIND, UPGRADE_MARKS, type ShotKind } from './tables';
+import { BARRICADE_AIM_REASONS } from '../names';
+import { PATH_WIDTH } from '../draw/map';
+import { GUARD_FOOT } from './guardFile';
 
 const PUFFS = 1024;
 /** Numbers kept for each puff. */
-const ROW = 14;
+const ROW = 15;
+/** Soft-edged puffs of each kind (fire, smoke) at once. */
+const SOFT = 384;
 const MARKS = 40;
 /** Ticks: a tower built, upgraded or sold (the Painted look's 280, 320 and 240 ms). */
 const POP_TICKS = { build: 17, upgrade: 19, sell: 14 } as const;
@@ -41,10 +46,23 @@ export interface AimMark {
   x: number;
   y: number;
   radius: number;
+  /** The Guards and the Barricade: the sim's placement took the point (true) or refused it. Left out for the area specials. */
+  ok?: boolean;
+  /** Why it was refused, in the game's words. */
+  reason?: string | null;
+  /** Where each guard will stand, or the one point the Barricade snaps to on the road (with the road's direction there). */
+  places?: readonly { x: number; y: number; angle?: number }[];
 }
+
+/** The reasons a placement on the road is refused, each drawn once at load for the 3D aim (names.ts BARRICADE_AIM_REASONS). */
+export const AIM_REASONS = Object.values(BARRICADE_AIM_REASONS);
+const REFUSED = 0xe5484d, PLACE_OK = 0x7fe3a2;
 
 interface Mark {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** Its two materials, made at load: plain colour, and with a spot's picture. */
+  plain: THREE.MeshBasicMaterial;
+  mapped: THREE.MeshBasicMaterial;
   born: number;
   life: number;
   from: number;
@@ -86,6 +104,14 @@ export class BoardFx implements Puffer {
   private readonly puffs: THREE.InstancedMesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>;
   // One row per puff: x, y, z, vx, vy, vz, born, life, size0, size1, gravity, and the colour it ends as.
   private readonly puff = new Float32Array(PUFFS * ROW);
+  // Soft-edged puffs (full setting): quads that face the camera with the soft spot's picture, fire added to the picture and smoke laid over it.
+  private readonly softFire: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly softSmoke: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  /** The camera's turn, so the soft puffs face it (view.ts sets it). */
+  facing: THREE.Quaternion | null = null;
+  private softOn = true;
+  /** Frames left of showing every pooled piece once, so its shader and picture are ready before play needs them. */
+  private warming = 0;
   private readonly puffColour = new Float32Array(PUFFS * 3);
   private nextPuff = 0;
   private readonly marks: Mark[] = [];
@@ -104,6 +130,13 @@ export class BoardFx implements Puffer {
   private readonly aimGroup = new THREE.Group();
   private readonly aimFill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly aimEdge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly aimCross = new THREE.Group();
+  // The Guards' four places, the Barricade snapped across the road, and a refused point with its reason: all made at load.
+  private readonly aimPlaces: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly aimWall: THREE.Group;
+  private readonly aimNo: THREE.Group;
+  private readonly aimWhy: THREE.Sprite | null;
+  private aimShown = { places: 0, wall: false, refused: false, reason: '' };
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
   private readonly size = new THREE.Vector3();
@@ -111,10 +144,11 @@ export class BoardFx implements Puffer {
   private readonly colour = new THREE.Color();
   private frame = 0;
   private time = 0;
+  private shows = true;
 
   /** `lift` is the ground's height at a board point (milestone 70, rise.ts): what marks a tower on a high cell stands on its slab. */
-  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false, private readonly lift: (x: number, z: number) => number = () => 0) {
-    this.specials = new Specials(scene, this, night);
+  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false, town?: { x: number; y: number; height: number }, private readonly lift: (x: number, z: number) => number = () => 0) {
+    this.specials = new Specials(scene, this, night, town);
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ fog: false }), PUFFS);
     this.puffs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.puffs.frustumCulled = false;
@@ -122,6 +156,31 @@ export class BoardFx implements Puffer {
     this.puffs.setColorAt(0, this.colour.set(0xffffff));
     this.puffs.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     this.puff.fill(-1e9);
+    const soft = (additive: boolean) => {
+      const material = new THREE.MeshBasicMaterial({ map: this.soft, transparent: true, depthWrite: false, fog: false, opacity: additive ? 0.85 : 0.72, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+      const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.7, 2.7), material, SOFT);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      mesh.renderOrder = additive ? 5 : 4;
+      mesh.setColorAt(0, this.colour.set(0xffffff));
+      mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+      return mesh;
+    };
+    this.softFire = soft(true);
+    this.softSmoke = soft(false);
+    // The marks on the ground and both materials of each are made here, not in play.
+    for (let i = 0; i < MARKS; i++) {
+      const plain = flatMaterial(0xffffff, 0), mapped = flatMaterial(0xffffff, 0);
+      mapped.map = this.soft;
+      const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(this.discGeometry, plain);
+      mesh.renderOrder = 2;
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      this.marks.push({ mesh, plain, mapped, born: -1e9, life: 0, from: 0, to: 0, grow: 1, opacity: 0, hold: 0, ease: false });
+    }
+    this.warm();
     const rings = (color: number) => {
       const mesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.8, 1, 24).rotateX(-Math.PI / 2), flatMaterial(color, 0.95), 160);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -134,7 +193,7 @@ export class BoardFx implements Puffer {
     this.burnRings = rings(BURN);
     this.aimFill = new THREE.Mesh(this.discGeometry, flatMaterial(0xffffff, 0.22));
     this.aimEdge = new THREE.Mesh(this.ringGeometry, flatMaterial(0xffffff, 0.95));
-    const cross = new THREE.Group();
+    const cross = this.aimCross;
     for (const turn of [0, Math.PI / 2]) {
       const bar = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.4).rotateX(-Math.PI / 2), flatMaterial(0xfff6d8, 0.95));
       bar.rotation.y = turn;
@@ -144,7 +203,46 @@ export class BoardFx implements Puffer {
     this.aimGroup.position.y = 1.6;
     this.aimGroup.renderOrder = 3;
     this.aimGroup.visible = false;
-    scene.add(this.puffs, this.tarRings, this.burnRings, this.aimGroup);
+    // A guard's place: a disc the size of his footprint with a pale edge.
+    const foot = GUARD_KIND.scale * GUARD_FOOT;
+    for (let i = 0; i < 4; i++) {
+      const place = new THREE.Mesh(this.discGeometry, flatMaterial(PLACE_OK, 0.62));
+      const edge = new THREE.Mesh(this.ringGeometry, flatMaterial(0xf4fff6, 0.95));
+      edge.position.y = 0.15;
+      edge.renderOrder = 4;
+      place.add(edge);
+      place.scale.setScalar(foot);
+      place.renderOrder = 3;
+      place.visible = false;
+      this.aimPlaces.push(place);
+    }
+    // The Barricade where it will stand: a bar across the whole road, and posts at its ends.
+    this.aimWall = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(PATH_WIDTH, 9, 5).translate(0, 5.5, 0), flatMaterial(PLACE_OK, 0.55));
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(PATH_WIDTH + 6, 12).rotateX(-Math.PI / 2).translate(0, 0.3, 0), flatMaterial(0xf4fff6, 0.5));
+    this.aimWall.add(shadow, bar);
+    for (const side of [-1, 1]) this.aimWall.add(new THREE.Mesh(new THREE.BoxGeometry(4, 14, 6).translate(side * (PATH_WIDTH / 2), 7, 0), flatMaterial(0xf4fff6, 0.9)));
+    this.aimWall.renderOrder = 3;
+    this.aimWall.visible = false;
+    // Refused: a red disc with a bar through it, and the reason over it.
+    this.aimNo = new THREE.Group();
+    const no = new THREE.Mesh(this.discGeometry, flatMaterial(REFUSED, 0.4)), rim = new THREE.Mesh(this.ringGeometry, flatMaterial(REFUSED, 0.95));
+    const slash = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.26).rotateX(-Math.PI / 2), flatMaterial(REFUSED, 0.95));
+    slash.rotation.y = Math.PI / 4;
+    this.aimNo.add(no, rim, slash);
+    this.aimNo.scale.setScalar(16);
+    this.aimNo.renderOrder = 3;
+    this.aimNo.visible = false;
+    this.aimWhy = typeof document === 'undefined' ? null : this.reasons();
+    scene.add(...this.aimPlaces, this.aimWall, this.aimNo);
+    if (this.aimWhy) scene.add(this.aimWhy);
+    scene.add(this.puffs, this.softSmoke, this.softFire, this.tarRings, this.burnRings, this.aimGroup);
+  }
+
+  /** Show every pooled piece for a few frames, too small to see: shaders compile and pictures upload now, not on the first Keg. */
+  warm(): void {
+    this.warming = 3;
+    this.specials.warm();
   }
 
   /** The time of the frame being placed, before anything in it asks for an effect. */
@@ -162,9 +260,10 @@ export class BoardFx implements Puffer {
   /**
    * A puff that changes colour from `from` to `to` over its life, `gain`
    * times as bright (over 1, the bloom takes it), let go `delay` ticks from
-   * now.
+   * now. `soft` 1 is soft-edged fire and 2 soft-edged smoke (full setting;
+   * solid as the rest on the light one).
    */
-  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, to: number, gain: number, size0: number, size1: number, life: number, gravity: number, delay: number): void {
+  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, to: number, gain: number, size0: number, size1: number, life: number, gravity: number, delay: number, soft = 0): void {
     const i = this.nextPuff;
     this.nextPuff = (i + 1) % PUFFS;
     const p = this.puff, o = i * ROW;
@@ -177,6 +276,7 @@ export class BoardFx implements Puffer {
     this.puffColour[i * 3 + 2] = this.colour.b;
     this.colour.set(to).multiplyScalar(gain);
     p[o + 11] = this.colour.r; p[o + 12] = this.colour.g; p[o + 13] = this.colour.b;
+    p[o + 14] = soft;
   }
 
   /** `count` puffs thrown out from a point, the same way every time for the same `seed`. */
@@ -207,26 +307,14 @@ export class BoardFx implements Puffer {
   // ---------------------------------------------------------------- marks on the ground
 
   private mark(geometry: THREE.BufferGeometry, x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, grow = 1, hold = 0, additive = false): Mark {
-    let mark = this.marks.find((m) => this.time - m.born >= m.life);
-    if (!mark) {
-      if (this.marks.length >= MARKS) mark = this.marks.reduce((a, b) => (a.born < b.born ? a : b));
-      else {
-        const mesh = new THREE.Mesh(geometry, flatMaterial(colour, opacity));
-        mesh.renderOrder = 2;
-        this.scene.add(mesh);
-        mark = { mesh, born: 0, life: 0, from: 0, to: 0, grow: 1, opacity: 0, hold: 0, ease: false };
-        this.marks.push(mark);
-      }
-    }
+    const mark = this.marks.find((m) => this.time - m.born >= m.life || this.time < m.born) ?? this.marks.reduce((a, b) => (a.born < b.born ? a : b));
     mark.mesh.geometry = geometry;
-    // A soft spot carries the spot's picture; the rest are plain colour.
-    const material = mark.mesh.material, map = geometry === this.softGeometry ? this.soft : geometry === this.stainGeometry ? this.dark : null;
-    const blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
-    if (material.map !== map || material.blending !== blending) {
-      material.map = map;
-      material.blending = blending;
-      material.needsUpdate = true;
-    }
+    // A soft spot carries the spot's picture; the rest are plain colour. Neither change needs a new shader.
+    const map = geometry === this.softGeometry ? this.soft : geometry === this.stainGeometry ? this.dark : null;
+    const material = map ? mark.mapped : mark.plain;
+    if (map) material.map = map;
+    material.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    mark.mesh.material = material;
     mark.mesh.material.color.set(colour);
     mark.mesh.position.set(x, 1.3, z);
     mark.mesh.visible = true;
@@ -280,6 +368,10 @@ export class BoardFx implements Puffer {
   /** The setting changed (view.ts): the specials are drawn with less on the light one. */
   setDetail(quality: 'full' | 'light'): void {
     this.specials.setDetail(DETAIL[quality]);
+    this.shows = DETAIL[quality].show;
+    this.softOn = DETAIL[quality].soft;
+    // A change of setting can change how the picture is drawn (the grade), and so the shaders: make them ready again.
+    this.warm();
   }
 
   // ---------------------------------------------------------------- towers
@@ -407,9 +499,17 @@ export class BoardFx implements Puffer {
     // Marks grow, hold and fade.
     for (const mark of this.marks) {
       const u = (t - mark.born) / mark.life;
-      if (u >= 1 || u < 0) {
-        mark.mesh.visible = false;
+      if (!(u < 1 && u >= 0)) {
         if (u < 0) mark.life = 0;
+        // Warming: drawn once with each material and picture, too small and faint to see.
+        mark.mesh.visible = this.warming > 0;
+        if (this.warming > 0) {
+          mark.mesh.material = this.warming === 3 ? mark.plain : mark.mapped;
+          mark.mapped.map = this.warming === 2 ? this.soft : this.dark;
+          mark.mesh.material.opacity = 0.004;
+          mark.mesh.position.set(MAP_WIDTH / 2, 1.3, MAP_HEIGHT / 2);
+          mark.mesh.scale.setScalar(0.01);
+        }
         continue;
       }
       let grown = mark.grow <= 0 ? 1 : Math.min(1, u / mark.grow);
@@ -420,11 +520,28 @@ export class BoardFx implements Puffer {
 
     // Puffs: every live one becomes an instance.
     const p = this.puff, colours = this.puffs.instanceColor!.array as Float32Array;
-    let live = 0;
+    if (this.warming > 0) this.warming--;
+    const fires = this.softFire.instanceColor!.array as Float32Array, smokes = this.softSmoke.instanceColor!.array as Float32Array;
+    const facing = this.facing ?? this.still;
+    let live = 0, fire = 0, smoke = 0;
     for (let i = 0; i < PUFFS; i++) {
       const o = i * ROW, age = t - p[o + 6], life = p[o + 7];
       if (age < 0 || age >= life) continue;
-      const u = age / life;
+      const u = age / life, kind = this.softOn ? p[o + 14] : 0;
+      if ((kind === 1 && fire < SOFT) || (kind === 2 && smoke < SOFT)) {
+        // Soft-edged: fire goes out by darkening, smoke by thinning away.
+        const at = kind === 1 ? fire++ : smoke++, colours = kind === 1 ? fires : smokes;
+        const size = (p[o + 8] + (p[o + 9] - p[o + 8]) * u) * (kind === 2 ? Math.min(1, u * 5, (1 - u) * 3) : 1);
+        this.matrix.compose(
+          this.at.set(p[o] + p[o + 3] * age, Math.max(0.5, p[o + 1] + p[o + 4] * age - 0.5 * p[o + 10] * age * age), p[o + 2] + p[o + 5] * age),
+          facing, this.size.setScalar(Math.max(0.01, size)));
+        (kind === 1 ? this.softFire : this.softSmoke).setMatrixAt(at, this.matrix);
+        const out = kind === 1 ? Math.min(1, (1 - u) * 2.5) : 1;
+        colours[at * 3] = (this.puffColour[i * 3] + (p[o + 11] - this.puffColour[i * 3]) * u) * out;
+        colours[at * 3 + 1] = (this.puffColour[i * 3 + 1] + (p[o + 12] - this.puffColour[i * 3 + 1]) * u) * out;
+        colours[at * 3 + 2] = (this.puffColour[i * 3 + 2] + (p[o + 13] - this.puffColour[i * 3 + 2]) * u) * out;
+        continue;
+      }
       // A puff that grows (smoke, dust) thins away over its last quarter, so it does not vanish at its largest.
       const size = (p[o + 8] + (p[o + 9] - p[o + 8]) * u) * (p[o + 9] > p[o + 8] ? Math.min(1, (1 - u) * 4) : 1);
       this.matrix.compose(
@@ -439,10 +556,75 @@ export class BoardFx implements Puffer {
     this.puffs.count = live;
     this.puffs.instanceMatrix.needsUpdate = true;
     this.puffs.instanceColor!.needsUpdate = true;
+    this.softFire.count = fire;
+    this.softSmoke.count = smoke;
+    for (const mesh of [this.softFire, this.softSmoke]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+    }
+  }
+
+  /** Every refusal reason on one picture, a row each, drawn once at load: the sprite shows the row it needs. */
+  private reasons(): THREE.Sprite {
+    const canvas = document.createElement('canvas'), row = 64;
+    canvas.width = 512;
+    canvas.height = row * AIM_REASONS.length;
+    const ctx = canvas.getContext('2d')!;
+    ctx.font = '700 34px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    AIM_REASONS.forEach((reason, i) => {
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = '#2a0f10';
+      ctx.strokeText(reason, 256, row * i + row / 2 + 2);
+      ctx.fillStyle = '#ffd9d6';
+      ctx.fillText(reason, 256, row * i + row / 2 + 2);
+    });
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.repeat.set(1, 1 / AIM_REASONS.length);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    sprite.scale.set(176, 22, 1);
+    sprite.renderOrder = 10;
+    sprite.visible = false;
+    return sprite;
+  }
+
+  /** The Guards' places, the Barricade on the road, or the refused point with its reason. */
+  private aimOnRoad(mark: AimMark | null): void {
+    const placing = !!mark && mark.ok !== undefined, ok = placing && mark.ok === true, places = ok ? mark.places ?? [] : [];
+    const guards = ok && mark.type === 'guards', wall = ok && mark.type === 'barricade' && places.length > 0;
+    this.aimPlaces.forEach((place, i) => {
+      place.visible = guards && i < places.length;
+      if (place.visible) place.position.set(places[i].x, 1.7, places[i].y);
+    });
+    this.aimWall.visible = wall;
+    if (wall) {
+      this.aimWall.position.set(places[0].x, 0, places[0].y);
+      // Across the road: the bar's length lies square to the road's direction.
+      this.aimWall.rotation.y = Math.PI / 2 - (places[0].angle ?? 0);
+    }
+    const refused = placing && !ok;
+    this.aimNo.visible = refused;
+    const row = refused ? AIM_REASONS.indexOf((mark.reason ?? '') as (typeof AIM_REASONS)[number]) : -1;
+    if (refused) this.aimNo.position.set(mark.x, 1.8, mark.y);
+    if (this.aimWhy) {
+      this.aimWhy.visible = refused && row >= 0;
+      if (this.aimWhy.visible) {
+        this.aimWhy.position.set(mark!.x, 46, mark!.y);
+        // The picture's rows run top to bottom; a texture's v runs bottom to top.
+        this.aimWhy.material.map!.offset.y = 1 - (row + 1) / AIM_REASONS.length;
+      }
+    }
+    this.aimShown = { places: guards ? places.length : 0, wall, refused, reason: refused ? mark.reason ?? '' : '' };
   }
 
   /** The circle of a special being aimed (Keg, Tar Barrel, Fire Arrows), or none. */
-  aim(mark: AimMark | null): void {
+  aim(mark: AimMark | null, nowMs = this.time * (1000 / 60), chosen: SpecialType | null = mark?.type ?? null): void {
+    // The Fire Arrows' archers raise their arrows while it is chosen, and lower them when it is not.
+    this.specials.aiming(chosen === 'fireArrows', mark ? mark.x : null, mark ? mark.y : null, nowMs);
+    this.aimOnRoad(mark);
     const colour = mark ? SPECIAL_COLOURS[mark.type] : undefined;
     this.aimGroup.visible = !!mark && colour !== undefined && mark.radius > 0;
     if (!mark || colour === undefined) return;
@@ -454,12 +636,32 @@ export class BoardFx implements Puffer {
   }
 
   /** Test hook: what is showing. */
-  counts(): { puffs: number; marks: number; zones: number; tarred: number; burning: number; upgradeMarks: number; badges: number; aiming: boolean } {
+  counts(): { puffs: number; marks: number; zones: number; tarred: number; burning: number; upgradeMarks: number; badges: number; aiming: boolean; aim: { places: number; wall: boolean; refused: boolean; reason: string } } {
     return {
-      puffs: this.puffs.count, marks: this.marks.filter((mark) => mark.mesh.visible).length, zones: this.specials.counts().zones,
+      puffs: this.puffs.count + this.softFire.count + this.softSmoke.count, marks: this.marks.filter((mark) => this.time >= mark.born && this.time - mark.born < mark.life).length, zones: this.specials.counts().zones,
       tarred: this.tarRings.count, burning: this.burnRings.count, upgradeMarks: this.towerMarks.size,
-      badges: [...this.towerMarks.values()].filter((marks) => marks.badge).length, aiming: this.aimGroup.visible,
+      badges: [...this.towerMarks.values()].filter((marks) => marks.badge).length, aiming: this.aimGroup.visible, aim: this.aimShown,
     };
+  }
+
+  /** How much of the sky's light the specials hold back now (0 to 0.25). */
+  get dusk(): number {
+    return this.specials.dusk;
+  }
+
+  /** How hard an enemy at (x, y) panics now (0 to 1). */
+  panic(x: number, y: number): number {
+    return this.specials.panic(x, y);
+  }
+
+  /** How strongly the Keg's blast lights an enemy at (x, y) now (0 to 1). */
+  lit(x: number, y: number): number {
+    return this.specials.lit(x, y, this.time);
+  }
+
+  /** The Fire Arrows' showpiece is played on this setting. */
+  get showpiece(): boolean {
+    return this.shows;
   }
 
   /** Test hook: the specials' own pieces. */

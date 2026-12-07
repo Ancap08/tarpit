@@ -62,5 +62,33 @@ export function tuftMesh(map: MapDef, ground: GroundKind, sway: boolean): THREE.
   });
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.userData.rest = Float32Array.from(mesh.instanceMatrix.array);
   return mesh;
+}
+
+/** A pool of tar on the ground: its middle, its radius and the share of it its edge reaches at an angle. */
+export interface Pool { x: number; y: number; radius: number; edge(angle: number): number }
+
+/** Whether a tuft at (x, y) stands in one of `pools` (with `spare` px to spare, a tuft's own reach). */
+export function underPool(x: number, y: number, pools: readonly Pool[], spare = 4): boolean {
+  return pools.some((pool) => Math.hypot(x - pool.x, y - pool.y) <= pool.radius * pool.edge(Math.atan2(y - pool.y, x - pool.x)) + spare);
+}
+
+/**
+ * Lay flat every tuft that stands in a pool of tar, so no grass pokes
+ * through it, and stand the rest as they were made. Called when the pools
+ * change, not every frame. Returns how many lie flat.
+ */
+export function tuftsUnder(mesh: THREE.InstancedMesh, pools: readonly Pool[]): number {
+  const rest = mesh.userData.rest as Float32Array, now = mesh.instanceMatrix.array as Float32Array;
+  let flat = 0;
+  for (let o = 0; o < rest.length; o += 16) {
+    const under = pools.length > 0 && underPool(rest[o + 12], rest[o + 14], pools);
+    // The same place, with no size: the first three columns are the tuft's turn and scale.
+    for (let k = 0; k < 12; k++) now[o + k] = under ? 0 : rest[o + k];
+    if (under) flat++;
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  return flat;
 }

@@ -228,6 +228,7 @@ import { goldTapsAnswer, helpsAnswerGestures } from './goldTaps';
 import { Button } from './ui/button';
 import { PANEL_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
+import { HitGate } from './draw/barThin';
 import { uiBounds, uiObject } from './ui/devicePixels';
 import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, pressFeel, roundPoints, rounded, skinFor, textMetrics, useInterface } from './ui/newTheme';
 import { DeviceTextFit, textSlot } from './ui/deviceText';
@@ -245,6 +246,8 @@ import {
 } from './input';
 import { DetailGovernor } from './showpiece/governor';
 import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
+import { guardSpot } from './look3d/guardFile';
+import { HUSH, VOLLEY, hushFactor } from './look3d/volley';
 import { floatingRequested } from './look3d/switch';
 import { COLORS, FONT, TEXT } from './palette';
 import { currentLayout } from './layoutSwitch';
@@ -465,6 +468,8 @@ type GameStartData = TitleStartData & { level?: GameState['level'] };
 
 /** ?perf=1 in the 3D look: the scope's measure is 40 enemies and 6 towers. */
 const PERF_HORDE_3D = 40;
+/** Where the 3D look stands a guard (look3d/guardFile.ts), for the bar over him. */
+const guardSpot3d = (p: Point & { angle: number }, id: number): Point => guardSpot(p, id, { x: 0, y: 0 });
 
 export class GameScene extends Phaser.Scene {
   state: GameState = createGame();
@@ -482,6 +487,8 @@ export class GameScene extends Phaser.Scene {
   private towerBadges?: Phaser.GameObjects.Graphics;
   private badgeKey = '';
   private hitNumbers?: HitNumbers;
+  /** Milestone 63, the 3D look: of damage numbers raised close together at once, one is shown (draw/barThin.ts). */
+  private readonly hitGate = new HitGate();
   private buildConfirm?: Button;
   private readonly bannerMainFit = new DeviceTextFit();
   private readonly bannerHintFit = new DeviceTextFit();
@@ -556,6 +563,8 @@ export class GameScene extends Phaser.Scene {
   private speedHoldLost = false;
   /** The special being aimed (milestone 25b), or null. */
   private aiming: SpecialType | null = null;
+  /** The clock's slow moment: the tick it starts on, and the real time it started (-1 before). */
+  private hush: { tick: number; sinceMs: number } | null = null;
   /** The special popup is open. */
   private specialMenuOpen = false;
   /** On touch: the lifted aim circle's centre during a hold, or null. */
@@ -750,6 +759,7 @@ export class GameScene extends Phaser.Scene {
     // A resumed game's current events were already handed out before the relayout.
     if (resume) this.eventCursor.take(this.state);
     this.aiming = null;
+    this.hush = null;
     this.specialMenuOpen = false;
     this.touchAim = null;
     this.aimPress = null;
@@ -846,7 +856,7 @@ export class GameScene extends Phaser.Scene {
     this.hitNumbers = clean ? new HitNumbers(this, () => this.animationTime, this.layout, placeFieldLabel) : undefined;
     this.fx = this.autoTick ? new Effects(this, this.enemySprites, this.state.map, (flash, dx) => this.hud.livesFx(flash, dx), this.layout, this.clock,
       this.keep ? 'rgba(0,0,0,0)' : clean ? CLEAN.ground : undefined, this.siegeScreens && this.layout.turned,
-      this.hitNumbers ? (point, damage) => this.hitNumbers?.hit(point, damage) : undefined, !!this.look3d) : null;
+      this.hitNumbers ? (point, damage) => this.hitNumber(point, damage) : undefined, !!this.look3d) : null;
     this.placeDust = clean && this.autoTick && !this.look3d && !this.keepModule ? new PlaceDust(this, this.layout, () => this.clock.nowMs) : undefined;
     this.denyMark = clean && this.autoTick && !this.keepModule ? new DenyMark(this, this.layout, () => this.clock.nowMs, pressFeel(this) === 'full') : undefined;
     if (this.showpieceType && this.paintedAssets) {
@@ -1387,7 +1397,7 @@ export class GameScene extends Phaser.Scene {
     if (this.aiming !== 'guards' || centre === null) return null;
     const pointer = this.layout.toWorld(centre);
     const placement = guardsPlacement(this.state.map, pointer);
-    const marks = placement.ok ? placement.points.map((p, i) => guardFoot(p, this.state.nextGuardId + i)) : [];
+    const marks = placement.ok ? placement.points.map((p, i) => this.guardFx.foot(p, this.state.nextGuardId + i)) : [];
     return { pointer, placement, marks };
   }
 
@@ -1427,10 +1437,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Start aiming `type` (from the popup, or directly with one special unlocked); clears the tower pick and panel. */
+  private hitNumber(point: { x: number; y: number }, damage: number): void {
+    if (this.look3d && !this.hitGate.pass(point.x, point.y, this.animationTime)) return;
+    this.hitNumbers?.hit(point, damage);
+  }
+
   private selectSpecial(type: SpecialType): void {
     if (this.paused || this.endScreen.kind || !specialReady(this.state)) return;
     this.clearPickAndPanel();
     this.specialMenuOpen = false;
+    // Milestone 63: the archers' horn as they raise their arrows (3D look).
+    if (type === 'fireArrows' && this.aiming !== type && this.view3d) sound.play('special.horn');
+    // Any other special chosen: the choice's own chime (it lands with its own sound, fx/effects.ts).
+    else if (this.aiming !== type) sound.play('select');
     this.aiming = type;
     this.touchAim = null;
     this.aimPress = null;
@@ -1845,7 +1864,7 @@ export class GameScene extends Phaser.Scene {
     this.checkSpecialHold();
     if (this.autoTick) {
       // Ticks beyond the cap are dropped (see loop.ts for why).
-      const ticks = this.clock.frame(delta, this.speed, this.game.loop.rawDelta);
+      const ticks = this.clock.frame(delta * this.hushNow(), this.speed, this.game.loop.rawDelta);
       this.showpiece?.frame();
       delta = this.clock.deltaMs;
       this.fx?.advanceClock(delta, this.speed);
@@ -1938,7 +1957,7 @@ export class GameScene extends Phaser.Scene {
       }
       if (this.hitNumbers && !this.fx && event.kind === 'hit') {
         const spot = this.enemySprites.spot(event.enemyId);
-        if (spot) this.hitNumbers.hit(spot, event.damage);
+        if (spot) this.hitNumber(spot, event.damage);
       }
       if (event.kind !== 'exit') continue;
       const spot = this.enemySprites.spot(event.enemyId);
@@ -2150,6 +2169,21 @@ export class GameScene extends Phaser.Scene {
     return result;
   }
 
+  /**
+   * The share of real time the clock takes this frame: under 1 for 0.3 s as
+   * the Fire Arrows land. The sim counts ticks, so a slower clock changes
+   * when they run and nothing they do; the speed (1x, 2x) multiplies whole
+   * steps as before (loop.ts).
+   */
+  private hushNow(): number {
+    const hush = this.hush;
+    if (!hush || this.state.tick < hush.tick) return 1;
+    if (hush.sinceMs < 0) hush.sinceMs = this.clock.nowMs;
+    const ms = this.clock.nowMs - hush.sinceMs;
+    if (ms >= HUSH.ms) this.hush = null;
+    return hushFactor(ms);
+  }
+
   /** Use a special aimed at (x, y) through the sim (milestone 25b); a success starts its effects (30: and the keg shakes the camera). */
   useSpecialAt(type: SpecialType, x: number, y: number): PlayAction<SpecialResult> {
     if (this.paused) return PAUSED;
@@ -2161,6 +2195,8 @@ export class GameScene extends Phaser.Scene {
       if (landed?.kind === 'special') this.specialFx.add(landed);
       // Milestone 31: the map-only shake (fx/effects.ts), off under reduced motion; none in test mode.
       if (type === 'keg') this.fx?.shakeKeg();
+      // Milestone 63: as the Fire Arrows land in the 3D look the clock runs slow for a moment (look3d/volley.ts). Play only.
+      if (type === 'fireArrows' && this.autoTick && this.view3d?.showpiece) this.hush = { tick: this.state.tick + VOLLEY.land, sinceMs: -1 };
     }
     this.takeEvents();
     this.redraw();
@@ -2223,6 +2259,8 @@ export class GameScene extends Phaser.Scene {
     this.specialFx.draw(this.shotFx);
     // Milestone 63: the 3D look draws the Barricade and the Guards as models; their bars stay here.
     const drawn3d = this.view3d?.blockersDrawn;
+    // The 3D look stands the Guards down the road's crown: their bars and aim marks follow.
+    this.guardFx.foot = drawn3d?.guards ? guardSpot3d : guardFoot;
     if (!drawn3d?.barricade) {
       this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
       this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);
@@ -2302,8 +2340,15 @@ export class GameScene extends Phaser.Scene {
         this.aim3d.x = world.x;
         this.aim3d.y = world.y;
         this.aim3d.radius = specialRadius(this.aiming, this.state.boons);
+        // Milestone 63: the Guards' four places or the Barricade snapped to the road, or the sim's refusal and its reason.
+        const wall = this.barricadeAim(centre), squad = this.guardsAim(centre), placement = wall?.placement ?? squad?.placement;
+        this.aim3d.ok = placement?.ok;
+        this.aim3d.reason = placement && !placement.ok ? BARRICADE_AIM_REASONS[placement.reason] : null;
+        this.aim3d.places = wall?.placement.ok ? [wall.placement.point] : squad?.placement.ok ? squad.marks : undefined;
         marks.aim = this.aim3d;
       } else marks.aim = null;
+      // Milestone 63: the special chosen, aimed anywhere yet or not (on touch the circle shows only on a hold).
+      marks.aiming = this.aiming;
       this.veilAround();
       this.view3d.frame(marks);
     }

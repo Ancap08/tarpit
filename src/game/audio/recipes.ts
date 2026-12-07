@@ -118,6 +118,7 @@ export const SOUND_NAMES = [
   'special.fireArrows',
   'special.barricade',
   'special.guards',
+  'special.horn',
   'guardStrike',
   'guardDown',
   'guardLeave',
@@ -423,6 +424,16 @@ export const RECIPES: Readonly<Record<SoundName, Recipe>> = {
       noise({ type: 'lowpass', f0: 750, f1: 360 }, { a: 0.003, d: 0.13 }, 0.21, 0.04),
     ],
   },
+  // Milestone 63: a low horn as the archers raise their arrows (the 3D look's Fire Arrows). The octave above carries it on a phone speaker.
+  'special.horn': {
+    gain: 0.8,
+    priority: PRIORITY.moment,
+    layers: [
+      tone('sawtooth', C3, C3 * 1.02, { a: 0.07, h: 0.28, d: 0.2 }, 0.3, { filter: { type: 'lowpass', f0: 500, f1: 900 } }),
+      tone('triangle', C4, C4 * 1.02, { a: 0.07, h: 0.28, d: 0.2 }, 0.24),
+      tone('sawtooth', C3 * 1.5, undefined, { a: 0.09, h: 0.24, d: 0.2 }, 0.1, { filter: { type: 'lowpass', f0: 700 } }),
+    ],
+  },
   guardStrike: {
     gain: 0.49,
     priority: PRIORITY.tick,
@@ -693,7 +704,7 @@ export function levelTier(name: SoundName): LevelTier {
   if (name.startsWith('shot.')) return 'shot';
   if (name.startsWith('impact.') || name.startsWith('death.') || name === 'guardDown') return 'impact';
   if (['build', 'upgrade', 'upgradePath', 'sell', 'refuse', 'tap', 'select', 'coin', 'boonOffer', 'boonPick', 'special.barricade', 'special.guards', 'press', 'place', 'deny'].includes(name)) return 'action';
-  if (['exit', 'chargeReady', 'waveStart', 'waveClear', 'callNext', 'act2', 'packCall', 'blockerBreak', 'guardLeave'].includes(name)) return 'moment';
+  if (['exit', 'chargeReady', 'waveStart', 'waveClear', 'callNext', 'act2', 'packCall', 'blockerBreak', 'guardLeave', 'special.horn'].includes(name)) return 'moment';
   return 'big';
 }
 

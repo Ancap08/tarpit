@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIAL_DEFS } from '../../sim';
+import { NO_TINT, enemyTint } from './tint';
+import { underPool } from './tufts';
+import { ZONE_LINGER_TICKS } from '../../sim/specials';
 import {
-  DETAIL, KEG, TAR_POOL, VOLLEY, arrowPlace, barrelPlace, debrisPlace, kegRing, poolEdge, poolSpread, poolWet, softSpot, volleyArrow, zoneAge, zoneFade,
-  type Piece, type VolleyArrow,
+  DETAIL, KEG, TAR_POOL, barrelPlace, debrisPlace, kegLight, kegRing, poolEdge, poolSpread, poolWet, softSpot, tarOnFeet, zoneAge, zoneFade,
+  type Piece,
 } from './specials';
 
 const piece = (): Piece => ({ x: 0, y: 0, z: 0, spin: 0, scale: 0 });
-const arrow = (): VolleyArrow => ({ x: 0, z: 0, start: 0, land: 0 });
 
 describe('the Specials in the 3D look (milestone 63)', () => {
   it('the Keg\'s ground ring runs out to the true radius and no further', () => {
@@ -20,6 +22,35 @@ describe('the Specials in the 3D look (milestone 63)', () => {
     }
     expect(kegRing(KEG.ring, radius)).toBeCloseTo(radius, 9);
     expect(kegRing(0, radius)).toBeLessThan(radius * 0.2);
+  });
+
+  it('tar clings to feet for the sim\'s linger after the pool, and grass in the pool lies flat', () => {
+    expect(tarOnFeet(ZONE_LINGER_TICKS)).toBe(1);
+    expect(tarOnFeet(TAR_POOL.bootsOff)).toBe(1);
+    expect(tarOnFeet(TAR_POOL.bootsOff / 2)).toBeCloseTo(0.5, 9);
+    expect(tarOnFeet(0)).toBe(0);
+    expect(TAR_POOL.bootsOff).toBeLessThan(ZONE_LINGER_TICKS);
+    const radius = SPECIAL_DEFS.tarBarrel.radius, pool = { x: 300, y: 200, radius, edge: (a: number) => poolEdge(7, a) };
+    expect(underPool(300, 200, [pool])).toBe(true);
+    expect(underPool(300 + radius * 0.7, 200, [pool])).toBe(true);
+    expect(underPool(300 + radius + 6, 200, [pool])).toBe(false);
+    expect(underPool(300, 200, [])).toBe(false);
+  });
+
+  it('the Keg lights those near it for a few ticks, as a tint that is not taken for a hit', () => {
+    const radius = SPECIAL_DEFS.keg.radius;
+    expect(kegLight(0, 0, radius)).toBe(1);
+    expect(kegLight(0, radius, radius)).toBeGreaterThan(0.5);
+    expect(kegLight(0, radius * KEG.lightReach, radius)).toBe(0);
+    expect(kegLight(KEG.light, 0, radius)).toBe(0);
+    expect(kegLight(-1, 0, radius)).toBe(0);
+    for (let since = 1; since < KEG.light; since++) expect(kegLight(since, 40, radius)).toBeLessThan(kegLight(since - 1, 40, radius));
+    // Warm, and under the blue by which a hit's flash is known (view.ts tints()).
+    const lit = enemyTint(-1, false, false, 0, 1, { ...NO_TINT }, 1);
+    expect(lit.er).toBeGreaterThan(lit.eg);
+    expect(lit.eg).toBeGreaterThan(lit.eb);
+    expect(lit.eb).toBeLessThan(0.04);
+    expect(enemyTint(-1, false, false, 0, 1, { ...NO_TINT })).toEqual(NO_TINT);
   });
 
   it('the Keg\'s pieces fly up, come down near the blast, lie, and are gone', () => {
@@ -40,49 +71,15 @@ describe('the Specials in the 3D look (milestone 63)', () => {
     expect(debrisPlace(4.2, 3, 40, radius, piece())).toEqual(debrisPlace(4.2, 3, 40, radius, piece()));
   });
 
-  it.each([DETAIL.full.arrows, DETAIL.light.arrows])('a volley of %i arrows lands inside the zone, spread over it, within its first seconds', (count) => {
-    const radius = SPECIAL_DEFS.fireArrows.radius;
-    const quarters = new Set<number>();
-    let inner = 0;
-    for (let i = 0; i < count; i++) {
-      const a = volleyArrow(7, i, count, radius, arrow());
-      const far = Math.hypot(a.x, a.z);
-      expect(far).toBeLessThanOrEqual(radius * VOLLEY.inside + 1e-9);
-      expect(a.start).toBeGreaterThanOrEqual(0);
-      expect(a.land).toBe(a.start + VOLLEY.flight);
-      expect(a.land).toBeLessThanOrEqual(VOLLEY.spread + VOLLEY.flight);
-      quarters.add((a.x > 0 ? 1 : 0) + (a.z > 0 ? 2 : 0));
-      if (far < radius * 0.5) inner++;
-    }
-    expect(quarters.size).toBe(4);
-    expect(inner).toBeGreaterThan(count * 0.15);
-    expect(inner).toBeLessThan(count * 0.5);
-    // The first arrow leaves at once, and the volley is over long before the zone ends.
-    expect(volleyArrow(7, 0, count, radius, arrow()).start).toBe(0);
-    expect(VOLLEY.spread + VOLLEY.flight).toBeLessThan(SPECIAL_DEFS.fireArrows.zoneTicks / 4);
-  });
-
-  it('an arrow comes from off the board, arcs, and stays where it struck', () => {
-    const a = volleyArrow(3, 5, 24, 90, arrow()), p = { x: 0, y: 0, z: 0 };
-    expect(arrowPlace(a, a.start - 1, p)).toBe(false);
-    expect(arrowPlace(a, a.start, p)).toBe(true);
-    expect(Math.hypot(p.x - a.x, p.z - a.z)).toBeGreaterThan(300);
-    expect(p.y).toBeGreaterThan(100);
-    arrowPlace(a, a.start + VOLLEY.flight / 2, p);
-    expect(p.y).toBeGreaterThan(VOLLEY.apex);
-    arrowPlace(a, a.land, p);
-    expect(p).toEqual({ x: a.x, y: 0, z: a.z });
-    arrowPlace(a, a.land + 400, p);
-    expect(p).toEqual({ x: a.x, y: 0, z: a.z });
-  });
-
   it('the barrel is in the air until it lands, and the pool spreads from there to the whole radius', () => {
     const p = { x: 0, y: 0, z: 0 };
-    expect(barrelPlace(0, p)).toBe(true);
-    expect(Math.hypot(p.x, p.z)).toBeGreaterThan(200);
-    expect(barrelPlace(TAR_POOL.flight - 1, p)).toBe(true);
+    // Thrown from the town's side: it starts there and ends at the zone's middle.
+    expect(barrelPlace(0, 400, -120, p)).toBe(true);
+    expect(p.x).toBeCloseTo(400, 9);
+    expect(p.z).toBeCloseTo(-120, 9);
+    expect(barrelPlace(TAR_POOL.flight - 1, 400, -120, p)).toBe(true);
     expect(Math.hypot(p.x, p.z)).toBeLessThan(30);
-    expect(barrelPlace(TAR_POOL.flight, p)).toBe(false);
+    expect(barrelPlace(TAR_POOL.flight, 400, -120, p)).toBe(false);
     expect(poolSpread(TAR_POOL.flight - 1)).toBe(0);
     let last = 0;
     for (let age = TAR_POOL.flight; age <= TAR_POOL.flight + TAR_POOL.spread; age++) {
@@ -130,6 +127,10 @@ describe('the Specials in the 3D look (milestone 63)', () => {
     expect(DETAIL.light.debris).toBeLessThan(DETAIL.full.debris);
     expect(DETAIL.light.emberEvery).toBeGreaterThan(DETAIL.full.emberEvery);
     expect(DETAIL.light.sheen).toBe(false);
+    expect(DETAIL.light.archers).toBeLessThan(DETAIL.full.archers);
+    // The Fire Arrows' showpiece is the full setting's; the light one keeps the archers and the volley.
+    expect([DETAIL.full.show, DETAIL.light.show]).toEqual([true, false]);
+    expect([DETAIL.full.arrows, DETAIL.light.arrows]).toEqual([60, 24]);
     expect(DETAIL.full.debris).toBeLessThanOrEqual(KEG.pieces);
   });
 
