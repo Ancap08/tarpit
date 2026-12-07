@@ -2902,3 +2902,11 @@ can change it; "Kyle" means Kyle decided.
   every Pass level in the 3D look, also 26 to 28 and 30 where it is shut,
   as in the blockout and in Classic: it is part of the mountain, and the
   shut levels show it is there. Open to Kyle.
+- **Decided (Kyle), 2026-12-07, milestone 70 and the Specials:** after
+  playing the Pass on his iPhone, the crest is to be pushed a little
+  higher ("looking good though"); the Barricade is to be made bigger and
+  easier to see with plain cracks, and the Guards' health bars tidied
+  further. The art direction stands: keep building on it. His first
+  iPhone reading on the Pass, with the Specials fired, ran on the light
+  setting chosen automatically (median 17 ms, 95th 23 ms); why the phone
+  stepped down from full is being checked.
