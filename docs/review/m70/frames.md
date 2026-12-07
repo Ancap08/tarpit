@@ -65,3 +65,11 @@ load on the Pass, or whether it was the bursts. From this build the `?perf=1` re
 `stepped:` line for each step down this visit: when, the window's median and 95th, and the enemies,
 towers and shots on the board at that moment. A second reading (setting back to auto, the same play)
 answers it.
+
+### The fix (approved by the coordinator, 2026-12-07)
+
+A window slow only by its 95th percentile now has to be one of three slow windows in a row; two in a
+row by the median still step down (`gauge.ts`, `SLOW_BY_MEDIAN` 2, `SLOW_AT_ALL` 3). Unit tests:
+bursts of 8 to 25 slow frames across a window seam, and two bursts seconds apart, do not step down
+(they did before: the tests fail with the old rule); sustained jank still goes full with the grade,
+full, then light (`world.test.ts`). The `stepped:` readout line stays.

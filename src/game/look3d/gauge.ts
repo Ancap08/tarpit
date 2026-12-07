@@ -4,7 +4,11 @@
 // The gauge keeps the last WINDOW gaps between frames (real milliseconds).
 // The ?perf=1 readout shows their median and 95th percentile. The view
 // starts on the full setting and steps down to the light one, once and for
-// the rest of the visit, when two windows in a row are too slow.
+// the rest of the visit, when two windows in a row are too slow by their
+// median, or three in a row are too slow at all (milestone 70: a window too
+// slow only by its 95th percentile can be a short burst across the seam of
+// two windows, a Special's volley, and two such windows alone tripped Kyle's
+// iPhone).
 
 export type Quality = 'full' | 'light';
 
@@ -34,6 +38,9 @@ export const WARM_UP_MS = 1500;
 const AWAY_MS = 1000;
 /** Too slow for 60 frames a second: the scope's target is a 16.7 ms median and at most 33 ms at the 95th percentile. */
 export const SLOW_MEDIAN_MS = 19;
+/** Slow windows in a row that step down: by the median, or by either figure (a burst can make two windows slow by their 95th). */
+export const SLOW_BY_MEDIAN = 2;
+export const SLOW_AT_ALL = 3;
 export const SLOW_P95_MS = 34;
 /** The target's frame, and the slowest display the limits are stretched for (20 frames a second). */
 export const TARGET_MS = 1000 / 60;
@@ -94,6 +101,8 @@ export class SpeedGauge {
   private sinceCheck = 0;
   private sinceCheckMs = 0;
   private slowWindows = 0;
+  /** Of the slow windows in a row, how many at the end were slow by their median. */
+  private medianWindows = 0;
   median = 0;
   p95 = 0;
   private limits = slowLimits(TARGET_MS);
@@ -130,8 +139,10 @@ export class SpeedGauge {
       this.displayMs = Math.max(TARGET_MS, this.median);
       this.limits = slowLimits(this.displayMs);
     }
-    this.slowWindows = this.median > this.limits.median || this.p95 > this.limits.p95 ? this.slowWindows + 1 : 0;
-    return this.slowWindows >= 2;
+    const byMedian = this.median > this.limits.median, slow = byMedian || this.p95 > this.limits.p95;
+    this.slowWindows = slow ? this.slowWindows + 1 : 0;
+    this.medianWindows = byMedian ? this.medianWindows + 1 : 0;
+    return this.medianWindows >= SLOW_BY_MEDIAN || this.slowWindows >= SLOW_AT_ALL;
   }
 
   /** Recompute the median and 95th percentile of the gaps held. */
@@ -150,7 +161,7 @@ export class SpeedGauge {
 
   /** Start measuring afresh (the setting changed). */
   reset(): void {
-    this.count = this.next = this.sinceCheck = this.sinceCheckMs = this.slowWindows = 0;
+    this.count = this.next = this.sinceCheck = this.sinceCheckMs = this.slowWindows = this.medianWindows = 0;
     this.warmUp = WARM_UP;
     this.warmUpMs = WARM_UP_MS;
     this.last = -1;

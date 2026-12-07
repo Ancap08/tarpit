@@ -7,7 +7,7 @@ import { CAMERA_CANDIDATES, landscapeCamera } from './candidates';
 import { drawingCamera } from './lens';
 import { BOARDS } from './tables';
 import { RaisedGround, raisedGround } from './rise';
-import { FOOT, SLAB_ROCK, slabMesh } from './slabs';
+import { FOOT, LIP, SLAB_ROCK, slabMesh } from './slabs';
 import { PATCH } from './ground';
 import { buildCells, slabHides } from './boards/sight';
 
@@ -387,8 +387,9 @@ describe('raised ground', () => {
       // At a step, the higher slab's end face stands over the lower one's top.
       const p = v(i), here = raised.slabs.filter((slab) => p.x >= slab.left - 1 && p.x <= slab.right + 1);
       const s = here.reduce((a, b) => (b.height > a.height ? b : a));
-      // Never over its own slab's top, never past the crest's ends or its north edge; the scree foot at most FOOT px south, short of the road.
-      expect(p.y).toBeLessThanOrEqual(s.height + 1e-6);
+      // Never over its own slab's top but for the broken lip on its south edge (at most LIP px), never past the crest's ends or
+      // its north edge; the scree foot at most FOOT px south, short of the road.
+      expect(p.y).toBeLessThanOrEqual(s.height + (p.z >= south - 5 - 1e-6 ? LIP : 0) + 1e-6);
       expect(p.x).toBeGreaterThanOrEqual(left - 1e-6);
       expect(p.x).toBeLessThanOrEqual(right + 1e-6);
       expect(p.z).toBeGreaterThanOrEqual(north - 1e-6);

@@ -24,3 +24,22 @@ Pass's high build cells) was raised by 1.5 times, in `src/game/look3d/boards/pas
 Stills: `pass-crest51-844x390.jpg`, `pass-crest51-1280x800.jpg`, `pass-crest51-wave-844x390.jpg`,
 `pass-crest51-closeup-844x390.jpg` (the earlier 34 px stills are `pass-844x390.jpg`,
 `pass-1280x800.jpg` and `pass-crest-844x390.jpg`).
+
+## Crest face, second pass (2026-12-07)
+
+The coordinator: the face read as a timber stockade (brown vertical streaks like planks, ruler-straight
+edges). Cells and heights unchanged.
+
+- Grey stone: the joints between blocks are darkened grey, not warmed brown; the bands are lighter and
+  a little cool; columns are wider and the per-vertex jitter smaller, so thin facets no longer stripe
+  the face.
+- Each band has its own joints, so no crack runs the full height. Ledges are rarely gone (1 in 10),
+  and the strata's tilt no longer grows with the slab's length (on the 7-cell middle slab it made the
+  bands dive diagonally).
+- A broken lip of rock along each top's south edge, up to 3.5 px (`LIP`) above the top, higher at a
+  run's ends. The tops stay level for taps and towers; the lens test allows the lip on the south edge
+  only.
+- Rubble: low broken stones along the foot, inside the scree (`FOOT`, 10 px), short of the road.
+
+Stills: `pass-crest51-844x390-v2.jpg`, `pass-crest51-1280x800-v2.jpg`, `pass-crest51-wave-844x390-v2.jpg`,
+`pass-crest51-closeup-844x390-v2.jpg`.

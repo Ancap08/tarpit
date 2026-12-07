@@ -32,8 +32,26 @@ describe('the frame-time gauge', () => {
     expect(run(new SpeedGauge(), WARM_UP + 1 + 2 * WINDOW, () => 22).slow).toBe(true);
   });
 
-  it('steps down when one frame in ten is long, though the median is fine', () => {
-    expect(run(new SpeedGauge(), WARM_UP + 1 + 2 * WINDOW, (i) => (i % 10 === 9 ? 50 : 16.7)).slow).toBe(true);
+  it('steps down when one frame in ten is long, though the median is fine: after three windows, not two', () => {
+    expect(run(new SpeedGauge(), WARM_UP + 1 + 2 * WINDOW, (i) => (i % 10 === 9 ? 50 : 16.7)).slow).toBe(false);
+    expect(run(new SpeedGauge(), WARM_UP + 1 + 3 * WINDOW, (i) => (i % 10 === 9 ? 50 : 16.7)).slow).toBe(true);
+  });
+
+  // Milestone 70, Kyle's iPhone on the Pass: about ten slow frames across the seam of two windows made both slow by their
+  // 95th percentile, and two such bursts took the phone from full to light.
+  it.each([[40, 10], [40, 12], [50, 8], [50, 12], [36, 25]])('a burst of %d ms frames, %d of them, across a window seam does not step down', (ms, n) => {
+    // The seam of the first two windows after warm-up falls at about frame WARM_UP + WINDOW: start the burst on either side of it.
+    for (let start = WARM_UP + WINDOW - n; start <= WARM_UP + WINDOW + 2; start++) {
+      expect(run(new SpeedGauge(), 1200, (i) => (i >= start && i < start + n ? ms : 16.7)).slow, `from frame ${start}`).toBe(false);
+    }
+  });
+
+  it('two bursts seconds apart do not step down', () => {
+    const seam = WARM_UP + WINDOW - 5;
+    for (const apart of [60, 120, 180, 300]) {
+      const burst = (i: number) => (i >= seam && i < seam + 10) || (i >= seam + apart && i < seam + apart + 10);
+      expect(run(new SpeedGauge(), 1500, (i) => (burst(i) ? 45 : 16.7)).slow, `${apart} frames apart`).toBe(false);
+    }
   });
 
   it('needs two slow windows in a row: one bad stretch is forgiven', () => {
