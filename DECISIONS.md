@@ -2882,3 +2882,14 @@ can change it; "Kyle" means Kyle decided.
 - **Ruling (coordinator):** level 21's gold band of minus 7% to plus 10%
   is accepted; the full band breaks S1 and the act step. The Act Three
   broadside is not carried over for old Keep saves.
+- **Decided (Kyle), 2026-12-07, milestone 71:** in a campaign level, five
+  presses on the Gold readout find only the purse; the milestone 30 gold
+  cheat no longer answers there, so ten presses cannot cost a child the
+  level's stars. Free play and the Keep exhibition keep the cheat. Raised
+  by the coordinator after the implementer had both on the same gesture.
+- **Ruling (coordinator), milestones 66 to 68 verification:** the Keep
+  star move can repeat if one address loads a new save in an old build and
+  then the new build again (the old build drops the marker). Only a
+  rollback on the same address does this; it gets a tester note, not a
+  code change. Found by the Sonnet verifier (`docs/review/m66/` on
+  `m66-verify`).
