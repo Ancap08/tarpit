@@ -289,8 +289,8 @@ export interface HudHandlers {
   onSpecialPick: (type: SpecialType) => void;
 }
 
-/** Milestone 64: the reduced-motion stand-in for the Start Wave pulse, a steady outline brighter than the button. */
-const PULSE_STILL = 0xeafff7;
+/** Milestone 64: the Start Wave pulse's colour, brighter than the button: the ring, the button's breath and the reduced-motion outline. */
+const PULSE_BRIGHT = 0xf4fffb;
 
 /** The Lives readout's left edge. */
 const LIVES_X = 126;
@@ -586,7 +586,7 @@ export class Hud {
     }
     if (this.feel !== 'none') {
       this.startPulse = scene.add.graphics().setName('start-pulse');
-      const reach = PULSE.growPx + 3;
+      const reach = PULSE.growPx + PULSE.linePx;
       uiBounds(this.startPulse, { x: m.start.x - reach, y: m.start.y - reach, width: m.start.width + 2 * reach, height: m.start.height + 2 * reach });
       // Any touch stops the pulse; it may come back after the wait.
       const touched = () => { if (this.pulseSince !== null) this.pulseSince = performance.now(); };
@@ -671,9 +671,10 @@ export class Hud {
   }
 
   /**
-   * Milestone 64: a mint ring leaves Start Wave's edge when starting the
-   * wave is the next thing to do and nothing has been touched for
-   * PULSE.waitMs (feel.ts). Reduced motion: a steady brighter outline.
+   * Milestone 64: a bright ring leaves Start Wave's edge, and the button
+   * breathes (a wash over its face, a band round its edge), when starting
+   * the wave is the next thing to do and nothing has been touched for
+   * PULSE.waitMs (feel.ts). Reduced motion: a steady bright outline and wash.
    */
   private drawPulse(due: boolean): void {
     const g = this.startPulse;
@@ -689,10 +690,18 @@ export class Hud {
     this.pulseKey = key;
     g.clear();
     const { x, y, width, height } = this.startButton.rect;
-    const outline = (grow: number, color: number, alpha: number) => g.lineStyle(2, color, alpha).strokePoints(
-      roundPoints({ x: x - grow, y: y - grow, width: width + 2 * grow, height: height + 2 * grow }, 16 + grow), true);
-    if (ring) outline(ring.grow, CLEAN.mint, ring.alpha);
-    else if (still) outline(PULSE.stillPx / 2, PULSE_STILL, 1);
+    const shape = (grow: number) => roundPoints({ x: x - grow, y: y - grow, width: width + 2 * grow, height: height + 2 * grow }, 16 + grow);
+    const outline = (grow: number, line: number, alpha: number) => g.lineStyle(line, PULSE_BRIGHT, alpha).strokePoints(shape(grow), true);
+    const wash = (alpha: number) => g.fillStyle(PULSE_BRIGHT, alpha).fillPoints(shape(0), true);
+    if (ring) {
+      // The button's breath: a wash over its face and a band round its edge.
+      wash(PULSE.washAlpha * ring.breath);
+      outline(PULSE.bandPx / 2, PULSE.bandPx, PULSE.bandAlpha * ring.breath);
+      outline(ring.grow + PULSE.linePx / 2, PULSE.linePx, ring.alpha);
+    } else if (still) {
+      wash(PULSE.stillWash);
+      outline(PULSE.stillPx / 2, PULSE.stillPx, 1);
+    }
   }
 
   /** `nowMs`: the clock in play, for the ready pip's pulse; left out in test mode (no pulse). */

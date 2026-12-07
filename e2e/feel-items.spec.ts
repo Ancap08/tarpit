@@ -124,8 +124,22 @@ test('Start Wave pulses only once a tower stands and nothing is open, and any to
   // No tower yet: it never pulses, however long nothing is touched.
   await page.waitForTimeout(PULSE.waitMs + 500);
   expect(await pulsing()).toBe(false);
+  const beside = await page.evaluate(() => {
+    const t = window.__tarpit!;
+    const r = t.uiRects().startWave;
+    const a = t.canvasToPage(r.x - 16, r.y + r.height / 2 - 8);
+    const b = t.canvasToPage(r.x - 8, r.y + r.height / 2 + 8);
+    return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
+  });
+  expect(PULSE.growPx).toBeGreaterThanOrEqual(16);
+  const quiet = await page.screenshot({ clip: beside });
+  expect((await page.screenshot({ clip: beside })).equals(quiet)).toBe(true);
   expect((await scene(page, (s) => s.build({ col: 7, row: 5 }, 'musketeer'))).ok).toBe(true);
   await page.waitForFunction(() => (window.__tarpit!.game.scene.getScene('game') as unknown as { hud: { pulsing: boolean } }).hud.pulsing, undefined, { timeout: 4000 });
+  // It is seen well outside the button: the screen changes in a strip 8 to 16 px beyond its left edge.
+  let seen = false;
+  for (let i = 0; i < 40 && !seen; i++) seen = !(await page.screenshot({ clip: beside })).equals(quiet);
+  expect(seen).toBe(true);
   // Nothing moved under it: the button is where it was.
   const rect = await page.evaluate(() => window.__tarpit!.uiRects().startWave);
   // A touch anywhere stops it at once.

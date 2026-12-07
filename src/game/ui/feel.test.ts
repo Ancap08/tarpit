@@ -172,16 +172,33 @@ describe('gold count', () => {
 });
 
 describe('Start Wave pulse', () => {
-  it('waits, then sends a ring out every 1.8 s', () => {
+  it('waits, then sends a ring out every 1.4 s', () => {
     expect(pulseRing(0)).toBeNull();
     expect(pulseRing(PULSE.waitMs - 1)).toBeNull();
-    expect(pulseRing(PULSE.waitMs)).toEqual({ grow: 0, alpha: PULSE.alpha });
+    expect(pulseRing(PULSE.waitMs)).toEqual({ grow: 0, alpha: PULSE.alpha, breath: 0 });
     const late = pulseRing(PULSE.waitMs + PULSE.ringMs - 1)!;
     expect(late.grow).toBeCloseTo(PULSE.growPx, 1);
     expect(late.alpha).toBeLessThan(0.01);
     expect(pulseRing(PULSE.waitMs + PULSE.ringMs)).toBeNull();
     expect(pulseRing(PULSE.waitMs + PULSE.everyMs - 1)).toBeNull();
-    expect(pulseRing(PULSE.waitMs + PULSE.everyMs)).toEqual({ grow: 0, alpha: PULSE.alpha });
+    expect(pulseRing(PULSE.waitMs + PULSE.everyMs)).toEqual({ grow: 0, alpha: PULSE.alpha, breath: 0 });
+  });
+
+  it('breathes the button once with each ring, and rests between rings', () => {
+    const at = (t: number) => pulseRing(PULSE.waitMs + t * PULSE.ringMs)!.breath;
+    expect(at(0.5)).toBeCloseTo(1, 6);
+    expect(at(0.25)).toBeCloseTo(at(0.75), 6);
+    expect(at(0.25)).toBeGreaterThan(0.5);
+    expect(at(0.999)).toBeLessThan(0.01);
+    // The gap with nothing drawn is shorter than a ring.
+    expect(PULSE.everyMs - PULSE.ringMs).toBeLessThan(PULSE.ringMs);
+  });
+
+  it('is wide and bright enough to see: a 4 px ring that travels 18 px', () => {
+    expect(PULSE.linePx).toBeGreaterThanOrEqual(4);
+    expect(PULSE.growPx).toBeGreaterThanOrEqual(16);
+    expect(PULSE.alpha).toBeGreaterThanOrEqual(0.9);
+    expect(PULSE.stillPx).toBeGreaterThanOrEqual(4);
   });
 });
 

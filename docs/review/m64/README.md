@@ -67,7 +67,7 @@ state before and after, not the motion.
 | `deny-card` | A tap on the Mortar's card with 100 gold: the rose edge and the 2 px shake |
 | `deny-gold` | The same tap, the Gold readout: rose, 3 px shake |
 | `gold` | Gold counting 100 to 200 and 200 to 140 |
-| `pulse` | Start Wave with a tower standing and nothing touched for 1.2 s: one ring every 1.8 s; the last frame is after a touch |
+| `pulse`, `pulse-3d`, `pulse-still` | Start Wave with a tower standing and nothing touched for 1.2 s, in Painted, in the 3D look and in Painted under Reduce Motion. "before" in these strips is the first pulse (commit `e623250`: a 2 px ring, 8 px, 60%, every 1.8 s), which Kyle could not make out on his iPhone; "after" is the stronger one. The last frame of the flat strips is after a touch |
 | `special` | The Special button filling over a 2 s recharge, then the flash when ready |
 | `panel-tower`, `panel-confirm`, `panel-pause`, `panel-reward`, `panel-special` | Each panel coming in and going out |
 | `marker-3d`, `marker-painted` | A tower built on a cell that carries a build-site marker, then sold |
@@ -81,7 +81,9 @@ What was measured:
   and to no louder than the old refusal or a Cannon impact.
 - The timings (`src/game/ui/feel.ts`, unit-tested in `feel.test.ts`):
   refusal mark 400 ms with a 240 ms shake; Gold count 200 ms plus 2 ms a
-  coin, 600 ms at most; pulse after 1.2 s idle, a 900 ms ring every 1.8 s;
+  coin, 600 ms at most; pulse after 1.2 s idle, a 900 ms ring every 1.4 s
+  (4 px wide, from 95%, travelling 18 px, with a 5 px band at up to 90%
+  and a 28% wash on the button);
   ready flash 300 ms; panels in 180 ms over 14 px, out 120 ms over 8 px;
   marker fade 120 ms.
 - Nothing waits for a motion: `e2e/feel-items.spec.ts` and
@@ -89,7 +91,8 @@ What was measured:
   in and check that a panel takes no input once it starts to leave.
 - Reduce Motion (`e2e` runs with `reducedMotion: 'reduce'` where named):
   no shake and no travel; the rose edge and mark, a 100 ms fade for
-  panels, a still 2 px ring for the pulse, the Gold figure set at once.
+  panels, a steady 4 px outline and 16% wash for the pulse, the Gold
+  figure set at once.
 
 Where this differs from the plan:
 
@@ -114,6 +117,10 @@ Not verified:
   measured.
 - Nothing was run on a real iPhone. The phone runs are Chromium with a
   phone-sized viewport and touch.
+- The stronger pulse has not been seen on a phone. It was checked in the
+  strips only; the 3D strips have one to three frames each because a
+  screenshot there takes seconds, and Classic was not captured (it draws
+  the same pulse as Painted).
 - Whether the timings feel right is for Kyle to judge; only that they are
   what the plan says was measured.
 - Screenshot baselines were not compared by the test runner locally (CI

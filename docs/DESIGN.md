@@ -1276,11 +1276,17 @@ input waits for it. The timing is in `src/game/ui/feel.ts`.
 - **Start Wave pulse.** When a wave can be started, at least one tower
   stands, no tower is picked or being dragged, no tower panel, Special
   menu, aim, pause or end screen is open, and nothing has been touched
-  for 1.2 s: a 2 px mint ring leaves the button's edge, grows 8 px and
-  fades from 60% to nothing over 900 ms, every 1.8 s. A touch anywhere
-  stops it; it may start again after another 1.2 s. Nothing moves and it
-  makes no sound. Reduced motion: no ring, a steady 2 px brighter outline
-  (`0xeafff7`). Test mode: none.
+  for 1.2 s: a 4 px near-white ring (`0xf4fffb`) leaves the button's
+  edge, travels 18 px and fades from 95% to nothing over 900 ms, every
+  1.4 s. The button breathes with each ring: a 5 px band of the same
+  colour round its edge, up to 90%, and a wash over its face, up to 28%,
+  rise and fall over the ring's 900 ms. A touch anywhere stops it; it may
+  start again after another 1.2 s. The button does not move or change
+  size and the pulse makes no sound. Reduced motion: no ring and no
+  breath, a steady 4 px outline of the same colour and a steady 16% wash.
+  Test mode: none. (The first version, a 2 px mint ring that grew 8 px
+  from 60% every 1.8 s, could not be made out on an iPhone; Kyle asked
+  for this one.)
 - **Special recharge.** While the charge refills, a mint fill at 22%
   crosses the Special button from the left, in the button's own rounded
   shape, redrawn every quarter pixel (it takes the place of the 3 px bar

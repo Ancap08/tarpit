@@ -22,12 +22,12 @@ const OLD = process.argv[3];
 const ONLY = process.argv[4]?.split(',');
 const SIZES = [{ width: 390, height: 844 }, { width: 844, height: 390 }];
 const SCALE = 2;
-const BUILDS = [...(OLD ? [{ label: 'before (step 1)', base: OLD }] : []), { label: 'after', base: NEW }];
+const BUILDS = [...(OLD ? [{ label: process.argv[5] ?? 'before (step 1)', base: OLD }] : []), { label: 'after', base: NEW }];
 
 const browser = await chromium.launch();
 
-async function open(base, size, look) {
-  const context = await browser.newContext({ viewport: size, deviceScaleFactor: SCALE, hasTouch: true, isMobile: true });
+async function open(base, size, look, reduce = false) {
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: SCALE, hasTouch: true, isMobile: true, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await context.newPage();
   page.on('pageerror', error => console.log('PAGE ERROR', error.message));
   await page.goto(`${base}?ui=new&look=${look}`);
@@ -102,11 +102,11 @@ async function strip(name, title, rows) {
 }
 
 /** One item: `run(page, size, base)` returns its frames for one build; a strip with a row for each build. */
-async function item(id, name, title, look, size, run) {
+async function item(id, name, title, look, size, run, reduce = false) {
   if (ONLY && !ONLY.includes(id)) return;
   const rows = [];
   for (const { label, base } of BUILDS) {
-    const { context, page } = await open(base, size, look);
+    const { context, page } = await open(base, size, look, reduce);
     try {
       rows.push({ label, frames: await run(page, size, base === NEW) });
     } catch (error) {
@@ -164,21 +164,27 @@ for (const size of SIZES) {
   });
 
   // Item 5: the Start Wave pulse, 1.2 s after a tower stands with nothing picked.
-  await item('pulse', `pulse-${tag}.png`, `Start Wave pulse: a tower stands, nothing is picked, nothing touched for 1.2 s; painted, ${tag}`, 'painted', size, async (page, size) => {
-    const area = await clipOf(page, await page.evaluate(() => window.__tarpit.uiRects().startWave), 16, size);
-    await scene(page, s => s.build({ col: 7, row: 5 }, 'musketeer'));
-    const built = Date.now();
-    await page.waitForTimeout(1150);
-    const frames = await burst(page, area, built, 2250, [], 'built');
-    const out = spread(frames, 8);
-    // A touch on the grass stops it.
-    const grass = await page.evaluate(() => window.__tarpit.cellToPage(2, 2));
-    await page.waitForFunction(() => window.__tarpit.game.scene.getScene('game').hud.pulsing !== false, undefined, { timeout: 4000 }).catch(() => undefined);
-    await tap(page, grass);
-    await page.waitForTimeout(60);
-    out.push({ png: await page.screenshot({ clip: area }), caption: 'after a touch' });
-    return out;
-  });
+  // In the 3D look a screenshot takes most of a second, so its frames fall at
+  // scattered points of the 1.4 s cycle. The last strip is Reduce Motion.
+  for (const [look, reduce] of [['painted', false], ['3d', false], ['painted', true]]) {
+    const file = `pulse-${look === '3d' ? '3d-' : ''}${reduce ? 'still-' : ''}${tag}.png`;
+    await item('pulse', file, `Start Wave pulse: a tower stands, nothing is picked, nothing touched for 1.2 s; ${look}${reduce ? ', Reduce Motion' : ''}, ${tag}`, look, size, async (page, size) => {
+      const area = await clipOf(page, await page.evaluate(() => window.__tarpit.uiRects().startWave), 28, size);
+      await scene(page, (s, arg) => { s.state.gold = 1000; return s.build(arg.cell, arg.type); }, look === '3d' ? { cell: { col: 22, row: 8 }, type: 'longbow' } : { cell: { col: 7, row: 5 }, type: 'musketeer' });
+      const built = Date.now();
+      await page.waitForTimeout(1150);
+      const frames = await burst(page, area, built, look === '3d' ? 9000 : 2700, [], 'built');
+      const out = spread(frames, 10);
+      // A touch on the grass stops it.
+      const grass = await page.evaluate(() => window.__tarpit.cellToPage(2, 2));
+      await page.waitForFunction(() => window.__tarpit.game.scene.getScene('game').hud.pulsing !== false, undefined, { timeout: 4000 }).catch(() => undefined);
+      await tap(page, grass);
+      await page.waitForTimeout(60);
+      // Not in the 3D look: a screenshot there takes longer than the 1.2 s wait, so the pulse is back before it lands.
+      if (look !== '3d') out.push({ png: await page.screenshot({ clip: area }), caption: 'after a touch' });
+      return out;
+    }, reduce);
+  }
 
   // Item 6: the Special button. The script starts a wave, empties the charge and gives it 2 s to come back.
   await item('special', `special-${tag}.png`, `Special recharging over 2 s (set by the script), then ready; painted, ${tag}`, 'painted', size, async (page, size) => {

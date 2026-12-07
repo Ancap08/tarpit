@@ -179,20 +179,35 @@ export const PULSE = {
   waitMs: 1200,
   /** One ring's life, and the time from one ring to the next. */
   ringMs: 900,
-  everyMs: 1800,
-  growPx: 8,
-  alpha: 0.6,
-  /** Reduced motion: a steady brighter outline this wide instead of the ring. */
-  stillPx: 2,
+  everyMs: 1400,
+  /** How far the ring travels from the button's edge, its line width and its alpha as it leaves. */
+  growPx: 18,
+  linePx: 4,
+  alpha: 0.95,
+  /**
+   * The button breathes with each ring: a bright band this wide round its
+   * edge and a light wash over its face, both up and back down over the
+   * ring's life. The alphas are at the top of the breath.
+   */
+  bandPx: 5,
+  bandAlpha: 0.9,
+  washAlpha: 0.28,
+  /** Reduced motion: a steady bright outline this wide, with a steady wash, instead of the ring and the breath. */
+  stillPx: 4,
+  stillWash: 0.16,
 } as const;
 
-/** The ring `idleMs` after Start Wave became the next thing to do: how far it has grown and its alpha; null between rings and before the wait is over. */
-export function pulseRing(idleMs: number): { grow: number; alpha: number } | null {
+/**
+ * The pulse `idleMs` after Start Wave became the next thing to do: how far
+ * the ring has grown, its alpha, and the button's breath (0 to 1 and back);
+ * null between rings and before the wait is over.
+ */
+export function pulseRing(idleMs: number): { grow: number; alpha: number; breath: number } | null {
   if (idleMs < PULSE.waitMs) return null;
   const age = (idleMs - PULSE.waitMs) % PULSE.everyMs;
   if (age >= PULSE.ringMs) return null;
   const t = age / PULSE.ringMs;
-  return { grow: PULSE.growPx * easeOut(t), alpha: PULSE.alpha * (1 - t) };
+  return { grow: PULSE.growPx * easeOut(t), alpha: PULSE.alpha * (1 - t), breath: Math.sin(Math.PI * t) };
 }
 
 export const CHARGE = {
