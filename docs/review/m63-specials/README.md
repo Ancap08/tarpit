@@ -94,28 +94,43 @@ Sizes are 1280 x 800 and 844 x 390, by day and at night.
 
 40 Goblins kept on the road, six Longbows shooting, 844 x 390 at 3x, this
 Mac's GPU with the 60 Hz limit off. Five seconds without a special, then
-five with all three among the enemies (the Fire Arrows, the Tar Barrel and
-a Keg every 1.5 s). The target is 16.7 ms.
+five with all five among the enemies (the Fire Arrows, the Tar Barrel, the
+Guards, the Barricade, and a Keg every 1.5 s). The target is 16.7 ms.
+Measured after the third batch (`frames.json`).
 
-| Setting | Median before | Median with all three | 95th with all three | Worst frame |
+| Setting | Median before | Median with all five | 95th with all five | Worst frame |
 | --- | --- | --- | --- | --- |
-| Full, bloom and grade | 7.9 ms | 7.7 ms | 11.9 ms | 39.9 ms |
-| Full, no grade | 4.4 ms | 4.4 ms | 7.8 ms | 15.1 ms |
-| Light | 3.2 ms | 3.1 ms | 5.1 ms | 13.2 ms |
-| Full, bloom and grade, night | 7.2 ms | 7.5 ms | 12.1 ms | 27.9 ms |
+| Full, bloom and grade | 7.8 ms | 7.6 ms | 13.3 ms | 26.9 ms |
+| Full, no grade | 4.4 ms | 5.0 ms | 6.7 ms | 15.0 ms |
+| Light | 3.3 ms | 3.7 ms | 4.9 ms | 15.1 ms |
+| Full, bloom and grade, night | 7.3 ms | 7.5 ms | 12.2 ms | 26.4 ms |
 
-The Specials cost nothing that can be measured: the medians are the same
-with and without them. At most there were 353 loose puffs, 24 arrows, 24
-flames and 84 flung pieces. Puffs, arrows, flames, flung pieces, tar on
-feet and strands are six instanced meshes (one draw each); the marks on
-the ground come from a pool of 40.
+The medians are the same with and without the Specials. The worst frames
+on the full setting (26.9 ms at 3.6 s, 26.4 ms at 4.5 s) fall on later
+Kegs, as before ("The first-use frame" below); the light setting's worst
+is its first frame. At most there were 527 loose puffs, 60 arrows (and 60
+more that only fly), 60 flames and 84 flung pieces. Each kind of piece is
+one instanced mesh (one draw); the marks on the ground come from a pool of
+40.
 
-On the light setting: half the loose puffs, 14 arrows and flames, 12 flung
-pieces, fewer embers, no shine on the tar and no strands.
+On the light setting: half the loose puffs, 24 arrows and flames and 12
+more in the air, 12 flung pieces, fewer embers, 27 feathers that do not
+shed, no shine on the tar and no strands.
 
-No model or picture was added. The 3D look is 5,454,413 bytes (5.20 MB) of
-the 10 MB cap; the rise from 5,411,034 is code, from this work and from the
-world branch.
+**The whole cast** (`cast-frames.json`, `scripts/art/m63CastFrames.ts`):
+the every-enemy scenario on the Meadow at 844 x 390 at 3x, all six towers
+upgraded with the four machines and their crews, the fourth wave with its
+groups brought on close together (18 enemies: Goblins, Shieldbearers,
+Harpies, Trolls and King Grumblemaw) and the Guards on the road.
+
+| Setting | Median | 95th | Worst |
+| --- | --- | --- | --- |
+| Full, bloom and grade | 7.3 ms | 12.0 ms | 15.5 ms |
+| Light | 2.7 ms | 4.5 ms | 7.6 ms |
+
+No model or picture was added. `npm run check:size`: the 3D look is
+5,479,664 bytes (5.23 MB) of the 10 MB cap; the rest of `dist/` is
+17.07 MB of 20 MB.
 
 ## The Guards stand on the road
 
@@ -291,6 +306,16 @@ Looks only, as before: nothing in `src/sim` changed.
 `src/game/draw/barThin.test.ts`, and `e2e/look3d-specials.spec.ts` (the
 wall, the shadow, the banners, the sack, feathers in the air and on those
 wading; the shader check now covers the sack and the feathers).
+
+**After the sonnet verifier's review of 842f73a.**
+`e2e/look3d-parity.spec.ts` adds a run on the Meadow with every enemy kind
+(Goblin, Wolf, Shieldbearer, Harpy, Troll, Grumblefoot, Grumblemaw)
+against all six towers, and all five Specials used as charges come. Classic
+and 3D reach the same sim event record (25,019 ticks). The result label's
+place in each look is tested in `src/game/draw/specials.test.ts`.
+`Specials.destroy()` now gives back every geometry and material it made,
+the barrel and sack included. `release()` gives back the materials copied
+for a figure (`dispose.test.ts`). `size.test.ts` checks every enemy kind.
 
 ## Weak points
 

@@ -1,8 +1,9 @@
 // Milestone 63, the Specials: what they cost a frame. 40 Goblins kept on the
 // road and six Longbows shooting (the ?perf=1 load), a phone on its side at
 // 3x, on this Mac's GPU without the display's 60 Hz limit. Measured for five
-// seconds without a special, then for five with all three at once among the
-// enemies (a Keg every 1.5 s, the Fire Arrows and the Tar Barrel together).
+// seconds without a special, then for five with all five at once among the
+// enemies (a Keg every 1.5 s; the Fire Arrows, the Tar Barrel, the Guards and
+// the Barricade together).
 // Run after `npm run build`:
 //
 //   PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63SpecialsFrames.ts
@@ -71,15 +72,16 @@ try {
       // The point of the road the middle enemy stands on.
       const path = scene.state.map.path;
       const far = [...scene.state.enemies].map((enemy) => enemy.distance).sort((a, b) => a - b)[Math.floor(scene.state.enemies.length / 2)];
-      let left = far, at = path[0];
-      for (let i = 1; i < path.length; i++) {
-        const length = Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-        if (left <= length) {
-          at = { x: path[i - 1].x + ((path[i].x - path[i - 1].x) * left) / length, y: path[i - 1].y + ((path[i].y - path[i - 1].y) * left) / length };
-          break;
+      const pointAt = (distance: number) => {
+        let left = distance;
+        for (let i = 1; i < path.length; i++) {
+          const length = Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+          if (left <= length) return { x: path[i - 1].x + ((path[i].x - path[i - 1].x) * left) / length, y: path[i - 1].y + ((path[i].y - path[i - 1].y) * left) / length };
+          left -= length;
         }
-        left -= length;
-      }
+        return path[path.length - 1];
+      };
+      const at = pointAt(far);
       const cast = (type: string) => {
         // The measuring rig's own charge, and three on one tick: in play a wave gives one, and a tick takes one.
         scene.state.specialCharges = 1;
@@ -87,7 +89,18 @@ try {
         scene.state.specialRechargeTicks = 0;
         return scene.useSpecialAt(type, at.x, at.y).ok;
       };
-      const used = { fireArrows: cast('fireArrows'), tarBarrel: cast('tarBarrel'), keg: cast('keg') };
+      // The Guards and the Barricade need a clear stretch of road: the nearest one to the crowd's middle, ahead of it or behind.
+      const castNear = (type: string) => {
+        for (const step of [0, 30, -30, 60, -60, 90, -90, 120, -120, 160, -160]) {
+          const point = pointAt(far + step);
+          scene.state.specialCharges = 1;
+          scene.state.lastSpecialTick = -1;
+          scene.state.specialRechargeTicks = 0;
+          if (scene.useSpecialAt(type, point.x, point.y).ok) return true;
+        }
+        return false;
+      };
+      const used = { fireArrows: cast('fireArrows'), tarBarrel: cast('tarBarrel'), keg: cast('keg'), guards: castNear('guards'), barricade: castNear('barricade') };
       let kegs = 1, most = { puffs: 0, arrows: 0, flames: 0, debris: 0, wading: 0 };
       const during = await sample(5000, (elapsed) => {
         if (elapsed > kegs * 1500 && cast('keg')) kegs++;
@@ -101,7 +114,7 @@ try {
       return { before, during, used, kegs, most, enemies: scene.state.enemies.length, zones: scene.state.zones.length, quality: view.quality, graded: view.graded, drawCalls: view.drawCalls, triangles: view.triangles, drawn: `${view.size.width} x ${view.size.height}` };
     });
     assert.equal(result.quality, row.quality);
-    assert.deepEqual(result.used, { fireArrows: true, tarBarrel: true, keg: true });
+    assert.deepEqual(result.used, { fireArrows: true, tarBarrel: true, keg: true, guards: true, barricade: true });
     const round = (n: number) => Math.round(n * 100) / 100;
     rows.push({
       setting: row.name, graded: result.graded, enemies: result.enemies, drawn: result.drawn,

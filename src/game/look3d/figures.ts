@@ -33,6 +33,8 @@ export function ownSkins(root: THREE.Object3D): THREE.MeshStandardMaterial[] {
     if (!copy) {
       copies.set(node.material, copy = node.material.clone());
       copy.userData.base = copy.color.clone();
+      // The figure's own: release() gives it back.
+      copy.userData.own = true;
     }
     node.material = copy;
   });
@@ -69,12 +71,15 @@ export function scrub(clips: Clips, name: string, fraction: number, weight: numb
   action.setEffectiveWeight(weight);
 }
 
-/** Give back what a figure alone holds: its mixer's bindings and its skeletons' bone textures. Geometry and materials are the model's. */
+/** Give back what a figure alone holds: its mixer's bindings, its skeletons' bone textures and the materials ownSkins() copied for it. Geometry and the other materials are the model's. */
 export function release(figure: Clips, root: THREE.Object3D): void {
   figure.mixer.stopAllAction();
   figure.mixer.uncacheRoot(root);
+  const own = new Set<THREE.Material>();
   root.traverse((node) => {
     if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
+    if (node instanceof THREE.Mesh && !Array.isArray(node.material) && node.material.userData.own) own.add(node.material);
   });
+  for (const material of own) material.dispose();
   root.removeFromParent();
 }

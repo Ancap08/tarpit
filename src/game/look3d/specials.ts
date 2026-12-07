@@ -983,15 +983,30 @@ export class Specials {
     return { zones: this.zones.size, arrows: this.arrows.count, flames: this.flames.count, debris: this.debris.count > 0 ? debris : 0, wading: this.waders, pools, barrels, archers: this.shown.archers, raise: this.raise, dusk: this.dusk, loose: this.shown.loose, blaze: this.shown.blaze, wall: this.wall.count, shade: Math.max(0, ...[...this.zones.values()].map((view) => (view.shade?.visible ? view.shade.material.opacity : 0))), banners: this.poles.count, feathers: this.feathers.count, feathered: this.wearing, sacks: [...this.zones.values()].filter((view) => view.sack?.visible).length, panicking: this.scared };
   }
 
+  /** Give back every geometry, material and picture these effects made, then take them off the board. */
   destroy(): void {
-    for (const view of [...this.zones.values(), ...this.spare]) {
-      view.group.removeFromParent();
-      view.barrel?.removeFromParent();
-      view.group.traverse((node) => {
-        if (node instanceof THREE.Mesh) (node.material as THREE.Material).dispose();
+    const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
+    const roots: THREE.Object3D[] = [this.debris, this.arrows, this.flames, this.cores, this.wall, this.blaze, this.blazeCore, this.boots, this.strands, this.feathers,
+      this.tunics, this.heads, this.bows, this.nocked, this.lights, this.tips, this.poles, this.cloths];
+    for (const view of [...this.zones.values(), ...this.spare]) roots.push(view.group, ...(view.barrel ? [view.barrel] : []), ...(view.sack ? [view.sack] : []));
+    if (this.loose) roots.push(this.loose);
+    for (const root of roots) {
+      root.traverse((node) => {
+        if (!(node instanceof THREE.Mesh || node instanceof THREE.Sprite)) return;
+        geometries.add(node.geometry);
+        for (const material of (Array.isArray(node.material) ? node.material : [node.material]) as THREE.Material[]) materials.add(material);
       });
+      root.removeFromParent();
+    }
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) {
+      // The soft spots are shared and given back below; a word's own picture goes with its material.
+      const map = (material as THREE.MeshBasicMaterial).map;
+      if (map && map !== this.spot && map !== this.stain) map.dispose();
+      material.dispose();
     }
     this.zones.clear();
+    this.spare.length = 0;
     this.spot.dispose();
     this.stain.dispose();
   }

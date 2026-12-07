@@ -1,0 +1,36 @@
+{
+  "measured": "2026-12-07",
+  "viewport": "844 x 390 at 3x",
+  "renderer": "Mac GPU (Metal), no 60 Hz limit",
+  "board": "meadow",
+  "rows": [
+    {
+      "setting": "full, bloom and grade",
+      "enemies": 18,
+      "kinds": "goblin grumblemaw harpy shieldbearer troll",
+      "towers": 6,
+      "machines": 4,
+      "guards": 2,
+      "median": 7.3,
+      "p95": 12,
+      "worst": 15.5,
+      "frames": 674,
+      "drawCalls": 247,
+      "triangles": 1005517
+    },
+    {
+      "setting": "light",
+      "enemies": 18,
+      "kinds": "goblin grumblemaw harpy shieldbearer troll",
+      "towers": 6,
+      "machines": 4,
+      "guards": 2,
+      "median": 2.7,
+      "p95": 4.5,
+      "worst": 7.6,
+      "frames": 1718,
+      "drawCalls": 225,
+      "triangles": 490533
+    }
+  ]
+}
