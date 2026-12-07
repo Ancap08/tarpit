@@ -12,14 +12,14 @@
       "towers": 6,
       "machines": 4,
       "guards": 0,
-      "median": 5.8,
-      "p95": 8.9,
-      "worst": 129.1,
-      "worst at ms": -6,
-      "new shaders while measured": 1,
-      "frames": 829,
+      "median": 5.3,
+      "p95": 9,
+      "worst": 12.2,
+      "worst at ms": 1334,
+      "new shaders while measured": 0,
+      "frames": 923,
       "drawCalls": 250,
-      "triangles": 1003809
+      "triangles": 1003749
     },
     {
       "setting": "light",
@@ -29,14 +29,14 @@
       "towers": 6,
       "machines": 4,
       "guards": 0,
-      "median": 2.2,
-      "p95": 4.9,
-      "worst": 56.1,
-      "worst at ms": 722,
-      "new shaders while measured": 1,
-      "frames": 1919,
-      "drawCalls": 227,
-      "triangles": 487165
+      "median": 2.1,
+      "p95": 4,
+      "worst": 5.7,
+      "worst at ms": 4478,
+      "new shaders while measured": 0,
+      "frames": 2196,
+      "drawCalls": 228,
+      "triangles": 487245
     },
     {
       "setting": "full, bloom and grade, with the Specials",
@@ -46,14 +46,14 @@
       "towers": 6,
       "machines": 4,
       "guards": 4,
-      "median": 5.7,
-      "p95": 11.2,
-      "worst": 179.6,
-      "worst at ms": 4661,
-      "new shaders while measured": 2,
-      "frames": 785,
+      "median": 5.2,
+      "p95": 10.3,
+      "worst": 16.3,
+      "worst at ms": 4524,
+      "new shaders while measured": 0,
+      "frames": 876,
       "drawCalls": 213,
-      "triangles": 936343
+      "triangles": 936107
     },
     {
       "setting": "light, with the Specials",
@@ -64,13 +64,13 @@
       "machines": 4,
       "guards": 4,
       "median": 2.3,
-      "p95": 4.3,
-      "worst": 71.2,
-      "worst at ms": 4424,
-      "new shaders while measured": 2,
-      "frames": 1956,
-      "drawCalls": 182,
-      "triangles": 416105
+      "p95": 4.1,
+      "worst": 6.8,
+      "worst at ms": 1552,
+      "new shaders while measured": 0,
+      "frames": 2128,
+      "drawCalls": 184,
+      "triangles": 417677
     }
   ]
 }

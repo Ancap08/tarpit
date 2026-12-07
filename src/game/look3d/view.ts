@@ -306,6 +306,13 @@ export class BoardView {
   private readonly flights: Flight[] = [];
   private readonly spareFlights = new Map<TowerKind, Flight[]>();
   private readonly stuck: Stuck[] = [];
+  /**
+   * Milestone 63: one arrow of each kind that sticks, made as stick() makes them (its own see-through material),
+   * drawn too small to see for a few frames at load and after a change of setting, so the first arrow to stick
+   * in play needs no new shader (it took 56 to 180 ms on this Mac). Hidden after; kept, so the shader stays.
+   */
+  private readonly warmArrows: THREE.Object3D[] = [];
+  private warmingArrows = 0;
   private readonly walked = new Set<EnemyType>();
   private readonly fell = new Set<EnemyType>();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -424,6 +431,7 @@ export class BoardView {
       strike: (id, toX, toY, ground, out) => this.strike(id, toX, toY, ground, out),
       start: map.path[0],
     });
+    this.warmStuck();
 
     if (options.world.grade) {
       this.grade = new Grade(this.renderer, this.scene, this.camera);
@@ -637,6 +645,8 @@ export class BoardView {
     }
     if (this.tufts) this.tufts.count = Math.ceil(TUFTS_LAID(this.tufts) * spec.trees);
     this.fx.setDetail(this.quality);
+    this.warmStuck();
+    this.blockers.warm();
     this.lastFit = '';
     this.fit();
     this.gauge.reset();
@@ -1002,6 +1012,7 @@ export class BoardView {
     this.smoke?.pose(t);
     const dt = this.dt, frame = this.frames;
     this.fx.begin(t);
+    this.poseWarmArrows();
 
     // Towers: one figure for every tower the tables can draw.
     for (const tower of state.towers) {
@@ -1139,6 +1150,43 @@ export class BoardView {
     }
   }
 
+  /** The stuck arrows' see-through material for `model`'s meshes, as stick() and warmStuck() make it. */
+  private stuckCopy(model: THREE.Object3D): { mesh: THREE.Object3D; materials: THREE.Material[] } {
+    const mesh = model.clone();
+    const materials: THREE.Material[] = [];
+    mesh.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const material = (node.material as THREE.Material).clone();
+      material.transparent = true;
+      node.material = material;
+      node.castShadow = false;
+      materials.push(material);
+    });
+    return { mesh, materials };
+  }
+
+  private warmStuck(): void {
+    if (this.warmArrows.length === 0) {
+      for (const kind of Object.values(TOWER_KINDS)) {
+        const model = kind?.sticks ? this.partsOf(kind).shot : undefined;
+        if (!model) continue;
+        const { mesh } = this.stuckCopy(model);
+        mesh.position.set(MAP_WIDTH / 2, 1, MAP_HEIGHT / 2);
+        mesh.scale.setScalar(0.01);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        this.warmArrows.push(mesh);
+      }
+    }
+    this.warmingArrows = 3;
+  }
+
+  private poseWarmArrows(): void {
+    const on = this.warmingArrows > 0;
+    if (on) this.warmingArrows--;
+    for (const mesh of this.warmArrows) mesh.visible = on;
+  }
+
   /** The arrow of `flight` stays in the enemy it struck, as it flew in. */
   private stick(flight: Flight, t: number): void {
     const host = this.enemies.get(flight.targetId) ?? this.fallen.find((figure) => figure.id === flight.targetId);
@@ -1147,16 +1195,7 @@ export class BoardView {
     const slot = stickSlot(this.stuck, host);
     let arrow = this.stuck[slot];
     if (!arrow) {
-      const mesh = model.clone();
-      const materials: THREE.Material[] = [];
-      mesh.traverse((node) => {
-        if (!(node instanceof THREE.Mesh)) return;
-        const material = (node.material as THREE.Material).clone();
-        material.transparent = true;
-        node.material = material;
-        node.castShadow = false;
-        materials.push(material);
-      });
+      const { mesh, materials } = this.stuckCopy(model);
       this.stuck[slot] = arrow = { mesh, materials, host: null, since: 0 };
     }
     arrow.host = host;

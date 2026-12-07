@@ -109,8 +109,29 @@ try {
       const times: number[] = [], ends: number[] = [], programsBefore = api.look3d!()!.programs;
       // The shaders held before (private fields, read only to name one made while measuring).
       type Held = { view3d?: { renderer?: { info: { programs?: { cacheKey: string; name: string }[] } } } };
-      const held = () => ((scene as unknown as Held).view3d?.renderer?.info.programs ?? []).map((one) => `${one.name}|${one.cacheKey.slice(0, 160)}`);
-      const heldBefore = new Set(held());
+      const held = () => ((scene as unknown as Held).view3d?.renderer?.info.programs ?? []).map((one) => `${one.name}|${one.cacheKey}`);
+      // Which materials have a shader: read from the renderer's own bookkeeping, to name the object whose shader is made in play.
+      type Node = { name: string; type: string; parent: Node | null; material?: unknown; count?: number };
+      type Probe = { view3d?: { scene?: { traverse(f: (node: Node) => void): void }; renderer?: { info: { programs?: unknown[] }; properties: { get(m: unknown): { currentProgram?: unknown } } } } };
+      const probe = (scene as unknown as Probe).view3d;
+      const compiled = () => {
+        const out = new Map<unknown, string>();
+        probe?.scene?.traverse((node) => {
+          for (const material of [node.material].flat().filter(Boolean)) {
+            if (!probe.renderer!.properties.get(material).currentProgram) continue;
+            const path: string[] = [];
+            for (let at: Node | null = node; at && path.length < 4; at = at.parent) path.push(`${at.type}:${at.name || '-'}`);
+            const m = material as { type: string; color?: { getHexString(): string }; transparent: boolean; blending: number; map: unknown; vertexColors: boolean };
+            out.set(material, `${m.type} #${m.color?.getHexString() ?? ''} transparent=${m.transparent} blending=${m.blending} map=${!!m.map} vertexColors=${m.vertexColors} on ${path.join(' < ')}${node.count !== undefined ? ` count=${node.count}` : ''}`);
+          }
+        });
+        return out;
+      };
+      const compiledBefore = compiled();
+      const heldBefore = new Set(held()), madeAt: number[] = [];
+      let seenPrograms = probe?.renderer?.info.programs?.length ?? 0;
+      // Two frames first: the rig's own work above (the probe, the casts) lands in them, not in what is measured.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       await new Promise<void>((resolve) => {
         let last = performance.now();
         const begin = last;
@@ -118,6 +139,12 @@ try {
           times.push(now - last);
           ends.push(now - begin);
           last = now;
+          // The renderer's own list, read each frame: api.look3d() reads pixels back and would slow every frame.
+          const count = probe?.renderer?.info.programs?.length ?? 0;
+          if (count > seenPrograms) {
+            madeAt.push(Math.round(now - begin));
+            seenPrograms = count;
+          }
           if (withSpecials && now - begin > kegs * 1500 && cast('keg', middle)) kegs++;
           if (now - begin < 5000) requestAnimationFrame(frame);
           else resolve();
@@ -129,7 +156,7 @@ try {
       const worstAt = Math.round(ends[times.indexOf(Math.max(...times))]);
       const sorted = [...times].sort((a, b) => a - b), view = api.look3d!()!, drawn = api.look3dCast!()!;
       return {
-        built, guards, used, worstAt, programsBefore, programsAfter: api.look3d!()!.programs, madeWhileMeasured: held().filter((one) => !heldBefore.has(one)), kegs, kinds, enemies,
+        built, guards, used, worstAt, programsBefore, programsAfter: api.look3d!()!.programs, madeWhileMeasured: held().filter((one) => !heldBefore.has(one)).map((one) => { const [name, key] = one.split('|'); return `${name}: ${key.split(',').filter((part) => part && part !== 'false').join(',')}`; }), madeAt, newlyCompiled: [...compiled()].filter(([material]) => !compiledBefore.has(material)).map(([, what]) => what).slice(0, 12), kegs, kinds, enemies,
         median: sorted[Math.floor(sorted.length / 2)], p95: sorted[Math.floor(sorted.length * 0.95)], worst: sorted[sorted.length - 1], frames: sorted.length,
         quality: view.quality, drawCalls: view.drawCalls, triangles: view.triangles, machines: drawn.machines.machines, guardsDrawn: drawn.blockers.at.length,
       };
@@ -144,7 +171,7 @@ try {
       setting: row.name, specials: row.specials ? `all five, ${result.kegs} Kegs` : 'none', enemies: result.enemies, kinds: result.kinds.join(' '), towers: 6, machines: result.machines, guards: result.guardsDrawn,
       median: round(result.median), p95: round(result.p95), worst: round(result.worst), 'worst at ms': result.worstAt, 'new shaders while measured': result.programsAfter - result.programsBefore, frames: result.frames, drawCalls: result.drawCalls, triangles: result.triangles,
     });
-    if (result.madeWhileMeasured.length) console.log(row.name, 'made while measured:', result.madeWhileMeasured);
+    if (result.madeWhileMeasured.length) console.log(row.name, 'made while measured at ms', result.madeAt, result.madeWhileMeasured, result.newlyCompiled);
     await context.close();
   }
   await writeFile(join(output, 'cast-frames.json'), JSON.stringify({ measured: new Date().toISOString().slice(0, 10), viewport: '844 x 390 at 3x', renderer: 'Mac GPU (Metal), no 60 Hz limit', board: 'meadow', rows }, null, 2) + '\n');

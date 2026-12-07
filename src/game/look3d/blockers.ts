@@ -5,7 +5,7 @@
 // per-frame path makes a new object.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { GameEvent, GameState } from '../../sim';
+import { MAP_HEIGHT, MAP_WIDTH, type GameEvent, type GameState } from '../../sim';
 import type { Look3dAssets } from './assets';
 import { contactPatch } from './contact';
 import { clipsFor, release, scrub, shadows, yawTo, type Clips } from './figures';
@@ -126,6 +126,14 @@ export class Blockers {
   private readonly size = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
+  /**
+   * Copies of the barrier, the wreck and a crack, sharing their materials, drawn too small to see for a few frames at
+   * load and after a change of setting (warm()), so the first Barricade, its first crack and its breaking make no new
+   * shader in play (the cracks' took up to 180 ms on this Mac).
+   */
+  private readonly warmers = new THREE.Group();
+  private warming = 0;
+  private warmSplinter = false;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -141,6 +149,34 @@ export class Blockers {
     this.barrier = this.piece(BARRIER_KIND.node);
     this.wreck = this.piece(BARRIER_KIND.broken);
     if (this.barrier) this.crack(this.barrier);
+    // The barrier's copy carries its cracks: every part of the copies is shown while they warm.
+    for (const piece of [this.barrier, this.wreck]) if (piece) this.warmers.add(piece.clone());
+    this.warmers.traverse((node) => {
+      node.visible = true;
+    });
+    this.warmers.position.set(MAP_WIDTH / 2, 1, MAP_HEIGHT / 2);
+    this.warmers.scale.setScalar(0.01);
+    this.warmers.visible = false;
+    scene.add(this.warmers);
+    this.warm();
+  }
+
+  /** Draw every piece of the Barricade, too small to see, for the next three frames. */
+  warm(): void {
+    this.warming = 3;
+  }
+
+  private poseWarm(): void {
+    const on = this.warming > 0;
+    if (on) this.warming--;
+    this.warmers.visible = on;
+    this.warmSplinter = on && this.splinters.count === 0;
+    if (this.warmSplinter) {
+      this.splinters.count = 1;
+      this.matrix.compose(this.at.set(MAP_WIDTH / 2, 1, MAP_HEIGHT / 2), this.turn.identity(), this.size.setScalar(0.0001));
+      this.splinters.setMatrixAt(0, this.matrix);
+      this.splinters.instanceMatrix.needsUpdate = true;
+    }
   }
 
   /** The cracks on the barrier's two faces: dark jagged lines, the first set from two thirds of its health and the second from one third. */
@@ -169,6 +205,7 @@ export class Blockers {
       group.visible = false;
       barrier.add(group);
       this.cracks.push(group);
+
     }
   }
 
@@ -380,6 +417,7 @@ export class Blockers {
       if (since < 0 || since > BARRIER_KIND.wreckTicks + 20) this.wreck.visible = false;
       else this.wreck.position.y = -Math.max(0, since - BARRIER_KIND.wreckTicks) * 0.5;
     }
+    this.poseWarm();
   }
 
   /** Test hook: a guard or the barrier on its own, at rest, for the contrast measure. The caller places and removes it. */
@@ -402,7 +440,7 @@ export class Blockers {
     for (const figure of this.guards.values()) if (this.now - figure.struckAt < GUARD_KIND.strikeTicks) striking++;
     // Where each standing guard is drawn, in the sim's own units.
     const at = [...this.guards.values()].map((figure) => ({ id: figure.id, x: figure.root.position.x, y: figure.root.position.z }));
-    return { guards: this.guards.size, striking, going: this.going.length, barricade: !!this.barrier?.visible, wreck: !!this.wreck?.visible, at, cracks: this.barrier?.visible ? this.cracks.filter((group) => group.visible).length : 0, splinters: this.splinters.count, drop: this.barrier?.visible ? this.barrier.position.y : 0 };
+    return { guards: this.guards.size, striking, going: this.going.length, barricade: !!this.barrier?.visible, wreck: !!this.wreck?.visible, at, cracks: this.barrier?.visible ? this.cracks.filter((group) => group.visible).length : 0, splinters: this.warmSplinter ? 0 : this.splinters.count, drop: this.barrier?.visible ? this.barrier.position.y : 0 };
   }
 
   destroy(): void {

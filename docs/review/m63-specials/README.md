@@ -124,29 +124,41 @@ road. The fourth wave's groups are brought on close together. Without the
 Specials, 27 enemies were on the board as measuring began: Goblins,
 Wolves, Shieldbearers, Harpies, Trolls and King Grumblemaw. With the
 Specials (the Fire Arrows, the Tar Barrel, the Barricade and a Keg every
-1.5 s, with the Guards), 10 enemies: no Wolves were left. One run each:
+1.5 s, with the Guards), 10 enemies: no Wolves were left. Measuring
+starts two frames after the rig's own setup. One run each, before and
+after the two load-time warm-ups below (before: a build with both turned
+off, measured back to back with the after build):
 
-| Setting | Specials | Median | 95th | Worst |
-| --- | --- | --- | --- | --- |
-| Full, bloom and grade | none | 5.8 ms | 8.9 ms | 129.1 ms |
-| Light | none | 2.2 ms | 4.9 ms | 56.1 ms |
-| Full, bloom and grade | all five | 5.7 ms | 11.2 ms | 179.6 ms |
-| Light | all five | 2.3 ms | 4.3 ms | 71.2 ms |
+| Setting | Specials | Median | 95th | Worst before (at) | Worst after | Shaders made in play, before / after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Full, bloom and grade | none | 5.3 ms | 9.0 ms | 110.4 ms (0.8 s) | 12.2 ms | 1 / 0 |
+| Light | none | 2.1 ms | 4.0 ms | 37.1 ms (0.7 s) | 5.7 ms | 1 / 0 |
+| Full, bloom and grade | all five | 5.2 ms | 10.3 ms | 147.8 ms (4.6 s) | 16.3 ms | 2 / 0 |
+| Light | all five | 2.3 ms | 4.1 ms | 53.6 ms (4.4 s) | 6.8 ms | 2 / 0 |
 
-What this record does not cover: Grumblefoot (he comes only in the third
-wave), and how long the Guards hold. In the rows without the Specials,
-Grumblemaw and the Trolls had struck down all four Guards by the end of
-measuring. An earlier run, measured later in the wave, had two left.
+Median and 95th are the after build's. What this record does not cover:
+Grumblefoot (he comes only in the third wave), and how long the Guards
+hold. In the rows without the Specials, Grumblemaw and the Trolls had
+struck down all four Guards by the end of measuring.
 
-**A hitch found here, not from the Specials.** A shader is made in play in
-every row: `ArrowMat`, the material of a Longbow arrow stuck in an enemy,
-made when the first arrow sticks. With the Specials on, one more program
-is counted, but the renderer's list names only `ArrowMat`. Without the
-Specials, the worst frame (56 to 129 ms) is at the start of measuring,
-where the shader is made. With them, it falls 4.4 to 4.7 s in (71 to
-180 ms) and is not traced. In play it happens once per game. The fix would be to
-make the stuck-arrow material ready at load like the Specials' (see "The
-first-use frame"); it is not made here.
+**Two shaders that were made in play, now made at load.**
+
+- `ArrowMat`, the material of a Longbow arrow stuck in an enemy, was made
+  when the first arrow stuck: once per game, in every row. The view now
+  makes one stuck arrow of each kind at load and draws it for three frames
+  too small to see (`warmStuck` in `src/game/look3d/view.ts`), again after
+  a change of setting.
+- The Barricade's cracks (a plain dark material, its own program because
+  of the fog) were made when the Barricade first cracked: 4.4 to 4.6 s in
+  with the Specials. `src/game/look3d/blockers.ts` now warms a copy of the
+  barricade with both sets of cracks, the wreck and one splinter the same
+  way.
+
+`e2e/look3d-specials.spec.ts` ("the whole cast and all five Specials make
+no new shader in play") plays the every-enemy wave with all six towers
+upgraded, sticks arrows, cracks the Barricade twice and uses all five
+Specials, and holds the renderer's program count unchanged. It fails
+against a build with the two warm-ups off (48 programs against 50).
 
 No model or picture was added. `npm run check:size`: the 3D look is
 5,479,664 bytes (5.23 MB) of the 10 MB cap; the rest of `dist/` is
@@ -273,13 +285,17 @@ third batch with all five Specials, in one run (`frames.json`): 24.9 ms by
 day, 17.2 ms at night, 9.5 ms with no grade and 15.1 ms on light. So the
 first 0.3 s is not under 16.7 ms on the full setting. This run made no new
 shader, so the cause is not a shader compiled in play; it is not traced.
+(The whole-cast worst frames of 37 to 146 ms reported before this fix were
+the rig's own setup frame and the two shaders above; see "The whole
+cast".)
 The worst frame of a run (26 to 27 ms on full) falls on a later Keg, 3.6
 or 4.5 s in, when the measuring rig kills many enemies on one tick.
 
 **Tests.** `specials.test.ts` (blast light, tar on feet, tufts in the
 pool, the throw), `blockers.test.ts` (drop, beat, cracks, splinters,
 march, salute), `e2e/look3d-specials.spec.ts` ("every Special's shader is
-ready before play": using all three adds no shader program) and
+ready before play": using all three adds no shader program; "the whole
+cast and all five Specials make no new shader in play") and
 `e2e/look3d-blockers.spec.ts` (drop, cracks, splinters, march, the aim
 previews and the refusal reason).
 

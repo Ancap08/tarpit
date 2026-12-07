@@ -307,3 +307,72 @@ test('under reduce-motion the Fire Arrows have no slow moment, no camera dip and
   });
   expect(used).toEqual({ ok: true, hush: false, showpiece: false });
 });
+
+// Milestone 63: the whole cast makes no shader in play. Every enemy kind, the six towers upgraded (the Longbow's
+// arrows stick in enemies), and all five Specials, the Barricade struck until it cracks and breaks: every shader
+// they need is made at load (the stuck arrow's and the Barricade's cracks were not, and cost a 56 to 180 ms frame).
+test('the whole cast and all five Specials make no new shader in play', async ({ page }) => {
+  test.setTimeout(480_000);
+  await openLook3d(page, 'test=1&enemies=all&board=meadow');
+  const seen = await page.evaluate(() => {
+    const api = window.__tarpit!;
+    type Scene = { state: { specialCharges: number; lastSpecialTick?: number; specialRechargeTicks: number; blockers: { kind: string; hp: number; maxHp: number }[] }; advance(n: number, redraw: boolean): void };
+    const scene = api.game.scene.getScene('game') as unknown as Scene;
+    const cells = [{ col: 3, row: 5 }, { col: 6, row: 4 }, { col: 11, row: 5 }, { col: 14, row: 9 }, { col: 19, row: 10 }, { col: 22, row: 8 }];
+    const towers = ['tarpit', 'firepot', 'longbow', 'musketeer', 'cannon', 'mortar'] as const;
+    const built = cells.map((cell, i) => api.buildAt!(cell.col, cell.row, towers[i]).ok && api.upgradeAt!(cell.col, cell.row).ok);
+    api.startWave!();
+    // The towers and the first enemies drawn, and the load's warm-up over.
+    for (let i = 0; i < 6; i++) api.step!(1);
+    const before = api.look3d!()!.programs;
+    const path = api.state!().map.path;
+    const pointAt = (distance: number) => {
+      let left = distance;
+      for (let i = 1; i < path.length; i++) {
+        const length = Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+        if (left <= length) return { x: path[i - 1].x + ((path[i].x - path[i - 1].x) * left) / length, y: path[i - 1].y + ((path[i].y - path[i - 1].y) * left) / length };
+        left -= length;
+      }
+      return path[path.length - 1];
+    };
+    type Kind = 'barricade' | 'fireArrows' | 'guards' | 'tarBarrel' | 'keg';
+    const use = (type: Kind) => {
+      const lead = Math.max(0, ...api.state!().enemies.map((enemy) => enemy.distance));
+      for (const ahead of [60, 90, 120, 30, 150, 0]) {
+        // The test's own charge: in play a wave gives one at a time.
+        scene.state.specialCharges = 1;
+        scene.state.lastSpecialTick = -1;
+        scene.state.specialRechargeTicks = 0;
+        const at = pointAt(lead + ahead);
+        if (api.useSpecialAt!(type, at.x, at.y).ok) return true;
+      }
+      return false;
+    };
+    // Ticks after the first arrow sticks: the Specials then, so the Barricade does not hold the crowd out of the Longbow's range.
+    const used: Record<string, boolean> = {}, plan: Record<number, Kind> = { 10: 'barricade', 150: 'fireArrows', 250: 'guards', 350: 'tarBarrel', 450: 'keg' };
+    // The test's own blows to the Barricade, so it shows both sets of cracks.
+    const blow: Record<number, number> = { 50: 0.6, 80: 0.3 };
+    let stuck = 0, cracked = 0, from = -1;
+    for (let tick = 1; tick <= 2200 && api.state!().phase === 'wave' && (from < 0 || tick - from <= 560); tick++) {
+      const since = from < 0 ? -1 : tick - from;
+      if (plan[since]) used[plan[since]] = use(plan[since]);
+      const wall = scene.state.blockers.find((blocker) => blocker.kind === 'barricade');
+      if (wall && blow[since] !== undefined) wall.hp = Math.floor(wall.maxHp * blow[since]);
+      // Every tick posed, and every eighth drawn (software drawing is slow): a stuck arrow, a crack, the wreck and the
+      // Specials' pieces all show for longer than that, so each is drawn and needs its shader.
+      scene.advance(1, tick % 8 === 0);
+      const cast = api.look3dCast!()!;
+      stuck = Math.max(stuck, cast.stuck);
+      if (from < 0 && stuck > 0) from = tick;
+      cracked = Math.max(cracked, cast.blockers.cracks);
+    }
+    return { built, used, stuck, cracked, before, after: api.look3d!()!.programs };
+  });
+  expect(seen.built).toEqual([true, true, true, true, true, true]);
+  expect(seen.used).toEqual({ barricade: true, fireArrows: true, guards: true, tarBarrel: true, keg: true });
+  // What was drawn: arrows stuck in enemies, the Barricade with both sets of cracks. (Its breaking comes only from
+  // enemies' blows in the sim; the wreck and splinters are made ready at load with it, blockers.ts warm().)
+  expect(seen.stuck, JSON.stringify(seen)).toBeGreaterThan(0);
+  expect(seen.cracked).toBe(2);
+  expect(seen.after).toBe(seen.before);
+});
