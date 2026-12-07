@@ -7,4 +7,13 @@ export function look3dRequested(search: string): boolean {
   return new URLSearchParams(search).get('look') === '3d';
 }
 
+/**
+ * Milestone 63: ?layout=a asks for the floating layout on a phone on its
+ * side (layout.ts floatingLandscape). A review switch until it is decided:
+ * read from the address, stored nowhere.
+ */
+export function floatingRequested(search: string): boolean {
+  return new URLSearchParams(search).get('layout') === 'a';
+}
+
 export type Look3dModule = typeof import('./index');

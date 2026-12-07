@@ -132,8 +132,9 @@ export class Layout3d extends Layout {
   readonly scene: Rect;
 
   constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind]) {
-    super(base.kind, { width: base.width, height: base.height }, base.map);
-    this.camera = new BoardCamera(spec, this.map);
+    super(base.kind, { width: base.width, height: base.height }, base.map, base.frame);
+    // The floating layout frames the board in its own box (layout.ts floatingLandscape); every other in the map box.
+    this.camera = new BoardCamera(spec, base.frame ?? this.map);
     this.scene = scene;
   }
 

@@ -38,11 +38,21 @@ export class Layout {
    */
   readonly up: Point;
 
+  /**
+   * Milestone 63, the floating landscape-phone layout (3D look only): the
+   * box the board camera's picture is framed in, when that is not the map
+   * box. `map` is then the part of the canvas the board is played on, and
+   * the scene is drawn behind the whole page.
+   */
+  readonly frame?: Rect;
+
   constructor(
     readonly kind: LayoutKind,
     size: { width: number; height: number },
     map: Rect,
+    frame?: Rect,
   ) {
+    this.frame = frame;
     this.width = size.width;
     this.height = size.height;
     this.map = map;
@@ -212,3 +222,40 @@ export const CLEAN_LANDSCAPE = new Layout(
 export const CLEAN_SIEGE_LANDSCAPE = new Layout(
   'landscape', { width: 960, height: 696 }, { ...LANDSCAPE.map, y: 116 },
 );
+
+/**
+ * Milestone 63, a phone on its side in the 3D look with the new interface
+ * (behind ?layout=a until Kyle decides): the scene fills the page, the
+ * board takes the canvas's whole width and the controls float over the
+ * scenery as plates. The canvas has the shape of its parent (the page
+ * inside the phone's safe areas), so FIT leaves no bars.
+ *
+ * FLOAT_CSS_PER_PX is how large the interface is drawn: 0.56 CSS px for
+ * each canvas px, a little over what the letterboxed layout gives on the
+ * same phone (0.53 to 0.55), so cards and text keep their size while the
+ * board grows. From the top: the status plate (as CLEAN_LANDSCAPE's, 88 px
+ * tall), room for the far row's tall figures, the board, and the dock's
+ * plates in the two bottom corners.
+ */
+export const FLOAT_CSS_PER_PX = 0.56;
+export const FLOAT_HEAD_H = 92;
+export const FLOAT_DOCK_H = 65;
+export const FLOAT_DOCK_PAD = 8;
+/** The gap between the board camera's frame and the dock's plates. */
+export const FLOAT_BOARD_GAP = 4;
+
+/** True for a page a phone on its side gives: short, and much wider than it is tall. */
+export function landscapePhone(parent: { width: number; height: number }): boolean {
+  return parent.height > 0 && parent.height <= 480 && parent.width >= 1.5 * parent.height;
+}
+
+/** The floating layout for a parent of this size. */
+export function floatingLandscape(parent: { width: number; height: number }): Layout {
+  const width = Math.max(MAP_WIDTH, Math.round(parent.width / FLOAT_CSS_PER_PX));
+  const height = Math.round(width * parent.height / Math.max(1, parent.width));
+  const dockTop = height - FLOAT_DOCK_PAD - FLOAT_DOCK_H;
+  const bottom = dockTop - FLOAT_BOARD_GAP;
+  // The camera frames the board in a 2:1 box as wide as the canvas, its foot just above the dock.
+  const frame = { x: 0, y: bottom - width / 2, width, height: width / 2 };
+  return new Layout('landscape', { width, height }, { x: 0, y: FLOAT_HEAD_H, width, height: bottom - FLOAT_HEAD_H }, frame);
+}

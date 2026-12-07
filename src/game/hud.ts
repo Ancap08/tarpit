@@ -303,6 +303,9 @@ const GOLD_LABEL_X = 24;
  * the cheat mark at its right end, the preview on up to two lines under
  * them) and the controls under the map (layout.ts).
  */
+/** How solid the floating layout's plates are over the scenery. */
+export const FLOAT_PLATE_ALPHA = 0.8;
+
 export interface HudMetrics {
   portrait: boolean;
   /** HUD backgrounds and their edge lines. */
@@ -328,6 +331,10 @@ export interface HudMetrics {
   callFont: string;
   menu: { left: number; top: number; size: StackSize; font: string };
   barTop: number;
+  /** Milestone 63, the floating landscape-phone layout: the plates are translucent and the dock is two of them. */
+  floating?: boolean;
+  /** The plate under Special, Start Wave and the speed button in that layout. */
+  controls?: Rect;
 }
 
 export const LANDSCAPE_HUD: HudMetrics = {
@@ -463,14 +470,16 @@ export class Hud {
         continue;
       }
       if (modern) {
-        if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, 22);
+        if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, 22, m.floating ? FLOAT_PLATE_ALPHA : 1);
         else {
           const dock = controlPaint(scene, scene.add.graphics());
           const g = dock.begin(band);
-          g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
+          // The floating layout has no strip: scenery shows between and behind its two plates.
+          if (!m.floating) g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
           rounded(g, m.portrait
             ? { x: 4, y: m.barTop - 2, width: layout.width - 8, height: CLEAN_BUILD_H + 2 }
-            : { x: 12, y: m.barTop - 2, width: 595, height: 69 });
+            : { x: 12, y: m.barTop - 2, width: 595, height: 69 }, CLEAN.panel, CLEAN.edge, 16, m.floating ? FLOAT_PLATE_ALPHA : 1);
+          if (m.floating && m.controls) rounded(g, m.controls, CLEAN.panel, CLEAN.edge, 16, FLOAT_PLATE_ALPHA);
           dock.image.setName('clean-dock');
           dock.finish();
         }
@@ -893,7 +902,7 @@ export class Hud {
   private fitTaxRow(taxed: boolean, cheated: boolean, rationed: boolean): void {
     const m = this.m;
     const head = m.bands[0];
-    const cheatBox = m.portrait ? head : { ...head, x: 636, width: head.x + head.width - 636, y: 64, height: head.y + head.height - 64 };
+    const cheatBox = m.portrait ? head : { ...head, x: head.x - 8 + 636, width: 8 + head.width - 636, y: 64, height: head.y + head.height - 64 };
     const showCheat = cheated && this.cheatFit.fit(parseInt(m.cheat.size), [textSlot(this.cheatMark, cheatBox)]);
     this.cheatMark.setVisible(showCheat);
     if (!taxed) return;

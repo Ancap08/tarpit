@@ -46,13 +46,15 @@ export class BoonReward {
     const m = clean ? cleanBattlefield(layout, siege) : layout.map;
     this.geo = rewardLayout(layout, clean);
     this.view = scene.add.container(0, 0).setDepth(REWARD_DEPTH).setVisible(false);
-    const veil = scene.add.rectangle(m.x, m.y, m.width, m.height, COLORS.endVeil, 0.8).setOrigin(0).setName('reward-veil');
+    // The floating layout has no strips above and below the field: its veil covers the canvas.
+    const v = layout.frame ? { x: 0, y: 0, width: layout.width, height: layout.height } : m;
+    const veil = scene.add.rectangle(v.x, v.y, v.width, v.height, COLORS.endVeil, 0.8).setOrigin(0).setName('reward-veil');
     this.title = label(scene, 30, TEXT.hud, true).setOrigin(0.5).setPosition(this.geo.title.x, this.geo.title.y);
     this.view.add([veil, this.title]);
     // The cards and title travel with the view; the veil stays where it is and only fades.
     this.motion = new PanelMotion(scene, clean ? pressFeel(scene) : 'none', () => [], (offset, alpha) => {
       this.view.setY(offset).setAlpha(alpha);
-      veil.setY(m.y - offset);
+      veil.setY(v.y - offset);
     }, () => this.view.setVisible(false));
     const origin = layout.kind === 'portrait' ? 0 : 0.5;
     this.cards = this.geo.cards.map((r, i) => {
@@ -168,6 +170,11 @@ export class BoonReward {
       effect.setVisible(effectsFit);
     }
     for (const { text } of this.keys) text.setVisible(keysFit);
+  }
+
+  /** How far the board behind is dimmed now (0 when closed). */
+  get veilAlpha(): number {
+    return this.view.visible ? 0.8 * this.view.alpha : 0;
   }
 
   rects(): Record<string, Rect> {

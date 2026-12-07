@@ -230,7 +230,8 @@ import {
   type Rect,
 } from './input';
 import { DetailGovernor } from './showpiece/governor';
-import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
+import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
+import { floatingRequested } from './look3d/switch';
 import { COLORS, FONT, TEXT } from './palette';
 import { currentLayout } from './layoutSwitch';
 import { isPerfMode, isTestMode } from './testMode';
@@ -615,6 +616,25 @@ export class GameScene extends Phaser.Scene {
    * Milestone 32b: rebuild the scene for the window's new layout and keep
    * the game. layoutSwitch.ts calls this after it resized the canvas.
    */
+  /** Milestone 63, the floating layout: a panel's veil ends at the canvas, so the scenery outside it is dimmed to match. */
+  private veilAround(): void {
+    if (!this.view3d || !this.layout.frame) return;
+    const end = this.endScreen.veilShown;
+    const dim = Math.max(this.pausePanel.veilAlpha, this.reward.veilAlpha);
+    this.view3d.veilAround(end.alpha > dim ? end.color : COLORS.endVeil, Math.max(end.alpha, dim));
+  }
+
+  /** Milestone 63: the page the canvas is fitted in (inside the phone's safe areas), in CSS px. */
+  private pageSize(): { width: number; height: number } {
+    this.scale.getParentBounds();
+    return { width: this.scale.parentSize.width, height: this.scale.parentSize.height };
+  }
+
+  /** Milestone 63: the floating layout is asked for (?layout=a) and applies: the 3D look, the new interface, a phone on its side. */
+  private floats(): boolean {
+    return !!this.look3d && this.modernInterface && !this.siegeScreens && floatingRequested(location.search) && landscapePhone(this.pageSize());
+  }
+
   relayout(): void {
     if (!this.dynamic || this.keepLoading) return;
     // Follow-up (verifier): requests coalesce. The game to carry is refreshed on every
@@ -671,11 +691,11 @@ export class GameScene extends Phaser.Scene {
     this.siegeView = undefined;
     const clean = this.modernInterface && (this.state.map.id !== 'keep' || this.siegeScreens);
     const flat = clean ? (base.turned ? cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens)
-      : this.siegeScreens ? CLEAN_SIEGE_LANDSCAPE : CLEAN_LANDSCAPE)
+      : this.siegeScreens ? CLEAN_SIEGE_LANDSCAPE : this.floats() ? floatingLandscape(this.pageSize()) : CLEAN_LANDSCAPE)
       : base.turned && this.state.level?.taxes ? TAXED_PORTRAIT : base;
     // Milestone 61a: the 3D look keeps the layout's canvas and map box and sees the board through its own
     // camera, one for each orientation. In the new interface its picture also fills the ground around the map box.
-    this.layout = this.look3d ? this.look3d.layout(flat, clean ? cleanBattlefield(flat, false) : undefined) : flat;
+    this.layout = this.look3d ? this.look3d.layout(flat, flat.frame ? { x: 0, y: 0, width: flat.width, height: flat.height } : clean ? cleanBattlefield(flat, false) : undefined) : flat;
     this.clean = clean;
     setFieldArtDensity(this, this.paintedAssets?.sharp ? this.keepModule ? 3 : 2 : undefined);
     if (clean) {
@@ -1037,6 +1057,11 @@ export class GameScene extends Phaser.Scene {
     const refitClean = () => {
       if (this.clean && this.layout.turned && currentLayout().turned &&
         cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens).width !== this.layout.width) this.relayout();
+      // The floating layout has its page's shape, so it is rebuilt when the page changes (Safari's bars), and taken up or left when the page starts or stops being a phone on its side.
+      else if (this.clean && !this.layout.turned && !currentLayout().turned && !this.leaving) {
+        const next = this.floats() ? floatingLandscape(this.pageSize()) : null;
+        if (!!next !== !!this.layout.frame || next && (next.width !== this.layout.width || next.height !== this.layout.height)) this.relayout();
+      }
     };
     if (clean) this.scale.on('resize', refitClean);
     this.events.once('shutdown', () => {
@@ -1723,6 +1748,8 @@ export class GameScene extends Phaser.Scene {
       this.relayout();
       return;
     }
+    // The pause sheet's veil fades while the game stands still.
+    if (this.paused) this.veilAround();
     if (this.paused || this.leaving) return;
     this.checkSpeedHold();
     this.checkAimHold();
@@ -2187,6 +2214,7 @@ export class GameScene extends Phaser.Scene {
         this.aim3d.radius = specialRadius(this.aiming, this.state.boons);
         marks.aim = this.aim3d;
       } else marks.aim = null;
+      this.veilAround();
       this.view3d.frame(marks);
     }
     if (this.perfHorde3d) this.keepPerfHorde3d();

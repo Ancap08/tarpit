@@ -50,7 +50,9 @@ export function heldBoonLayout(layout: Layout, parent: Size, clean = false) {
     target * layout.height / Math.max(1, parent.height),
     target * (layout.width + 2 * gap) / Math.max(1, parent.width - target),
   ));
-  const left = inRow ? (clean ? 637 : 678) : inMargin ? Math.min(mapRight + (margin - size) / 2, layout.width - size - gap) : layout.width + gap;
+  // The floating layout's status plate sits in the middle of a wider canvas (cleanHud.ts): its places move with it.
+  const ox = layout.frame ? Math.round((layout.width - 944) / 2) - 8 : 0;
+  const left = inRow ? (clean ? ox + 637 : 678) : inMargin ? Math.min(mapRight + (margin - size) / 2, layout.width - size - gap) : layout.width + gap;
   const top = inRow ? (clean ? 16 : 531) : inMargin ? layout.map.y + gap : portrait ? gap : layout.height - COUNT * (size + gap);
   return {
     canvasWidth: inRow || inMargin ? layout.width : layout.width + size + 2 * gap,
@@ -62,7 +64,7 @@ export function heldBoonLayout(layout: Layout, parent: Size, clean = false) {
     })),
     tooltip: portrait
       ? { x: 58, y: layout.map.y + 62, width: 416, height: 84 }
-      : { x: 534, y: layout.map.y + layout.map.height - 68, width: 362, height: 68 },
+      : { x: layout.frame ? layout.width - 426 : 534, y: layout.map.y + layout.map.height - 68, width: 362, height: 68 },
     descriptionFont: portrait ? 20 : 14,
   };
 }

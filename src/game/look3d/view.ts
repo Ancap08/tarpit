@@ -1286,6 +1286,28 @@ export class BoardView {
     }
   }
 
+  private around?: HTMLDivElement;
+  private aroundKey = '';
+
+  /**
+   * Milestone 63, the floating layout: the scenery shows outside the Phaser
+   * canvas (under the notch and the home bar). When a panel dims the canvas
+   * with a veil of `color` at `alpha`, the scenery outside it is dimmed the
+   * same, so the dim has no edge.
+   */
+  veilAround(color: number, alpha: number): void {
+    const key = alpha > 0.004 ? `rgba(${color >> 16 & 255},${color >> 8 & 255},${color & 255},${alpha.toFixed(3)})` : '';
+    if (key === this.aroundKey) return;
+    this.aroundKey = key;
+    if (!this.around) {
+      this.around = document.createElement('div');
+      // The host has the Phaser canvas's box: a shadow spread from it covers the rest of the page and nothing inside.
+      this.around.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+      this.host.append(this.around);
+    }
+    this.around.style.boxShadow = key ? `0 0 0 200vmax ${key}` : 'none';
+  }
+
   /** Keep the view over the Phaser canvas's scene box, at the screen's pixel density (as far as the setting allows). */
   private fit(): void {
     const box = this.phaserCanvas.getBoundingClientRect();
@@ -1295,10 +1317,11 @@ export class BoardView {
     this.lastFit = key;
     const { width, height } = this.layout;
     // The full-bleed study: the same camera through a window as wide as the page.
-    const bleed = this.options.world.bleed;
+    // The floating layout (layout.ts) is always drawn behind the whole page, under the notch and the home bar too.
+    const bleed = this.layout.frame ? 2 : this.options.world.bleed;
     const scene = bleed === 2 ? bleedScene(this.layout, box, { width: window.innerWidth, height: window.innerHeight })
       : bleed === 1 ? bleedScene(this.layout, box, window.innerWidth) : this.layout.scene;
-    if (this.options.world.bleed) {
+    if (bleed) {
       this.host.style.overflow = 'visible';
       this.camera.copy(drawingCamera(this.layout, scene));
       this.camera.updateProjectionMatrix();

@@ -144,6 +144,11 @@ export class PausePanel {
     this.navigate?.(event);
   }
 
+  /** How far the board behind is dimmed now (0 when closed). */
+  get veilAlpha(): number {
+    return this.shade.visible ? 0.66 * this.shade.alpha : 0;
+  }
+
   rects(): Record<string, Rect> {
     if (!this.navigate) return {};
     return { 'pause:resume': this.buttons[0].rect, 'pause:restart': this.buttons[1].rect, 'pause:menu': this.buttons[2].rect };

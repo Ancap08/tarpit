@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { HudMetrics } from '../hud';
-import { CLEAN_ACTION_H, CLEAN_BUILD_H, CLEAN_DOCK_GAP, CLEAN_HEADER_INSET, cleanBattlefield, type Layout } from '../layout';
+import { CLEAN_ACTION_H, CLEAN_BUILD_H, CLEAN_DOCK_GAP, CLEAN_HEADER_INSET, FLOAT_DOCK_H, FLOAT_DOCK_PAD, FLOAT_HEAD_H, cleanBattlefield, type Layout } from '../layout';
 import { HUD_STAT_LABELS } from '../names';
 import { CLEAN, feelClock, glyph, interLoaded, line, motionClock, pressFeel, sans } from './newTheme';
 import { DENY, denyShown, goldCountMs, goldShown, shakeX, type PressFeel } from './feel';
@@ -12,14 +12,28 @@ const PHONE_CAPTION = 21;
 const PHONE_TITLE = 23;
 export const PHONE_TOP_CONTROL_CENTER = 27;
 
+/** The landscape status plate's own width (CLEAN_LANDSCAPE's canvas less its margins). */
+const LANDSCAPE_HEAD_W = 944;
+/** The landscape dock's wave controls, from Special's left edge to the canvas's right edge. */
+const LANDSCAPE_CONTROLS_W = 342;
+
 export function cleanHudMetrics(layout: Layout, base: HudMetrics, siege = false): HudMetrics {
   const phone = layout.turned;
-  const dockY = layout.map.y + layout.map.height;
+  // Milestone 63, the floating layout (layout.ts floatingLandscape): the status plate keeps its
+  // size in the middle of the top edge; the dock is two plates in the bottom corners.
+  const floating = !!layout.frame;
+  const dockY = floating ? layout.height - FLOAT_DOCK_PAD - FLOAT_DOCK_H - 23 : layout.map.y + layout.map.height;
   const barTop = dockY + (phone ? CLEAN_DOCK_GAP : 23);
   const controlsY = phone ? barTop + CLEAN_BUILD_H + CLEAN_DOCK_GAP : barTop;
   const height = phone ? CLEAN_ACTION_H : 65;
-  const headerBottom = cleanBattlefield(layout, siege).y;
-  const head = { x: 8, y: CLEAN_HEADER_INSET, width: layout.width - 16, height: headerBottom - CLEAN_HEADER_INSET };
+  const headerBottom = floating ? FLOAT_HEAD_H : cleanBattlefield(layout, siege).y;
+  const head = floating
+    ? { x: Math.round((layout.width - LANDSCAPE_HEAD_W) / 2), y: CLEAN_HEADER_INSET, width: LANDSCAPE_HEAD_W, height: headerBottom - CLEAN_HEADER_INSET }
+    : { x: 8, y: CLEAN_HEADER_INSET, width: layout.width - 16, height: headerBottom - CLEAN_HEADER_INSET };
+  // Landscape places are written for a plate that starts 8 px in; `ox` carries them to where the plate is.
+  const ox = head.x - 8;
+  // The wave controls keep to the right edge, wherever that is.
+  const cx = layout.width - 960;
   const gutter = phone ? PHONE_PAD : 12;
   const buttons = phone ? CLEAN_ACTION_H : 53;
   const controlsX = head.x + head.width - 2 * buttons - (phone ? PHONE_PAD : 6);
@@ -38,19 +52,21 @@ export function cleanHudMetrics(layout: Layout, base: HudMetrics, siege = false)
     gold: phone ? { x: gold.left, y: head.y + 43, width: gold.width, height: 38 }
       : { x: head.x + 5, y: head.y + 29, width: 121, height: 45 },
     preview: phone ? { x: head.x + gutter, y: previewY, width: head.width - 2 * gutter, originY: 0 }
-      : { x: 399, y: head.y + (siege ? 49 : 43), width: siege ? controlsX - 407 : 226, originY: 0 },
-    cheat: { x: phone ? head.x + head.width - gutter : 933, y: siege ? phone ? 180 : 96 : phone ? previewY + 13 : head.y + 73,
+      : { x: ox + 399, y: head.y + (siege ? 49 : 43), width: siege ? controlsX - ox - 407 : 226, originY: 0 },
+    cheat: { x: phone ? head.x + head.width - gutter : ox + 933, y: siege ? phone ? 180 : 96 : phone ? previewY + 13 : head.y + 73,
       size: phone ? '21px' : '14px', originX: 1 },
     mute: { x: controlsX, y: head.y + (phone ? 3 : 6), width: buttons, height: buttons },
     pause: { x: controlsX + buttons, y: head.y + (phone ? 3 : 6), width: buttons, height: buttons },
-    special: { x: phone ? 8 : 618, y: controlsY, width: phone ? specialW : 133, height },
-    start: { x: phone ? specialW + 13 : 757, y: controlsY, width: phone ? speedX - specialW - 18 : 141, height },
-    speed: { x: phone ? speedX : 904, y: controlsY, width: phone ? CLEAN_ACTION_H : 54, height },
+    special: { x: phone ? 8 : cx + 618, y: controlsY, width: phone ? specialW : 133, height },
+    start: { x: phone ? specialW + 13 : cx + 757, y: controlsY, width: phone ? speedX - specialW - 18 : 141, height },
+    speed: { x: phone ? speedX : cx + 904, y: controlsY, width: phone ? CLEAN_ACTION_H : 54, height },
     specialFont: phone ? '25px' : '15px',
     startFont: phone ? '25px' : '15px',
     callFont: interLoaded ? (phone ? '25px' : '15px') : phone ? '24px' : '14px',
-    menu: { left: phone ? 10 : 618, top: dockY, size: base.menu.size, font: phone ? '25px' : '16px' },
+    menu: { left: phone ? 10 : cx + 618, top: dockY, size: base.menu.size, font: phone ? '25px' : '16px' },
     barTop,
+    floating,
+    controls: { x: cx + 960 - LANDSCAPE_CONTROLS_W - 6, y: barTop - 6, width: LANDSCAPE_CONTROLS_W + 2, height: height + 10 },
   };
 }
 
@@ -133,7 +149,7 @@ export class CleanReadouts {
         .setOrigin(0, phone ? .5 : 0).setName(`hud-stat:${i}`);
     });
     if (phone) line(paint, x + PHONE_PAD, m.statY + 15, width - 2 * PHONE_PAD, CLEAN.edge);
-    else paint.lineStyle(1, CLEAN.edge).lineBetween(380, y + 12, 380, y + 77);
+    else paint.lineStyle(1, CLEAN.edge).lineBetween(x - 8 + 380, y + 12, x - 8 + 380, y + 77);
   }
 
   title(level: string, name: string): void {
@@ -142,7 +158,7 @@ export class CleanReadouts {
     const { m, name: label } = this;
     const head = m.bands[0];
     if (!m.portrait) label.setY(head.y + Math.max(6, textInset(label)));
-    const right = m.portrait ? m.mute.x - 8 : 380;
+    const right = m.portrait ? m.mute.x - 8 : head.x - 8 + 380;
     const height = m.portrait ? m.statY - head.y - 15 : 29;
     const box = { ...head, width: right - head.x, height };
     label.setVisible(this.nameFit.fit(m.portrait ? PHONE_TITLE : 14, [textSlot(label, box, true)]));
@@ -169,7 +185,7 @@ export class CleanReadouts {
     }
     const columns = statColumns(m);
     const left = [head.x, columns[1] - 8, columns[2] - 8];
-    const right = [...left.slice(1), 380];
+    const right = [...left.slice(1), head.x - 8 + 380];
     const captionBottom = m.statY - 16;
     const valueBottom = head.y + 88;
     const slots = (labels: Phaser.GameObjects.Text[], y: number, bottom: number, anchor?: number) => labels.map((label, i) =>
@@ -253,7 +269,7 @@ export class CleanReadouts {
     const stat = statColumns(this.m)[2];
     const waveColumn = phoneColumns(this.m.bands[0])[2];
     const left = phone ? waveColumn.left + waveColumn.width + 4 : stat;
-    const pitch = Math.min(phone ? 17 : 8, ((phone ? x + width - PHONE_PAD : 367) - left) / total);
+    const pitch = Math.min(phone ? 17 : 8, ((phone ? x + width - PHONE_PAD : x - 8 + 367) - left) / total);
     for (let i = 0; i < total; i++) {
       const color = i + 1 < current ? 0x64998d : i + 1 === current ? CLEAN.mint : phone ? 0x5c7b72 : 0x365653;
       if (phone && total <= 8) this.pips.fillStyle(color).fillCircle(left + (i + .5) * pitch, this.m.statY, Math.min(4.6, pitch * .34));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { CELL, GRID_COLS, GRID_ROWS, MAP_IDS } from '../../sim';
-import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, LANDSCAPE, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
+import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, FLOAT_HEAD_H, LANDSCAPE, landscapePhone, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
 import { bleedScene, Layout3d } from './camera';
 import { CAMERA_CANDIDATES, landscapeCamera } from './candidates';
 import { drawingCamera } from './lens';
@@ -49,6 +49,57 @@ const whole: [string, Layout3d][] = MAP_IDS.map((id): [string, Layout3d] => {
   return [`${id}, landscape, new interface, the whole page`, new Layout3d(CLEAN_LANDSCAPE, bleedScene(layout, { left: 145, top: 0, width: 554, height: 390 }, { width: 844, height: 390 }), BOARDS[id]!.cameras.landscape)];
 });
 cases.push(...whole);
+/**
+ * Milestone 63, the floating layout: a phone on its side with no browser bars (the page inside its safe areas, 750 x 369
+ * of an 844 x 390 screen) and with Safari's bars (782 x 360). The scene is the whole page, in the layout's own px.
+ */
+const PHONES = [
+  { name: '844 x 390', parent: { width: 750, height: 369 }, box: { left: 47, top: 0, width: 750, height: 369 }, page: { width: 844, height: 390 } },
+  { name: '782 x 360', parent: { width: 782, height: 360 }, box: { left: 0, top: 0, width: 782, height: 360 }, page: { width: 782, height: 360 } },
+];
+const floating: [string, Layout3d][] = MAP_IDS.flatMap((id) => PHONES.map(({ name, parent, box, page }): [string, Layout3d] => {
+  const base = floatingLandscape(parent);
+  const layout = new Layout3d(base, { x: 0, y: 0, width: base.width, height: base.height }, BOARDS[id]!.cameras.landscape);
+  return [`${id}, floating, ${name}`, new Layout3d(base, bleedScene(layout, box, page), BOARDS[id]!.cameras.landscape)];
+}));
+cases.push(...floating);
+
+describe('the floating layout for a phone on its side', () => {
+  it('is for a short, wide page only', () => {
+    expect(landscapePhone({ width: 782, height: 360 })).toBe(true);
+    expect(landscapePhone({ width: 750, height: 369 })).toBe(true);
+    expect(landscapePhone({ width: 1024, height: 768 })).toBe(false);
+    expect(landscapePhone({ width: 1280, height: 800 })).toBe(false);
+    expect(landscapePhone({ width: 390, height: 844 })).toBe(false);
+  });
+
+  it.each(PHONES)('has its page\'s shape, so the canvas fills it: $name', ({ parent }) => {
+    const base = floatingLandscape(parent);
+    expect(Math.abs(base.width / base.height - parent.width / parent.height)).toBeLessThan(0.005);
+    expect(base.frame).toBeDefined();
+  });
+
+  it.each(floating)('gives the board the canvas\'s width, under the status plate and over the dock: %s', (_name, layout) => {
+    const nearLeft = layout.toScreen({ x: 0, y: 480 }), nearRight = layout.toScreen({ x: 960, y: 480 });
+    const farLeft = layout.toScreen({ x: 0, y: 0 });
+    // The near edge spans the canvas (camera B leaves about 1% each side).
+    expect(nearLeft.x).toBeGreaterThanOrEqual(0);
+    expect(nearRight.x).toBeLessThanOrEqual(layout.width);
+    expect((nearRight.x - nearLeft.x) / layout.width).toBeGreaterThan(0.97);
+    // Every cell is on the part of the canvas the board is played on: below the status plate, above the dock.
+    expect(farLeft.y).toBeGreaterThan(FLOAT_HEAD_H + 40);
+    expect(nearLeft.y).toBeLessThanOrEqual(layout.map.y + layout.map.height);
+    for (let col = 0; col < GRID_COLS; col++) for (let row = 0; row < GRID_ROWS; row++) {
+      const c = layout.cellCenter({ col, row });
+      expect(layout.cellAt(c.x, c.y)).toEqual({ col, row });
+    }
+    // The scene is behind the whole page.
+    expect(layout.scene.x).toBeLessThanOrEqual(0);
+    expect(layout.scene.y).toBeLessThanOrEqual(0);
+    expect(layout.scene.x + layout.scene.width).toBeGreaterThanOrEqual(layout.width);
+    expect(layout.scene.y + layout.scene.height).toBeGreaterThanOrEqual(layout.height);
+  });
+});
 
 describe('the full-bleed study', () => {
   it.each(bled)('widens the picture to the page and keeps its height: %s', (_name, layout) => {
