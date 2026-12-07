@@ -2861,3 +2861,24 @@ can change it; "Kyle" means Kyle decided.
   new interface and the 3D look become defaults; the wording of the new
   levels' notices, which are the implementer's drafts.
 
+- **Decided (Kyle), 2026-12-07:** a phone on its side keeps layout A with
+  the controls in timber, brass and parchment and whole-tower pictures on
+  the cards; he called the polished version "much better". The redrawn
+  Specials are good and are to be pushed further: the Fire Arrows as an
+  over-the-top showpiece (concept B: archers by the town, a horn, a wall
+  of arrows, a camera dip and a brief slow moment), the Guards drawn on
+  the road, the Tar Barrel as "tar and feather" in its looks, and the
+  improvement list for the Keg, Barricade and Guards. He played levels 21
+  to 30 in Classic, liked them and their difficulty, and asked for the
+  Mountain Pass's graphics; the 3D look is built first (milestone 70).
+  The level tips stay as drafted for now; he may rewrite them all later
+  in a sarcastic voice. Model use: Sonnet for mechanical work, Opus for
+  subagents, Fable spent with care.
+- **Decided (Kyle), 2026-12-07, milestone 71:** two hidden helps, the coin
+  purse first and a Special help that only works once the purse is
+  found. The sizes, the gestures and the rule that stars are still earned
+  are the coordinator's reading (scope, milestone 71) and are his to
+  change after he tries it.
+- **Ruling (coordinator):** level 21's gold band of minus 7% to plus 10%
+  is accepted; the full band breaks S1 and the act step. The Act Three
+  broadside is not carried over for old Keep saves.
