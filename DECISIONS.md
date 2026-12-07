@@ -2925,3 +2925,14 @@ can change it; "Kyle" means Kyle decided.
 - **Decided (Kyle), 2026-12-07, milestone 65:** the new interface and
   layout A become the default together with the 3D look. Scope written by
   the coordinator in `docs/SCOPE-v5.md`, milestone 65.
+- **Ruling (coordinator), milestone 65, amending the scope:** `?look=3d`
+  on its own still opens the review scenario (look3d tests and review
+  scripts depend on it); the stored choice and the default give the
+  normal title and campaign. In the campaign, a 3D player's Old Keep level
+  plays in Painted under the new interface (the existing `ui=new` Keep
+  path, which records progress), not the old interface, which would need
+  a page reload; the direct `?keep=` link stays Painted with the old
+  interface. The title's third Look button changes the Classic and
+  Painted title baselines; they are regenerated on CI by
+  `update-snapshots.yml` when the branch is pushed, as before. Raised by
+  the world implementer.
