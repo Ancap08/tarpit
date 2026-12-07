@@ -148,16 +148,12 @@ const BEHIND_THE_COTTAGE: Record<string, string[]> = {
 };
 
 /**
- * Milestone 70: what the Pass's raised crest (22 px) hides. From the
- * portrait camera, east of the board, its west end covers the east half of
- * cell 10,1 (two of the cell's five sight points): a tower there stands
- * above it, and a tap on the cell's centre still reaches it (lens.test.ts).
- * Reported to the coordinator: a slab under 13 px hides none of it.
+ * Milestone 70: what the Pass's raised crest hides. Nothing: it stands 34 px
+ * high and steps down at each end (11 and 22 px), so from the portrait
+ * camera, east of the board, its west end's shadow falls short of cell 10,1
+ * (at a flat 22 px it covered the cell's east half). Listed boards only.
  */
-const BEHIND_THE_SLABS: Record<string, string[]> = {
-  'pass, portrait': ['cell 10,1'],
-  'pass with the goat track, portrait': ['cell 10,1'],
-};
+const BEHIND_THE_SLABS: Record<string, string[]> = {};
 
 describe('every board the 3D look draws', () => {
   it('has an entry for each map a player can pick', () => {

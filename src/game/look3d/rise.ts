@@ -1,7 +1,10 @@
 // Milestone 70: raised ground. A board may declare (BoardKind.rise) that its
 // map's high build cells (MapDef.highSites) stand `height` sim px above the
 // ground. Each run of side-by-side high cells in a row is one block, a slab:
-// its top is level at that height, its sides go down to the ground. The
+// its top is level at that height, its sides go down to the ground. A board
+// may step a run's ends down (`ends`: the heights of its end cells, from the
+// end inward), so the run climbs to its height in steps; each step is a slab
+// of its own, with its own height. The
 // lens (camera.ts) uses it to place taps and marks on the slab's top, the
 // view (view.ts) draws it and stands what is on a high cell on its top.
 //
@@ -20,6 +23,8 @@ export interface Slab {
   right: number;
   top: number;
   bottom: number;
+  /** Its top's height above the ground, sim px. */
+  height: number;
 }
 
 /** Where a ray first meets a slab: its distance along the ray, the point (x, y on the board, at `height`) and the high cell it belongs to. */
@@ -28,16 +33,26 @@ export interface SlabHit { t: number; x: number; y: number; height: number; cell
 export class RaisedGround {
   readonly slabs: readonly Slab[];
 
-  constructor(readonly height: number, cells: readonly Cell[]) {
+  /** `height` is the highest top; `ends` steps each run's end cells down (the end cell's height first, then the next one in). */
+  constructor(readonly height: number, cells: readonly Cell[], readonly ends: readonly number[] = []) {
     const sorted = [...cells].sort((a, b) => a.row - b.row || a.col - b.col);
-    const slabs: Slab[] = [];
+    const runs: { row: number; from: number; to: number }[] = [];
     for (const cell of sorted) {
-      const last = slabs[slabs.length - 1];
-      if (last && last.row === cell.row && last.to + 1 === cell.col) {
-        last.to = cell.col;
-        last.right = (cell.col + 1) * CELL;
-      } else if (!(last && last.row === cell.row && cell.col <= last.to)) {
-        slabs.push({ row: cell.row, from: cell.col, to: cell.col, left: cell.col * CELL, right: (cell.col + 1) * CELL, top: cell.row * CELL, bottom: (cell.row + 1) * CELL });
+      const last = runs[runs.length - 1];
+      if (last && last.row === cell.row && last.to + 1 === cell.col) last.to = cell.col;
+      else if (!(last && last.row === cell.row && cell.col <= last.to)) runs.push({ row: cell.row, from: cell.col, to: cell.col });
+    }
+    const slabs: Slab[] = [];
+    for (const run of runs) {
+      for (let col = run.from; col <= run.to; col++) {
+        const inward = Math.min(col - run.from, run.to - col), h = inward < ends.length ? Math.min(height, ends[inward]) : height;
+        const last = slabs[slabs.length - 1];
+        if (last && last.row === run.row && last.to + 1 === col && last.height === h) {
+          last.to = col;
+          last.right = (col + 1) * CELL;
+        } else {
+          slabs.push({ row: run.row, from: col, to: col, left: col * CELL, right: (col + 1) * CELL, top: run.row * CELL, bottom: (run.row + 1) * CELL, height: h });
+        }
       }
     }
     this.slabs = slabs;
@@ -49,9 +64,14 @@ export class RaisedGround {
     return null;
   }
 
-  /** The ground's height at board point (x, y): the slab's height on a high cell, else 0. */
+  /** The ground's height at board point (x, y): its slab's height on a high cell, else 0. */
   heightAt(x: number, y: number): number {
-    return this.slabAt(x, y) ? this.height : 0;
+    return this.slabAt(x, y)?.height ?? 0;
+  }
+
+  /** A cell's ground height: its slab's on a high cell, else 0. */
+  cellHeight(cell: Cell): number {
+    return this.heightAt(cell.col * CELL + CELL / 2, cell.row * CELL + CELL / 2);
   }
 
   /** True for a high cell. */
@@ -68,7 +88,7 @@ export class RaisedGround {
     let best: SlabHit | null = null;
     for (const slab of this.slabs) {
       let near = 0, far = Infinity;
-      for (const [o, d, lo, hi] of [[origin.x, dir.x, slab.left, slab.right], [origin.y, dir.y, 0, this.height], [origin.z, dir.z, slab.top, slab.bottom]]) {
+      for (const [o, d, lo, hi] of [[origin.x, dir.x, slab.left, slab.right], [origin.y, dir.y, 0, slab.height], [origin.z, dir.z, slab.top, slab.bottom]]) {
         if (Math.abs(d) < 1e-12) {
           if (o < lo || o > hi) { near = Infinity; break; }
           continue;
@@ -96,5 +116,5 @@ export class RaisedGround {
 /** The raised ground of `board` on `map`: none unless the board declares a rise and the map has high cells. */
 export function raisedGround(board: Pick<BoardKind, 'rise'> | undefined, map: Pick<MapDef, 'highSites'>): RaisedGround | undefined {
   const cells = map.highSites;
-  return board?.rise && cells?.length ? new RaisedGround(board.rise.height, cells) : undefined;
+  return board?.rise && cells?.length ? new RaisedGround(board.rise.height, cells, board.rise.ends) : undefined;
 }

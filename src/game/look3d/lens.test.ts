@@ -7,7 +7,7 @@ import { CAMERA_CANDIDATES, landscapeCamera } from './candidates';
 import { drawingCamera } from './lens';
 import { BOARDS } from './tables';
 import { RaisedGround, raisedGround } from './rise';
-import { SLAB_ROCK, slabMesh } from './slabs';
+import { FOOT, SLAB_ROCK, slabMesh } from './slabs';
 import { PATCH } from './ground';
 import { buildCells, slabHides } from './boards/sight';
 
@@ -212,17 +212,23 @@ const passBuild = buildCells(PASS);
 const centre = (cell: Cell) => ({ x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 });
 
 describe('raised ground', () => {
-  it('is the Pass\'s eleven high cells, one slab, and no other board\'s', () => {
+  it('is the Pass\'s eleven high cells, a run stepped down at each end, and no other board\'s', () => {
     for (const id of MAP_IDS) expect(raisedOf(id), id).toBeUndefined();
     const raised = raisedOf('pass')!;
     expect(raised.height).toBeGreaterThan(0);
-    expect(raised.slabs).toEqual([{ row: 1, from: 11, to: 21, left: 352, right: 704, top: 32, bottom: 64 }]);
+    // The crest climbs in two steps at each end (BoardKind.rise.ends) to its height in the middle.
+    const [low, mid] = BOARDS.pass!.rise!.ends!;
+    expect(raised.slabs.map((s) => [s.from, s.to, s.height])).toEqual([[11, 11, low], [12, 12, mid], [13, 19, raised.height], [20, 20, mid], [21, 21, low]]);
+    expect(raised.slabs[2]).toEqual({ row: 1, from: 13, to: 19, left: 416, right: 640, top: 32, bottom: 64, height: raised.height });
+    expect(Math.min(...raised.slabs.map((s) => s.left))).toBe(352);
+    expect(Math.max(...raised.slabs.map((s) => s.right))).toBe(704);
+    expect(raised.heightAt(352, 32)).toBe(low);
+    expect(raised.heightAt(500, 48)).toBe(raised.height);
     for (const cell of PASS_HIGH_GROUND) expect(raised.raised(cell)).toBe(true);
     expect(raised.raised({ col: 10, row: 1 })).toBe(false);
     expect(raised.raised({ col: 11, row: 2 })).toBe(false);
     // Edges as cells have them: left and top in, right and bottom out.
-    expect(raised.heightAt(352, 32)).toBe(raised.height);
-    expect(raised.heightAt(703.9, 63.9)).toBe(raised.height);
+    expect(raised.heightAt(703.9, 63.9)).toBe(low);
     expect(raised.heightAt(704, 48)).toBe(0);
     expect(raised.heightAt(500, 64)).toBe(0);
   });
@@ -271,9 +277,8 @@ describe('raised ground', () => {
   });
 
   it.each(passCases)('a high cell is drawn above where it would be on the ground, and its own size there: %s', (_name, layout) => {
-    const h = layout.raised!.height;
     for (const cell of PASS_HIGH_GROUND) {
-      const p = centre(cell), top = layout.toScreen(p), ground = layout.camera.project(p);
+      const h = layout.raised!.cellHeight(cell), p = centre(cell), top = layout.toScreen(p), ground = layout.camera.project(p);
       expect(top).toEqual(layout.camera.project(p, h));
       expect(top.y).toBeLessThan(ground.y - h * layout.camera.scaleAt(p) * 0.3);
       const rect = layout.cellRect(cell);
@@ -289,7 +294,9 @@ describe('raised ground', () => {
   });
 
   it.each(passCases)('a tap on the slab\'s face is the high cell above it; just under its foot, the ground cell there: %s', (_name, layout) => {
-    const raised = layout.raised!, h = raised.height, eye = layout.camera.spec.position, slab = raised.slabs[0];
+    const raised = layout.raised!, eye = layout.camera.spec.position;
+    // The crest's outline (its slabs together): the steps at its ends are slabs of their own, each cell's face its own height.
+    const slab = { bottom: raised.slabs[0].bottom, right: Math.max(...raised.slabs.map((s) => s.right)) };
     // The faces the camera sees: the south face in both, and the east face too from the portrait camera, east of the board.
     // `beyond` is a ground point 1 px out from the foot of the face, and `below` the cell it is in.
     const faces: { at: (cell: Cell) => { x: number; y: number }; beyond: (cell: Cell) => { x: number; y: number }; below: (cell: Cell) => Cell; cells: readonly Cell[] }[] = [
@@ -301,6 +308,7 @@ describe('raised ground', () => {
     expect(faces).toHaveLength(layout.kind === 'portrait' ? 2 : 1);
     for (const { at, beyond, below, cells } of faces) {
       for (const cell of cells) {
+        const h = raised.cellHeight(cell);
         for (const up of [0.15, 0.5, 0.85]) {
           const s = layout.camera.project(at(cell), h * up);
           const hit = layout.slabAt(s);
@@ -352,5 +360,44 @@ describe('raised ground', () => {
     }
     expect(slabMesh(raised, painted, '#405060').material).toHaveLength(2);
     expect(`#${((slabMesh(raised, painted, '#405060').material as MeshLambertMaterial[])[1]).color.getHexString()}`).toBe('#405060');
+  });
+
+  it('as crag (the Pass): its tops are exactly the slabs\' cells at their heights, its rock stays within its cells but a scree foot south', () => {
+    const raised = raisedGround(BOARDS.pass, PASS)!, painted = new Texture();
+    const mesh = slabMesh(raised, painted, '#80858a', true);
+    const [top, rock] = mesh.material as MeshLambertMaterial[];
+    expect(top.map).toBe(painted);
+    expect(rock.vertexColors).toBe(true);
+    const g = mesh.geometry, position = g.getAttribute('position'), normal = g.getAttribute('normal');
+    const [tops, sides] = g.groups;
+    expect(tops.count).toBe(raised.slabs.length * 6);
+    const v = (i: number) => new Vector3().fromBufferAttribute(position, i);
+    // The tops: one level quad over each slab's own cells.
+    for (const [k, s] of raised.slabs.entries()) {
+      const corners = Array.from({ length: 6 }, (_, i) => v(k * 6 + i));
+      for (const p of corners) expect(p.y).toBe(s.height);
+      expect(Math.min(...corners.map((p) => p.x))).toBe(s.left);
+      expect(Math.max(...corners.map((p) => p.x))).toBe(s.right);
+      expect(Math.min(...corners.map((p) => p.z))).toBe(s.top);
+      expect(Math.max(...corners.map((p) => p.z))).toBe(s.bottom);
+    }
+    const left = Math.min(...raised.slabs.map((s) => s.left)), right = Math.max(...raised.slabs.map((s) => s.right));
+    const { top: north, bottom: south } = raised.slabs[0];
+    for (let i = sides.start; i < sides.start + sides.count; i++) {
+      // At a step, the higher slab's end face stands over the lower one's top.
+      const p = v(i), here = raised.slabs.filter((slab) => p.x >= slab.left - 1 && p.x <= slab.right + 1);
+      const s = here.reduce((a, b) => (b.height > a.height ? b : a));
+      // Never over its own slab's top, never past the crest's ends or its north edge; the scree foot at most FOOT px south, short of the road.
+      expect(p.y).toBeLessThanOrEqual(s.height + 1e-6);
+      expect(p.x).toBeGreaterThanOrEqual(left - 1e-6);
+      expect(p.x).toBeLessThanOrEqual(right + 1e-6);
+      expect(p.z).toBeGreaterThanOrEqual(north - 1e-6);
+      expect(p.z).toBeLessThanOrEqual(south + FOOT);
+    }
+    // Each triangle's front faces the way its normal points.
+    for (let i = 0; i < position.count; i += 3) {
+      const facing = v(i + 1).sub(v(i)).cross(v(i + 2).sub(v(i))).normalize();
+      expect(facing.dot(new Vector3().fromBufferAttribute(normal, i))).toBeCloseTo(1, 4);
+    }
   });
 });

@@ -221,6 +221,8 @@ export type Laid = {
   carriesRoad?: boolean;
   /** Multiplies the piece's own colours (a CSS colour), for a board that borrows another board's kit. */
   tint?: string;
+  /** Milestone 70: multiplies the piece's colours but its snow (linear RGB; snow.ts), so rock of one piece can differ in cast spot to spot while its snow stays white. */
+  cast?: readonly [number, number, number];
 } & ({ height: number } | { span: number });
 
 /** Sim px per model unit for a laid piece whose model spans `min`..`max`. */
@@ -243,9 +245,17 @@ export interface BoardKind {
    * Milestone 70: the map's high cells (MapDef.highSites) stand `height` sim
    * px above the ground, each run of them one slab (rise.ts) with the painted
    * ground on its top and a rock face (`rock`, a CSS colour; a plain grey
-   * when not given) down its sides. Without it the board is flat.
+   * when not given) down its sides. Without it the board is flat. `ends`
+   * steps each run's end cells down (rise.ts); `crag` draws the faces as
+   * broken rock (slabs.ts) in place of plain walls.
    */
-  rise?: { height: number; rock?: string };
+  rise?: { height: number; rock?: string; ends?: readonly number[]; crag?: boolean };
+  /**
+   * Milestone 70: the kit's snow (its pale cold vertex colours, snow.ts) is
+   * multiplied by `day` or `night` (linear RGB, may pass 1) when laid, so it
+   * reads white under the board's light. Without it the kit's colours stand.
+   */
+  snow?: { day: readonly [number, number, number]; night: readonly [number, number, number] };
 }
 
 /**

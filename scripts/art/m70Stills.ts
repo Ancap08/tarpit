@@ -1,8 +1,10 @@
 // Milestone 70: look stills of the Mountain Pass in the 3D look
 // (?look=3d&board=pass), at 1280 x 800 and at 844 x 390 (the floating
 // layout), each quiet and with a wave running past six towers, one at night
-// and one on a portrait phone. (The blockout's stills, pass-blockout-*.jpg,
-// were taken by this script's first version, commit fd93856.) Run after
+// and one on a portrait phone, and a close-up of the crest at three times
+// the page's scale (pass-crest-844x390.jpg). (The blockout's stills,
+// pass-blockout-*.jpg, were taken by this script's first version, commit
+// fd93856.) Run after
 // `npm run build`:
 //
 //   PW_PORT=4174 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m70Stills.ts
@@ -23,6 +25,7 @@ const SCREENS = [
   { name: 'pass-844x390', width: 844, height: 390, query: '&layout=a', wave: true },
   { name: 'pass-night-844x390', width: 844, height: 390, query: '&layout=a&sky=night', wave: false },
   { name: 'pass-390x844', width: 390, height: 844, query: '', wave: false },
+  { name: 'pass-crest-844x390', width: 844, height: 390, query: '&layout=a', wave: false, crest: true },
 ].filter((s) => !process.env.M70_ONLY || process.env.M70_ONLY.split(',').includes(s.name));
 /** The board's review cells (boards/pass.ts) and a tower for each. */
 const CELLS = [{ col: 4, row: 6 }, { col: 12, row: 4 }, { col: 15, row: 1 }, { col: 21, row: 6 }, { col: 20, row: 10 }, { col: 24, row: 11 }];
@@ -49,12 +52,19 @@ const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', 
 const browser = await chromium.launch({ args: GPU });
 try {
   for (const screen of SCREENS) {
-    const context = await browser.newContext({ viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: 2 });
+    const crest = 'crest' in screen && screen.crest;
+    const context = await browser.newContext({ viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: crest ? 3 : 2 });
     try {
       const page = await context.newPage();
       page.on('pageerror', (error) => console.error(`${screen.name}: ${error.message}`));
       await open(page, screen.query);
-      await page.screenshot({ path: join(output, `${screen.name}.jpg`), type: 'jpeg', quality: 88 });
+      // The crest: from the cell west of it to the cell east of it, its row and the road below.
+      const clip = crest ? await page.evaluate(() => {
+        // Cell centres on the ground: the crest's top stands above them, so the frame reaches up past row 0.
+        const api = window.__tarpit!, a = api.cellToPage(8, 0), b = api.cellToPage(24, 4), up = (b.y - a.y) * 0.9;
+        return { x: a.x, y: Math.max(0, a.y - up), width: b.x - a.x, height: b.y - a.y + up };
+      }) : undefined;
+      await page.screenshot({ path: join(output, `${screen.name}.jpg`), type: 'jpeg', quality: 88, clip });
       if (!screen.wave) continue;
       for (const [i, cell] of CELLS.entries()) {
         await click(page, `bar:${TOWERS[i]}`);

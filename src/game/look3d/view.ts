@@ -32,6 +32,7 @@ import { Blockers } from './blockers';
 import { skyLight, type SkyName } from './sky';
 import { Grade } from './grade';
 import { Smoke } from './smoke';
+import { castRock, coolSnow } from './snow';
 import { sways, WIND, WIND_PER_TICK } from './sway';
 import { tuftMesh } from './tufts';
 import { stepDown, type World } from './world';
@@ -487,7 +488,7 @@ export class BoardView {
     patch.renderOrder = 1;
     this.scene.add(field, patch);
     // Milestone 70: raised ground, its top the same painted patch, lit, shaded and hazed as the ground is.
-    if (this.layout.raised) this.scene.add(slabMesh(this.layout.raised, painted, board.rise?.rock));
+    if (this.layout.raised) this.scene.add(slabMesh(this.layout.raised, painted, board.rise?.rock, board.rise?.crag));
     if (world.ground) {
       this.tufts = tuftMesh(this.map, board.ground, world.motion && !stillness());
       this.scene.add(this.tufts);
@@ -523,6 +524,9 @@ export class BoardView {
       }
       const geometry: THREE.BufferGeometry = piece.geometry.clone();
       geometry.applyMatrix4(matrix.compose(at.set(0, 0, 0), piece.quaternion, piece.scale));
+      // Milestone 70: a board's snow made to read white under its light (snow.ts), once, on this copy.
+      if (laid.cast) castRock(geometry, laid.cast);
+      if (board.snow) coolSnow(geometry, this.options.sky === 'night' ? board.snow.night : board.snow.day);
       geometry.computeBoundingBox();
       const box = geometry.boundingBox!;
       const unit = laidUnit(laid, box.min, box.max);

@@ -34,6 +34,12 @@ export const FOOTPRINTS: Record<string, { w: number; d: number }> = {
   PeakA: { w: 1.72, d: 1.05 },
   PeakB: { w: 1.76, d: 1.06 },
   PeakC: { w: 1.33, d: 0.83 },
+  PeakD: { w: 1.67, d: 0.92 },
+  PeakSaddle: { w: 2.25, d: 1.02 },
+  PeakRidge: { w: 3.2, d: 0.93 },
+  PeakHorn: { w: 1.24, d: 0.55 },
+  MountainCrag: { w: 1.55, d: 1.29 },
+  MountainTwin: { w: 1.85, d: 1.42 },
   SnowBoulder: { w: 2.3, d: 1.36 },
   Boulder: { w: 2.27, d: 1.38 },
   Scree: { w: 12.2, d: 7.6 },
@@ -43,6 +49,15 @@ export const FOOTPRINTS: Record<string, { w: number; d: number }> = {
   Waymark: { w: 0.5, d: 0.31 },
   SnowPine: { w: 0.43, d: 0.5 },
 };
+
+/** In front of (south of) the goat track's west mouth, seen from the landscape camera: no trees, so the way in shows. */
+const GOAT_MOUTH: Rect = { x: -280, y: 150, width: 330, height: 180 };
+
+/** The far peaks' pieces and the height each is drawn at. */
+const PEAKS: readonly [string, number][] = [['PeakA', 230], ['PeakB', 230], ['PeakC', 230], ['PeakD', 225], ['PeakSaddle', 205], ['PeakRidge', 175], ['PeakHorn', 250]];
+/** The mountains' casts (each multiplies its rock but not its snow, snow.ts; '' is none): plain, cooler and darker, warmer and paler. */
+const ROCK_CASTS: Record<string, readonly [number, number, number] | undefined> = { '': undefined, cool: [0.84, 0.9, 1.02], warm: [1.12, 1.04, 0.92] };
+const CAST_NAMES = Object.keys(ROCK_CASTS);
 
 const inRect = (x: number, y: number, r: Rect): boolean => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 const onCrag = (x: number, y: number): boolean => PASS_CRAGS.some((r) => inRect(x, y, r));
@@ -128,12 +143,17 @@ function passScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS
 
   // The north-west heights and the north-east wall: tall snow-capped mountains, then broader shoulders between them.
   const northWest = zone(-260, -220, 540, 360), northEast = zone(830, -220, 230, 450);
-  pack('MountainTall', 120, [northWest, northEast], [0.75, 1.25], 9, 0.62);
+  // Three shapes of summit among them (a plain cone, one leaning east with a buttress, a pair with a notch) so no two neighbours match.
+  pack('MountainTall', 120, [northWest, northEast], [0.75, 1.25], 4, 0.62);
+  pack('MountainCrag', 124, [northWest, northEast], [0.75, 1.2], 3, 0.62);
+  pack('MountainTwin', 112, [northWest, northEast], [0.7, 1.15], 3, 0.6);
   pack('MountainBroad', 100, [northWest, northEast], [0.6, 1.1], 10, 0.58);
   // The skyline behind the crest: long ridges along row 0, rising behind the high ground.
   pack('MountainWall', 70, [zone(250, -150, 620, 160)], [0.8, 1.35], 7, 0.5, [-0.12, 0.12]);
-  pack('MountainTall', 120, [zone(250, -170, 620, 120)], [0.55, 0.85], 4, 0.5);
-  pack('MountainBroad', 100, [zone(250, -320, 620, 200)], [0.9, 1.4], 6, 0.55);
+  pack('MountainTall', 120, [zone(250, -170, 620, 120)], [0.55, 0.85], 2, 0.5);
+  pack('MountainCrag', 124, [zone(250, -170, 620, 120)], [0.55, 0.85], 2, 0.5);
+  pack('MountainTwin', 112, [zone(250, -320, 620, 200)], [0.9, 1.3], 2, 0.55);
+  pack('MountainBroad', 100, [zone(250, -320, 620, 200)], [0.9, 1.4], 5, 0.55);
   // The gorge's east wall: low rock only, which leaves the cells around it in view.
   pack('MountainLow', 50, [zone(768, 120, 64, 140)], [0.55, 1], 4, 0.5);
   // Snowy boulders filling between the masses, then on the southern rects (low ones there).
@@ -142,9 +162,21 @@ function passScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS
   const south = PASS_CRAGS.filter((r) => r.y + r.height > 8 * CELL);
   pack('Boulder', 12, south, [0.6, 1.1], 12, 0.8, [-3.14, 3.14]);
   pack('Scree', 5, [...south, zone(0, 168, 160, 24)], [0.6, 1.1], 26, 0.55, [-0.5, 0.5]);
+  // The mountains' rock in three casts (as laid: plain, a cooler blue-grey and a warmer brown-grey), so neighbours differ in colour too.
   const rock = new Map<string, Try[]>();
-  for (const t of placed) rock.set(`${t.piece}:${t.height}`, [...(rock.get(`${t.piece}:${t.height}`) ?? []), t]);
-  const laid: Laid[] = [...rock.entries()].map(([key, spots]) => ({ piece: key.split(':')[0], height: Number(key.split(':')[1]), spots: spots.map(({ x, y, turn, scale }) => ({ x, y, turn, scale })), thins: false }));
+  const castOf = (t: Try): string => (/^(Mountain|Peak)/.test(t.piece) ? CAST_NAMES[Math.floor(rand() * CAST_NAMES.length)] : '');
+  const group = (tries: readonly Try[]) => {
+    for (const t of tries) {
+      const key = `${t.piece}:${t.height}:${castOf(t)}`;
+      rock.set(key, [...(rock.get(key) ?? []), t]);
+    }
+  };
+  group(placed);
+  const laidRock = (): Laid[] => [...rock.entries()].map(([key, spots]) => {
+    const [piece, height, cast] = key.split(':');
+    return { piece, height: Number(height), spots: spots.map(({ x, y, turn, scale }) => ({ x, y, turn, scale })), thins: false, ...(ROCK_CASTS[cast] ? { cast: ROCK_CASTS[cast] } : {}) };
+  });
+  const laid: Laid[] = [];
 
   // The drop below the first lane: a rocky lip along row 14, its slabs tipped out over the fall.
   const lips: Spot[] = [];
@@ -162,16 +194,17 @@ function passScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS
   shore.push({ x: PASS_TARN.x + PASS_TARN.width / 2, y: PASS_TARN.y + 6, turn: 0, scale: 1.4 });
   laid.push({ piece: 'Shore', height: 3, spots: shore, thins: false });
 
-  // Peaks: big snow-capped mountains standing well back to the north, north-west and north-east, in the haze.
+  // Peaks: big snow-capped mountains standing well back to the north, north-west and north-east, in the haze, of seven
+  // silhouettes picked at random (cones, a lopsided one, a saddle, a long two-summit ridge, a broken horn).
   const peaks: Try[] = [];
-  const peakPieces = ['PeakA', 'PeakB', 'PeakC'];
+  const peakPiece = (): [string, number] => PEAKS[Math.floor(rand() * PEAKS.length)];
   for (let i = 0; i < 2500 && peaks.length < 22; i++) {
     const x = -900 + rand() * (MAP_WIDTH + 1800), y = -900 + rand() * 880;
     const depth = depthOf({ x, y });
     if (depth < 230 || y > 40 || cameraSide(kind, x, y)) continue;
-    const piece = peakPieces[peaks.length % 3];
+    const [piece, height] = peakPiece();
     const scale = 0.85 + Math.min(1, depth / 600) * 0.5 + rand() * 0.3;
-    const t: Try = { piece, height: 230, x, y, turn: (rand() - 0.5) * 0.6, scale };
+    const t: Try = { piece, height, x, y, turn: (rand() - 0.5) * 0.6, scale };
     const reach = reachOf(t);
     // Off the board by its own width, and clear of the other peaks and the rock in front.
     if (x + reach > -20 && x - reach < MAP_WIDTH + 20 && y + reach * 0.6 > -60) continue;
@@ -179,7 +212,19 @@ function passScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS
     if (kind === 'portrait' && x + reach > MAP_WIDTH) continue;
     peaks.push(t);
   }
-  for (const piece of peakPieces) laid.push({ piece, height: 230, thins: false, spots: peaks.filter((p) => p.piece === piece).map(({ x, y, turn, scale }) => ({ x, y, turn, scale })) });
+  // A far range behind them: larger, further off, so the haze pales it (to the north from the landscape camera, to the
+  // west from the portrait one), its summits showing between and over the near peaks.
+  const far: Try[] = [];
+  for (let i = 0; i < 2500 && far.length < 16; i++) {
+    const x = kind === 'landscape' ? -1500 + rand() * (MAP_WIDTH + 3000) : -2100 + rand() * 900;
+    const y = kind === 'landscape' ? -1900 + rand() * 800 : -1300 + rand() * 3100;
+    const [piece, height] = peakPiece();
+    const t: Try = { piece, height, x, y, turn: (rand() - 0.5) * 0.5, scale: 1.7 + rand() * 0.9 };
+    if (far.some((p) => Math.hypot(p.x - x, p.y - y) < (reachOf(p) + reachOf(t)) * 0.5)) continue;
+    far.push(t);
+  }
+  group([...peaks, ...far]);
+  laid.push(...laidRock());
 
   const nearRock = (x: number, y: number, gap: number): boolean =>
     [...placed, ...peaks].some((p) => Math.hypot(p.x - x, (p.y - y) * 1.3) < reachOf(p) * 0.8 + gap);
@@ -189,7 +234,7 @@ function passScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS
     { piece: 'AlpinePine', height: 84, reach: 20, share: 0.5 },
     { piece: 'SnowPine', height: 80, reach: 20, share: 0.32 },
     { piece: 'DeadPine', height: 70, reach: 16, share: 0.18 },
-  ], 110, 34, (x, y) => openGround(map, x, y, 24) && !nearRock(x, y, 18) && rand() < thinning(y) && lineDistance({ x, y }, goat) > 44);
+  ], 110, 34, (x, y) => openGround(map, x, y, 24) && !nearRock(x, y, 18) && rand() < thinning(y) && lineDistance({ x, y }, goat) > 44 && !inRect(x, y, GOAT_MOUTH));
   laid.push(...trees.laid);
   laid.push(...undergrowth(rand, camera, [
     { piece: 'Shrub', height: 12, reach: 14, share: 0.45, most: 60 },
@@ -197,33 +242,39 @@ function passScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CAMERAS
     { piece: 'Scree', height: 5, reach: 32, share: 0.3, most: 30 },
   ], (x, y) => openGround(map, x, y, 12) && lineDistance({ x, y }, goat) > 30 && !nearRock(x, y, 4) && !trees.trunks.some((p) => Math.hypot(p.x - x, p.y - y) < 20)));
 
-  // The goat track's entrances. West, where it leaves the cave side: a cleft between a tall shoulder north of the track and
-  // low snowy rock south of it, a cairn and a leaning waymark at its mouth. At the crest, where it meets the main road:
-  // a pair of cairns and a waymark. Each is laid only where it fits (it hides no cell and no road).
-  const entrance = (tries: Try[]): Spot[] => tries.filter((t) => fits(camera, map, goat, kind, t, 13)).map(({ x, y, turn, scale }) => ({ x, y, turn, scale }));
+  // The goat track's entrances. West, where it comes in off the board's edge: a gateway it passes through a little inside
+  // the board, a leaning crag on its north side (over the crag cells) and a low granite shoulder on its south side just
+  // past the edge (where it hides nothing on the board), a waymark and a line of small cairns along its north edge into
+  // the board. At the crest, where it meets the main road: a pair of cairns and a waymark. Each is laid only where it fits
+  // (it hides no cell and no road).
+  const entrance = (tries: Try[], way: readonly Point[] = goat): Spot[] => tries.filter((t) => fits(camera, map, way, kind, t, 13)).map(({ x, y, turn, scale }) => ({ x, y, turn, scale }));
   const g = goat[1], join = goat[goat.length - 1];
-  const shoulders = entrance([
-    { piece: 'MountainBroad', height: 90, x: g.x - 70, y: g.y - 112, turn: 0.15, scale: 1 },
-    { piece: 'MountainLow', height: 44, x: g.x + 50, y: g.y - 90, turn: -0.2, scale: 1 },
+  const gate = (piece: string, height: number, tries: Omit<Try, 'piece' | 'height'>[], way?: readonly Point[]) =>
+    laid.push({ piece, height, thins: false, spots: entrance(tries.map((t) => ({ piece, height, ...t })), way) });
+  gate('MountainBroad', 90, [{ x: g.x - 96, y: g.y - 118, turn: 0.15, scale: 1 }]);
+  // The gateway: a snowy spire each side of the track where it comes in, the north one on the crag inside the board,
+  // the south one just past the board's west edge, where it hides only the track's run off the board (the track
+  // comes out from behind it), so it is held clear of the track from the edge in.
+  gate('PeakHorn', 72, [{ x: g.x + 26, y: g.y - 44, turn: 0.05, scale: 1 }]);
+  gate('PeakHorn', 58, [{ x: g.x - 44, y: g.y + 46, turn: -0.1, scale: 1 }], [{ x: g.x - 6, y: g.y }, ...goat.slice(2)]);
+  gate('MountainLow', 44, [{ x: g.x + 92, y: g.y - 86, turn: -0.2, scale: 1 }, { x: g.x - 66, y: g.y + 64, turn: 0.3, scale: 0.95 }]);
+  gate('SnowBoulder', 14, [
+    { x: g.x - 40, y: g.y + 36, turn: 0.4, scale: 1 },
+    { x: g.x - 110, y: g.y + 34, turn: 2.2, scale: 0.9 },
+    { x: g.x + 14, y: g.y + 26, turn: 2.2, scale: 0.8 },
   ]);
-  laid.push({ piece: 'MountainBroad', height: 90, thins: false, spots: shoulders.filter((_, i) => i === 0 && shoulders.length) });
-  laid.push({ piece: 'MountainLow', height: 44, thins: false, spots: shoulders.slice(1) });
-  laid.push({ piece: 'SnowBoulder', height: 14, thins: false, spots: entrance([
-    { piece: 'SnowBoulder', height: 14, x: g.x - 40, y: g.y + 40, turn: 0.4, scale: 1 },
-    { piece: 'SnowBoulder', height: 14, x: g.x - 92, y: g.y + 36, turn: 2.2, scale: 0.9 },
-    { piece: 'SnowBoulder', height: 14, x: g.x + 14, y: g.y + 26, turn: 2.2, scale: 0.8 },
-  ]) });
-  laid.push({ piece: 'Cairn', height: 28, thins: false, spots: entrance([
-    { piece: 'Cairn', height: 28, x: g.x + 12, y: g.y - 32, turn: 0.4, scale: 1 },
-    { piece: 'Cairn', height: 28, x: join.x - 58, y: join.y - 32, turn: 1.3, scale: 1 },
-    { piece: 'Cairn', height: 28, x: join.x - 20, y: join.y - 82, turn: 2.6, scale: 0.85 },
+  gate('Cairn', 28, [
+    { x: join.x - 58, y: join.y - 32, turn: 1.3, scale: 1 },
+    { x: join.x - 20, y: join.y - 82, turn: 2.6, scale: 0.85 },
     // Where the main road comes out of the hills by the cave.
-    { piece: 'Cairn', height: 28, x: map.path[0].x - 22, y: map.path[0].y - 40, turn: 0.4, scale: 0.9 },
-  ]) });
-  laid.push({ piece: 'Waymark', height: 42, thins: false, spots: entrance([
-    { piece: 'Waymark', height: 42, x: g.x + 40, y: g.y - 34, turn: -0.3, scale: 1 },
-    { piece: 'Waymark', height: 42, x: join.x - 80, y: join.y - 28, turn: 0.5, scale: 0.9 },
-  ]) });
+    { x: map.path[0].x - 22, y: map.path[0].y - 40, turn: 0.4, scale: 0.9 },
+  ]);
+  // Small cairns marking the track's north edge from the gateway in.
+  gate('Cairn', 15, [70, 100, 128].map((x, i) => ({ x: g.x + x, y: g.y - 21, turn: i * 1.7, scale: 1 })));
+  gate('Waymark', 42, [
+    { x: g.x + 50, y: g.y - 25, turn: -0.3, scale: 1 },
+    { x: join.x - 80, y: join.y - 28, turn: 0.5, scale: 0.9 },
+  ]);
   laid.push(...settlement(map));
   return laid.filter((l) => l.spots.length);
 }
@@ -265,6 +316,17 @@ function paintRock(ctx: CanvasRenderingContext2D, rect: Rect, rand: () => number
   ctx.globalAlpha = 1;
 }
 
+/** Loose stones, light and dark, over `area`. */
+function paintRockBits(ctx: CanvasRenderingContext2D, area: Rect, count: number, rand: () => number): void {
+  for (let i = 0; i < count; i++) {
+    const x = area.x + rand() * area.width, y = area.y + rand() * area.height, r = 0.8 + rand() * 2.4;
+    ctx.fillStyle = ['rgba(176, 180, 182, 0.8)', 'rgba(96, 100, 106, 0.75)', 'rgba(128, 132, 136, 0.8)', 'rgba(70, 72, 76, 0.6)'][Math.floor(rand() * 4)];
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.4, r, rand() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** Soft patches of snow: denser and larger the further north, in `area`. */
 function paintSnow(ctx: CanvasRenderingContext2D, area: Rect, count: number, rand: () => number): void {
   for (let i = 0; i < count; i++) {
@@ -274,9 +336,9 @@ function paintSnow(ctx: CanvasRenderingContext2D, area: Rect, count: number, ran
     if (rand() > (onCrag(x, y) || y < 0 ? 0.2 + north * 0.8 : north * north * 0.5)) continue;
     const r = 3 + rand() * 10 * (0.4 + north);
     const patch = ctx.createRadialGradient(x, y, r * 0.3, x, y, r);
-    patch.addColorStop(0, 'rgba(240, 244, 250, 0.75)');
-    patch.addColorStop(0.6, 'rgba(226, 233, 242, 0.45)');
-    patch.addColorStop(1, 'rgba(226, 233, 242, 0)');
+    patch.addColorStop(0, 'rgba(238, 245, 255, 0.8)');
+    patch.addColorStop(0.6, 'rgba(222, 232, 248, 0.5)');
+    patch.addColorStop(1, 'rgba(222, 232, 248, 0)');
     ctx.fillStyle = patch;
     ctx.save();
     ctx.translate(x, y);
@@ -324,11 +386,17 @@ function paintStep(ctx: CanvasRenderingContext2D, line: readonly Point[], rise: 
 function paintPass(ctx: CanvasRenderingContext2D, map: MapDef): void {
   const rand = mulberry(7171);
   // Altitude: paler, colder and greyer to the north (higher), darker and greener to the south (lower).
+  // By board y: the crest (y 32..64) and the skyline palest and coldest, the shelf (y 64..256) cooling as it climbs, the coil's
+  // lanes (y 288..416) the darkest and greenest.
   const height = ctx.createLinearGradient(0, PATCH.y, 0, PATCH.y + PATCH.height);
-  height.addColorStop(0, 'rgba(214, 222, 228, 0.42)');
-  height.addColorStop(0.3, 'rgba(176, 184, 186, 0.22)');
-  height.addColorStop(0.62, 'rgba(150, 156, 150, 0.06)');
-  height.addColorStop(1, 'rgba(34, 64, 40, 0.2)');
+  const at = (y: number) => (y - PATCH.y) / PATCH.height;
+  height.addColorStop(0, 'rgba(228, 236, 246, 0.55)');
+  height.addColorStop(at(40), 'rgba(220, 230, 242, 0.44)');
+  height.addColorStop(at(120), 'rgba(196, 206, 216, 0.3)');
+  height.addColorStop(at(230), 'rgba(170, 180, 186, 0.12)');
+  height.addColorStop(at(290), 'rgba(80, 110, 80, 0.06)');
+  height.addColorStop(at(380), 'rgba(36, 70, 42, 0.26)');
+  height.addColorStop(1, 'rgba(28, 60, 36, 0.34)');
   ctx.fillStyle = height;
   ctx.fillRect(PATCH.x, PATCH.y, PATCH.width, PATCH.height);
   // Thin turf: scree and grit showing through everywhere.
@@ -378,16 +446,32 @@ function paintPass(ctx: CanvasRenderingContext2D, map: MapDef): void {
   for (const rect of PASS_CRAGS.filter((r) => r.y + r.height === MAP_HEIGHT && r.height <= 2 * CELL)) ctx.fillRect(rect.x - 10, MAP_HEIGHT - 6, rect.width + 20, 66);
   paintStep(ctx, [{ x: -10, y: MAP_HEIGHT - 4 }, { x: 362, y: MAP_HEIGHT - 4 }], 6, rand);
 
-  // The high ground: a cold lit top, its south edge's pale lip and its shadow below (the slab is raised in the view).
+  // The high ground (the slab's top samples this patch, slabs.ts): cold granite under old snow, a snow cornice along its lit
+  // south rim; at its foot, the scree it sheds and its shadow, down to the road's edge.
   const cols = PASS_HIGH_GROUND.map((c) => c.col), row = PASS_HIGH_GROUND[0].row;
   const left = Math.min(...cols) * CELL, right = (Math.max(...cols) + 1) * CELL, top = row * CELL, bottom = top + CELL;
-  ctx.fillStyle = 'rgba(206, 214, 210, 0.4)';
-  ctx.fillRect(left, top, right - left, bottom - top);
-  const face = ctx.createLinearGradient(0, bottom - 2, 0, bottom + 14);
-  face.addColorStop(0, 'rgba(40, 44, 46, 0.6)');
-  face.addColorStop(1, 'rgba(40, 44, 46, 0)');
-  ctx.fillStyle = face;
-  ctx.fillRect(left - 4, bottom - 2, right - left + 8, 16);
+  const crest = { x: left, y: top, width: right - left, height: bottom - top };
+  ctx.fillStyle = 'rgba(150, 158, 166, 0.55)';
+  ctx.fillRect(crest.x, crest.y, crest.width, crest.height);
+  paintRockBits(ctx, crest, 160, rand);
+  for (let i = 0; i < 46; i++) {
+    const x = left + rand() * (right - left), y = top + 3 + rand() * (CELL - 10), r = 5 + rand() * 9;
+    const patch = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
+    patch.addColorStop(0, 'rgba(240, 246, 255, 0.85)');
+    patch.addColorStop(1, 'rgba(236, 243, 255, 0)');
+    ctx.fillStyle = patch;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.fillStyle = 'rgba(244, 248, 255, 0.85)';
+  ctx.fillRect(left, bottom - 3.5, right - left, 3.5);
+  ctx.fillStyle = 'rgba(70, 76, 84, 0.35)';
+  ctx.fillRect(left, bottom - 5, right - left, 1.4);
+  const foot = ctx.createLinearGradient(0, bottom, 0, bottom + 14);
+  foot.addColorStop(0, 'rgba(36, 40, 44, 0.75)');
+  foot.addColorStop(1, 'rgba(36, 40, 44, 0)');
+  ctx.fillStyle = foot;
+  ctx.fillRect(left - 6, bottom, right - left + 12, 14);
+  paintRockBits(ctx, { x: left - 8, y: bottom + 2, width: right - left + 16, height: 12 }, 140, rand);
 
   // The goat track: a narrow pale ledge path, about half the road's width, a dark lip on its downhill (south) side.
   const goat = goatLine(map);
@@ -407,6 +491,31 @@ function paintPass(ctx: CanvasRenderingContext2D, map: MapDef): void {
   stroke(PATH_WIDTH / 2 - 3, '#cfc8b4');
   stroke(PATH_WIDTH / 2 - 11, 'rgba(236, 230, 212, 0.7)');
   stroke(1.6, 'rgba(240, 240, 232, 0.8)', -(PATH_WIDTH / 4 + 1));
+  // The way in from the west edge: a low granite rib along the track's south side (painted: anything standing there would
+  // hide the track from the camera), its lit top and dark face, and kerb stones lining both edges to the turn north.
+  const way0 = goat[1].y, half = PATH_WIDTH / 4;
+  for (let x = PATCH.x; x < 70; x += 3) {
+    const fade = Math.min(1, (70 - x) / 40), top = way0 + half + 6 + Math.sin(x * 0.11) * 1.5;
+    ctx.fillStyle = `rgba(78, 82, 88, ${0.85 * fade})`;
+    ctx.fillRect(x, top, 3.4, 9 + Math.sin(x * 0.07) * 2);
+    ctx.fillStyle = `rgba(196, 200, 204, ${0.9 * fade})`;
+    ctx.fillRect(x, top - 1.6, 3.4, 2);
+    ctx.fillStyle = `rgba(36, 38, 42, ${0.6 * fade})`;
+    ctx.fillRect(x, top + 8 + Math.sin(x * 0.07) * 2, 3.4, 2.4);
+  }
+  for (let x = PATCH.x + 4; x < goat[2].x - 8; x += 7 + rand() * 3) {
+    for (const side of [-1, 1]) {
+      const y = way0 + side * (half + 3.5) + (rand() - 0.5) * 1.5, w = 2.2 + rand() * 1.6;
+      ctx.fillStyle = 'rgba(40, 42, 44, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(x + 0.6, y + 1.2, w, 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rand() < 0.5 ? '#c4c4bc' : '#a9aaa4';
+      ctx.beginPath();
+      ctx.ellipse(x, y, w, 1.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   for (let i = 0; i < 220; i++) {
     const s = Math.floor(rand() * (goat.length - 1)), t = rand(), a = goat[s], b = goat[s + 1];
     const x = a.x + (b.x - a.x) * t + (rand() - 0.5) * 12, y = a.y + (b.y - a.y) * t + (rand() - 0.5) * 12;
@@ -495,6 +604,11 @@ export const PASS_BOARD: BoardKind = {
   // Beside the road, on the shelf, the crest's ledge, the gorge's west bank and past the gorge.
   cells: [{ col: 4, row: 6 }, { col: 12, row: 4 }, { col: 15, row: 1 }, { col: 21, row: 6 }, { col: 20, row: 10 }, { col: 24, row: 11 }],
   scenery: passScenery,
-  // Milestone 70 (lens agent): the crest's high ground stands this many sim px above the ground (rise.ts); its faces are the kit's granite.
-  rise: { height: 22, rock: '#80858a' },
+  // Milestone 70: the crest's high ground stands 34 sim px above the ground (rise.ts), its faces broken granite in strata (slabs.ts).
+  // Each end of the crest climbs to it in two steps, 11 and 22 px: from the portrait camera, east of the board, a step's
+  // shadow then falls short of the cell west of it (cell 10,1, and each step's own lower neighbour), so the crest hides no
+  // build cell from any camera (boards.test.ts). The landscape camera, south of the board, sees the climb from the road.
+  rise: { height: 34, rock: '#80858a', ends: [11, 22], crag: true },
+  // The day's key light is warm (sky.ts): snow cooled to meet it reads white, blue in the shade; the night's light is cool already.
+  snow: { day: [0.94, 1.04, 1.36], night: [0.98, 1, 1.06] },
 };

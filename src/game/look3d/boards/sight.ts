@@ -101,7 +101,7 @@ export function slabHides(raised: RaisedGround, eye: { x: number; y: number; z: 
 /** The cells, of those given, that raised ground hides any part of from the eye. */
 export function cellsBehindSlabs(raised: RaisedGround, eye: { x: number; y: number; z: number }, cells: readonly Cell[]): Cell[] {
   return cells.filter((cell) => {
-    const height = raised.raised(cell) ? raised.height : 0;
+    const height = raised.cellHeight(cell);
     return cellSights(cell).some((p) => slabHides(raised, eye, p, height));
   });
 }

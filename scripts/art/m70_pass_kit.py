@@ -15,7 +15,8 @@ imports an exported file into an empty scene and renders the same preview.
 The assembly, decimation, export options, scale rule (RIDGE_HEIGHT) and preview
 all come from m60_meadow_kit, imported as a module, and the split stones, slabs
 and cairn from m62_switchback_kit; this file adds the alpine pieces (mountain
-rock with snow on its ledges, far peaks, scree, the drop's lip, lake-shore
+rock with snow on its ledges in several shapes, far peaks of seven
+silhouettes (lopsided, a saddle, a two-summit ridge, a broken horn), scree, the drop's lip, lake-shore
 stones, alpine pines, the goat track's waymark) and recolours the cave and the
 town for the mountains.
 
@@ -212,6 +213,60 @@ def peak(seed, height, shoulders):
     return build
 
 
+def peak_lopsided():
+    """A far peak leaning hard to one side: a long gentle shoulder east, a steep fall west."""
+    rng = random.Random(7044)
+    massif(rng, (-.35, 0), .95, .8, 2.05, sides=15, snow_from=.34, steps=7, back=.3, ridge=.85,
+           skirt=1.1, lean=(-.32, 0), slant=.3)
+    massif(rng, (.75, .05), 1.05, .7, 1.05, sides=13, snow_from=.42, steps=5, back=.3, ridge=.6, slant=-.2,
+           lean=(.2, 0))
+    massif(rng, (1.55, -.05), .6, .5, .55, sides=10, snow_from=.6, steps=3, back=.25)
+
+
+def saddle():
+    """Two summits with a low snowy saddle slung between them."""
+    rng = random.Random(7045)
+    massif(rng, (-1.0, 0), .85, .75, 1.75, sides=14, snow_from=.36, steps=6, back=.3, ridge=.8, lean=(-.12, 0))
+    massif(rng, (1.05, .05), .8, .7, 1.4, sides=14, snow_from=.38, steps=6, back=.3, ridge=.8, lean=(.15, 0))
+    massif(rng, (0, .08), .95, .62, .78, sides=13, snow_from=.42, steps=4, back=.25, ridge=.45, slant=.1)
+
+
+def twin_ridge():
+    """A long ridge running east to west with two summits on it, notched between."""
+    rng = random.Random(7046)
+    for k, (x, h, rx) in enumerate(((-1.9, .7, .55), (-1.25, 1.35, .6), (-.6, .95, .5), (0, .82, .5),
+                                    (.6, 1.12, .52), (1.2, 1.55, .6), (1.85, .8, .55))):
+        massif(rng, (x, .06 * (k % 2) - .03), rx, .55, h, sides=11, snow_from=.38, steps=5,
+               slant=(.2, -.16, .1)[k % 3], back=.3, ridge=.75, lean=(rng.uniform(-.2, .2), 0))
+
+
+def horn():
+    """A broken horn: a steep tooth of rock with its top snapped off, a second fang beside it."""
+    rng = random.Random(7047)
+    massif(rng, (0, 0), .62, .55, 2.5, sides=12, snow_from=.42, steps=8, back=.18, ridge=.9, lean=(.1, 0))
+    massif(rng, (.48, .1), .4, .36, 1.9, sides=10, snow_from=.48, steps=6, back=.2, lean=(.28, 0))
+    massif(rng, (-.7, -.05), .75, .6, .95, sides=12, snow_from=.45, steps=4, back=.3, slant=.2)
+    massif(rng, (.95, -.1), .55, .5, .6, sides=10, snow_from=.55, steps=3, back=.3)
+
+
+def mountain_crag():
+    """A near mountain leaning east, its summit off centre, a broken buttress on its west side."""
+    rng = random.Random(7005)
+    massif(rng, (.15, .1), .95, .75, 1.6, sides=13, snow_from=.5, steps=6, lean=(.35, 0), slant=.28)
+    massif(rng, (-.75, -.05), .55, .45, 1.05, sides=10, snow_from=.58, steps=5, lean=(-.1, 0), back=.2)
+    massif(rng, (-.3, -.4), .45, .32, .45, sides=9, snow_from=.85, steps=2)
+    scree_stones(rng, (-.2, -.6), .5, 6, .085)
+
+
+def mountain_twin():
+    """A near mountain with two summits and a snowy notch between them."""
+    rng = random.Random(7006)
+    massif(rng, (-.48, .08), .7, .62, 1.38, sides=12, snow_from=.48, steps=5, lean=(-.15, 0))
+    massif(rng, (.52, .12), .66, .6, 1.2, sides=12, snow_from=.5, steps=5, lean=(.12, 0), slant=-.2)
+    massif(rng, (0, -.2), .62, .4, .55, sides=10, snow_from=.75, steps=3, ridge=.5)
+    scree_stones(rng, (0, -.62), .5, 6, .08)
+
+
 # ---------------------------------------------------------------- low rock
 
 def boulders(snowy):
@@ -365,6 +420,12 @@ PIECES = (
     ("PeakA", scaled(kit.grouped("Far peak", peak(7041, 1.9, ((-1.0, -.1, .62, .95), (.95, .05, .55, .8)))), .42), 0, keep(ROCK)),
     ("PeakB", scaled(kit.grouped("Far peak", peak(7042, 1.6, ((.9, -.15, .7, 1.05),))), .42), 0, keep(ROCK)),
     ("PeakC", scaled(kit.grouped("Far peak", peak(7043, 2.2, ((-.85, .1, .6, 1.1), (.8, -.05, .5, .7)))), .42), 0, keep(ROCK)),
+    ("PeakD", scaled(kit.grouped("Far peak", peak_lopsided), .42), 0, keep(ROCK)),
+    ("PeakSaddle", scaled(kit.grouped("Far saddle", saddle), .42), 0, keep(ROCK)),
+    ("PeakRidge", scaled(kit.grouped("Far ridge", twin_ridge), .4), 0, keep(ROCK)),
+    ("PeakHorn", scaled(kit.grouped("Far horn", horn), .42), 0, keep(ROCK)),
+    ("MountainCrag", scaled(kit.grouped("Granite crag", mountain_crag), 0.46), 0, keep(ROCK)),
+    ("MountainTwin", scaled(kit.grouped("Granite twins", mountain_twin), 0.48), 0, keep(ROCK)),
     ("SnowBoulder", kit.grouped("Snowy boulder", boulders(True)), 0,
      keep(("Pass boulder", "Pass boulder snow"))),
     ("Boulder", kit.grouped("Granite boulder", boulders(False)), 0,
@@ -388,6 +449,7 @@ PIECES = (
     ("Fence", None, 0, {"Oak gatepost": .6, "Split rail": .6, "Pale": .35}),
 )
 BOX_CENTRED = ("MountainTall", "MountainBroad", "MountainWall", "MountainLow", "PeakA", "PeakB", "PeakC",
+               "PeakD", "PeakSaddle", "PeakRidge", "PeakHorn", "MountainCrag", "MountainTwin",
                "SnowBoulder", "Boulder", "Scree", "Lip", "Shore", "Shrub", "Cairn", "Waymark", "Cave", "Fence")
 
 
@@ -395,6 +457,9 @@ def main():
     kit.PIECES = PIECES
     kit.BOX_CENTRED = BOX_CENTRED
     kit.DEFAULT_OUT = OUT
+    # Thirty pieces: rows a little closer, so the preview sheet's one frame holds them all.
+    kit.COLUMNS = 6
+    kit.SPACING = (4.0, 3.1)
     kit.main()
 
 
