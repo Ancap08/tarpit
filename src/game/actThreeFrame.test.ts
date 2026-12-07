@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ACT_THREE_LEVELS, LEVELS, allTowers, createGame, type CampaignProgress } from '../sim';
 import { KEEP_LEVELS } from '../sim/keepLevels';
 import {
-  BOSS_NAME, CAMPAIGN_TEXT, LEVEL_NAMES, LEVEL_NEW, LEVEL_STORY, STORY_TEXT, TOWER_NAMES, levelRuleLines, levelRuleRows, levelTips,
+  BOSS_NAME, CAMPAIGN_TEXT, ENEMY_NAMES, LEVEL_NAMES, LEVEL_NEW, LEVEL_STORY, STORY_TEXT, TOWER_NAMES, levelRuleLines, levelRuleRows, levelTips,
 } from './names';
 import { seenTips, tipsFor } from './seenTips';
 import {
@@ -76,7 +76,7 @@ describe('the four acts', () => {
   });
 });
 
-describe('words for levels 21 to 25', () => {
+describe('words for levels 21 to 30', () => {
   it.each(ACT_THREE_LEVELS)('level $id has a name, a twist, a notice, a reply and bounded tips', level => {
     expect(LEVEL_NAMES[level.id].name.length).toBeGreaterThan(3);
     expect(LEVEL_NAMES[level.id].twist.length).toBeGreaterThan(10);
@@ -93,7 +93,8 @@ describe('words for levels 21 to 25', () => {
 
   it('uses the names the levels were approved with', () => {
     expect(ACT_THREE_LEVELS.map(level => LEVEL_NAMES[level.id].name)).toEqual(
-      ['Requisitioned', 'The Embargo', 'Audit Season', 'Compound Interest', 'Permits in Triplicate']);
+      ['Requisitioned', 'The Embargo', 'Audit Season', 'Compound Interest', 'Permits in Triplicate',
+        'The Climb', 'The Crest', 'The Narrows', 'The Goat Track', 'The Summit']);
     expect(new Set(Object.values(LEVEL_NAMES).map(entry => entry.name)).size).toBe(Object.keys(LEVEL_NAMES).length);
   });
 
@@ -105,6 +106,14 @@ describe('words for levels 21 to 25', () => {
     expect(levelRuleLines(audit)).toEqual([`Audit: ${BOSS_NAME} comes in waves 3, 5 and ${audit.waves.length}`]);
     expect(levelRuleLines(interest)).toEqual(['Interest: collectors grow tougher every wave']);
     expect(levelRuleRows(permits).map(row => row.kind).sort()).toEqual(Object.keys(permits.taxes!).sort());
+    const [climb, crest, narrows, goatTrack, summit] = ACT_THREE_LEVELS.slice(5);
+    expect(levelRuleLines(climb)).toEqual([]);
+    expect(levelRuleLines(crest)).toEqual([]);
+    expect(levelRuleRows(narrows).map(row => row.kind)).toEqual(['curfew']);
+    expect(levelRuleLines(goatTrack)).toEqual([`Goat track: ${ENEMY_NAMES.wolf}s take a second road past the coil`]);
+    expect(levelRuleLines(summit)).toEqual([]);
+    expect(LEVEL_STORY[narrows.id].notice).toContain('19%');
+    expect(levelTips(summit.id, false)[0]).toContain('wave five');
   });
 
   it('adds no rule row to any level of the first two acts', () => {

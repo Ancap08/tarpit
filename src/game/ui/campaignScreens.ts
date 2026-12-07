@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { resolveMap, type LevelDef } from '../../sim';
+import type { LevelDef } from '../../sim';
 import { drawMapThumbnail } from '../draw/map';
 import { drawKeepThumbnail } from '../draw/keepThumbnail';
 import { drawSiegeCarriage } from '../draw/siegeActors';
@@ -7,7 +7,7 @@ import { CAMPAIGN_TEXT, cardFeatText, levelRuleLines, siegeRuleLines, LEVEL_NAME
 import type { Broadside } from '../seenTips';
 import { FONT, TEXT } from '../palette';
 import type { Rect } from '../input';
-import type { CampaignAct, CampaignStop } from './campaignMap';
+import { cardBoard, type CampaignAct, type CampaignStop } from './campaignMap';
 import { drawStarRow } from './starRow';
 import { boards, broadside, ink, lock, panel as drawPanel, ribbon, rule, THEME, town } from './theme';
 import type { Button } from './button';
@@ -202,17 +202,20 @@ export function drawOwnerPage(scene: Phaser.Scene, portrait: boolean, levels: re
     return { x: cx - span / 2 + index % columns * (w + gap), y: y + Math.floor(index / columns) * (h + rowGap), width: w, height: h };
   };
   const row = (y: number, width: number, height: number): Rect => ({ x: cx - width / 2, y, width, height });
-  // Portrait keeps every target 80 px square (44 CSS px on the shortest phone)
-  // and five numbers to a row, so the rows close up as the campaign grows.
+  // Portrait keeps every target at least 80 px each way (44 CSS px on the
+  // shortest phone): the stories three to a row and the numbers five to a row,
+  // which leaves room between seven rows of numbers for four acts.
+  const storyRows = Math.ceil(ownerStories.length / 3);
   ownerStories.forEach((which, index) => button(`owner:${which}`,
-    grid(index, portrait ? 2 : 4, portrait ? 448 : 888, portrait ? 86 : 78, portrait ? 80 : 48, 8, portrait ? 2 : 8),
-    OWNER_TEXT[which], () => story(which), 18));
-  button('owner:reset', row(portrait ? 416 : 193, 432, portrait ? 80 : 46), OWNER_TEXT.reset, reset, portrait ? 17 : 18);
-  const tipsY = portrait ? 522 : 263;
+    grid(index, portrait ? 3 : 4, portrait ? 448 : 888, portrait ? 86 : 78, portrait ? 80 : 48, 8),
+    OWNER_TEXT[which], () => story(which), portrait ? 14 : 18));
+  const resetY = portrait ? 86 + storyRows * 88 : 193;
+  button('owner:reset', row(resetY, 432, portrait ? 80 : 46), OWNER_TEXT.reset, reset, portrait ? 17 : 18);
+  const tipsY = portrait ? resetY + 106 : 263;
   label(scene, cx, tipsY, CAMPAIGN_TEXT.tips, 24, ink);
   const tipColumns = portrait ? 5 : 10;
   const tipRows = Math.ceil(levels.length / tipColumns);
-  const tipTop = portrait ? 548 : 285;
+  const tipTop = portrait ? tipsY + 26 : 285;
   const backY = portrait ? 1112 : 524;
   const tipH = portrait ? 80 : 44;
   const tipGap = portrait ? Math.min(8, Math.floor((backY - 4 - tipTop - tipRows * tipH) / Math.max(1, tipRows - 1))) : 4;
@@ -329,7 +332,7 @@ function drawTaxCard(
     const notesTop = notesOnly ? top : portrait ? bodyTop + rulesHeight + 22 : bodyTop;
     let y = notesTop + (printBottom - notesTop - (mapWidth / 2 + 13 + mapName.height + twist.height)) / 2;
     if (siege) drawKeepThumbnail(scene, level, x, y, mapWidth);
-    else drawMapThumbnail(g, resolveMap(level.map), x - mapWidth / 2, y, mapWidth, mapWidth / 2);
+    else drawMapThumbnail(g, cardBoard(level), x - mapWidth / 2, y, mapWidth, mapWidth / 2);
     g.lineStyle(1, THEME.ink).strokeRect(x - mapWidth / 2, y, mapWidth, mapWidth / 2);
     y += mapWidth / 2 + 5;
     mapName.setY(y + mapName.height / 2);
@@ -397,7 +400,7 @@ export function drawLevelCard(
   const gap = portrait ? (bottom - top - textHeight - mapHeight) / 4 : 10;
   const mapTop = portrait ? top + gap : (top + bottom - mapHeight) / 2;
   const textTop = portrait ? mapTop + mapHeight + gap : (top + bottom - textHeight - gap) / 2;
-  drawMapThumbnail(g, resolveMap(level.map), mapX - mapWidth / 2, mapTop, mapWidth, mapWidth / 2);
+  drawMapThumbnail(g, cardBoard(level), mapX - mapWidth / 2, mapTop, mapWidth, mapWidth / 2);
   g.lineStyle(1, THEME.ink).strokeRect(mapX - mapWidth / 2, mapTop, mapWidth, mapWidth / 2);
   mapName.setY(mapTop + mapWidth / 2 + 4 + mapName.height / 2);
   twist.setY(textTop + twist.height / 2);

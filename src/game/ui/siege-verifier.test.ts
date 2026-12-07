@@ -32,13 +32,15 @@ function won(levelId: number) {
 
 describe('the Act Three switch', () => {
   it('opens nothing past level 20 with the switch off, even for a full save', () => {
-    for (const id of [21, 25, 31, 35]) expect(campaignOpen(allThrough(35), id, false)).toBe(false);
+    for (const id of [21, 25, 26, 30, 31, 35]) expect(campaignOpen(allThrough(35), id, false)).toBe(false);
     expect(campaignOpen(allThrough(20), 21, true)).toBe(true);
     expect(campaignOpen(allThrough(19), 21, true)).toBe(false);
     expect(campaignOpen(allThrough(24), 25, true)).toBe(true);
     expect(campaignOpen(allThrough(24), 26, true)).toBe(false);
-    expect(campaignOpen(allThrough(24), 31, true)).toBe(false);
-    expect(campaignOpen(allThrough(25), 31, true)).toBe(true);
+    expect(campaignOpen(allThrough(25), 26, true)).toBe(true);
+    expect(campaignOpen(allThrough(25), 31, true)).toBe(false);
+    expect(campaignOpen(allThrough(29), 31, true)).toBe(false);
+    expect(campaignOpen(allThrough(30), 31, true)).toBe(true);
     expect(campaignOpen(allThrough(34), 35, true)).toBe(true);
     expect(campaignOpen(allThrough(35), 36, true)).toBe(false);
   });
@@ -67,7 +69,8 @@ describe('the Act Three switch', () => {
 
   it('ends the campaign after level 35 only, and only with the switch on', () => {
     for (const id of ordered.filter(id => id > 20 && id < 35)) expect(campaignResultText(won(id), allThrough(id), true)!.complete).toBe('');
-    expect(campaignResultText(won(25), allThrough(25), true)!.nextId).toBe(31);
+    expect(campaignResultText(won(25), allThrough(25), true)!.nextId).toBe(26);
+    expect(campaignResultText(won(30), allThrough(30), true)!.nextId).toBe(31);
     const last = campaignResultText(won(35), allThrough(35), true)!;
     expect(last.complete).not.toBe('');
     expect(last.nextId).toBeNull();

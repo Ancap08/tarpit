@@ -523,6 +523,11 @@ export const LEVEL_NAMES: Readonly<Record<number, { name: string; twist: string 
   23: { name: 'Audit Season', twist: `Be ready each time ${BOSS_NAME} calls.` },
   24: { name: 'Compound Interest', twist: 'Each short wave is tougher than the last. Keep pace.' },
   25: { name: 'Permits in Triplicate', twist: `Choose ${levelTaxWord(25, 'rationing')} towers as each one grows dearer.` },
+  26: { name: 'The Climb', twist: 'Cover the coil, where the road doubles back on itself.' },
+  27: { name: 'The Crest', twist: `Put bows on the high ground. Ground towers cannot touch ${ENEMY_NAMES.harpy}s.` },
+  28: { name: 'The Narrows', twist: 'Towers reach less far. High ground wins some of it back.' },
+  29: { name: 'The Goat Track', twist: `${ENEMY_NAMES.wolf}s take the goat track past the coil. Guard the crest.` },
+  30: { name: 'The Summit', twist: `Hold the pass against ${BOSS_NAME}, then the King.` },
   31: { name: 'Rent Overdue', twist: 'Hold the east road at the gate.' },
   32: { name: 'Feather Beds', twist: 'Shake out pillows over the west road.' },
   33: { name: 'Both Roads', twist: 'Defend both roads from the open wall spots.' },
@@ -590,6 +595,10 @@ export function levelBendRows(level: LevelDef): { title: string; description: st
     rows.push({ title: 'Audit', description: `${BOSS_NAME} comes in waves ${visits.slice(0, -1).join(', ')} and ${visits.at(-1)}` });
   }
   if (level.hpGrowthStart === 1) rows.push({ title: 'Interest', description: 'collectors grow tougher every wave' });
+  const byTrack = [...new Set(level.waves.flatMap(wave => wave.groups.filter(group => group.road !== undefined).map(group => group.type)))];
+  if (byTrack.length) {
+    rows.push({ title: 'Goat track', description: `${byTrack.map(type => ENEMY_NAMES[type] + 's').join(' and ')} take a second road past the coil` });
+  }
   return rows;
 }
 
@@ -634,6 +643,11 @@ export const LEVEL_STORY: Readonly<Record<number, { notice: string; reply: strin
   23: { notice: `It is audit season. ${BOSS_NAME} will call ${auditVisits(23)} times, and he brings his ledger.`, reply: `${capitalized(auditVisits(23))} visits. His ledger still says nothing.` },
   24: { notice: 'What you owe me grows with every hour. So do the collectors I send for it.', reply: 'We never borrowed it. Charge the interest to yourself.' },
   25: { notice: secondActNotice(actThreeLevel(25)), reply: `All ${levelTaxWord(25, 'rationing')} forms are filled in. Read them on the way home.` },
+  26: { notice: 'My army takes the mountain road. Stand aside, or be counted among the potholes.', reply: 'The road passes our guns three times. Thank you for using it.' },
+  27: { notice: `My ${ENEMY_NAMES.harpy}s do not care for roads. They will collect from above.`, reply: 'So we climbed higher. The view of them was excellent.' },
+  28: { notice: secondActNotice(actThreeLevel(28)), reply: 'We measured from the top of the hill.' },
+  29: { notice: `My ${ENEMY_SHORT_NAMES.wolf}s have found a goat track around your little coil. Goats pay tax too.`, reply: `The goats send their regards. The ${ENEMY_SHORT_NAMES.wolf}s stayed for dinner.` },
+  30: { notice: `${BOSS_NAME} will meet you at the summit. I shall follow, to see what is left.`, reply: 'Two came up the mountain. The gold stayed at the top.' },
   31: { notice: "You hide in my grandfather's keep. The rent is overdue. So is the tax on the rent.", reply: 'We never signed the lease.' },
   32: { notice: 'I hear you sleep soundly in there. Sleep is now taxed, by the hour.', reply: 'No vote, no tax. Have some feathers.' },
   33: { notice: 'Who built those roads? I did, with your gold. My surveyor has condemned your wall.', reply: 'We paid for the roads. Walk home on them.' },
@@ -679,6 +693,9 @@ export const LEVEL_NEW: Readonly<Record<number, string>> = {
     (Object.keys(TAX_NAMES) as TaxKind[]).filter(key => level.taxes![key] !== undefined).map(key => TAX_NAMES[key]).join(' and '),
   ])),
   ...Object.fromEntries(ACT_THREE_LEVELS.map(level => [level.id, levelRuleRows(level).map(row => row.title).join(' and ')])),
+  26: 'The Mountain Pass and its coil',
+  27: 'High ground on the crest',
+  30: `${BOSS_NAME} and ${GRUMBLEMAW_NAME}`,
   31: 'Gate, Repair, Last stand and high ground',
   32: 'Pillow windows',
   33: 'Two roads and Royal Survey',
@@ -775,6 +792,11 @@ function campaignTips(touch: boolean): Readonly<Record<number, readonly string[]
     23: [`${BOSS_NAME} comes ${auditVisits(23)} times.`, 'He pays well when he falls. Spend it before he returns.', thirdStarTip(23)],
     24: ['Every wave is tougher than the one before it.', 'Upgrades keep pace better than new towers.', thirdStarTip(24)],
     25: [`${capitalized(levelTaxWord(25, 'rationing'))} permits, and each tower dearer than the last.`, 'Upgrades need no permit and pay no window tax.', thirdStarTip(25)],
+    26: ['The road coils three times. One tower can cover every lane.', `${ENEMY_SHORT_NAMES.wolf}s run fast. Tar on the coil holds them under your guns.`, thirdStarTip(26)],
+    27: [`Cannon, Mortar and Tar Pit cannot touch ${ENEMY_NAMES.harpy}s.`, 'Towers on the high ground along the crest reach farther.', thirdStarTip(27)],
+    28: ['Towers reach less far. Check the ring before you build.', 'High ground gives back some of the reach.', thirdStarTip(28)],
+    29: [`${ENEMY_SHORT_NAMES.wolf}s come by the goat track and miss the coil.`, 'Guard the crest, where the track meets the road.', thirdStarTip(29)],
+    30: [`${BOSS_NAME} comes in wave ${numberWord(bossWaves(actThreeLevel(30))[0])}. Have upgrades ready.`, 'Keep gold back for the King at the end.', thirdStarTip(30)],
     31: ['Use high ground to reach farther. The wall is ours.', 'Mend the gate between waves. Keep bows for Royal Harpies.', 'Gate down? Towers fire double for a moment. Hold the yard.'],
     32: [`${action} a lit window: tar and feathers on the crowd below.`, 'One pillow per window. Make the King count them.'],
     33: ['We paid for both roads. Put towers on both.', 'The Survey closes wall spots. Use the open spots.'],
@@ -790,7 +812,8 @@ export const levelTips = (id: number, touch: boolean): readonly string[] => (tou
 /** Hidden Meadow benchmark readout, ordered from lowest to highest detail. */
 export const SHOWPIECE_DETAIL = ['Detail · Low', 'Detail · Medium', 'Detail · High'] as const;
 
-const ROAD_NAMES: Readonly<Record<string, string>> = { east: 'East', west: 'West' };
+// The Pass's main road has no id of its own; its goat track does.
+const ROAD_NAMES: Readonly<Record<string, string>> = { east: 'East', west: 'West', '': 'Road', goat: 'Track' };
 
 export function roadName(id: string): string {
   return ROAD_NAMES[id] ?? id;

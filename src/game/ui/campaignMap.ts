@@ -1,6 +1,9 @@
-import { ACT_THREE_LEVELS, LEVELS, unlockedLevel, type CampaignProgress, type LevelDef } from '../../sim';
+import { ACT_THREE_LEVELS, LEVELS, levelMap, resolveMap, unlockedLevel, type CampaignProgress, type LevelDef, type MapDef } from '../../sim';
 import { KEEP_FIRST_LEVEL, KEEP_LEVELS } from '../../sim/keepLevels';
 import type { Rect } from '../input';
+
+/** The board on a level's card. A Pass level shows the roads it opens; the others keep their whole board. */
+export const cardBoard = (level: LevelDef): MapDef => level.map === 'pass' ? levelMap(level) : resolveMap(level.map);
 
 export const ACT_ONE_LAST_LEVEL = 10;
 export const ACT_TWO_LAST_LEVEL = LEVELS.length;

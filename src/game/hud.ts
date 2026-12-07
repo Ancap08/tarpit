@@ -690,7 +690,8 @@ export class Hud {
     this.drawSiegeCounter(aimText !== null);
     const preview = aimText ?? (state.phase === 'lost' || this.siegeScreens && !this.clean ? '' : this.clean ? this.cleanPreview(state) : previewText(state));
     if (this.next.text !== preview) {
-      const siege = !!state.map.otherRoads?.length;
+      // The Pass's goat track is a second road with no gate: it keeps the ordinary preview place.
+      const siege = state.map.id !== 'pass' && !!state.map.otherRoads?.length;
       const previewX = siege && !m.portrait ? 328 : m.preview.x;
       const previewY = siege && m.portrait ? m.preview.y + 2 : m.preview.y;
       const width = m.preview.width + m.preview.x - previewX;

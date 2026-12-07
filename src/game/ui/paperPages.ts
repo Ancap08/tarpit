@@ -483,7 +483,9 @@ export function drawPaperOwner(
     keys.push(key);
     return p.button(key, rect, title, click, undefined, portrait ? 23 : 16);
   };
-  const columns = portrait ? 2 : 4;
+  // Three stories to a row on a phone, their names on two lines, so that six
+  // rows of numbered tips and the reset still fit the shortest sheet.
+  const columns = portrait ? 3 : 4;
   const step = p.tap + p.gap;
   const storyY = y + p.gap;
   ownerStories.forEach((which, i) => button(`owner:${which}`,

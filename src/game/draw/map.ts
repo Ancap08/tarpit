@@ -15,6 +15,9 @@ import { cragsOf, decorFor, hash01, type Decor } from '../decor/recipe';
 export const PATH_WIDTH = 40;
 
 /** Fill a thick polyline with round joins: a rectangle per segment plus a disc per waypoint. */
+/** Walkers keep to a road's centreline; the goat track is drawn narrower than the road it joins. */
+const GOAT_TRACK_WIDTH = 30;
+
 function thickPath(g: Phaser.GameObjects.Graphics, pts: readonly Point[], width: number, color: number): void {
   const half = width / 2;
   g.fillStyle(color, 1);
@@ -278,6 +281,13 @@ export function drawMap(g: Phaser.GameObjects.Graphics, map: MapDef, decor: Deco
   for (const box of map.water ?? []) water(g, box, map.height);
   // Milestone 34: a soft darker margin outside the trail's edge, then the edge and the strip.
   // Opaque blends of grass and pathSoft: overlapping pieces of a translucent path would double up at the corners.
+  // The Pass's goat track: a narrower way cut through the crags to the crest.
+  if (map.id === 'pass') for (const road of map.otherRoads ?? []) {
+    const track = [...road.approach, map.path[road.joinIndex]];
+    thickPath(g, track, GOAT_TRACK_WIDTH + 6, COLORS.cragGap);
+    thickPath(g, track, GOAT_TRACK_WIDTH, COLORS.pathEdge);
+    thickPath(g, track, GOAT_TRACK_WIDTH - 6, COLORS.path);
+  }
   thickPath(g, map.path, PATH_WIDTH + 12, mix(COLORS.grass, COLORS.pathSoft, 0.2));
   thickPath(g, map.path, PATH_WIDTH + 7, mix(COLORS.grass, COLORS.pathSoft, 0.45));
   thickPath(g, map.path, PATH_WIDTH + 4, COLORS.pathEdge);

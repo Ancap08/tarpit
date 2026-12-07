@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { resolveMap, type LevelDef } from '../../sim';
+import type { LevelDef } from '../../sim';
 import { drawKeepThumbnail } from '../draw/keepThumbnail';
 import { drawMapThumbnail } from '../draw/map';
 import {
@@ -9,7 +9,7 @@ import {
 import { FONT } from '../palette';
 import { scoutingMap } from '../skin/scoutingMap';
 import type { Rect } from '../input';
-import { levelAct } from './campaignMap';
+import { cardBoard, levelAct } from './campaignMap';
 import type { Button, ButtonOptions } from './button';
 import { PRINT, glyph, line, motionClock, rounded, sheet, textMetrics, type Icon } from './newTheme';
 import { fitPaperText, paperPadding } from './paperText';
@@ -35,7 +35,7 @@ function mapPrint(scene: Phaser.Scene, level: LevelDef, rect: Rect, caption: Pha
     return [frame, picture, caption];
   }
   const fallback = scene.add.graphics();
-  const map = resolveMap(level.map);
+  const map = cardBoard(level);
   drawMapThumbnail(fallback, map, rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 4);
   // The Mountain Pass has no painted plate yet; its ink thumbnail stands in.
   if (level.map === 'pass') return [frame, fallback, caption];
