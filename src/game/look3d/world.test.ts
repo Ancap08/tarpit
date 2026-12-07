@@ -13,8 +13,10 @@ describe('the world review switches', () => {
   });
 
   it('bleed=1 asks for the full-bleed study', () => {
-    expect(parseWorld('?bleed=1').bleed).toBe(true);
-    expect(WORLD.bleed).toBe(false);
+    expect(parseWorld('?bleed=1').bleed).toBe(1);
+    expect(parseWorld('?bleed=2').bleed).toBe(2);
+    expect(parseWorld('?bleed=3').bleed).toBe(0);
+    expect(WORLD.bleed).toBe(0);
   });
 
   it('grade=0 turns bloom and the colour grade off, and nothing else does', () => {

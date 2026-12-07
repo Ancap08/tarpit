@@ -1281,12 +1281,14 @@ export class BoardView {
   private fit(): void {
     const box = this.phaserCanvas.getBoundingClientRect();
     const ratio = Math.min(QUALITIES[this.quality].pixelRatio, window.devicePixelRatio || 1);
-    const key = `${box.left},${box.top},${box.width},${box.height},${ratio},${window.innerWidth}`;
+    const key = `${box.left},${box.top},${box.width},${box.height},${ratio},${window.innerWidth},${window.innerHeight}`;
     if (key === this.lastFit || !box.width || !box.height) return;
     this.lastFit = key;
     const { width, height } = this.layout;
     // The full-bleed study: the same camera through a window as wide as the page.
-    const scene = this.options.world.bleed ? bleedScene(this.layout, box, window.innerWidth) : this.layout.scene;
+    const bleed = this.options.world.bleed;
+    const scene = bleed === 2 ? bleedScene(this.layout, box, { width: window.innerWidth, height: window.innerHeight })
+      : bleed === 1 ? bleedScene(this.layout, box, window.innerWidth) : this.layout.scene;
     if (this.options.world.bleed) {
       this.host.style.overflow = 'visible';
       this.camera.copy(drawingCamera(this.layout, scene));

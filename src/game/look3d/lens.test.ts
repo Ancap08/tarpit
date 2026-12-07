@@ -43,6 +43,12 @@ const bled: [string, Layout3d][] = MAP_IDS.flatMap((id) => ([
   return [`${id}, landscape, ${name}, full-bleed`, new Layout3d(base, bleedScene(layout, box, 844), BOARDS[id]!.cameras.landscape)];
 }));
 cases.push(...bled);
+/** ?bleed=2: the whole 844 x 390 page behind the new interface. */
+const whole: [string, Layout3d][] = MAP_IDS.map((id): [string, Layout3d] => {
+  const layout = new Layout3d(CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false), BOARDS[id]!.cameras.landscape);
+  return [`${id}, landscape, new interface, the whole page`, new Layout3d(CLEAN_LANDSCAPE, bleedScene(layout, { left: 145, top: 0, width: 554, height: 390 }, { width: 844, height: 390 }), BOARDS[id]!.cameras.landscape)];
+});
+cases.push(...whole);
 
 describe('the full-bleed study', () => {
   it.each(bled)('widens the picture to the page and keeps its height: %s', (_name, layout) => {
@@ -50,6 +56,11 @@ describe('the full-bleed study', () => {
     expect(layout.scene.x + layout.scene.width).toBeGreaterThan(layout.width + 100);
     // 844 CSS px of page, in the layout's own px.
     expect(layout.scene.width / layout.width).toBeGreaterThan(1.3);
+  });
+
+  it.each(whole)('fills the page top to bottom too: %s', (_name, layout) => {
+    expect(layout.scene).toMatchObject({ y: 0, height: layout.height });
+    expect(layout.scene.width / layout.width).toBeCloseTo(844 / 554, 5);
   });
 
   it('leaves alone a scene that does not span the canvas, and a canvas that already fills the page', () => {

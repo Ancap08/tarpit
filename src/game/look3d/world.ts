@@ -18,19 +18,20 @@ export interface World {
   motion: boolean;
   /** Bloom and the colour grade (full setting only). */
   grade: boolean;
-  /** The full-bleed study: the picture runs to the page's left and right edges (?bleed=1). */
-  bleed: boolean;
+  /** The full-bleed study: 1, the picture runs to the page's left and right edges (?bleed=1); 2, it fills the whole page behind the interface (?bleed=2). */
+  bleed: 0 | 1 | 2;
   /** This visit's device was measured too slow with the grade on: it is left off until the setting is put back to auto. */
   tooSlowForGrade: boolean;
 }
 
-export const WORLD: World = { lighting: true, ground: true, motion: true, grade: true, bleed: false, tooSlowForGrade: false };
+export const WORLD: World = { lighting: true, ground: true, motion: true, grade: true, bleed: 0, tooSlowForGrade: false };
 
 /** The world a page's query asks for. Names not on the list are ignored. */
 export function parseWorld(search: string): World {
   const params = new URLSearchParams(search);
+  const bleed = params.get('bleed');
   const was = new Set((params.get('was') ?? '').split(','));
-  const world = { ...WORLD, grade: params.get('grade') !== '0', bleed: params.get('bleed') === '1' };
+  const world: World = { ...WORLD, grade: params.get('grade') !== '0', bleed: bleed === '2' ? 2 : bleed === '1' ? 1 : 0 };
   for (const step of WORLD_STEPS) if (was.has(step)) world[step] = false;
   return world;
 }

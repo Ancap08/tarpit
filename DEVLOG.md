@@ -11679,3 +11679,13 @@ measuring a direction before building candidates around it.
 - The frame-cost script's software-renderer rows are not usable: at phone
   sizes at 3x it drew 7 to 34 frames in 8 seconds. The review notes say so
   rather than quote them.
+
+## 2026-12-06: milestone 63, the landscape-phone study's first sheets were wrong
+
+The first mock-up sheets showed the interface twice and a black band under
+the board. Two causes, both in `scripts/art/m63Landscape.ts`: hiding the
+Phaser canvas by its `style.visibility` did not hold, and the large scene
+capture had no scenery to spare below the board. The script now hides it
+with a style rule and holds the game in the middle of a large window by
+the page's own safe-area rule. It also reports when a crop would not cover
+the screen, which is how the second fault was caught.

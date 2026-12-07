@@ -28,6 +28,7 @@ const bleed = process.env.M63_FRAMES === 'bleed';
 const WORLDS: readonly { name: string; query: string; quality: 'full' | 'light' }[] = bleed ? [
   { name: 'as it stands', query: '', quality: 'full' },
   { name: 'full-bleed', query: '&bleed=1', quality: 'full' },
+  { name: 'whole page', query: '&bleed=2', quality: 'full' },
   { name: 'as it stands', query: '', quality: 'light' },
   { name: 'full-bleed', query: '&bleed=1', quality: 'light' },
 ] : [

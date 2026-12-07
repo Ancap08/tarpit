@@ -180,8 +180,22 @@ export class Layout3d extends Layout {
  * places. Only a scene that already spans the canvas is widened; any other
  * is returned as it is.
  */
-export function bleedScene(layout: Layout3d, box: { left: number; width: number }, pageWidth: number): Rect {
+export function bleedScene(layout: Layout3d, box: { left: number; width: number }, pageWidth: number): Rect;
+/**
+ * ?bleed=2: the whole page, top to bottom as well, so the interface's own
+ * plates float over the scenery. `box` and `page` then carry heights too.
+ */
+export function bleedScene(layout: Layout3d, box: { left: number; top: number; width: number; height: number }, page: { width: number; height: number }): Rect;
+export function bleedScene(layout: Layout3d, box: { left: number; top?: number; width: number; height?: number }, page: number | { width: number; height: number }): Rect {
   const scene = layout.scene;
+  if (typeof page !== 'number') {
+    if (!(box.width > 0) || !(box.height! > 0)) return scene;
+    const perX = layout.width / box.width, perY = layout.height / box.height!;
+    const l = Math.max(0, box.left) * perX, r = Math.max(0, page.width - box.left - box.width) * perX;
+    const t = Math.max(0, box.top!) * perY, b = Math.max(0, page.height - box.top! - box.height!) * perY;
+    return { x: 0 - l, y: 0 - t, width: layout.width + l + r, height: layout.height + t + b };
+  }
+  const pageWidth = page;
   if (scene.x !== 0 || scene.width !== layout.width || !(box.width > 0)) return scene;
   const perPx = layout.width / box.width;
   const left = Math.max(0, box.left) * perPx, right = Math.max(0, pageWidth - box.left - box.width) * perPx;
