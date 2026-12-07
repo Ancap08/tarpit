@@ -177,7 +177,8 @@ test.describe('on a screen with two device pixels to one', () => {
   test('the light setting draws fewer pixels, fewer trees and a smaller shadow pass', async ({ page }) => {
     await openLook3d(page);
     const full = await page.evaluate(() => {
-      window.__tarpit!.step!(1);
+      // Past the load's warm-up frames (see below).
+      for (let i = 0; i < 4; i++) window.__tarpit!.step!(1);
       return window.__tarpit!.look3d!()!;
     });
     expect(full).toMatchObject({ quality: 'full', auto: true, size: { width: 1920, height: 960 } });
@@ -191,7 +192,8 @@ test.describe('on a screen with two device pixels to one', () => {
     expect(light.colours).toBeGreaterThan(8);
     const back = await page.evaluate(() => {
       window.__tarpit!.look3dQuality!('auto');
-      window.__tarpit!.step!(1);
+      // A change of setting makes the Specials' shaders ready again: their spare pieces are drawn, too small to see, for three frames (fx.ts warm()).
+      for (let i = 0; i < 4; i++) window.__tarpit!.step!(1);
       return window.__tarpit!.look3d!()!;
     });
     expect(back).toMatchObject({ quality: 'full', auto: true });
