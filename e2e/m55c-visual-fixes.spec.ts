@@ -3,6 +3,7 @@ import type { GameScene } from '../src/game/GameScene';
 import type { Rect } from '../src/sim';
 import { SIEGE_TEXT } from '../src/game/names';
 import { mapPress, press } from './campaign';
+import { KEEP_IDS, keepId } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 import { waitForTitle } from './title';
 
@@ -23,7 +24,7 @@ for (const viewport of viewports) {
 
     for (const keep of [false, true]) {
       test(`reward, pause and result cover the field on ${keep ? 'Old Keep' : 'Meadow'}`, async ({ page }) => {
-        await page.goto('/?test=1&ui=new' + (keep ? '&keep=21' : ''));
+        await page.goto('/?test=1&ui=new' + (keep ? `&keep=${keepId(1)}` : ''));
         if (!keep) {
           await waitForTitle(page);
           await press(page, 'title:play', touch);
@@ -77,7 +78,7 @@ for (const viewport of viewports) {
 
     test('boss entrance darkens the full field on Meadow and Old Keep', async ({ page }) => {
       for (const keep of [false, true]) {
-        await page.goto('/?ui=new&renderer=canvas' + (keep ? '&keep=25' : ''));
+        await page.goto('/?ui=new&renderer=canvas' + (keep ? `&keep=${keepId(5)}` : ''));
         if (!keep) {
           await waitForTitle(page);
           await press(page, 'title:play', touch);
@@ -102,7 +103,7 @@ for (const viewport of viewports) {
     });
 
     test('Royal Survey signs stay readable and clear of controls', async ({ page }) => {
-      await page.goto('/?test=1&ui=new&keep=23');
+      await page.goto(`/?test=1&ui=new&keep=${keepId(3)}`);
       await onScreen(page, 'game');
       const samples = await page.evaluate(text => {
         const t = window.__tarpit!;
@@ -139,7 +140,7 @@ for (const viewport of viewports) {
       }
     });
 
-    for (const id of [21, 22, 23, 24, 25]) {
+    for (const id of KEEP_IDS) {
       test(`level ${id}: tower drawers clear siege controls at every wall site`, async ({ page }) => {
         await page.goto(`/?test=1&ui=new&keep=${id}`);
         await onScreen(page, 'game');

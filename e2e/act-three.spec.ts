@@ -2,13 +2,14 @@ import { expect, test } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
 import { actThreeFit, actThreeFlow } from './actThree';
 import { press } from './campaign';
+import { keepId } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 
 actThreeFit([{ width: 960, height: 580 }], false);
 actThreeFlow(false);
 
 test('a keg at the farthest drawn foot hits the held crowd and matches the aim preview', async ({ page }) => {
-  await page.goto('/?test=1&act3=1&keep=23');
+  await page.goto(`/?test=1&act3=1&keep=${keepId(3)}`);
   await onScreen(page, 'game');
   const { point, farthest, positions, replay } = await page.evaluate(() => {
     const api = window.__tarpit!;

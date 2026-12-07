@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
+import { keepId } from './campaignOrder';
 
-for (const [label, visit] of [['Old Keep', '1'], ['Both Roads', '23&act3=1']]) {
+for (const [label, visit] of [['Old Keep', '1'], ['Both Roads', `${keepId(3)}&act3=1`]]) {
   test(`low detail reduces the main-thread cost of the same ${label} phone battle`, { tag: '@keep-cost' }, async ({ page, context }) => {
     // Seven 80-frame samples plus transitions. Leave room for each frame to
     // take four times as long on a runner as it does on the measurement Mac.

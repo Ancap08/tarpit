@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { STORY_TEXT } from '../src/game/names';
+import { KEEP_MARKER, serializeProgress, type CampaignProgress } from '../src/sim';
 import { api, press } from './campaign';
+import { ACT_THREE_IDS, KEEP_IDS, LAST_BEFORE_KEEP, countThrough, keepId, wonThrough } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 import { waitForFirstScreen } from './title';
 
@@ -7,9 +10,10 @@ import { waitForFirstScreen } from './title';
 // Act Three switch. Desktop project, mouse. Each test sets a limit for a CI
 // machine about four times slower than this one.
 
-const wins = (n: number, extra: Record<number, number> = {}) => JSON.stringify({
-  v: 2, stars: { ...Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, (i + 1) % 4])), ...extra },
-});
+// The first n levels in campaign order, written as the game writes a save:
+// one that holds a level past 20 carries the marker for the Keep's numbers.
+const wins = (n: number, extra: Record<number, number> = {}) => serializeProgress(
+  { ...wonThrough(n, i => (i + 1) % 4), ...extra } as CampaignProgress);
 const OLD_SEEN = '["opening","secondAct","ending"]';
 
 function watch(page: Page) {
@@ -38,19 +42,22 @@ test('a save written with Act Three on loads and keeps everything with the switc
   test.setTimeout(120_000);
   const errors = watch(page);
   const written = {
-    'tarpit.campaign': wins(20, { 21: 3, 22: 2, 23: 1, 24: 3, 25: 3 }),
+    'tarpit.campaign': wins(20, { 21: 3, 22: 2, 23: 1, 24: 3, 25: 3, [keepId(1)]: 2, [keepId(2)]: 3 }),
     'tarpit.seenBroadsides': OLD_SEEN,
   };
+  expect(JSON.parse(written['tarpit.campaign'])[KEEP_MARKER]).toBe(KEEP_IDS[0]);
   await seed(page, written);
   await page.goto('/?test=1&act3=1');
   await waitForFirstScreen(page, { showStory: true });
   await press(page, 'title:campaign');
-  await onScreen(page, 'thirdAct'); // marks the Act Three broadside as seen
+  await onScreen(page, 'fourthAct'); // the next level is in the Keep: marks its broadside as seen
   await press(page, 'title:continue');
   await onScreen(page, 'levelMap');
+  expect(await api(page, t => t.levelStops().map(s => [s.id, s.stars]))).toEqual(
+    [[keepId(1), 2], [keepId(2), 3], [keepId(3), 0], [keepId(4), 0], [keepId(5), 0]]);
   const withSwitchOn = await storage(page);
   expect(withSwitchOn['tarpit.campaign']).toBe(written['tarpit.campaign']);
-  expect(withSwitchOn['tarpit.seenSiegeBroadsides']).toContain('thirdAct');
+  expect(withSwitchOn['tarpit.seenSiegeBroadsides']).toContain('fourthAct');
 
   // The state every real player is in: switch off, save from a switch-on visit.
   await page.goto('/?test=1');
@@ -74,11 +81,15 @@ test('a save written with Act Three on loads and keeps everything with the switc
   expect(result?.complete).not.toBe('');
   const after = await storage(page);
   for (const key of Object.keys(withSwitchOn).filter(key => key !== 'tarpit.campaign')) expect(after[key], key).toBe(withSwitchOn[key]);
-  // Level 20 was replayed for a better result (0 to 3 stars); levels 21 to 25 are untouched.
-  const stars = JSON.parse(after['tarpit.campaign']!).stars;
-  expect(Object.keys(stars)).toHaveLength(25);
+  // Level 20 was replayed for a better result (0 to 3 stars); Act Three and the Keep are untouched.
+  const rewritten = JSON.parse(after['tarpit.campaign']!);
+  const stars = rewritten.stars;
+  expect(Object.keys(stars)).toHaveLength(27);
   expect([21, 22, 23, 24, 25].map(id => stars[id])).toEqual([3, 2, 1, 3, 3]);
+  expect([keepId(1), keepId(2)].map(id => stars[id])).toEqual([2, 3]);
   expect(stars[20]).toBe(3);
+  // The switch-off visit keeps the marker, so the Keep's stars are not moved a second time.
+  expect(rewritten[KEEP_MARKER]).toBe(KEEP_IDS[0]);
   expect(errors).toEqual([]);
 });
 
@@ -135,5 +146,73 @@ test('a player in Act Two reaches Act Three through level 20 with the new close 
   const data = await storage(page);
   expect(data['tarpit.seenSiegeBroadsides']).toBe('["thirdAct"]');
   expect(data['tarpit.seenBroadsides']).toBe('["opening","secondAct"]'); // 'ending' is still unseen for a switch-off visit
+  expect(errors).toEqual([]);
+});
+
+test('a save finished through Act Three meets the Keep broadside once and stars for its first level persist', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watch(page);
+  const first = KEEP_IDS[0];
+  await seed(page, {
+    'tarpit.campaign': wins(countThrough(LAST_BEFORE_KEEP)), 'tarpit.seenBroadsides': OLD_SEEN,
+    'tarpit.seenSiegeBroadsides': '["thirdAct"]',
+  });
+  await page.goto('/?test=1&act3=1');
+  await waitForFirstScreen(page, { showStory: true });
+  await press(page, 'title:campaign');
+  await onScreen(page, 'fourthAct');
+  await press(page, 'title:continue');
+  await onScreen(page, 'levelMap');
+  expect(await api(page, t => t.levelStops().map(s => s.id))).toEqual(KEEP_IDS);
+  await press(page, `title:stop:${first}`);
+  await onScreen(page, 'levelCard');
+  await press(page, 'title:play');
+  await onScreen(page, 'game');
+  expect(await api(page, t => t.state().map.id)).toBe('keep');
+  await win(page);
+  const data = await storage(page);
+  expect(data['tarpit.seenBroadsides']).toBe(OLD_SEEN);
+  expect(data['tarpit.seenSiegeBroadsides']).toBe('["thirdAct","fourthAct"]');
+  await page.reload();
+  await waitForFirstScreen(page, { showStory: true });
+  await press(page, 'title:campaign');
+  await onScreen(page, 'levelMap'); // no broadside the second time
+  expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(keepId(2));
+  expect(await page.evaluate(id => window.__tarpit!.progress!()[id], first)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('a player in Act Three reaches the Old Keep through its last level with the act close and no ending', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watch(page);
+  const last = ACT_THREE_IDS.at(-1)!;
+  expect(last).toBe(LAST_BEFORE_KEEP);
+  await seed(page, {
+    'tarpit.campaign': wins(countThrough(ACT_THREE_IDS[1])), 'tarpit.seenBroadsides': OLD_SEEN,
+    'tarpit.seenSiegeBroadsides': '["thirdAct"]',
+  });
+  await page.goto('/?test=1&act3=1');
+  await waitForFirstScreen(page, { showStory: true });
+  await press(page, 'title:campaign');
+  await onScreen(page, 'levelMap');
+  await press(page, 'title:act:4');
+  expect(await api(page, t => t.levelStops()[0].id)).toBeLessThan(KEEP_IDS[0]);
+  // Jump the saved progress to one level short of the Keep and play that level for real.
+  await page.evaluate(w => window.__tarpit!.setCampaignProgress!(JSON.parse(w).stars), wins(countThrough(last) - 1));
+  await onScreen(page, 'levelMap');
+  await press(page, `title:stop:${last}`);
+  await onScreen(page, 'levelCard');
+  await press(page, 'title:play');
+  await onScreen(page, 'game');
+  await win(page);
+  const result = await api(page, t => t.campaignResult());
+  expect(result?.actClose).toBe(STORY_TEXT.thirdActClose);
+  expect(result?.complete).toBe('');
+  expect(result?.nextId).toBe(KEEP_IDS[0]);
+  await press(page, 'nextLevel');
+  await onScreen(page, 'fourthAct');
+  const data = await storage(page);
+  expect(data['tarpit.seenSiegeBroadsides']).toBe('["thirdAct","fourthAct"]');
+  expect(data['tarpit.seenBroadsides']).toBe(OLD_SEEN);
   expect(errors).toEqual([]);
 });

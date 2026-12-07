@@ -3,7 +3,9 @@ import type { TitleUiState } from '../src/game/TitleScene';
 import { OWNER_TEXT, PAINTED_FALLBACK, PAUSE_TEXT, TITLE_TEXT, bestScoreText } from '../src/game/names';
 import { CASLON } from '../src/game/palette';
 import type { Rect } from '../src/game/input';
+import { CAMPAIGN_ACTS } from '../src/game/ui/campaignMap';
 import { api, press } from './campaign';
+import { ACT_THREE_IDS, keepId } from './campaignOrder';
 import { platformWideFactor, useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { onScreen } from './campaignScreens';
 import { NEW_PHONE_VIEWPORTS } from './newInterface';
@@ -148,7 +150,7 @@ for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon'
     await page.addInitScript(() => {
       localStorage.setItem('tarpit.best', JSON.stringify({ v: 1, best: { switchback: { normal: Number.MAX_SAFE_INTEGER, hard: 7 } } }));
       localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
-      localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","siegeEnding"]');
+      localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","fourthAct","siegeEnding"]');
       localStorage.setItem('tarpit.seenTips', '[1]');
     });
     const click = (key: string) => press(page, key, hasTouch);
@@ -217,7 +219,7 @@ for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon'
         }
         await click('title:campaign');
         await onScreen(page, 'levelMap');
-        for (const act of [1, 2, 3]) {
+        for (const act of CAMPAIGN_ACTS) {
           await click(`title:act:${act}`);
           await onScreen(page, 'levelMap');
           await check('title', `Level map, Act ${act}`);
@@ -254,11 +256,13 @@ for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon'
           ['opening', 'opening', 'continue'],
           ['secondAct', 'secondAct', 'continue'],
           ['thirdAct', 'thirdAct', 'continue'],
+          ['fourthAct', 'fourthAct', 'continue'],
           ['firstClose', 'ownerClose', 'back'],
           ['secondClose', 'ownerClose', 'back'],
           ['ending', 'ending', 'continue'],
           ['siegeEnding', 'siegeEnding', 'continue'],
-          ['tips:25', 'levelTips', 'gotIt'],
+          [`tips:${ACT_THREE_IDS.at(-1)!}`, 'levelTips', 'gotIt'],
+          [`tips:${keepId(5)}`, 'levelTips', 'gotIt'],
         ] as const) {
           await click(`title:owner:${key}`);
           await onScreen(page, screen);
@@ -268,9 +272,10 @@ for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon'
         }
 
         if (wide) {
-          for (const [id, phase] of [[1, 'won'], [1, 'lost'], [10, 'won'], [20, 'won'], [25, 'won'], [25, 'lost']] as const) {
-            if (id === 25) {
-              await page.goto('/?test=1&ui=new&keep=25');
+          const finale = keepId(5);
+          for (const [id, phase] of [[1, 'won'], [1, 'lost'], [10, 'won'], [20, 'won'], [finale, 'won'], [finale, 'lost']] as const) {
+            if (id === finale) {
+              await page.goto(`/?test=1&ui=new&keep=${finale}`);
               await onScreen(page, 'game');
               if (phase === 'won') {
                 await page.keyboard.press('p');
