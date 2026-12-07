@@ -1047,7 +1047,8 @@ export class GameScene extends Phaser.Scene {
     });
     if (this.view3d) {
       // The board is drawn in 3D: Phaser's own field layers stay empty of pixels.
-      for (const layer of [this.ground, this.overlay, this.dynamic, this.shotFx, this.aimCross, this.enemySprites.layer]) layer.setVisible(false);
+      for (const layer of [this.ground, this.overlay, this.dynamic, this.shotFx, this.aimCross]) layer.setVisible(false);
+      this.enemySprites.hideBodies();
     }
     this.time.paused = this.paused;
     if (this.paused) this.freezePlay();

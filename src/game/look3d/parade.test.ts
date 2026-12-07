@@ -21,9 +21,13 @@ describe('the enemies the 3D look draws (milestone 63)', () => {
     expect(kind.top).toBeGreaterThan(kind.chest);
   });
 
-  it('the every-enemy scenario sends each of them in every wave, and fetches each one\'s model', () => {
+  it('the every-enemy scenario sends each of them, a boss only in its own late wave, and fetches each one\'s model', () => {
     const level = paradeLevel('meadow');
-    for (const wave of level.waves) expect(wave.groups.map((group) => group.type).sort()).toEqual(kinds.map(([type]) => type).sort());
+    const sent = level.waves.map((wave) => wave.groups.map((group) => group.type));
+    const small: EnemyType[] = kinds.map(([type]) => type).filter((type) => type !== 'boss' && type !== 'grumblemaw').sort();
+    expect(sent.map((types) => types.filter((type) => small.includes(type)).sort())).toEqual([small, small, small, small]);
+    expect(sent.map((types) => types.includes('boss'))).toEqual([false, false, true, false]);
+    expect(sent.map((types) => types.includes('grumblemaw'))).toEqual([false, false, false, true]);
     for (const [, kind] of kinds) expect(modelsFor(level)).toContain(kind.model);
   });
 });

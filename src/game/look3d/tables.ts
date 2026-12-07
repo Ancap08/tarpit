@@ -16,8 +16,12 @@ export type ModelName =
   | 'archer'
   | 'crew'
   | 'goblin'
+  | 'grumblefoot'
+  | 'grumblemaw'
   | 'guard'
+  | 'harpy'
   | 'musketeer'
+  | 'shieldbearer'
   | 'towerGuns'
   | 'troll'
   | 'wolf'
@@ -195,6 +199,8 @@ export interface EnemyKind {
   hitTicks: number;
   lieTicks: number;
   turn: number;
+  /** A flyer only: ticks it takes to drop from its height once felled. */
+  dropTicks?: number;
 }
 
 /**
@@ -355,6 +361,24 @@ export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
   troll: {
     model: 'troll', scale: ENEMY_UNIT, stride: 0.85, chest: 1.106, top: 1.65, altitude: 0, spread: 4, contact: 0.62,
     clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 120, turn: 0.12,
+  },
+  shieldbearer: {
+    model: 'shieldbearer', scale: ENEMY_UNIT, stride: 0.9075, chest: 0.63, top: 1.29, altitude: 0, spread: 8, contact: 0.4,
+    clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 95, turn: 0.2,
+  },
+  // It flies: its walk is a wing beat, and when it falls it drops from its height (dropTicks) as the clip folds it.
+  harpy: {
+    model: 'harpy', scale: ENEMY_UNIT, stride: 0.99, chest: 0.53, top: 0.9, altitude: 34, spread: 9.6, contact: 0.4,
+    clips: { walk: 'Fly', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 90, turn: 0.3, dropTicks: 26,
+  },
+  // The bosses: Assessor Grumblefoot, and King Grumblemaw, who is struck at his jaw.
+  boss: {
+    model: 'grumblefoot', scale: ENEMY_UNIT, stride: 0.7, chest: 1.31, top: 2.3, altitude: 0, spread: 0, contact: 0.8,
+    clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 170, turn: 0.1,
+  },
+  grumblemaw: {
+    model: 'grumblemaw', scale: ENEMY_UNIT, stride: 0.49, chest: 1.45, top: 2.91, altitude: 0, spread: 0, contact: 1,
+    clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 170, turn: 0.1,
   },
 };
 

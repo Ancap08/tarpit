@@ -923,7 +923,9 @@ export class BoardView {
       // The blow that felled it still flashes; tar and fire are over.
       paint(figure.skins, enemyTint(since, false, false, t, figure.id, this.tint));
       // It lies a moment, then sinks into the ground.
-      figure.root.position.y = since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : 0;
+      // A flyer drops first, gathering speed.
+      const drop = kind.dropTicks ? Math.min(1, since / kind.dropTicks) : 1;
+      figure.root.position.y = since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : kind.altitude * (1 - drop * drop);
     }
 
     // Shots: a straight run with an arc on top, nose along the path.

@@ -59,9 +59,23 @@ interface Machine {
   toY: number;
   targetId: number;
   splash: number;
+  /**
+   * Shots known to be coming after that one, soonest first: the view sees as
+   * far ahead as its slowest shot needs, which is further than a quick
+   * machine's firing interval.
+   */
+  later: Pending[];
   lastLeave: number;
   seen: number;
   level: number;
+}
+
+interface Pending {
+  land: number;
+  toX: number;
+  toY: number;
+  targetId: number;
+  splash: number;
 }
 
 interface Flight {
@@ -126,6 +140,7 @@ export class Machines {
   private frame = 0;
   /** Shots since the view was made: landed on the sim's tick, shown after the fact, and never fired by the sim. */
   private readonly tally = { foreseen: 0, late: 0, missed: 0 };
+  private readonly spare: Pending[] = [];
   private readonly v1 = new THREE.Vector3();
   private readonly v2 = new THREE.Vector3();
 
@@ -187,7 +202,7 @@ export class Machines {
     this.scene.add(root);
     return {
       key, type, kind, root, turn: find(kind.nodes.turn), muzzle: find(kind.nodes.muzzle), moving, lively, trim, crew,
-      yaw: 0, aim: 0, coming: false, leave: 0, land: 0, toX: 0, toY: 0, targetId: -1, splash: 0, lastLeave: NEVER, seen: -1, level: 0,
+      yaw: 0, aim: 0, coming: false, leave: 0, land: 0, toX: 0, toY: 0, targetId: -1, splash: 0, later: [], lastLeave: NEVER, seen: -1, level: 0,
     };
   }
 
@@ -290,19 +305,24 @@ export class Machines {
       const kind = this.kindOf(shot.tower);
       if (!kind) continue;
       const machine = this.machine(shot.tower, kind, shot.cell);
-      machine.coming = true;
-      machine.land = shot.tick;
-      machine.leave = shot.tick - kind.flightTicks;
-      machine.toX = shot.to.x;
-      machine.toY = shot.to.y;
-      machine.targetId = shot.targetId;
-      machine.splash = shot.splashRadius ?? 0;
-      machine.aim = yawTo(shot.to.x - machine.root.position.x, shot.to.y - machine.root.position.z);
+      // A remade future replaces what was known from this shot's tick on.
+      const later = machine.later;
+      while (later.length && later[later.length - 1].land >= shot.tick) this.spare.push(later.pop()!);
+      if (machine.coming && machine.land >= shot.tick) machine.coming = false;
+      const next = this.spare.pop() ?? { land: 0, toX: 0, toY: 0, targetId: -1, splash: 0 };
+      next.land = shot.tick;
+      next.toX = shot.to.x;
+      next.toY = shot.to.y;
+      next.targetId = shot.targetId;
+      next.splash = shot.splashRadius ?? 0;
+      later.push(next);
     }
     for (const machine of this.machines.values()) {
+      if (!machine.coming) this.take(machine);
       if (!machine.coming || now < machine.leave) continue;
       machine.coming = false;
       if (machine.land > now) this.launch(machine, machine.toX, machine.toY, machine.targetId, machine.splash, now, machine.land);
+      this.take(machine);
     }
     // Shots due now either struck (the sim fired that shot) or missed (the player changed the future).
     for (const flight of this.flights) flight.due = !flight.settled && flight.land <= now;
@@ -312,6 +332,21 @@ export class Machines {
       flight.settled = true;
       if (!flight.hit) this.tally.missed++;
     }
+  }
+
+  /** The machine turns to the soonest shot it knows is coming. */
+  private take(machine: Machine): void {
+    const next = machine.later.shift();
+    if (!next) return;
+    machine.coming = true;
+    machine.land = next.land;
+    machine.leave = next.land - machine.kind.flightTicks;
+    machine.toX = next.toX;
+    machine.toY = next.toY;
+    machine.targetId = next.targetId;
+    machine.splash = next.splash;
+    machine.aim = yawTo(next.toX - machine.root.position.x, next.toY - machine.root.position.z);
+    this.spare.push(next);
   }
 
   private fired(shot: Shot, now: number): void {

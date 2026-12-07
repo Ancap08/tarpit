@@ -1,6 +1,6 @@
 // Milestone 63, the cast: pictures of the gun crews, the Guards and the
-// Barricade with the six towers, landscape and portrait, by day and at
-// night, and a clip. Run after `npm run build`:
+// Barricade with the six towers, and of every enemy, landscape and portrait,
+// by day and at night, and a clip. Run after `npm run build`:
 //
 //   PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63CastReview.ts
 //
@@ -44,7 +44,7 @@ async function withPage<T>(browser: Browser, size: Size, work: (page: Page) => P
  * stretch (a wave gives one charge). Returns where it is.
  */
 async function staged(page: Page, sky: Sky, ticks: number, special: 'guards' | 'barricade'): Promise<{ x: number; y: number }> {
-  await page.goto(`${origin}/?test=1&look=3d&towers=all${sky === 'night' ? '&sky=night' : ''}`);
+  await page.goto(`${origin}/?test=1&look=3d&enemies=all${sky === 'night' ? '&sky=night' : ''}`);
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
   const spot = await page.evaluate(({ cells, cast, ticks, special }) => {
     const api = window.__tarpit!;
@@ -82,15 +82,88 @@ async function stills(browser: Browser, dir: string): Promise<void> {
     for (const size of SIZES) {
       const half = size.width > 1000 ? 90 : 55;
       await withPage(browser, size, async (page) => {
-        const guards = await staged(page, sky, 700, 'guards');
+        const guards = await staged(page, sky, 1000, 'guards');
         await page.screenshot({ path: join(dir, `play-${sky}-${name(size)}.png`), scale: 'css' });
         await page.screenshot({ path: join(dir, `guards-${sky}-${name(size)}.png`), clip: await around(page, guards, half) });
         await page.screenshot({ path: join(dir, `cannon-${sky}-${name(size)}.png`), clip: await around(page, centre(CELLS[0]), half) });
         await page.screenshot({ path: join(dir, `mortar-${sky}-${name(size)}.png`), clip: await around(page, centre(CELLS[1]), half) });
       });
       await withPage(browser, size, async (page) => {
-        const wall = await staged(page, sky, 700, 'barricade');
+        const wall = await staged(page, sky, 1000, 'barricade');
         await page.screenshot({ path: join(dir, `barricade-${sky}-${name(size)}.png`), clip: await around(page, wall, half) });
+      });
+    }
+  }
+}
+
+const ENEMIES = ['goblin', 'wolf', 'shieldbearer', 'harpy', 'troll', 'boss', 'grumblemaw'] as const;
+
+/** Plays on until an enemy of `type` is `far` px down the road, and returns where on the page it is. */
+async function toEnemy(page: Page, type: string, far: number): Promise<{ x: number; y: number }> {
+  const at = await page.evaluate(({ type, far }) => {
+    const api = window.__tarpit!;
+    const scene = api.game.scene.getScene('game') as unknown as { advance(n: number, redraw: boolean): void };
+    for (let i = 0; i < 40_000; i++) {
+      const state = api.state!();
+      if (state.phase === 'lost' || state.phase === 'won') throw new Error(`the game was ${state.phase} before a ${type} came`);
+      if (state.phase !== 'wave') api.startWave!();
+      const enemy = state.enemies.find((enemy) => enemy.type === type && enemy.distance >= far);
+      if (enemy) {
+        api.step!(1);
+        // Its place along the road's line.
+        let left = api.state!().enemies.find((other) => other.id === enemy.id)?.distance ?? enemy.distance;
+        const path = state.map.path;
+        for (let k = 1; k < path.length; k++) {
+          const a = path[k - 1], b = path[k], length = Math.hypot(b.x - a.x, b.y - a.y);
+          if (left <= length || k === path.length - 1) return api.cellToPage(Math.floor((a.x + (b.x - a.x) * left / length) / 32), Math.floor((a.y + (b.y - a.y) * left / length) / 32));
+          left -= length;
+        }
+      }
+      scene.advance(1, false);
+    }
+    throw new Error(`no ${type} came`);
+  }, { type, far });
+  await page.waitForTimeout(250);
+  return at;
+}
+
+/** A square of the page round a point of it. */
+function square(page: Page, p: { x: number; y: number }, half: number): Box {
+  const size = page.viewportSize()!;
+  return { x: Math.max(0, Math.min(size.width - half * 2, Math.round(p.x - half))), y: Math.max(0, Math.min(size.height - half * 2, Math.round(p.y - half * 1.3))), width: half * 2, height: half * 2 };
+}
+
+/** Each enemy close, at the device's own pixels: the small ones on an undefended road, the bosses under fire in their own waves. */
+async function enemies(browser: Browser, dir: string): Promise<void> {
+  for (const sky of ['day', 'night'] as const) {
+    for (const size of SIZES) {
+      const half = size.width > 1000 ? 80 : 50;
+      const open = async (page: Page) => {
+        await page.goto(`${origin}/?test=1&look=3d&enemies=all${sky === 'night' ? '&sky=night' : ''}`);
+        await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+      };
+      await withPage(browser, size, async (page) => {
+        await open(page);
+        for (const type of ENEMIES.slice(0, 5)) {
+          await page.screenshot({ path: join(dir, `${type}-${sky}-${name(size)}.png`), clip: square(page, await toEnemy(page, type, type === 'troll' ? 150 : 260), half) });
+        }
+      });
+      await withPage(browser, size, async (page) => {
+        await open(page);
+        // Towers at the road's far end, so a boss is whole when it is pictured and the game is not lost before it comes.
+        await page.evaluate((cells) => {
+          const api = window.__tarpit!;
+          for (const cell of cells) {
+            for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              if (!api.buildAt!(cell.col + dc, cell.row + dr, 'musketeer').ok) continue;
+              api.upgradeAt!(cell.col + dc, cell.row + dr);
+              api.upgradeAt!(cell.col + dc, cell.row + dr, 'A');
+            }
+          }
+        }, CELLS.slice(2));
+        for (const type of ENEMIES.slice(5)) {
+          await page.screenshot({ path: join(dir, `${type}-${sky}-${name(size)}.png`), clip: square(page, await toEnemy(page, type, 200), half) });
+        }
       });
     }
   }
@@ -127,9 +200,16 @@ try {
           '-filter_complex', 'hstack=inputs=4', join(output, `close-${sky}-${n}-cannon-mortar-guards-barricade.png`));
       }
     }
+    await enemies(browser, dir);
+    for (const size of SIZES) {
+      for (const sky of ['day', 'night']) {
+        ffmpeg(...ENEMIES.flatMap((what) => ['-i', join(dir, `${what}-${sky}-${name(size)}.png`)]),
+          '-filter_complex', `hstack=inputs=${ENEMIES.length}`, join(output, `enemies-${sky}-${name(size)}.png`));
+      }
+    }
     const encode = ['-c:v', 'libx264', '-crf', '22', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
-    const guns = await clip(browser, dir, 'guns', 500, 'barricade', () => centre({ col: 5, row: 5 }));
-    const road = await clip(browser, dir, 'road', 620, 'guards', (spot) => spot);
+    const guns = await clip(browser, dir, 'guns', 880, 'barricade', () => centre({ col: 5, row: 5 }));
+    const road = await clip(browser, dir, 'road', 940, 'guards', (spot) => spot);
     for (const [rate, speed] of [['60', 'real-time'], ['15', 'quarter-speed']]) {
       ffmpeg('-framerate', rate, '-i', join(guns, 'f%04d.png'), '-framerate', rate, '-i', join(road, 'f%04d.png'),
         '-filter_complex', 'hstack=inputs=2,scale=1280:-2', ...encode, join(output, `guns-and-guards-${speed}.mp4`));
