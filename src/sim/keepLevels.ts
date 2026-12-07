@@ -1,4 +1,4 @@
-// Act Three is a separate list until its campaign screens ship.
+// The Old Keep is Act Four, the finale. It is a separate list behind its switch.
 // Each spawn group specifies the approach and its timing in seconds.
 import type { GateDef, KeepRoads, KeepSky, LevelDef } from './levelTypes';
 import { allSpecials, allTowers } from './levels';
@@ -41,9 +41,12 @@ const quarteringWindows = [
   { ...twoRoadWindows[1], from: 510, to: 605 },
 ] as const;
 
+/** The Keep's first level. Its stars were saved from 21 before Act Three took those numbers. */
+export const KEEP_FIRST_LEVEL = 31;
+
 export const KEEP_LEVELS: readonly KeepLevel[] = [
   {
-    ...kit, id: 21, keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
+    ...kit, id: KEEP_FIRST_LEVEL, keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
     startGold: 295, gate: { maxHp: 9580, repairHp: 2600, repairCost: 90, yardLength: 275 },
     waves: [
       w(e('goblin', 42, 0.9)),
@@ -55,7 +58,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
     ],
   },
   {
-    ...kit, hpScale: 1.12, id: 22, keepRoads: 'west', keepSky: 'dusk', feat: { kind: 'noRepairs' },
+    ...kit, hpScale: 1.12, id: 32, keepRoads: 'west', keepSky: 'dusk', feat: { kind: 'noRepairs' },
     startGold: 240, gate: { maxHp: 4800, repairHp: 1900, repairCost: 66, yardLength: 160 },
     windows: featherBedsWindows,
     waves: [
@@ -68,7 +71,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
     ],
   },
   {
-    ...kit, hpScale: 1.08, id: 23, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'unbroken' },
+    ...kit, hpScale: 1.08, id: 33, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'unbroken' },
     startGold: 275, gate: { maxHp: 16900, repairHp: 3700, repairCost: 72, yardLength: 330 },
     windows: twoRoadWindows, wallSiteTax: { kind: 'royalSurvey', sites: [{ col: 13, row: 7 }, { col: 23, row: 13 }] },
     waves: [
@@ -81,7 +84,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
     ],
   },
   {
-    ...kit, id: 24, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'noRepairs' },
+    ...kit, id: 34, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'noRepairs' },
     startGold: 285, gate: { maxHp: 21000, repairHp: 4200, repairCost: 80, yardLength: 290 },
     windows: quarteringWindows, wallSiteTax: { kind: 'quartering', site: { col: 22, row: 10 }, price: 80 },
     waves: [
@@ -94,7 +97,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
     ],
   },
   {
-    ...kit, hpScale: 1.25, id: 25, keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
+    ...kit, hpScale: 1.25, id: 35, keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
     startGold: 295, gate: { maxHp: 16900, repairHp: 4300, repairCost: 105, yardLength: 295, ramGateDps: 375 },
     windows: twoRoadWindows, endingBoss: 'grumblemaw',
     waves: [

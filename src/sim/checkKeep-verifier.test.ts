@@ -19,11 +19,11 @@ describe('Act Three targets (W17)', () => {
     // Level, Good stars/lives and gate low, Person stars/lives, Beginner stars.
     expect(report.rows.map(({ level, good, person, beginner }) =>
       [level.id, good.stars, good.lives, good.lowestHp, person.stars, person.lives, beginner.stars])).toEqual([
-      [21, 3, 20, 1969, 2, 12, 0],
-      [22, 2, 13, 437, 2, 17, 0],
-      [23, 2, 20, 0, 2, 14, 0],
-      [24, 2, 19, 4539, 1, 8, 0],
-      [25, 3, 20, 1406, 1, 10, 0],
+      [31, 3, 20, 1969, 2, 12, 0],
+      [32, 2, 13, 437, 2, 17, 0],
+      [33, 2, 20, 0, 2, 14, 0],
+      [34, 2, 19, 4539, 1, 8, 0],
+      [35, 3, 20, 1406, 1, 10, 0],
     ]);
     expect(report.ok).toBe(MISSES.length === 0);
   }, 240_000);

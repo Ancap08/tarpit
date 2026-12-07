@@ -8,6 +8,7 @@ import type * as GuardSweeps from '../src/sim/guardSweep';
 import type * as Bots from '../src/sim/bots';
 import type * as Game from '../src/sim/game';
 import type * as Levels from '../src/sim/levels';
+import type * as ActThree from '../src/sim/actThreeLevels';
 import type * as Contexts from '../src/sim/campaignContexts';
 import type * as Gate from '../src/sim/checkLevel';
 import type * as Balance from '../src/sim/balanceRuns';
@@ -221,8 +222,7 @@ try {
   const firstAct = checkCampaign(LEVELS.slice(0, 10), CAMPAIGN_CONTEXTS.slice(0, 10));
   const minutes = (ticks: number) => (ticks / TICKS_PER_SECOND / 60).toFixed(2);
   const score = (run?: Pick<Gate.LevelScore, 'stars' | 'lives'>) => run ? `${run.stars}/${run.lives}` : '—';
-  function printLevel(row: Gate.LevelCheck, index: number): void {
-    const level = LEVELS[index];
+  function printLevel(row: Gate.LevelCheck, index: number, level = LEVELS[index]): void {
     console.log([level.id, level.waves.length, row.good?.spawned ?? '—', level.startGold, level.hpScale,
       score(row.good), score(row.person), score(row.beginner), score(row.feathers), row.feathers?.featherUse?.pathBTowers ?? '—',
       row.feathers?.featherUse?.barrelCasts ?? '—', row.feathers?.featherUse?.feathered ?? '—', score(row.noSpecials), row.openingCount, row.good ? minutes(row.good.tick) : '—', row.good?.peakAlive ?? '—',
@@ -230,7 +230,7 @@ try {
   }
   console.log('\nCampaign gate (stars/lives)');
   console.log('id  waves  enemies  gold  HP scale  Good  Person  Beginner  Feathers  path B pits  barrels  enemies feathered  Person(no specials)  wave 1  minutes  peak alive  gate');
-  firstAct.levels.forEach(printLevel);
+  firstAct.levels.forEach((row, index) => printLevel(row, index));
   console.log(`Campaign: ${minutes(firstAct.totalTicks)} minutes. ${firstAct.ok ? 'P1–P2, L1–L8 and R6 pass' : 'MISS ' + firstAct.failed.join(', ')}`);
 
   const campaign = checkCampaign(LEVELS, CAMPAIGN_CONTEXTS);
@@ -256,6 +256,21 @@ try {
     console.log(`S1 Person mean ${previousMean.toFixed(2)} to ${secondMean.toFixed(2)}, handover ${handover}, largest drop ${largestDrop} lives.`);
   }
   console.log(`Twenty levels: ${minutes(campaign.totalTicks)} minutes. ${campaign.ok ? 'P1–P2, L1–L8, T1–T3, F1–F3, V1, S1 and R6 pass' : 'MISS ' + campaign.failed.join(', ')}`);
+  // Act Three (milestone 66): each level through the level gate, and the
+  // act's step for the person-like player against Act Two. L8 (Good's mean
+  // lives, first third against last) is not applied past level 20: see
+  // src/sim/actThree.test.ts.
+  const { ACT_THREE_LEVELS } = await server.ssrLoadModule('/src/sim/actThreeLevels.ts') as typeof ActThree;
+  const { ACT_THREE_CONTEXTS } = await server.ssrLoadModule('/src/sim/campaignContexts.ts') as typeof Contexts;
+  const { checkLevel, GATE_LIMITS } = await server.ssrLoadModule('/src/sim/checkLevel.ts') as typeof Gate;
+  console.log('\nThird act (stars/lives)');
+  const actThree = ACT_THREE_LEVELS.map((level, index) => checkLevel(level, ACT_THREE_CONTEXTS[index]));
+  actThree.forEach((row, index) => printLevel(row, index, ACT_THREE_LEVELS[index]));
+  const personMean = (rows: readonly Gate.LevelCheck[]) => rows.reduce((sum, row) => sum + (row.person?.lives ?? 0), 0) / rows.length;
+  const [actTwoMean, actThreeMean] = [personMean(campaign.levels.slice(10)), personMean(actThree)];
+  const actThreeOk = actThree.every(row => row.ok) && actTwoMean - actThreeMean >= GATE_LIMITS.actMeanDrop;
+  console.log(`Act Three: Person mean ${actTwoMean.toFixed(2)} in Act Two to ${actThreeMean.toFixed(2)}. ${actThreeOk ? 'every level passes its gate and the act is harder' : 'MISS'}`);
+  if (!actThreeOk) process.exitCode = 1;
   const { levelStars } = await server.ssrLoadModule('/src/sim/campaignProgress.ts') as typeof Progress;
   console.log('\nAct Two barrel controls (stars/lives, barrel casts/newly feathered)');
   console.log('level  Good  Person  Beginner  Good(forced)  Person(forced)  Good(unused)');
