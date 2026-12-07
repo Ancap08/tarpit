@@ -23,13 +23,20 @@ const RENDERERS = [
   { name: 'Mac GPU (Metal), no 60 Hz limit', args: ['--use-angle=metal', '--enable-gpu', ...COMMON], seconds: 10, sizes: [{ width: 844, height: 390 }, { width: 390, height: 844 }] },
   { name: 'software (SwiftShader)', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...COMMON], seconds: 8, sizes: [{ width: 844, height: 390 }] },
 ];
-const WORLDS = [
-  { name: 'before milestone 63', query: '&was=lighting,ground,motion', quality: 'full' },
-  { name: 'world', query: '', quality: 'full' },
-  { name: 'world, bloom and grade', query: '&grade=1', quality: 'full' },
+// M63_FRAMES=bleed measures the full-bleed study instead: the picture as it stands and run out to the page's edges, on the GPU, a phone on its side.
+const bleed = process.env.M63_FRAMES === 'bleed';
+const WORLDS: readonly { name: string; query: string; quality: 'full' | 'light' }[] = bleed ? [
+  { name: 'as it stands', query: '', quality: 'full' },
+  { name: 'full-bleed', query: '&bleed=1', quality: 'full' },
+  { name: 'as it stands', query: '', quality: 'light' },
+  { name: 'full-bleed', query: '&bleed=1', quality: 'light' },
+] : [
+  { name: 'before milestone 63', query: '&was=lighting,ground,motion&grade=0', quality: 'full' },
+  { name: 'world', query: '&grade=0', quality: 'full' },
+  { name: 'world, bloom and grade', query: '', quality: 'full' },
   { name: 'before milestone 63', query: '&was=lighting,ground,motion', quality: 'light' },
   { name: 'world', query: '', quality: 'light' },
-] as const;
+];
 const BOARDS = ['meadow', 'riverbend', 'switchback'];
 
 interface Row { renderer: string; board: string; viewport: string; world: string; quality: string; graded: boolean; medianMs: number; p95Ms: number; frames: number; drawCalls: number; triangles: number; drawn: string }
@@ -120,7 +127,7 @@ await mkdir(output, { recursive: true });
 const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port, strictPort: true } });
 const rows: Row[] = [];
 try {
-  for (const renderer of RENDERERS) {
+  for (const renderer of bleed ? [{ ...RENDERERS[0], sizes: [{ width: 844, height: 390 }] }] : RENDERERS) {
     const browser = await chromium.launch({ args: renderer.args });
     try {
       for (const board of BOARDS) {
@@ -132,7 +139,7 @@ try {
       await browser.close();
     }
   }
-  await writeFile(join(output, 'frames.json'), JSON.stringify({ measured: new Date().toISOString().slice(0, 10), enemies: 40, towers: TOWERS, rows }, null, 2) + '\n');
+  await writeFile(join(output, bleed ? 'frames-bleed.json' : 'frames.json'), JSON.stringify({ measured: new Date().toISOString().slice(0, 10), enemies: 40, towers: TOWERS, rows }, null, 2) + '\n');
   console.table(rows);
 } finally {
   await server.close();
