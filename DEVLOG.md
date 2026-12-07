@@ -11664,3 +11664,18 @@ of the wood behind (board share of a 1280 x 800 screen: 43.5% now, 38.8% at
 study (docs/review/m63-camera) shows two lower candidates as asked and one
 higher candidate that does cut the forest, and says so at the top. Worth
 measuring a direction before building candidates around it.
+
+## Milestone 63, the world half: three things that cost time
+
+- A batch of six capture runs was started through a shell variable holding
+  the command and its flags; zsh does not split such a variable into words,
+  so nothing ran, and the 40 minutes meant for it were lost before the
+  empty folder showed it. A shell function is used now.
+- The first run of the 3D browser tests after the lighting change had four
+  failures. Three were time-outs while another job was using the Mac and
+  passed when rerun alone. One was real: "night is the same board under a
+  darker light" held night under 0.7 of day's brightness, and a night made
+  readable measures about 0.78. The limit is now 0.85.
+- The frame-cost script's software-renderer rows are not usable: at phone
+  sizes at 3x it drew 7 to 34 frames in 8 seconds. The review notes say so
+  rather than quote them.

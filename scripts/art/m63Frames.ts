@@ -43,7 +43,8 @@ async function measure(browser: Browser, board: string, viewport: { width: numbe
     await page.evaluate(() => window.__tarpit!.setMuted(true));
     await page.evaluate((quality) => window.__tarpit!.look3dQuality!(quality), world.quality);
     // The readout's own load: six Longbows on the board's cells and 40 Goblins kept on the road. Twelve more Longbows beside the road.
-    await page.click('[data-look3d-load]');
+    // Pressed in the page: at phone sizes the readout's button can sit under the game's own canvas for Playwright's pointer.
+    await page.evaluate(() => document.querySelector<HTMLButtonElement>('[data-look3d-load]')!.click());
     await page.evaluate((count) => {
       const scene = window.__tarpit!.game.scene.getScene('game') as unknown as {
         state: { gold: number; towers: { cell: { col: number; row: number } }[]; map: { path: { x: number; y: number }[] } };
