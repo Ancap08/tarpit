@@ -172,6 +172,52 @@ Buildable counts are of the 450 cells.
   strokes) and the cave at the spawn. The upright town is a separate layer
   on the refused cells beside the exit.
 
+### The Mountain Pass (milestone 67)
+
+A fourth board for the campaign only: `resolveMap('pass')` returns it, a
+level names it with `map: 'pass'`, and it is not in `MAPS` or `MAP_IDS`, so
+Free play never offers it. Same size, grid, path strip and build rules as
+the three maps. `LevelMapId` is `FieldMapId | 'keep'`, and `FieldMapId` is
+`MapId | 'pass'`.
+
+| Map | Waypoints (px) | Length | Buildable |
+|---|---|---|---|
+| Mountain Pass | (0,416) (320,416) (320,352) (64,352) (64,288) (320,288) (320,96) (736,96) (736,320) (960,320) | 2016 | 109 |
+
+- **Crags.** `PASS_CRAGS` is eight blocks of whole cells. The Pass lists
+  every cell outside them in `buildSites`, so a cell under a crag is
+  refused as a landmark; the road, the tarn and the cottage still block
+  their own cells. Blocks (column, row, columns x rows): (0,0, 9x6) the
+  north-west heights, (9,0, 17x1) the skyline, (26,0, 4x8) the north-east
+  wall, (24,4, 2x4) the gorge's east wall, (0,8, 1x4) outside the coil's
+  western bend, (0,14, 11x1) under the first lane, (11,9, 2x6) the scree
+  between the coil and the tarn, (24,13, 6x2) the south-east corner.
+- **The coil.** Three lanes at y 416, 352 and 288, 64 px apart, between
+  x 64 and x 320. Each lane lies on a row boundary, so rows 8 to 13 hold
+  only road there and no cell between two lanes takes a tower. The shelf
+  above it (rows 6 and 7, columns 0 to 8, 18 cells) is the only ground
+  that covers it: row 7 is 48 px from the top lane and 112 px from the
+  middle one.
+- **The crest.** The road runs east along y 96. `PASS_HIGH_GROUND` is row
+  1, columns 11 to 21: eleven build cells on the ridge north of the road.
+  A tower on one has 1.1 times its range (`highSites`, the Old Keep's
+  rule). Rows 4 and 5 south of the road are ordinary ground.
+- **The gorge.** The road drops along x 736 from y 96 to y 320. Its east
+  side is crag for rows 4 to 7; the west bank (columns 20 and 21) is open.
+- **The tarn.** Water, x 416..640, y 192..480 (columns 13 to 19, rows 6
+  to 14, 63 cells), off the bottom edge.
+- **Cottage.** Exit (960,320): box x 908, y 259, which removes cells
+  (28,8) and (29,8).
+- **Classic drawing.** `draw/map.ts` draws each crag block as a field of
+  peaks seen from above, lit from the north-west: four faces to a peak,
+  one cell wide or two where the block has room, snow on the wide ones
+  and a soft shadow thrown south-east. High ground is paler turf with a
+  stone lip and slope ticks on its downhill side. No grass detail is drawn
+  on rock. The thumbnail shows crags as grey blocks.
+- **Looks.** Until its painted board exists (milestone 69) the Pass plays
+  in Classic whatever look is chosen, and its level card in the new
+  interface keeps the ink thumbnail.
+
 ### The Old Keep (hidden look spike)
 
 The separate `?keep=1` exhibition opens directly on a Normal field with
@@ -2614,21 +2660,86 @@ stop, the card on Play, and the result on its first button. On the map the
 arrow keys visit open stops. Right from stop 10 crosses to 11 once unlocked.
 Left from 11 returns to 10. Rotating keeps the focused stop.
 
+## The four acts (milestone 66)
+
+With `?act3=1` (or the owner link) the campaign is four acts, played in
+this order:
+
+| Act | Levels | List | Board |
+|---|---|---|---|
+| One | 1 to 10 | `LEVELS` | the three maps |
+| Two | 11 to 20 | `LEVELS` | the three maps |
+| Three | 21 to 25 (26 to 30 follow on the Mountain Pass) | `ACT_THREE_LEVELS` | the three maps |
+| Four | 31 to 35 | `KEEP_LEVELS` | the Old Keep |
+
+`LEVELS` is unchanged: its length and contents are what the first two
+acts, Free play and the W8 tests depend on. With the switch off the
+campaign is `LEVELS` and nothing else. Order is the order of the three
+lists, not the numbers: level 25 leads to level 31, and a level opens when
+every level before it in that order has a saved pass.
+
+| # | Board | Name | What it changes | Feat |
+|---|---|---|---|---|
+| 21 | Meadow | Requisitioned | no Cannon or Mortar | Not a penny |
+| 22 | Switchback | The Embargo | no tower can be upgraded | Bare hands |
+| 23 | Riverbend | Audit Season | Grumblefoot in waves 3 and 5 and at the end | Not a penny |
+| 24 | Meadow | Compound Interest | ten waves, health growing from wave 1 | Few hands (5) |
+| 25 | Switchback | Permits in Triplicate | Rationing (4 towers) with Window Tax (7%) | Bare hands |
+
+Each passes `checkLevel` in the `late` band. The level card lists what a
+level changes as a rule line read from the level's own record
+(`levelRuleRows` in `names.ts`), above its taxes.
+
+**The gate across the act.** `checkCampaign` over levels 1 to 25 passes
+every rule except L8. L8 wants Good's mean lives to fall by 3 from the
+first third of the campaign to the last; Not a penny makes Good finish
+levels 21 and 23 on all 20 lives, so the last third cannot fall that far.
+The act is held to the Person step instead, the measure the Old Keep uses
+(W7): Person's mean lives across the act are at least 1.5
+(`GATE_LIMITS.actMeanDrop`) below Act Two's. `npm run sim` prints the act
+and fails if a level or the step fails.
+
+**Saves.** `tarpit.campaign` stays version 2. The Old Keep's stars were
+kept under 21 to 25 before this milestone. A save that holds a level
+above 20 is written with `keepFrom: 31`. On load, a save without that
+marker has any stars under 21 to 25 moved to 31 to 35 (the better of the
+two where both exist), in `stars` and `ownerStars` alike; a save with it
+is read as it stands. A save that holds only levels 1 to 20 is read and
+written exactly as before, with no marker. An older build that rewrites a
+marked save drops the marker, so going back to an old build and forward
+again can move Act Three stars a second time.
+
+**Screens.** The level map has a page and a tab for each act (Act I to Act
+IV); Left and Right step between the last stop of one act and the first of
+the next. Act Three's page uses the same ten-stop trail as the first two;
+the crag belongs to Act Four. Each of Acts Two, Three and Four has a
+broadside on its first visit. Level 25's result carries the act's close
+with the switch on. Seen tips are kept per list: `tarpit.seenTips` for
+levels 1 to 20, `tarpit.seenActThreeTips` for Act Three and
+`tarpit.seenSiegeTips` for the Old Keep. The record is chosen by which
+list holds the level.
+
+The sections below on the Old Keep were written when it was Act Three and
+levels 21 to 25. Read their level numbers as ten higher (31 to 35) and
+their "Act Three" as the Old Keep, now Act Four.
+
 ## Private Act Three
 
-`?act3=1` adds levels 21–25 to the campaign, behind level 20's win. The
-three parchment sheets have their own tabs, and Left and Right connect
-stops 20 and 21. The opening sheet follows the next unwon stop. The third
+`?act3=1` adds the Old Keep, levels 31–35, to the campaign behind Act
+Three's last win. The parchment sheets have their own tabs, and Left and
+Right connect the last stop of one sheet and the first of the next. The
+opening sheet follows the next unwon stop. The Keep's
 sheet follows five stops up a crag, all with a four-point feat slot.
 The shared best-stars record keeps its existing format. Direct
-`?keep=21` through `?keep=25` sessions display their run's result and
+`?keep=31` through `?keep=35` sessions display their run's result and
 save no progress. The exhibition remains at `?keep=1` for art and rule
 checks.
 
 With the campaign switch on, level 20 closes Act Two and advances to
-Act Three. The Act Three broadside appears on the first visit, and the
-campaign ending appears when leaving level 25's winning result for the
-first time. `tarpit.seenSiegeBroadsides` holds the two visit flags.
+Act Three, and Act Three's last level advances to the Keep. Each act's
+broadside appears on its first visit, and the
+campaign ending appears when leaving level 35's winning result for the
+first time. `tarpit.seenSiegeBroadsides` holds the three visit flags.
 `tarpit.seenSiegeTips` holds the tips records for these five levels. The
 old ending and both old visit records keep their original meaning.
 
@@ -2860,16 +2971,17 @@ The title reads the same setting after reload or when started at the app's
 normal start URL, including offline. The Owner control is at least 44 CSS
 pixels in both directions at the tested phone, tablet and desktop sizes.
 
-Owner mode opens all 25 map stops and shows Act Three. Wins use the usual
+Owner mode opens every map stop of all four acts. Wins use the usual
 star and feat rules. The campaign save can hold these bests in `ownerStars`,
 alongside its existing `stars` passes. The normal map opens from the regular
 passes alone. An owner best becomes visible to a regular player after a
 regular win on that level. A regular win always records its own pass, even
 if it earns fewer stars than the owner best.
 
-Owner's page opens the three broadsides, both act closes, both campaign
-endings and all 25 sets of tips. The broadside buttons read “Act 1 broadside”,
-“Act 2 broadside” and “Act 3 broadside”. Every button label, including the
+Owner's page opens the four broadsides, both act closes, both campaign
+endings and every level's tips. The broadside buttons read “Act 1 broadside”
+through “Act 4 broadside”. In portrait every button stays 80 canvas px
+square, five tip numbers to a row, and the rows close up as levels are added. Every button label, including the
 title's Owner mark, leaves at least 4 canvas px inside the outer outline in
 normal, tall and wide font modes. Opening and leaving a preview does not mark
 it seen. The Owner mark and Back to title button are 46 canvas px tall in
