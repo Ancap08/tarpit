@@ -719,7 +719,7 @@ export class GameScene extends Phaser.Scene {
     this.shots = new ShotEffects();
     const placeFieldLabel = (label: Phaser.GameObjects.Text) => this.siegeView?.fieldOnly(label);
     this.specialFx = new SpecialEffects(this, isTestMode(), this.layout, !!this.paintedAssets,
-      clean && this.siegeScreens ? placeFieldLabel : undefined);
+      clean && this.siegeScreens ? placeFieldLabel : undefined, !!this.look3d);
     this.speedPress = null;
     this.speedHoldLost = false;
     this.goldTaps = [];
