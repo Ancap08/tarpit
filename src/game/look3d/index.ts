@@ -1,6 +1,6 @@
 // The 3D look's chunk. The main bundle imports this file only with
 // import(), and only when the page was opened with ?look=3d.
-import { isMapId, type Cell, type KeepSky, type LevelDef, type MapDef, type MapId } from '../../sim';
+import { isMapId, type Cell, type FieldMapId, type KeepSky, type LevelDef, type MapDef } from '../../sim';
 import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
@@ -40,9 +40,13 @@ export function supported(): boolean {
   }
 }
 
-/** The board asked for by ?board=: a map the look has a table entry for, or Meadow. */
-export function boardFor(asked: string | null): MapId {
-  return isMapId(asked) && BOARDS[asked] ? asked : 'meadow';
+/**
+ * The board asked for by ?board=: a map the look has a table entry for, or
+ * Meadow. `pass` (the Mountain Pass, a campaign board outside MAP_IDS) is
+ * reachable here for review from milestone 70.
+ */
+export function boardFor(asked: string | null): FieldMapId {
+  return (isMapId(asked) || asked === 'pass') && BOARDS[asked] ? asked : 'meadow';
 }
 
 /**

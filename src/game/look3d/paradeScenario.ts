@@ -1,5 +1,5 @@
 // Milestone 63: the cast track's every-enemy review scenario.
-import type { EnemyType, GroupDef, LevelDef, MapId } from '../../sim';
+import type { EnemyType, FieldMapId, GroupDef, LevelDef } from '../../sim';
 import { CAST_LEVEL } from './castScenario';
 import { ENEMY_KINDS } from './tables';
 
@@ -20,7 +20,7 @@ const WAVES = 4;
  * wave, Grumblefoot in the third, Grumblemaw in the fourth. Reached with
  * ?look=3d&enemies=all; a review scenario, not a campaign level.
  */
-export function paradeLevel<M extends MapId>(map: M): LevelDef & { map: M } {
+export function paradeLevel<M extends FieldMapId>(map: M): LevelDef & { map: M } {
   const waves = Array.from({ length: WAVES }, (_, wave) => {
     const groups: GroupDef[] = [];
     let delay = 0;

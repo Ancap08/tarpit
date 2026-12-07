@@ -29,6 +29,8 @@ export interface GroundKind {
   /** Flat stone showing through the grass, off the trail. */
   stone?: { patches: number; colours: readonly string[]; shade: string };
   water?: WaterKind;
+  /** Anything else of the board's own painted over the grass and under the trail (the Pass's rock, ledge and goat track), in sim px. */
+  under?(ctx: CanvasRenderingContext2D, map: MapDef): void;
 }
 
 /** A board's water: its colours, and how fast its surface drifts downstream. */
@@ -41,6 +43,8 @@ export interface WaterKind {
   bankStones: readonly string[];
   /** Sim px a tick. */
   flow: number;
+  /** A lake (the Pass's tarn): an end at the board's edge is rounded just past it instead of running on. */
+  still?: boolean;
 }
 
 /** The furthest from its centre line a board's road is drawn. */
@@ -52,6 +56,8 @@ export function roadReach(ground: GroundKind): number {
 export const BANK = 6;
 /** How far water that reaches the board's edge runs on past it. */
 export const WATER_RUN = 1500;
+/** How far a lake that reaches the board's edge runs on past it. */
+const LAKE_RUN = 36;
 const POOL_RADIUS = 26;
 
 /**
@@ -61,14 +67,15 @@ const POOL_RADIUS = 26;
  */
 export interface WaterShape { left: number; right: number; top: number; bottom: number; roundTop: boolean; roundBottom: boolean; radius: number }
 
-export function waterShapes(map: MapDef): WaterShape[] {
+export function waterShapes(map: MapDef, kind?: WaterKind): WaterShape[] {
   return (map.water ?? []).map((box: Rect) => {
-    const runsTop = box.y <= 0, runsBottom = box.y + box.height >= MAP_HEIGHT;
+    const atTop = box.y <= 0, atBottom = box.y + box.height >= MAP_HEIGHT;
+    const runsTop = atTop && !kind?.still, runsBottom = atBottom && !kind?.still;
     return {
       left: box.x + BANK,
       right: box.x + box.width - BANK,
-      top: runsTop ? -WATER_RUN : box.y + BANK,
-      bottom: runsBottom ? MAP_HEIGHT + WATER_RUN : box.y + box.height - BANK,
+      top: runsTop ? -WATER_RUN : atTop ? -LAKE_RUN : box.y + BANK,
+      bottom: runsBottom ? MAP_HEIGHT + WATER_RUN : atBottom ? MAP_HEIGHT + LAKE_RUN : box.y + box.height - BANK,
       roundTop: !runsTop,
       roundBottom: !runsBottom,
       radius: Math.min(POOL_RADIUS, (box.width - BANK * 2) / 2),
@@ -183,10 +190,11 @@ export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: Ground
   ctx.restore();
 
   if (worn) varyGrass(ctx);
+  ground.under?.(ctx, map);
 
   const line = trailLine(map);
   const { trail } = ground;
-  const waters = waterShapes(map);
+  const waters = waterShapes(map, ground.water);
   const nearTrail = (x: number, y: number, reach: number): boolean => line.slice(1).some((b, i) => {
     const a = line[i], length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (length * length)));

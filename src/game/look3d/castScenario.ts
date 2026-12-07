@@ -1,5 +1,5 @@
 // Milestone 61b: the cast track's review scenario (the boards track owns scenario.ts).
-import type { GroupDef, LevelDef, MapId } from '../../sim';
+import { PASS_GOAT_ROAD, type FieldMapId, type GroupDef, type LevelDef } from '../../sim';
 import { SPIKE_LEVEL } from './scenario.ts';
 
 const goblins = (count: number, interval: number, delay = 0): GroupDef => ({ type: 'goblin', count, interval, delay });
@@ -21,7 +21,12 @@ export const CAST_LEVEL: LevelDef & { map: 'meadow' } = {
   waves: Array.from({ length: 8 }, () => ({ groups: [goblins(30, 0.5), goblins(30, 0.5, 0.25)] })),
 };
 
-/** The six-tower scenario on a board the look can draw (milestone 62's ?board=). */
-export function castLevel<M extends MapId>(map: M): LevelDef & { map: M } {
-  return { ...CAST_LEVEL, map };
+/**
+ * The six-tower scenario on a board the look can draw (milestone 62's ?board=).
+ * On the Mountain Pass (milestone 70's blockout) the second file takes the
+ * goat track, so the review shows Goblins on both roads.
+ */
+export function castLevel<M extends FieldMapId>(map: M): LevelDef & { map: M } {
+  if (map !== 'pass') return { ...CAST_LEVEL, map };
+  return { ...CAST_LEVEL, map, waves: CAST_LEVEL.waves.map((wave) => ({ groups: wave.groups.map((group, i) => (i === 1 ? { ...group, road: PASS_GOAT_ROAD } : group)) })) };
 }

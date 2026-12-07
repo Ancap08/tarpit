@@ -2,7 +2,7 @@
 // Goblins only, the Longbow the only tower offered, on Meadow or (milestone
 // 62) another board the look can draw. It is not a campaign level: nothing
 // lists it and its result is never stored.
-import type { GroupDef, LevelDef, MapId, WaveDef } from '../../sim';
+import type { FieldMapId, GroupDef, LevelDef, WaveDef } from '../../sim';
 
 function goblins(count: number, interval: number, delay = 0): GroupDef {
   return { type: 'goblin', count, interval, delay };
@@ -16,7 +16,7 @@ function wave(...groups: GroupDef[]): WaveDef {
 export const SPIKE_LEVEL_ID = 60;
 
 /** The scenario on a board. Every board plays the same waves. */
-export function spikeLevel<M extends MapId>(map: M): LevelDef & { map: M } {
+export function spikeLevel<M extends FieldMapId>(map: M): LevelDef & { map: M } {
   return { ...SPIKE_LEVEL, map };
 }
 

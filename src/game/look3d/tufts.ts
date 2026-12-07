@@ -16,7 +16,7 @@ const MARGIN = 150;
 
 /** Where a board's tufts stand: `count` spots off the road and out of the water, nearest-first by nothing (the order is the seed's). */
 export function tuftSpots(map: MapDef, ground: GroundKind, count = TUFTS): { x: number; y: number; turn: number; scale: number }[] {
-  const rand = mulberry(6363), clear = roadReach(ground) + 4, waters = waterShapes(map);
+  const rand = mulberry(6363), clear = roadReach(ground) + 4, waters = waterShapes(map, ground.water);
   const spots: { x: number; y: number; turn: number; scale: number }[] = [];
   for (let i = 0; i < count * 4 && spots.length < count; i++) {
     const x = -MARGIN + rand() * (MAP_WIDTH + MARGIN * 2), y = -MARGIN + rand() * (MAP_HEIGHT + MARGIN * 2);

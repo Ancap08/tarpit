@@ -484,7 +484,7 @@ export class BoardView {
       this.tufts = tuftMesh(this.map, board.ground, world.motion && !stillness());
       this.scene.add(this.tufts);
     }
-    const shapes = waterShapes(this.map);
+    const shapes = waterShapes(this.map, board.ground.water);
     if (board.ground.water && shapes.length) {
       this.water = new Water(shapes, board.ground.water);
       this.scene.add(this.water.mesh);
@@ -507,6 +507,12 @@ export class BoardView {
     for (const laid of board.scenery(this.map, this.layout.kind, this.layout.camera.spec)) {
       const piece = kit.pieces.get(laid.piece);
       if (!piece || !laid.spots.length) continue;
+      // A tinted piece (milestone 70's Pass blockout: the Switchback crags cooled to grey) has a copy of its material.
+      let own = piece.material as THREE.Material;
+      if (laid.tint && 'color' in own) {
+        own = own.clone();
+        (own as THREE.MeshStandardMaterial).color.multiply(new THREE.Color(laid.tint));
+      }
       const geometry: THREE.BufferGeometry = piece.geometry.clone();
       geometry.applyMatrix4(matrix.compose(at.set(0, 0, 0), piece.quaternion, piece.scale));
       geometry.computeBoundingBox();
@@ -530,7 +536,7 @@ export class BoardView {
           open.push(spot);
           continue;
         }
-        const material = (piece.material as THREE.Material).clone();
+        const material = own.clone();
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(spot.x, 0, spot.y);
         mesh.quaternion.setFromAxisAngle(up, spot.turn);
@@ -546,7 +552,7 @@ export class BoardView {
       if (!open.length) continue;
       // What grows bends in the wind: a copy of the piece's material that leans its top a little (sway.ts).
       const lean = windy ? leanOf(laid.piece) : 0;
-      let material = piece.material as THREE.Material;
+      let material = own;
       if (lean) {
         material = material.clone();
         sways(material, box.max.y, lean / unit);

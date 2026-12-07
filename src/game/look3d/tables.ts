@@ -6,6 +6,7 @@
 import type { Cell, EnemyType, MapDef, TowerType } from '../../sim';
 import type { LayoutKind } from '../layout';
 import { MEADOW } from './boards/meadow';
+import { PASS_BOARD } from './boards/pass';
 import { RIVERBEND } from './boards/riverbend';
 import { SWITCHBACK } from './boards/switchback';
 import type { CameraSpec } from './camera';
@@ -217,6 +218,8 @@ export type Laid = {
   thins: boolean;
   /** The road runs over this piece (a bridge): it is part of the road as drawn. */
   carriesRoad?: boolean;
+  /** Multiplies the piece's own colours (a CSS colour), for a board that borrows another board's kit. */
+  tint?: string;
 } & ({ height: number } | { span: number });
 
 /** Sim px per model unit for a laid piece whose model spans `min`..`max`. */
@@ -436,6 +439,8 @@ export const BOARDS: Partial<Record<string, BoardKind>> = {
   meadow: MEADOW,
   riverbend: RIVERBEND,
   switchback: SWITCHBACK,
+  // Milestone 70: a rough blockout for review (?board=pass), on the Switchback kit until the Pass has its own.
+  pass: PASS_BOARD,
 };
 
 /**
