@@ -6,7 +6,7 @@ Approved by Kyle on 2026-11-21. Changes go through `DECISIONS.md`.
 
 A browser tower defense game, playable from a link, small enough to finish
 and solid enough to show. Fantasy setting with colonial-era weapon flavor
-(muskets, cannon, tar). Built for Kyle and his nieces and nephews.
+(muskets, cannon, tar). Built for Kyle and younger family members.
 
 ## In scope
 

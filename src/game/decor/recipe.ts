@@ -26,6 +26,7 @@ import {
   GRID_ROWS,
   isBuildableTerrain,
   MAP_WIDTH,
+  PASS_CRAGS,
   type Cell,
   type MapDef,
   type Point,
@@ -218,11 +219,14 @@ export function canGrow(cell: Cell, map: MapDef): boolean {
 /** Salts, so each kind of decoration draws its own numbers. */
 const S = { patch: 1, tuft: 2, flower: 3, stone: 4, pebble: 5, spot: 6, rut: 7, grow: 8, count: 9, jitter: 10, sway: 11 } as const;
 
-/** True for a ground point (grass detail) clear of the trail strip, the water, the cottage and the cave. */
+/** The Mountain Pass's crags (milestone 67): bare rock, where no grass detail is drawn. No other map has any. */
+export const cragsOf = (map: MapDef): readonly Rect[] => map.id === 'pass' ? PASS_CRAGS : [];
+
+/** True for a ground point (grass detail) clear of the trail strip, the water, the cottage, the crags and the cave. */
 function onGrass(p: Point, map: MapDef, margin: number): boolean {
   if (p.x < 2 || p.y < 2 || p.x > map.width - 2 || p.y > map.height - 2) return false;
   if (distanceToPath(p, map) < TRAIL_HALF + 4 + margin) return false;
-  if (nearBox(p.x, p.y, margin, [...(map.water ?? []), ...(map.landmarks ?? [])], 3)) return false;
+  if (nearBox(p.x, p.y, margin, [...(map.water ?? []), ...(map.landmarks ?? []), ...cragsOf(map)], 3)) return false;
   const cave = map.path[0];
   return Math.hypot(p.x - cave.x, p.y - cave.y) > 34 + margin;
 }

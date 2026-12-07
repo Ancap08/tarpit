@@ -158,7 +158,7 @@ describe('the ram, the King and the other rules', () => {
   it('Act Three never reaches the saved campaign or the next-level rule', () => {
     expect(LEVELS).toHaveLength(20);
     expect(LEVELS.map(level => level.map as string)).not.toContain('keep');
-    expect(KEEP_LEVELS.map(level => level.id)).toEqual([21, 22, 23, 24, 25]);
+    expect(KEEP_LEVELS.map(level => level.id)).toEqual([31, 32, 33, 34, 35]);
     const everything: CampaignProgress = Object.fromEntries(LEVELS.map(level => [level.id, 3]));
     for (const level of KEEP_LEVELS) expect(unlockedLevel(everything, level.id)).toBe(false);
     expect(parseProgress(serializeProgress(everything))).toEqual(everything);

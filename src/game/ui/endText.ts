@@ -1,6 +1,6 @@
 // Words on the win and lose screens. No Phaser, so it is unit tested.
 
-import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, campaignOpen, campaignLevels } from './campaignMap';
+import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, actLevels, campaignOpen, campaignLevels, nextLevelId } from './campaignMap';
 import { TWO_STAR_LIVES, THREE_STAR_LIVES, earnedFeat, lastWave, levelStars, type CampaignProgress, type GameState } from '../../sim';
 import { CAMPAIGN_END, END_TEXT, LEVEL_STORY, STORY_TEXT, featResultText, heldBoonsText, livesLeftText, reachedWaveText, starGoalText, starSlots } from '../names';
 
@@ -29,13 +29,15 @@ export function campaignResultText(state: GameState, progress: CampaignProgress,
   const stars = levelStars(state);
   const lives = Math.max(0, state.lives);
   const levelId = state.level.id;
-  const nextId = won && campaignOpen(progress, levelId + 1, actThree, owner) ? levelId + 1 : null;
+  const following = nextLevelId(levelId, actThree);
+  const nextId = won && following !== undefined && campaignOpen(progress, following, actThree, owner) ? following : null;
   const cheatHint = nextId ? CAMPAIGN_END.cheated : CAMPAIGN_END.cheatedLast;
   const hint = won && state.cheated ? cheatHint : stars === 1 ? starGoalText(TWO_STAR_LIVES, 2) : stars === 2 && !state.level.feat ? starGoalText(THREE_STAR_LIVES, 3) : '';
   const feat = won && state.level.feat ? featResultText(state.level.feat, stars === 3) : '';
   const slots = won ? starSlots(stars) : '';
   const actClose = !won ? '' : levelId === ACT_ONE_LAST_LEVEL ? STORY_TEXT.firstActClose
-    : actThree && levelId === ACT_TWO_LAST_LEVEL ? STORY_TEXT.secondActClose : '';
+    : actThree && levelId === ACT_TWO_LAST_LEVEL ? STORY_TEXT.secondActClose
+      : actThree && levelId === actLevels(3).at(-1)?.id ? STORY_TEXT.thirdActClose : '';
   const complete = won && levelId === campaignLevels(actThree).at(-1)?.id ? CAMPAIGN_END.complete : '';
   return {
     kind, levelId, stars, lives, nextId, slots, hint, feat, actClose, complete,

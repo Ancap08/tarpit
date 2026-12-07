@@ -1,11 +1,11 @@
 import { KEEP_LEVELS } from '../sim/keepLevels';
-import { LEVELS } from '../sim';
+import { ACT_THREE_LEVELS, LEVELS } from '../sim';
 import type { StorageLike } from './highScore';
 
 export const SEEN_TIPS_KEY = 'tarpit.seenTips';
 
 export const SEEN_BROADSIDES_KEY = 'tarpit.seenBroadsides';
-export type Broadside = 'opening' | 'secondAct' | 'thirdAct' | 'ending' | 'siegeEnding';
+export type Broadside = 'opening' | 'secondAct' | 'thirdAct' | 'fourthAct' | 'ending' | 'siegeEnding';
 
 class SeenStore<T extends number | string> {
   private unsaved = new Set<T>();
@@ -74,13 +74,16 @@ export const seenTips = new SeenTipsStore(() => window.localStorage);
 
 // A switch-off visit can still update its original records byte-for-byte.
 const siegeTips = new SeenStore('tarpit.seenSiegeTips', KEEP_LEVELS.map(level => level.id), () => window.localStorage);
+const actThreeTips = new SeenStore('tarpit.seenActThreeTips', ACT_THREE_LEVELS.map(level => level.id), () => window.localStorage);
 const siegeBroadsides = new SeenStore<Broadside>('tarpit.seenSiegeBroadsides',
-  ['thirdAct', 'siegeEnding'], () => window.localStorage);
+  ['thirdAct', 'fourthAct', 'siegeEnding'], () => window.localStorage);
 
 export function resetStoryForSession(): void {
-  for (const store of [seenBroadsides, siegeBroadsides, seenTips, siegeTips]) store.resetForSession();
+  for (const store of [seenBroadsides, siegeBroadsides, seenTips, actThreeTips, siegeTips]) store.resetForSession();
 }
 
-export const tipsFor = (level: number) => level > LEVELS.length ? siegeTips : seenTips;
+/** The record is chosen by which list the level belongs to, not by its number. */
+export const tipsFor = (level: number) => KEEP_LEVELS.some(({ id }) => id === level) ? siegeTips
+  : ACT_THREE_LEVELS.some(({ id }) => id === level) ? actThreeTips : seenTips;
 export const broadsideStore = (which: Broadside) =>
-  which === 'thirdAct' || which === 'siegeEnding' ? siegeBroadsides : seenBroadsides;
+  which === 'thirdAct' || which === 'fourthAct' || which === 'siegeEnding' ? siegeBroadsides : seenBroadsides;

@@ -50,7 +50,7 @@ import type { ButtonOptions } from './ui/button';
 // score.
 
 import Phaser from 'phaser';
-import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, LEVELS, MAP_IDS, MAPS, type Difficulty, type MapId, type LevelDef } from '../sim';
+import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, LEVELS, MAP_IDS, MAPS, type Difficulty, type FieldMapId, type MapId, type LevelDef } from '../sim';
 import { loadEnemySheets } from './anim/enemySprites';
 import { drawMapThumbnail } from './draw/map';
 import { loadKeepThumbnails } from './draw/keepThumbnail';
@@ -60,7 +60,7 @@ import type { Rect } from './input';
 import { highScores } from './highScore';
 import { tipsFor, seenBroadsides, broadsideStore, resetStoryForSession, type Broadside } from './seenTips';
 import { campaignProgress } from './campaignProgress';
-import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, campaignLevels, campaignOpen, campaignStops, levelAct, openingAct, type CampaignAct, type CampaignStop } from './ui/campaignMap';
+import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, CAMPAIGN_ACTS, actLevels, campaignLevels, campaignOpen, campaignStops, levelAct, openingAct, type CampaignAct, type CampaignStop } from './ui/campaignMap';
 import { drawCampaignMap, drawLevelCard, drawLevelTips, drawOwnerClose, drawOwnerPage, drawStoryBroadside } from './ui/campaignScreens';
 import { CAMPAIGN_TEXT, lockedLevelText, bestScoreText, DIFFICULTY_LABELS, MAP_NAMES, OWNER_TEXT, paintedLoadingText, STORY_TEXT, TITLE_TEXT } from './names';
 import { COLORS, FONT, TEXT } from './palette';
@@ -140,6 +140,9 @@ const LANDSCAPE_TITLE: TitleGeometry = {
   promptWrap: 0,
 };
 
+/** The broadside shown the first time each later act's sheet is opened. */
+const ACT_BROADSIDES: Readonly<Record<CampaignAct, Broadside | undefined>> = { 1: undefined, 2: 'secondAct', 3: 'thirdAct', 4: 'fourthAct' };
+
 export type TitleScreen = 'first' | 'freePlay' | 'levelMap' | 'levelCard' | 'levelTips' | 'owner' | 'ownerClose' | Broadside;
 interface TitleVisit { screen?: TitleScreen; levelId?: number; replayLevel?: boolean; act?: CampaignAct; focusId?: number; ownerPreview?: boolean }
 
@@ -166,8 +169,8 @@ export interface GameStartData {
   campaignKeep?: boolean;
   level?: LevelDef;
   difficulty: Difficulty;
-  /** The map (milestone 27); Meadow when left out. */
-  map?: MapId;
+  /** The map (milestone 27); Meadow when left out. A campaign level may name the Mountain Pass. */
+  map?: FieldMapId;
   painted?: PaintedAssets;
   classicTowerIcons?: ClassicTowerIcons;
   paintedFallback?: boolean;
@@ -259,13 +262,13 @@ export class TitleScene extends Phaser.Scene {
       const progress = campaignProgress.table();
       this.act = this.card ? levelAct(this.card.id) : visit?.act ?? openingAct(progress, this.actThree);
       if (this.act > 1) {
-        const first = this.act === 2 ? ACT_ONE_LAST_LEVEL + 1 : ACT_TWO_LAST_LEVEL + 1;
-        const broadside = this.act === 2 ? 'secondAct' : 'thirdAct';
+        const first = actLevels(this.act)[0].id;
+        const broadside = ACT_BROADSIDES[this.act];
         if (!campaignOpen(progress, first, this.actThree, ownerMode)) {
           this.act = this.act === 2 ? 1 : openingAct(progress, this.actThree);
           this.page = 'levelMap';
           this.card = undefined;
-        } else if (!broadsideStore(broadside).has(broadside)) this.page = broadside;
+        } else if (broadside && !broadsideStore(broadside).has(broadside)) this.page = broadside;
       }
     }
   }
@@ -361,13 +364,14 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
 
-    if (this.page === 'opening' || this.page === 'secondAct' || this.page === 'thirdAct' || this.page === 'ending' || this.page === 'siegeEnding') {
+    if (this.page === 'opening' || this.page === 'secondAct' || this.page === 'thirdAct' || this.page === 'fourthAct' || this.page === 'ending' || this.page === 'siegeEnding') {
       const which = this.page;
       if (!this.ownerPreview) this.events.once(Phaser.Scenes.Events.RENDER, () => {
         const store = broadsideStore(which);
         if (which === 'siegeEnding' && !store.has(which)) sound.playSiege('siege.ending', this.actThree);
         store.mark(which);
       });
+      const opensAct = CAMPAIGN_ACTS.find(act => ACT_BROADSIDES[act] === which);
       const proceed = () => {
         if (this.ownerPreview) return toOwner();
         if (which === 'siegeEnding') sound.endSessionMute();
@@ -376,9 +380,9 @@ export class TitleScene extends Phaser.Scene {
           this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
         } else if (which === 'siegeEnding' && this.replayLevel) {
           this.playKeep(campaignLevels(true).at(-1)!);
-        } else if ((which === 'secondAct' || which === 'thirdAct') && this.card) {
+        } else if (opensAct && this.card) {
           this.visit('levelCard', this.card.id);
-        } else this.visit('levelMap', undefined, which === 'secondAct' ? 2 : which === 'thirdAct' ? 3 : undefined, this.focusId);
+        } else this.visit('levelMap', undefined, opensAct, this.focusId);
       };
       const frozen = isTestMode() || this.ownerPreview;
       this.playButton = printed ? drawPaperStory(this, portrait, which, this.action, proceed, frozen)
@@ -391,15 +395,18 @@ export class TitleScene extends Phaser.Scene {
     if (this.page === 'levelMap') {
       const progress = campaignProgress.table();
       this.mapStops = campaignStops(portrait, progress, this.act, this.actThree, ownerMode ? campaignProgress.table(true) : undefined);
-      const secondActOpen = campaignOpen(progress, ACT_ONE_LAST_LEVEL + 1, this.actThree, ownerMode);
+      // Without the switch the campaign is two acts and the sheet keeps its single act button.
+      const lastAct: CampaignAct = this.actThree ? CAMPAIGN_ACTS[CAMPAIGN_ACTS.length - 1] : 2;
+      const lastOf = (act: CampaignAct) => actLevels(act).at(-1)!.id;
+      const actOpen = (act: CampaignAct) => act === 1 ||
+        (act <= lastAct && campaignOpen(progress, actLevels(act)[0].id, this.actThree, ownerMode));
+      const secondActOpen = actOpen(2);
       const showLock = (id: number) => {
         this.lockedMessage = lockedLevelText(id);
         this.lockLabel?.setText(this.lockedMessage);
       };
-      const thirdActOpen = this.actThree && campaignOpen(progress, ACT_TWO_LAST_LEVEL + 1, this.actThree, ownerMode);
       const switchAct = (act: CampaignAct) => {
-        if (act === 2 && !secondActOpen) showLock(ACT_ONE_LAST_LEVEL);
-        else if (act === 3 && !thirdActOpen) showLock(ACT_TWO_LAST_LEVEL);
+        if (!actOpen(act)) showLock(lastOf((act - 1) as CampaignAct));
         else if (act !== this.act) this.visit('levelMap', undefined, act);
       };
       this.lockLabel = (printed ? drawPaperMap : drawCampaignMap)(this, portrait, this.mapStops, this.lockedMessage, this.act, secondActOpen, this.action, stop => {
@@ -408,19 +415,19 @@ export class TitleScene extends Phaser.Scene {
           const next = this.mapStops.find(candidate => candidate.next);
           if (next) showLock(next.id);
         }
-      }, switchAct, () => this.visit('first'), this.actThree ? thirdActOpen : undefined);
+      }, switchAct, () => this.visit('first'), this.actThree ? CAMPAIGN_ACTS.map(actOpen) : undefined);
       const open = this.mapStops.filter(stop => stop.open);
       const focus = open.find(stop => stop.id === this.focusId) ?? open.find(stop => stop.next) ?? open[open.length - 1];
       this.bindMenuKeys(open.map(stop => `stop:${stop.id}`), open.indexOf(focus), direction => {
-        if (this.act === 3 && direction < 0) this.visit('levelMap', undefined, 2, ACT_TWO_LAST_LEVEL);
-        if (this.act === 2 && direction < 0) this.visit('levelMap', undefined, 1, ACT_ONE_LAST_LEVEL);
-        if (this.act === 2 && this.actThree && direction > 0 && open.at(-1)?.id === ACT_TWO_LAST_LEVEL) {
-          if (thirdActOpen) this.visit('levelMap', undefined, 3, ACT_TWO_LAST_LEVEL + 1);
-          else showLock(ACT_TWO_LAST_LEVEL);
+        const act = this.act;
+        if (direction < 0 && act > 1) {
+          const previous = (act - 1) as CampaignAct;
+          this.visit('levelMap', undefined, previous, lastOf(previous));
         }
-        if (this.act === 1 && direction > 0 && open.at(-1)?.id === ACT_ONE_LAST_LEVEL) {
-          if (secondActOpen) this.visit('levelMap', undefined, 2, ACT_ONE_LAST_LEVEL + 1);
-          else showLock(ACT_ONE_LAST_LEVEL);
+        if (direction > 0 && act < lastAct && open.at(-1)?.id === lastOf(act)) {
+          const following = (act + 1) as CampaignAct;
+          if (actOpen(following)) this.visit('levelMap', undefined, following, actLevels(following)[0].id);
+          else showLock(lastOf(act));
         }
       });
       return;
@@ -802,7 +809,9 @@ export class TitleScene extends Phaser.Scene {
   private startGame(data: GameStartData): void {
     if (this.starting || this.restartPending) return;
     this.starting = true;
-    if (this.lookStore.get() !== 'painted') {
+    // The Mountain Pass has no painted board yet: it plays in Classic whatever look is chosen.
+    const paintedMap = this.lookStore.get() === 'painted' && data.map !== 'pass' ? data.map ?? DEFAULT_MAP : undefined;
+    if (!paintedMap) {
       if (newInterface()) void this.startClassic(data);
       else this.scene.start('game', data);
       return;
@@ -815,12 +824,12 @@ export class TitleScene extends Phaser.Scene {
     this.refreshLoading();
     const canvasScale = this.game.canvas.getBoundingClientRect().width / this.scale.gameSize.width;
     const density = paintedDensity(canvasScale, window.devicePixelRatio);
-    void loadPainted(this.textures, data.map ?? DEFAULT_MAP, density, (progress) => {
+    void loadPainted(this.textures, paintedMap, density, (progress) => {
       this.progress = progress;
       this.refreshLoading();
     }, request.signal, sharp ? { sharp: true, level: data.level } : undefined).then(async (painted) => {
       let showpiece: GameStartData['showpiece'];
-      if (painted && this.lookStore.showpieceRequested && (data.map ?? DEFAULT_MAP) === 'meadow' && (!data.level || data.level.id === 1)) {
+      if (painted && this.lookStore.showpieceRequested && paintedMap === 'meadow' && (!data.level || data.level.id === 1)) {
         // Bound both the optional code fetch and art decode. A broken
         // experiment must still let the player into their Painted game.
         const timer = setTimeout(() => request.abort(), 8000);

@@ -1,14 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
-import { CAMPAIGN_TEXT, ENEMY_SHORT_NAMES, GATE_TEXT, LEVEL_STORY, STORY_TEXT, cardFeatText, siegeRuleLines, levelTips } from '../src/game/names';
+import { CAMPAIGN_TEXT, ENEMY_SHORT_NAMES, GATE_TEXT, LEVEL_STORY, STORY_TEXT, cardFeatText, lockedLevelText, siegeRuleLines, levelTips } from '../src/game/names';
+import { ACT_TWO_LAST_LEVEL } from '../src/game/ui/campaignMap';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import type { CampaignProgress, EnemyType, Rect, Stars } from '../src/sim';
 import { api, mapPress, press } from './campaign';
+import { ACT_THREE_IDS, CAMPAIGN_IDS, KEEP_IDS, LAST_BEFORE_KEEP, countThrough, keepId, wonThrough } from './campaignOrder';
 import { useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { checkSpacing, onScreen } from './campaignScreens';
 import { waitForFirstScreen } from './title';
 
-const through = (level: number): CampaignProgress => Object.fromEntries(Array.from({ length: level }, (_, i) => [i + 1, i % 4 as Stars]));
+/** Every level up to and including this one is won, in campaign order. */
+const through = (level: number): CampaignProgress => wonThrough(countThrough(level), i => i % 4 as Stars);
 const words = (page: Page) => api(page, t => t.campaignLabels().map(line => line.text));
 
 async function shot(page: Page, name: string) {
@@ -33,13 +36,14 @@ async function finish(page: Page, kind: 'earned' | 'missed' | 'lost') {
   await onScreen(page, 'result');
 }
 
-async function open(page: Page, touch: boolean, progress: number, showTips = false) {
+async function open(page: Page, touch: boolean, progress: number, showTips = false, siegeSeen?: string) {
   await page.goto('/?test=1&act3=1');
   await waitForFirstScreen(page, { showTips, showStory: true });
-  await page.evaluate(stars => {
+  await page.evaluate(({ stars, siegeSeen }) => {
     localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
+    if (siegeSeen) localStorage.setItem('tarpit.seenSiegeBroadsides', siegeSeen);
     window.__tarpit!.setCampaignProgress!(stars);
-  }, through(progress));
+  }, { stars: through(progress), siegeSeen });
   await press(page, 'title:campaign', touch);
 }
 
@@ -129,7 +133,7 @@ async function inspectField(page: Page) {
 export function actThreeFit(viewports: { width: number; height: number }[], touch: boolean) {
   for (const viewport of viewports) {
     for (const fonts of ['normal', 'tall fallback', 'tall Caslon', 'wide'] as const) {
-      test(`Act Three screens fit ${viewport.width}x${viewport.height}, ${fonts}`, async ({ page }) => {
+      test(`Act Three and Old Keep screens fit ${viewport.width}x${viewport.height}, ${fonts}`, async ({ page }) => {
         test.setTimeout(90_000);
         await page.setViewportSize(viewport);
         if (fonts === 'tall fallback') await useTallFontMetrics(page);
@@ -140,20 +144,36 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
         await onScreen(page, 'thirdAct');
         expect(await words(page)).toEqual(expect.arrayContaining([STORY_TEXT.thirdActNotice, STORY_TEXT.thirdActReply]));
         await checkPrint(page);
+        await capture('broadside-act-three');
+        await press(page, 'title:continue', touch);
+        await onScreen(page, 'levelMap');
+        const fresh = (ids: readonly number[]) => [[ids[0], true, true, true], ...ids.slice(1).map(id => [id, false, true, false])];
+        const stops = () => api(page, t => t.levelStops().map(({ id, open, feat, next }) => [id, open, feat, next]));
+        expect(await stops()).toEqual(fresh(ACT_THREE_IDS));
+        await checkPrint(page);
+        await capture('sheet-act-three');
+        // The Old Keep is Act Four: it opens once Act Three is won.
+        await page.evaluate(stars => window.__tarpit!.setCampaignProgress!(stars), through(LAST_BEFORE_KEEP));
+        await onScreen(page, 'levelMap');
+        await press(page, 'title:act:4', touch);
+        await onScreen(page, 'fourthAct');
+        expect(await words(page)).toEqual(expect.arrayContaining([STORY_TEXT.fourthActNotice, STORY_TEXT.fourthActReply]));
+        await checkPrint(page);
         await capture('broadside');
         await press(page, 'title:continue', touch);
         await onScreen(page, 'levelMap');
-        expect(await api(page, t => t.levelStops().map(({ id, open, feat, next }) => [id, open, feat, next])))
-          .toEqual([[21, true, true, true], ...[22, 23, 24, 25].map(id => [id, false, true, false])]);
+        expect(await stops()).toEqual(fresh(KEEP_IDS));
         await checkPrint(page);
         await capture('sheet-fresh');
-        await page.evaluate(stars => window.__tarpit!.setCampaignProgress!(stars), through(23));
+        await page.evaluate(stars => window.__tarpit!.setCampaignProgress!(stars), through(keepId(3)));
         await onScreen(page, 'levelMap');
         await capture('sheet-part-won');
-        await page.evaluate(stars => window.__tarpit!.setCampaignProgress!(stars), through(24));
+        await page.evaluate(stars => window.__tarpit!.setCampaignProgress!(stars), through(keepId(4)));
         await onScreen(page, 'levelMap');
 
-        for (const level of KEEP_LEVELS) {
+        for (const [index, level] of KEEP_LEVELS.entries()) {
+          // The level's place in the Keep, counted from 1.
+          const nth = index + 1;
           await test.step(`Level ${level.id}`, async () => {
             await press(page, `title:stop:${level.id}`, touch);
             await onScreen(page, 'levelCard');
@@ -161,19 +181,19 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
               LEVEL_STORY[level.id].notice, CAMPAIGN_TEXT.gateRule, ...siegeRuleLines(level), cardFeatText(level.feat),
             ]));
             await checkPrint(page);
-            if ([21, 23, 25].includes(level.id)) await capture(`card-${level.id}`);
-            const frame = [0, 1, 2, 2, 3][level.id - 21];
+            if ([1, 3, 5].includes(nth)) await capture(`card-${level.id}`);
+            const frame = [0, 1, 2, 2, 3][index];
             if (await api(page, t => !!t.uiRects()['title:cardPage'])) {
               await press(page, 'title:cardPage', touch);
               await onScreen(page, 'levelCard');
               expect(await words(page)).toContain('Old Keep');
               await expectThumbnail(page, frame);
               await checkPrint(page);
-              if (level.id === 23) {
+              if (nth === 3) {
                 if (fonts === 'tall fallback' && viewport.width === 390 && viewport.height === 664) {
-                  await shot(page, 'card-23-notes-fallback');
+                  await shot(page, `card-${level.id}-notes-fallback`);
                 }
-                await capture('card-23-notes');
+                await capture(`card-${level.id}-notes`);
               }
               await press(page, 'title:cardPage', touch);
               await onScreen(page, 'levelCard');
@@ -212,11 +232,11 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
                 expect(view.labels.map(label => compact ? label.replace(/\s+/g, ' ') : label))
                   .toContain(counts.join(compact ? ' · ' : '\n'));
               }
-              if (level.id === 23 && wave === 2) {
+              if (nth === 3 && wave === 2) {
                 await capture('roads');
                 if (viewport.width === 960) await capture('view-before');
               }
-              if (level.id === 24 && wave === 0) {
+              if (nth === 4 && wave === 0) {
                 expect(view.labels).toEqual(expect.arrayContaining([GATE_TEXT.label, 'Repair 80', 'Costs the third star']));
                 const pixels = await page.evaluate(async () => {
                   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -241,7 +261,7 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
             let view = await inspectField(page);
             expect(view.labels).toEqual(expect.arrayContaining(['Gate fallen', 'Last stand! 3s']));
             expect(view.roads).toHaveLength(0);
-            if (level.id === 23) {
+            if (nth === 3) {
               await capture('gate-last-stand');
               if (viewport.width === 960) await capture('view-during');
             }
@@ -249,7 +269,7 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
             view = await inspectField(page);
             expect(view.labels).toContain('Gate fallen');
             expect(view.labels.some(line => line.startsWith('Last stand!'))).toBe(false);
-            if (level.id === 23) await capture('gate-fallen');
+            if (nth === 3) await capture('gate-fallen');
             await api(page, t => { t.state().gate!.fallen = false; t.state().gate!.hp = 100; });
             for (const kind of ['earned', 'missed', 'lost'] as const) {
               await finish(page, kind);
@@ -259,8 +279,8 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
               if (kind === 'lost') expect(result?.feat).toBe('');
               else expect(result?.feat).toContain(`${kind === 'earned' ? 'Earned: ' : 'Missed '}${expected}`);
               await checkPrint(page);
-              if ((level.id === 23 && kind === 'earned') || (level.id === 24 && kind === 'missed')) await capture(`feat-${kind}`);
-              if (level.id === 25 && kind === 'earned') {
+              if ((nth === 3 && kind === 'earned') || (nth === 4 && kind === 'missed')) await capture(`feat-${kind}`);
+              if (nth === KEEP_LEVELS.length && kind === 'earned') {
                 await press(page, 'playAgain', touch);
                 await onScreen(page, 'siegeEnding');
                 expect(await words(page)).toContain(STORY_TEXT.siegeEnding);
@@ -290,7 +310,7 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
 }
 
 export function actThreeFlow(touch: boolean) {
-  test('the third broadside and campaign ending are each shown once on the new campaign route', async ({ page }) => {
+  test('the act broadsides and campaign ending are each shown once on the new campaign route', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/?test=1&act3=1');
     await waitForFirstScreen(page, { showStory: true });
@@ -300,22 +320,32 @@ export function actThreeFlow(touch: boolean) {
     await onScreen(page, 'levelMap');
     await press(page, 'title:act:3', touch);
     expect(await words(page)).toContain('Win level 20 first');
+    await press(page, 'title:act:4', touch);
+    expect(await words(page)).toContain(lockedLevelText(LAST_BEFORE_KEEP));
     await press(page, 'title:stop:1', touch);
     await onScreen(page, 'levelCard');
-    for (let id = 1; id <= 25; id++) {
+    const last = CAMPAIGN_IDS.at(-1)!;
+    const opens = { 10: 'secondAct', [ACT_TWO_LAST_LEVEL]: 'thirdAct', [LAST_BEFORE_KEEP]: 'fourthAct' } as const;
+    for (const id of CAMPAIGN_IDS) {
       await play(page, touch);
       expect(await api(page, t => t.state().level!.id)).toBe(id);
       await finish(page, 'earned');
-      if (id === 20) {
+      if (id === ACT_TWO_LAST_LEVEL) {
         const result = await api(page, t => t.campaignResult());
         expect(result?.actClose).toBe(STORY_TEXT.secondActClose);
         expect(result?.complete).toBe('');
-        expect(result?.nextId).toBe(21);
+        expect(result?.nextId).toBe(ACT_THREE_IDS[0]);
       }
-      if (id === 25) break;
+      if (id === LAST_BEFORE_KEEP) {
+        const result = await api(page, t => t.campaignResult());
+        expect(result?.actClose).toBe(STORY_TEXT.thirdActClose);
+        expect(result?.complete).toBe('');
+        expect(result?.nextId).toBe(KEEP_IDS[0]);
+      }
+      if (id === last) break;
       await press(page, 'nextLevel', touch);
-      if (id === 10 || id === 20) {
-        await onScreen(page, id === 10 ? 'secondAct' : 'thirdAct');
+      if (id in opens) {
+        await onScreen(page, opens[id]);
         await press(page, 'title:continue', touch);
       }
       await onScreen(page, 'levelCard');
@@ -325,8 +355,8 @@ export function actThreeFlow(touch: boolean) {
     expect(await words(page)).toContain(STORY_TEXT.siegeEnding);
     await press(page, 'title:continue', touch);
     await onScreen(page, 'levelMap');
-    expect(Object.keys(await api(page, t => t.progress()))).toHaveLength(25);
-    await press(page, 'title:stop:25', touch);
+    expect(Object.keys(await api(page, t => t.progress())).map(Number)).toEqual(CAMPAIGN_IDS);
+    await press(page, `title:stop:${last}`, touch);
     await onScreen(page, 'levelCard');
     await play(page, touch);
     await finish(page, 'earned');
@@ -358,13 +388,40 @@ export function actThreeFlow(touch: boolean) {
     await onScreen(page, 'levelMap');
     expect(await api(page, t => t.levelStops().find(stop => stop.next)?.id)).toBe(22);
   });
+
+  test('a save through Act Three crosses to the Old Keep by keyboard and its first star persists', async ({ page }) => {
+    const first = KEEP_IDS[0];
+    await open(page, touch, LAST_BEFORE_KEEP, false, '["thirdAct"]');
+    await onScreen(page, 'fourthAct');
+    await press(page, 'title:continue', touch);
+    await onScreen(page, 'levelMap');
+    await page.keyboard.press('ArrowLeft');
+    await onScreen(page, 'levelMap');
+    expect(await api(page, t => t.levelStops()[0].id)).toBe(ACT_THREE_IDS[0]);
+    await page.keyboard.press('ArrowRight');
+    await onScreen(page, 'levelMap');
+    expect(await api(page, t => t.levelStops()[0].id)).toBe(first);
+    await page.keyboard.press('Enter');
+    await onScreen(page, 'levelCard');
+    await play(page, touch);
+    expect(await api(page, t => t.state().level!.id)).toBe(first);
+    expect(await api(page, t => t.state().map.id)).toBe('keep');
+    await finish(page, 'earned');
+    expect(await api(page, t => t.progress())).toEqual({ ...through(LAST_BEFORE_KEEP), [first]: 3 });
+    expect(await page.evaluate(() => localStorage.getItem('tarpit.seenBroadsides'))).toBe('["opening","secondAct","ending"]');
+    await page.reload();
+    await waitForFirstScreen(page, { showStory: true });
+    await press(page, 'title:campaign', touch);
+    await onScreen(page, 'levelMap');
+    expect(await api(page, t => t.levelStops().find(stop => stop.next)?.id)).toBe(keepId(2));
+  });
 }
 
 export function actThreeView() {
   for (const height of [664, 844]) {
     test('the keep view preserves real touch targets through both moves and pause at 390x' + height, async ({ page }) => {
       await page.setViewportSize({ width: 390, height });
-      await page.goto('/?act3=1&keep=24&renderer=canvas');
+      await page.goto(`/?act3=1&keep=${keepId(4)}&renderer=canvas`);
       await page.waitForFunction(() => window.__tarpit?.keep?.());
       const setTime = (time: number) => page.evaluate(time => {
         const s = window.__tarpit!.game.scene.getScene('game') as GameScene;
@@ -446,7 +503,7 @@ export function actThreeView() {
   for (const frozen of [true, false]) {
     test(`the Act Three camera stays fixed under ${frozen ? 'test mode' : 'reduced motion'}`, async ({ page }) => {
       if (!frozen) await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto('/?act3=1&keep=23&renderer=canvas' + (frozen ? '&test=1' : ''));
+      await page.goto(`/?act3=1&keep=${keepId(3)}&renderer=canvas` + (frozen ? '&test=1' : ''));
       await page.waitForFunction(() => window.__tarpit?.keep?.());
       const scales = await page.evaluate(() => {
         const s = window.__tarpit!.game.scene.getScene('game') as GameScene;

@@ -1,8 +1,9 @@
-// Verifier (Claude Sonnet) for milestone 52b: the real Act Three levels
-// (?keep=21 to ?keep=25) at the sizes of each project. Plain controls only:
+// Verifier (Claude Sonnet) for milestone 52b: the real Old Keep levels
+// (?keep=31 to ?keep=35 since Act Three took 21 to 25) at the sizes of each project. Plain controls only:
 // judge that they can be seen, hit and understood, not that they are pretty.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
+import { keepId } from './campaignOrder';
 import { platformWideFactor, useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { checkLabel } from './hudButtonLabels';
 import { waitForGame } from './painted';
@@ -214,7 +215,7 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
           return Object.keys(scene['roadBanners']!.rects()).sort();
         });
         expect(banners).toEqual(roads.map(road => `road:${road}`).sort());
-        if (checkCopy && level.id === 21) expect(texts.some(t => t.text === 'The gate holds walkers. Repair it between waves.')).toBe(true);
+        if (checkCopy && level.id === keepId(1)) expect(texts.some(t => t.text === 'The gate holds walkers. Repair it between waves.')).toBe(true);
         const clearances: Awaited<ReturnType<typeof siegeClearances>> = [];
         for (let wave = 0; wave < level.waves.length; wave++) {
           const issues = await checkCleanSetup(page, wave, checkCopy);
@@ -320,7 +321,7 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
   if (clean) {
     for (const height of heights) test(`Repair quotes its price and the breach shows the last stand countdown (${height ?? 'project size'})`, async ({ page }, info) => {
       if (height) await page.setViewportSize({ width: 390, height });
-      await open(page, 25, 'wide', true);
+      await open(page, keepId(5), 'wide', true);
       await page.evaluate(() => {
         const api = window.__tarpit!;
         const state = api.state!();

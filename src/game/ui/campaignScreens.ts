@@ -1,13 +1,13 @@
 import type Phaser from 'phaser';
-import { resolveMap, type LevelDef } from '../../sim';
+import type { LevelDef } from '../../sim';
 import { drawMapThumbnail } from '../draw/map';
 import { drawKeepThumbnail } from '../draw/keepThumbnail';
 import { drawSiegeCarriage } from '../draw/siegeActors';
-import { CAMPAIGN_TEXT, cardFeatText, levelTaxLines, siegeRuleLines, LEVEL_NAMES, LEVEL_NEW, LEVEL_STORY, STORY_TEXT, OWNER_TEXT, levelTips, tipsHeading, MAP_NAMES, TITLE_TEXT, levelNumberText } from '../names';
+import { CAMPAIGN_TEXT, cardFeatText, levelRuleLines, siegeRuleLines, LEVEL_NAMES, LEVEL_NEW, LEVEL_STORY, STORY_TEXT, OWNER_TEXT, levelTips, tipsHeading, MAP_NAMES, TITLE_TEXT, levelNumberText } from '../names';
 import type { Broadside } from '../seenTips';
 import { FONT, TEXT } from '../palette';
 import type { Rect } from '../input';
-import type { CampaignAct, CampaignStop } from './campaignMap';
+import { cardBoard, type CampaignAct, type CampaignStop } from './campaignMap';
 import { drawStarRow } from './starRow';
 import { boards, broadside, ink, lock, panel as drawPanel, ribbon, rule, THEME, town } from './theme';
 import type { Button } from './button';
@@ -51,7 +51,7 @@ function backButton(portrait: boolean, action: Action, back: () => void) {
 export function drawCampaignMap(
   scene: Phaser.Scene, portrait: boolean, stops: CampaignStop[], lockedMessage: string | null,
   act: CampaignAct, secondActOpen: boolean, action: Action, select: (stop: CampaignStop) => void,
-  switchAct: (act: CampaignAct) => void, back: () => void, thirdActOpen?: boolean,
+  switchAct: (act: CampaignAct) => void, back: () => void, actsOpen?: readonly boolean[],
 ): Phaser.GameObjects.Text {
   const width = scene.scale.width;
   const g = scene.add.graphics();
@@ -59,12 +59,12 @@ export function drawCampaignMap(
   const field = portrait ? { x: 14, y: 35, width: 452, height: 984 } : { x: 34, y: 8, width: 892, height: 470 };
   drawPanel(g, field);
   label(scene, width / 2, portrait ? 90 : 49, CAMPAIGN_TEXT.levelMap, portrait ? 44 : 38, ink);
-  label(scene, width / 2, portrait ? 152 : 101, [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree][act - 1], 24, ink);
+  label(scene, width / 2, portrait ? 152 : 101, [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree, CAMPAIGN_TEXT.actFour][act - 1], 24, ink);
   rule(g, width / 2, portrait ? 184 : 129, portrait ? 332 : 610);
   const landmarks = portrait
     ? [[80, 340], [270, 514], [101, 639], [372, 727], [207, 905]]
     : [[239, 144], [517, 270], [820, 264], [167, 389], [641, 393]];
-  if (act === 3) {
+  if (act === 4) {
     const [x, y] = portrait ? [240, 210] : [765, 58];
     // A gatehouse on the high end of the road, inked like the other sheets.
     g.fillStyle(0xc9a773).fillTriangle(x - 105, y + 67, x - 19, y + 16, x + 67, y + 60);
@@ -112,7 +112,7 @@ export function drawCampaignMap(
   const height = portrait ? 82 : 55;
   const buttonWidth = portrait ? 196 : 200;
   const gap = portrait ? 16 : 24;
-  if (thirdActOpen === undefined) {
+  if (actsOpen === undefined) {
     action('title:back', { x: width / 2 - gap / 2 - buttonWidth, y, width: buttonWidth, height }, CAMPAIGN_TEXT.back, back);
     const target = { x: width / 2 + gap / 2, y, width: buttonWidth, height };
     const other = action('title:act', target, act === 1 ? CAMPAIGN_TEXT.actTwo : CAMPAIGN_TEXT.actOne, () => switchAct(act === 1 ? 2 : 1), 24);
@@ -121,14 +121,17 @@ export function drawCampaignMap(
       lock(scene.add.graphics(), target.x + 20, y + height / 2, 16);
     }
   } else {
-    const w = portrait ? 104 : 140;
-    const gap = 8;
-    const left = (width - 4 * w - 3 * gap) / 2;
-    action('title:back', { x: left, y, width: w, height }, CAMPAIGN_TEXT.back, back, 23);
-    ([1, 2, 3] as const).forEach(target => {
-      const open = target === 1 || (target === 2 ? secondActOpen : thirdActOpen);
+    // Back and one tab for each act share the row.
+    const count = actsOpen.length + 1;
+    const gap = portrait ? 6 : 8;
+    const w = portrait ? Math.floor((452 - gap * (count - 1)) / count) : 140;
+    const left = (width - count * w - (count - 1) * gap) / 2;
+    const size = portrait ? 20 : 23;
+    action('title:back', { x: left, y, width: w, height }, CAMPAIGN_TEXT.back, back, size);
+    actsOpen.forEach((open, index) => {
+      const target = (index + 1) as CampaignAct;
       const tab = action(`title:act:${target}`, { x: left + target * (w + gap), y, width: w, height },
-        CAMPAIGN_TEXT.actTabs[target - 1], () => switchAct(target), 23);
+        CAMPAIGN_TEXT.actTabs[index], () => switchAct(target), size);
       tab.setLocked(!open);
       tab.setPicked(target === act);
     });
@@ -153,11 +156,13 @@ export function drawStoryBroadside(
   rule(g, cx, mastheadY - heading.height / 2 - 12, portrait ? 324 : 560);
   rule(g, cx, mastheadY + heading.height / 2 + 12, portrait ? 324 : 560);
   const body = which === 'ending' ? STORY_TEXT.ending : which === 'siegeEnding' ? STORY_TEXT.siegeEnding
-    : which === 'thirdAct' ? STORY_TEXT.thirdActNotice : which === 'secondAct' ? STORY_TEXT.secondActNotice : STORY_TEXT.openingNotice;
+    : which === 'fourthAct' ? STORY_TEXT.fourthActNotice : which === 'thirdAct' ? STORY_TEXT.thirdActNotice
+      : which === 'secondAct' ? STORY_TEXT.secondActNotice : STORY_TEXT.openingNotice;
   const copy = label(scene, cx, portrait ? 464 : 221, body, portrait ? 30 : 28, ink, portrait ? 376 : siegeScene ? 780 : 736, false);
   if (siegeScene) copy.setY(mastheadY + heading.height / 2 + (portrait ? 54 : 28) + copy.height / 2);
   if (notice) {
-    const replyText = which === 'thirdAct' ? STORY_TEXT.thirdActReply : which === 'secondAct' ? STORY_TEXT.secondActReply : STORY_TEXT.openingReply;
+    const replyText = which === 'fourthAct' ? STORY_TEXT.fourthActReply : which === 'thirdAct' ? STORY_TEXT.thirdActReply
+      : which === 'secondAct' ? STORY_TEXT.secondActReply : STORY_TEXT.openingReply;
     const reply = label(scene, cx, portrait ? 701 : 336, replyText, portrait ? 23 : 24, TEXT.button, portrait ? 362 : 760);
     ribbon(g, cx, reply.y, reply.width + 28, reply.height + 10);
   }
@@ -176,7 +181,7 @@ export function drawStoryBroadside(
     STORY_TEXT.continue, proceed, 26);
 }
 
-export const ownerStories = ['opening', 'secondAct', 'thirdAct', 'firstClose', 'ending', 'secondClose', 'siegeEnding'] as const;
+export const ownerStories = ['opening', 'secondAct', 'thirdAct', 'fourthAct', 'firstClose', 'ending', 'secondClose', 'siegeEnding'] as const;
 export type OwnerStory = (typeof ownerStories)[number];
 
 export function drawOwnerPage(scene: Phaser.Scene, portrait: boolean, levels: readonly LevelDef[], action: Action,
@@ -185,28 +190,39 @@ export function drawOwnerPage(scene: Phaser.Scene, portrait: boolean, levels: re
   const cx = width / 2;
   const paper = scene.add.graphics();
   broadside(paper, width, height);
-  label(scene, cx, portrait ? 58 : 45, OWNER_TEXT.title, portrait ? 36 : 34, ink);
+  label(scene, cx, portrait ? 44 : 45, OWNER_TEXT.title, portrait ? 36 : 34, ink);
 
   const keys: string[] = [];
   const button = (key: string, rect: Rect, text: string, click: () => void, size: number) => {
     keys.push(key);
     action(`title:${key}`, rect, text, click, size);
   };
-  const grid = (index: number, columns: number, span: number, y: number, h: number, gap: number): Rect => {
+  const grid = (index: number, columns: number, span: number, y: number, h: number, gap: number, rowGap = gap): Rect => {
     const w = (span - gap * (columns - 1)) / columns;
-    return { x: cx - span / 2 + index % columns * (w + gap), y: y + Math.floor(index / columns) * (h + gap), width: w, height: h };
+    return { x: cx - span / 2 + index % columns * (w + gap), y: y + Math.floor(index / columns) * (h + rowGap), width: w, height: h };
   };
   const row = (y: number, width: number, height: number): Rect => ({ x: cx - width / 2, y, width, height });
+  // Portrait keeps every target at least 80 px each way (44 CSS px on the
+  // shortest phone): the stories three to a row and the numbers five to a row,
+  // which leaves room between seven rows of numbers for four acts.
+  const storyRows = Math.ceil(ownerStories.length / 3);
   ownerStories.forEach((which, index) => button(`owner:${which}`,
-    grid(index, portrait ? 2 : 4, portrait ? 448 : 888, portrait ? 100 : 78, portrait ? 80 : 48, 8),
-    OWNER_TEXT[which], () => story(which), 18));
-  button('owner:reset', row(portrait ? 452 : 193, 432, portrait ? 80 : 46), OWNER_TEXT.reset, reset, portrait ? 17 : 18);
-  const tipsY = portrait ? 563 : 263;
+    grid(index, portrait ? 3 : 4, portrait ? 448 : 888, portrait ? 86 : 78, portrait ? 80 : 48, 8),
+    OWNER_TEXT[which], () => story(which), portrait ? 14 : 18));
+  const resetY = portrait ? 86 + storyRows * 88 : 193;
+  button('owner:reset', row(resetY, 432, portrait ? 80 : 46), OWNER_TEXT.reset, reset, portrait ? 17 : 18);
+  const tipsY = portrait ? resetY + 106 : 263;
   label(scene, cx, tipsY, CAMPAIGN_TEXT.tips, 24, ink);
+  const tipColumns = portrait ? 5 : 10;
+  const tipRows = Math.ceil(levels.length / tipColumns);
+  const tipTop = portrait ? tipsY + 26 : 285;
+  const backY = portrait ? 1112 : 524;
+  const tipH = portrait ? 80 : 44;
+  const tipGap = portrait ? Math.min(8, Math.floor((backY - 4 - tipTop - tipRows * tipH) / Math.max(1, tipRows - 1))) : 4;
   levels.forEach(({ id }, index) => button(`owner:tips:${id}`,
-    grid(index, 5, portrait ? 432 : 580, portrait ? 590 : 285, portrait ? 80 : 44, portrait ? 8 : 4),
+    grid(index, tipColumns, portrait ? 432 : 888, tipTop, tipH, portrait ? 8 : 4, tipGap),
     String(id), () => tips(id), portrait ? 24 : 20));
-  button('back', row(portrait ? 1055 : 524, portrait ? 250 : 208, portrait ? 82 : 46), OWNER_TEXT.back, back, 21);
+  button('back', row(backY, portrait ? 250 : 208, portrait ? 80 : 46), OWNER_TEXT.back, back, 21);
   return keys;
 }
 
@@ -264,7 +280,7 @@ function drawTaxCard(
   const siege = level.map === 'keep';
   const siegeRules = siege ? siegeRuleLines(level) : [];
   const answer = level.windows?.length ? siegeRules.pop() : level.featherBarrels ? CAMPAIGN_TEXT.townAnswer : undefined;
-  const ruleLines = siege ? [CAMPAIGN_TEXT.gateRule, ...siegeRules] : levelTaxLines(level.taxes!);
+  const ruleLines = siege ? [CAMPAIGN_TEXT.gateRule, ...siegeRules] : levelRuleLines(level);
   const taxes = ruleLines.map(text => label(scene, rulesX, 0, text, bodySize, ink, rulesWidth, false));
   const feat = label(scene, rulesX, 0, cardFeatText(level.feat!), bodySize, '#254a57', rulesWidth);
   const rules = [heading, ...taxes];
@@ -316,7 +332,7 @@ function drawTaxCard(
     const notesTop = notesOnly ? top : portrait ? bodyTop + rulesHeight + 22 : bodyTop;
     let y = notesTop + (printBottom - notesTop - (mapWidth / 2 + 13 + mapName.height + twist.height)) / 2;
     if (siege) drawKeepThumbnail(scene, level, x, y, mapWidth);
-    else drawMapThumbnail(g, resolveMap(level.map), x - mapWidth / 2, y, mapWidth, mapWidth / 2);
+    else drawMapThumbnail(g, cardBoard(level), x - mapWidth / 2, y, mapWidth, mapWidth / 2);
     g.lineStyle(1, THEME.ink).strokeRect(x - mapWidth / 2, y, mapWidth, mapWidth / 2);
     y += mapWidth / 2 + 5;
     mapName.setY(y + mapName.height / 2);
@@ -384,7 +400,7 @@ export function drawLevelCard(
   const gap = portrait ? (bottom - top - textHeight - mapHeight) / 4 : 10;
   const mapTop = portrait ? top + gap : (top + bottom - mapHeight) / 2;
   const textTop = portrait ? mapTop + mapHeight + gap : (top + bottom - textHeight - gap) / 2;
-  drawMapThumbnail(g, resolveMap(level.map), mapX - mapWidth / 2, mapTop, mapWidth, mapWidth / 2);
+  drawMapThumbnail(g, cardBoard(level), mapX - mapWidth / 2, mapTop, mapWidth, mapWidth / 2);
   g.lineStyle(1, THEME.ink).strokeRect(mapX - mapWidth / 2, mapTop, mapWidth, mapWidth / 2);
   mapName.setY(mapTop + mapWidth / 2 + 4 + mapName.height / 2);
   twist.setY(textTop + twist.height / 2);

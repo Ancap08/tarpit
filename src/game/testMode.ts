@@ -345,7 +345,7 @@ export function installGlobal(game: Phaser.Game): void {
     runScript: (name, untilWave, boons) => {
       const gameScene = scene();
       if (gameScene.paused) return gameScene.state.phase;
-      if (gameScene.mapId === 'keep') throw new Error('Free play scripts require a Free play map');
+      if (gameScene.mapId === 'keep' || gameScene.mapId === 'pass') throw new Error('Free play scripts require a Free play map');
       const script = SCRIPTS[name](gameScene.state.difficulty, gameScene.mapId, boons);
       return runScript(gameScene, script, untilWave);
     },

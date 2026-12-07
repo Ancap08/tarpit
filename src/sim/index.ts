@@ -21,4 +21,5 @@ export * from './gate';
 export * from './levelTypes';
 export * from './campaignProgress';
 export * from './levels';
+export * from './actThreeLevels';
 export * from './bots';

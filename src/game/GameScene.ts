@@ -113,6 +113,7 @@
 // which keeps it if it beats the stored best for this map and level.
 
 import Phaser from 'phaser';
+import { KEEP_FIRST_LEVEL } from '../sim/keepLevels';
 import { actThreeEnabled } from './keep/switch';
 import type { AimMark, BoardView, CastState, Contrast, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
@@ -170,7 +171,8 @@ import type {
   Difficulty,
   GameEvent,
   GameState,
-  MapId,
+  FieldMapId,
+  LevelMapId,
   MoveResult,
   SellResult,
   SpecialResult,
@@ -297,7 +299,7 @@ export interface UiState {
   /** True when the last pointer input was a touch. */
   isTouch: boolean;
   /** The map this game is played on (milestone 27). */
-  map: MapId | 'keep';
+  map: LevelMapId;
   /** Milestone 32b: the layout the scene is drawn in. */
   layout: LayoutKind;
   /** Milestone 32b follow-up: the touch lift in canvas px (48 in landscape; 48 CSS px on screen in portrait). */
@@ -459,7 +461,7 @@ export class GameScene extends Phaser.Scene {
   /** The level this game runs on (set in init from the start data). */
   private difficulty: Difficulty = DEFAULT_DIFFICULTY;
   /** The map this game runs on (milestone 27; set in init from the start data). */
-  private currentMap: MapId = DEFAULT_MAP;
+  private currentMap: FieldMapId = DEFAULT_MAP;
   private campaignLevel?: GameState['level'];
   private clock = new GameClock();
   private clean = false;
@@ -687,7 +689,7 @@ export class GameScene extends Phaser.Scene {
       ? this.keepModule.createKeep(new URLSearchParams(location.search).get('survey') === '1')
       : createGame({ difficulty: this.difficulty, map: this.currentMap, level: this.campaignLevel }));
     const base = currentLayout();
-    const rentOverdue = this.state.level?.id === 21;
+    const rentOverdue = this.state.level?.id === KEEP_FIRST_LEVEL;
     this.siegeView = undefined;
     const clean = this.modernInterface && (this.state.map.id !== 'keep' || this.siegeScreens);
     const flat = clean ? (base.turned ? cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens)
@@ -1696,7 +1698,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** The map this game runs on (milestone 27). */
-  get mapId(): MapId | 'keep' {
+  get mapId(): LevelMapId {
     return this.keepModule ? 'keep' : this.currentMap;
   }
 

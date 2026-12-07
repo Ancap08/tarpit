@@ -12,7 +12,7 @@ A small browser tower defense game, built by AI agents under human direction.
 
 A portfolio project. The point is how a human steered AI agents to build a
 real game from an empty folder; the playable game is the proof. It was made
-for Kyle and his nieces and nephews.
+for Kyle and younger family members.
 
 The game has three maps, twenty campaign waves and then endless waves, six
 towers you can build on any free grass cell (not on the path, the river or

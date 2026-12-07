@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  allowedTowers, availableSpecials, BOON_OFFER_WAVES, buildableCells, cellFromKey, continueEndless,
+  ACT_THREE_LEVELS, allowedTowers, availableSpecials, BOON_OFFER_WAVES, buildableCells, cellFromKey, continueEndless,
   createGame, DIFFICULTIES, gameWaveDef, grantCheatGold, lastSpawnTick, lastWave,
-  LEVELS, MAP_IDS, maxTowerLevel, positionAlongPath, removeDead, spawnTick, startWave,
+  LEVELS, MAP_IDS, maxTowerLevel, positionAlongPath, removeDead, serializeProgress, spawnTick, startWave,
   tick, TOWER_DEFS, TOWER_PATHS, type CreateGameOptions, type GameState, type TowerType, type UpgradePath,
 } from '../src/sim';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
@@ -11,16 +11,20 @@ import { ENDLESS_BASE_WAVES } from '../src/sim/waves';
 import type { GameScene } from '../src/game/GameScene';
 import type { Town } from '../src/game/decor/town';
 import type { PaintedSkin } from '../src/game/skin/painted';
+import { levelAct } from '../src/game/ui/campaignMap';
 import { press } from './campaign';
 import { waitForFirstScreen, waitForTitle } from './title';
 
-const levels = [...LEVELS, ...KEEP_LEVELS];
+// Campaign order: the Old Keep opens after Act Three.
+const levels = [...LEVELS, ...ACT_THREE_LEVELS, ...KEEP_LEVELS];
+// The Mountain Pass has no Painted board until milestone 69: its levels
+// (26 to 30) play in Classic under ?look=painted and are left out here.
 const cases = [
-  ...levels.map(level => ({ name: 'level ' + level.id, options: { level } })),
+  ...levels.filter(level => level.map !== 'pass').map(level => ({ name: 'level ' + level.id, options: { level } })),
   ...MAP_IDS.flatMap(map => DIFFICULTIES.map(difficulty => ({ name: map + ' ' + difficulty, options: { map, difficulty } }))),
   { name: 'Showpiece', options: { map: 'meadow' }, showpiece: true },
   { name: 'Old Keep exhibition', options: {}, exhibition: true },
-  { name: 'Owner campaign level 25', options: { level: KEEP_LEVELS.at(-1)! }, owner: true },
+  { name: 'Owner campaign level ' + KEEP_LEVELS.at(-1)!.id, options: { level: KEEP_LEVELS.at(-1)! }, owner: true },
 ] satisfies { name: string; options: CreateGameOptions; exhibition?: boolean; showpiece?: boolean; owner?: boolean }[];
 
 type Visit = (typeof cases)[number];
@@ -28,11 +32,10 @@ type Visit = (typeof cases)[number];
 async function enter(page: Page, visit: Visit) {
   const { level, map, difficulty } = visit.options as CreateGameOptions;
   const owner = 'owner' in visit && visit.owner;
-  await page.addInitScript(ids => {
-    localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct"]');
-    localStorage.setItem('tarpit.campaign', JSON.stringify({ v: 2,
-      stars: Object.fromEntries(ids.map(id => [id, 3])) }));
-  }, owner ? [] : levels.slice(0, -1).map(level => level.id));
+  await page.addInitScript(save => {
+    localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","fourthAct"]');
+    localStorage.setItem('tarpit.campaign', save);
+  }, serializeProgress(Object.fromEntries((owner ? [] : levels.slice(0, -1)).map(level => [level.id, 3 as const]))));
   const query = new URLSearchParams({
     test: '1', ui: 'new', look: 'showpiece' in visit ? 'showpiece' : 'painted',
     ...(owner ? { owner: '1' } : { act3: '1' }),
@@ -46,7 +49,7 @@ async function enter(page: Page, visit: Visit) {
     await page.waitForFunction(() => window.__tarpit?.titleReady() && window.__tarpit.screen?.() === 'levelMap');
     const stop = 'title:stop:' + level.id;
     if (!await page.evaluate(stop => !!window.__tarpit!.uiRects()[stop], stop)) {
-      await press(page, 'title:act:' + (level.id <= 10 ? 1 : level.id <= 20 ? 2 : 3));
+      await press(page, 'title:act:' + levelAct(level.id));
       await page.waitForFunction(stop => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()[stop], stop);
     }
     await press(page, stop);
