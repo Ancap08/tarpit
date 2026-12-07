@@ -1010,9 +1010,13 @@ and emits `cheat {gold}`; it works in setup and during a wave and is
 refused with `game-over` once the game is won or lost. In campaign levels
 the mark lifts the tower and upgrade limits for that run. The level’s own
 specials still open on wave 1. Additional specials open on their usual Free
-play waves and use the same charge. On screen, five presses on the Gold readout
-(the area x 8 to 112 of HUD row 1) within 2 s call it; four, or presses
-spread over more than 2 s, do not. A cheated game shows "cheat used" in
+play waves and use the same charge. On screen, in Free play and the Keep
+exhibition, five presses on the Gold readout (the area x 8 to 112 of HUD
+row 1) within 2 s call it; four, or presses spread over more than 2 s, do
+not. In a campaign level the presses find the coin purse instead and the
+cheat does not answer (Hidden helps, below); since milestone 71 a cheated
+campaign run is reached only through the test hook `cheatGold()` or, in
+test mode, the presses without `&helps=1`. A cheated game shows "cheat used" in
 small type under the Gold number and saves no best score for the rest of
 that game (the stored best stays as it was); Play again starts a clean
 game.
@@ -1034,9 +1038,11 @@ Two actions in `helps.ts`, in campaign levels (a game with a level, 1 to
 
 Stars are earned as usual and each feat is judged on what happened;
 **Bare hands** is also missed when quick hands was used. The level result
-records which helps were used. On screen, in a campaign level the first
-five presses on the Gold readout within 2 s find the purse instead of the
-gold cheat (five more are the cheat); once the purse is found, a press on
+records which helps were used. On screen, in a campaign level five
+presses on the Gold readout within 2 s find the purse instead of the gold
+cheat, and later presses do nothing (Kyle: ten presses must not cost a
+child the level's stars); in test mode this needs `&helps=1`, and without
+it the presses stay the old cheat. Once the purse is found, a press on
 the recharging Special button held 1 s uses quick hands, and that press's
 release does not open the Special popup.
 

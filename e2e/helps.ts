@@ -55,7 +55,11 @@ export async function castAndRecharge(page: Page): Promise<void> {
   expect([s.specialCharges, s.specialRechargeTicks > 0]).toEqual([0, true]);
 }
 
-/** Five quick presses on Gold find the purse: +50, a short line, no cheat mark; five more are the old cheat. */
+/**
+ * Five quick presses on Gold find the purse: +50, a short line, no cheat
+ * mark. Five more do nothing: the gold cheat does not answer in a campaign
+ * level (Kyle, DECISIONS.md 2026-12-07).
+ */
 export async function purseByGold(page: Page, press: Presser): Promise<void> {
   const gold = (await state(page)).gold;
   await tapGold(page, press, 4);
@@ -66,8 +70,9 @@ export async function purseByGold(page: Page, press: Presser): Promise<void> {
   expect((await ui(page)).momentBanner).toBe(HELP_TEXT.purse.text);
   expect((await api(page, (a) => a.hudText())).cheat).toBe('');
   await tapGold(page, press, 5);
-  expect((await state(page)).gold).toBe(gold + 50 + 500);
-  expect((await state(page)).cheated).toBe(true);
+  const after = await state(page);
+  expect([after.gold, after.cheated]).toEqual([gold + 50, false]);
+  expect((await api(page, (a) => a.hudText())).cheat).toBe('');
 }
 
 /**

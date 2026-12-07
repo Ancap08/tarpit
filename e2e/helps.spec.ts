@@ -19,7 +19,7 @@ const mouse = (page: Page): Presser => ({
 
 for (const [name, query] of [['classic', ''], ['new interface', '&ui=new'], ['painted look', '&look=painted']] as const) {
   test.describe(name, () => {
-    test('coin purse: five clicks on Gold find 50 gold once; five more are the old cheat', async ({ page }) => {
+    test('coin purse: five clicks on Gold find 50 gold once; five more do nothing', async ({ page }) => {
       await startLevel(page, `&helps=1${query}`);
       await purseByGold(page, mouse(page));
     });

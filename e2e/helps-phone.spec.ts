@@ -19,7 +19,7 @@ const touch = async (page: Page): Promise<Presser> => {
 
 for (const [name, query] of [['classic', ''], ['new interface', '&ui=new']] as const) {
   test.describe(name, () => {
-    test('coin purse: five taps on Gold find 50 gold once; five more are the old cheat', async ({ page }) => {
+    test('coin purse: five taps on Gold find 50 gold once; five more do nothing', async ({ page }) => {
       await startLevel(page, `&helps=1${query}`);
       await purseByGold(page, await touch(page));
     });
