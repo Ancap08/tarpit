@@ -1,6 +1,6 @@
 // Milestone 63: bloom and a colour grade over the finished picture, on the
-// full setting only and only when asked for (?grade=1) until Kyle's iPhone
-// says it stays. Made from three's own post-processing files: the scene is
+// full setting only (?grade=0 turns them off for comparison). A device
+// measured too slow loses them before anything else (world.ts). Made from three's own post-processing files: the scene is
 // drawn to a target, its brightest parts are bloomed, and one small shader
 // grades the result (a little more contrast and colour, warm lights, cool
 // shadows, darker corners).

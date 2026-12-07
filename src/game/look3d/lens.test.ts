@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { CELL, GRID_COLS, GRID_ROWS, MAP_IDS } from '../../sim';
 import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, LANDSCAPE, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
-import { Layout3d } from './camera';
+import { bleedScene, Layout3d } from './camera';
 import { CAMERA_CANDIDATES, landscapeCamera } from './candidates';
 import { drawingCamera } from './lens';
 import { BOARDS } from './tables';
@@ -32,6 +32,33 @@ function drawn(layout: Layout3d, x: number, y: number, height: number): { x: num
   const s = layout.scene;
   return { x: s.x + ((v.x + 1) / 2) * s.width, y: s.y + ((1 - v.y) / 2) * s.height };
 }
+
+// Milestone 63, the full-bleed study: a phone on its side (844 x 390), where the game's canvas leaves a band of the
+// page each side, in the old interface and the new. The picture is widened to the page's edges; the board must not move.
+const bled: [string, Layout3d][] = MAP_IDS.flatMap((id) => ([
+  ['old interface', LANDSCAPE, undefined, { left: 99.2, width: 645.5 }],
+  ['new interface', CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false), { left: 145, width: 554 }],
+] as const).map(([name, base, scene, box]): [string, Layout3d] => {
+  const layout = new Layout3d(base, scene, BOARDS[id]!.cameras.landscape);
+  return [`${id}, landscape, ${name}, full-bleed`, new Layout3d(base, bleedScene(layout, box, 844), BOARDS[id]!.cameras.landscape)];
+}));
+cases.push(...bled);
+
+describe('the full-bleed study', () => {
+  it.each(bled)('widens the picture to the page and keeps its height: %s', (_name, layout) => {
+    expect(layout.scene.x).toBeLessThan(-100);
+    expect(layout.scene.x + layout.scene.width).toBeGreaterThan(layout.width + 100);
+    // 844 CSS px of page, in the layout's own px.
+    expect(layout.scene.width / layout.width).toBeGreaterThan(1.3);
+  });
+
+  it('leaves alone a scene that does not span the canvas, and a canvas that already fills the page', () => {
+    const inset = new Layout3d(LANDSCAPE, { x: 10, y: 0, width: 900, height: 480 });
+    expect(bleedScene(inset, { left: 99, width: 645 }, 844)).toBe(inset.scene);
+    const full = new Layout3d(LANDSCAPE);
+    expect(bleedScene(full, { left: 0, width: 844 }, 844)).toEqual(full.scene);
+  });
+});
 
 describe('the camera that draws and the camera that places taps', () => {
   it.each(cases)('agree on every cell: %s', (_name, layout) => {

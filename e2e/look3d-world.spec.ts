@@ -4,16 +4,16 @@ import { openLook3d } from './look3d';
 // Milestone 63, the world half: the light, the ground, the wind and the
 // grade each have a review switch (src/game/look3d/world.ts). No pixel
 // baselines: these checks prove each step is drawn, can be turned back, and
-// that the grade is on only where it is asked for and the setting is full.
+// that the grade is on only on the full setting.
 
 const view = (page: import('@playwright/test').Page) => page.evaluate(() => window.__tarpit!.look3d!()!);
 
-test('the world as it stands: tufts on the ground, smoke over the town, no grade', async ({ page }) => {
+test('the world as it stands: tufts on the ground, smoke over the town, bloom and the grade', async ({ page }) => {
   await openLook3d(page);
   const now = await view(page);
   expect(now.tufts).toBeGreaterThan(300);
   expect(now.smoke).toBe(true);
-  expect(now.graded).toBe(false);
+  expect(now.graded).toBe(true);
   expect(now.colours).toBeGreaterThan(8);
 });
 
@@ -42,8 +42,12 @@ test('night is darker than day and lighter than it was', async ({ page }) => {
   expect(night.brightness).toBeGreaterThan(was.brightness);
 });
 
-test('?grade=1 grades the full setting only, and the picture is still a picture', async ({ page }) => {
-  await openLook3d(page, 'test=1&grade=1');
+test('the grade is drawn on the full setting only, and ?grade=0 turns it off', async ({ page }) => {
+  await openLook3d(page, 'test=1&grade=0');
+  const plain = await view(page);
+  expect(plain.graded).toBe(false);
+  expect(plain.colours).toBeGreaterThan(8);
+  await openLook3d(page);
   const full = await view(page);
   expect(full.quality).toBe('full');
   expect(full.graded).toBe(true);

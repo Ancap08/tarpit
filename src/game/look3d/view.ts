@@ -15,7 +15,7 @@ import {
   type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TowerType,
 } from '../../sim';
 import type { Look3dAssets, Model } from './assets';
-import type { Layout3d } from './camera';
+import { bleedScene, type Layout3d } from './camera';
 import { BoardFx, type AimMark, type EnemySpot } from './fx';
 import { QUALITIES, SpeedGauge, type Quality } from './gauge';
 import { boardPatch, grassTile, mulberry, PATCH, waterShapes } from './ground';
@@ -27,7 +27,7 @@ import { Grade } from './grade';
 import { Smoke } from './smoke';
 import { sways, WIND, WIND_PER_TICK } from './sway';
 import { tuftMesh } from './tufts';
-import type { World } from './world';
+import { stepDown, type World } from './world';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { between, Trails, type TrailSpot } from './trails';
 import { Water } from './water';
@@ -625,6 +625,8 @@ export class BoardView {
   /** Choose the setting by hand ('auto' lets the measured speed choose again, from full). */
   setQuality(choice: Quality | 'auto'): void {
     this.pinned = choice !== 'auto';
+    // Auto measures again from the top: the full setting with its grade.
+    if (choice === 'auto') this.options.world.tooSlowForGrade = false;
     this.quality = choice === 'auto' ? 'full' : choice;
     this.options.onQuality(this.quality, this.pinned);
     this.applyQuality();
@@ -1177,14 +1179,20 @@ export class BoardView {
     this.frames++;
     // Too slow, measured: step down to the light setting, once, for the rest of the visit.
     if (this.gauge.frame(performance.now()) && !this.pinned && !this.options.steady && this.quality === 'full') {
-      this.quality = 'light';
-      this.options.onQuality('light', false);
-      this.applyQuality();
+      // Bloom and the grade go first; the light setting only if that was not enough (world.ts).
+      const next = stepDown({ quality: this.quality, graded: this.graded });
+      this.options.world.tooSlowForGrade = true;
+      if (next.quality === this.quality) this.gauge.reset();
+      else {
+        this.quality = next.quality;
+        this.options.onQuality(next.quality, false);
+        this.applyQuality();
+      }
     }
     if (this.readout && this.frames % 30 === 0) {
       this.gauge.measure();
       const info = this.renderer.info.render;
-      this.readout.text.textContent = `3D ${this.quality}${this.pinned ? '' : ' (auto)'}  ${this.options.sky}\n`
+      this.readout.text.textContent = `3D ${this.quality}${this.pinned ? '' : ' (auto)'}  ${this.options.sky}  grade ${this.graded ? 'on' : 'off'}\n`
         + `median ${this.gauge.median.toFixed(1)} ms  95th ${this.gauge.p95.toFixed(1)} ms  (${this.gauge.samples} frames, display ${this.gauge.display.toFixed(1)} ms)\n`
         + `${this.enemies.size} enemies  ${this.towers.size} towers  ${Math.round(info.triangles / 1000)}k triangles`;
     }
@@ -1194,10 +1202,18 @@ export class BoardView {
   private fit(): void {
     const box = this.phaserCanvas.getBoundingClientRect();
     const ratio = Math.min(QUALITIES[this.quality].pixelRatio, window.devicePixelRatio || 1);
-    const key = `${box.left},${box.top},${box.width},${box.height},${ratio}`;
+    const key = `${box.left},${box.top},${box.width},${box.height},${ratio},${window.innerWidth}`;
     if (key === this.lastFit || !box.width || !box.height) return;
     this.lastFit = key;
-    const { scene, width, height } = this.layout;
+    const { width, height } = this.layout;
+    // The full-bleed study: the same camera through a window as wide as the page.
+    const scene = this.options.world.bleed ? bleedScene(this.layout, box, window.innerWidth) : this.layout.scene;
+    if (this.options.world.bleed) {
+      this.host.style.overflow = 'visible';
+      this.camera.copy(drawingCamera(this.layout, scene));
+      this.camera.updateProjectionMatrix();
+      this.camera.updateMatrixWorld(true);
+    }
     const sx = box.width / width, sy = box.height / height;
     this.host.style.left = `${box.left}px`;
     this.host.style.top = `${box.top}px`;
@@ -1213,12 +1229,17 @@ export class BoardView {
     this.grade?.fit(w, h, ratio);
   }
 
-  /** One picture: graded on the full setting when the grade is asked for (grade.ts), plain otherwise. */
+  /** Bloom and the grade are drawn: on the full setting, unless turned off (?grade=0) or this device was measured too slow with them. */
+  private get graded(): boolean {
+    return !!this.grade && this.quality === 'full' && !this.options.world.tooSlowForGrade;
+  }
+
+  /** One picture: graded (grade.ts) or plain. */
   private draw(): void {
-    if (this.grade && this.quality === 'full') {
+    if (this.graded) {
       // The grade draws several passes; the counts kept are all of them.
       this.renderer.info.reset();
-      this.grade.render();
+      this.grade!.render();
     } else {
       if (this.grade) this.renderer.info.reset();
       this.renderer.render(this.scene, this.camera);
@@ -1268,7 +1289,7 @@ export class BoardView {
       hiders: this.hiders.length,
       hiddenCells: new Set(this.hiders.flatMap((hider) => [...hider.cells])).size,
       solid: Math.min(1, ...this.hiders.map((hider) => hider.opacity)),
-      graded: !!this.grade && this.quality === 'full',
+      graded: this.graded,
       tufts: this.tufts?.count ?? 0,
       smoke: !!this.smoke,
       held: [...this.towers.values()].filter((tower) => tower.heldFrom !== NEVER).length,

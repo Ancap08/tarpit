@@ -170,3 +170,20 @@ export class Layout3d extends Layout {
     return { x: s.x - size / 2, y: s.y - size / 2, width: size, height: size };
   }
 }
+
+/**
+ * Milestone 63, the full-bleed study (?bleed=1): the part of the page the 3D
+ * picture covers when it runs out to the page's left and right edges, in
+ * the layout's own px. `box` is where the game's canvas sits on a page
+ * `pageWidth` CSS px wide. The board does not move: the picture is the same
+ * camera seen through a wider window (lens.ts), so taps and bars keep their
+ * places. Only a scene that already spans the canvas is widened; any other
+ * is returned as it is.
+ */
+export function bleedScene(layout: Layout3d, box: { left: number; width: number }, pageWidth: number): Rect {
+  const scene = layout.scene;
+  if (scene.x !== 0 || scene.width !== layout.width || !(box.width > 0)) return scene;
+  const perPx = layout.width / box.width;
+  const left = Math.max(0, box.left) * perPx, right = Math.max(0, pageWidth - box.left - box.width) * perPx;
+  return { x: scene.x - left, y: scene.y, width: scene.width + left + right, height: scene.height };
+}

@@ -204,11 +204,22 @@ test('a device measured too slow is given the light setting, and keeps it', asyn
   const client = await page.context().newCDPSession(page);
   await page.goto('/?look=3d');
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.__tarpit!.look3d!()!)).toMatchObject({ quality: 'full', graded: true });
+  // What is drawn, noted four times a second: bloom and the grade must go before the setting does (milestone 63).
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    setInterval(() => {
+      const view = window.__tarpit!.look3d!()!, now = `${view.quality}${view.graded ? ' graded' : ''}`;
+      if (seen[seen.length - 1] !== now) seen.push(now);
+    }, 250);
+  });
   await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 90_000, polling: 1000 });
   await client.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['full graded', 'full', 'light']);
   const after = await page.evaluate(() => window.__tarpit!.look3d!()!);
-  expect(after).toMatchObject({ quality: 'light', auto: true });
+  expect(after).toMatchObject({ quality: 'light', auto: true, graded: false });
   expect(await page.locator('[data-look3d-perf]').count()).toBe(0);
 });
 

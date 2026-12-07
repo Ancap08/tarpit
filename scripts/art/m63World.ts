@@ -92,6 +92,8 @@ try {
   for (const board of BOARDS) {
     for (const size of SIZES) {
       if (only && only !== `${board}:${size.width}x${size.height}`) continue;
+      // M63_SIZES=844x390 keeps one size on every board.
+      if (process.env.M63_SIZES && process.env.M63_SIZES !== `${size.width}x${size.height}`) continue;
       html += `<h2>${board[0].toUpperCase() + board.slice(1)}, ${size.width} x ${size.height}</h2><div class="row">`;
       for (const column of columns) {
         const file = join(output, `${name}-${board}-${size.width}x${size.height}${columns.length > 1 ? `-${column.name}` : ''}.jpg`);

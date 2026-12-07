@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseWorld, WORLD } from './world';
+import { parseWorld, stepDown, WORLD } from './world';
 
 describe('the world review switches', () => {
-  it('a plain address is the look as it stands, without the grade', () => {
+  it('a plain address is the look as it stands, with bloom and the grade', () => {
     expect(parseWorld('?look=3d')).toEqual(WORLD);
-    expect(WORLD.grade).toBe(false);
+    expect(WORLD.grade).toBe(true);
   });
 
   it('was= turns named steps back, and ignores other names', () => {
@@ -12,8 +12,29 @@ describe('the world review switches', () => {
     expect(parseWorld('?was=motion')).toEqual({ ...WORLD, motion: false });
   });
 
-  it('grade=1 asks for bloom and the colour grade', () => {
+  it('bleed=1 asks for the full-bleed study', () => {
+    expect(parseWorld('?bleed=1').bleed).toBe(true);
+    expect(WORLD.bleed).toBe(false);
+  });
+
+  it('grade=0 turns bloom and the colour grade off, and nothing else does', () => {
+    expect(parseWorld('?grade=0').grade).toBe(false);
     expect(parseWorld('?grade=1').grade).toBe(true);
-    expect(parseWorld('?grade=yes').grade).toBe(false);
+    expect(parseWorld('?grade=no').grade).toBe(true);
+  });
+});
+
+describe('a device measured too slow', () => {
+  it('loses bloom and the grade first, and keeps the full setting', () => {
+    expect(stepDown({ quality: 'full', graded: true })).toEqual({ quality: 'full', graded: false });
+  });
+
+  it('is given the light setting only when it is still too slow without them', () => {
+    expect(stepDown({ quality: 'full', graded: false })).toEqual({ quality: 'light', graded: false });
+    expect(stepDown(stepDown({ quality: 'full', graded: true }))).toEqual({ quality: 'light', graded: false });
+  });
+
+  it('is never graded on the light setting', () => {
+    expect(stepDown({ quality: 'light', graded: false }).graded).toBe(false);
   });
 });
