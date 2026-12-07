@@ -171,7 +171,8 @@ import type {
   Difficulty,
   GameEvent,
   GameState,
-  MapId,
+  FieldMapId,
+  LevelMapId,
   MoveResult,
   SellResult,
   SpecialResult,
@@ -293,7 +294,7 @@ export interface UiState {
   /** True when the last pointer input was a touch. */
   isTouch: boolean;
   /** The map this game is played on (milestone 27). */
-  map: MapId | 'keep';
+  map: LevelMapId;
   /** Milestone 32b: the layout the scene is drawn in. */
   layout: LayoutKind;
   /** Milestone 32b follow-up: the touch lift in canvas px (48 in landscape; 48 CSS px on screen in portrait). */
@@ -456,7 +457,7 @@ export class GameScene extends Phaser.Scene {
   /** The level this game runs on (set in init from the start data). */
   private difficulty: Difficulty = DEFAULT_DIFFICULTY;
   /** The map this game runs on (milestone 27; set in init from the start data). */
-  private currentMap: MapId = DEFAULT_MAP;
+  private currentMap: FieldMapId = DEFAULT_MAP;
   private campaignLevel?: GameState['level'];
   private clock = new GameClock();
   private clean = false;
@@ -1649,7 +1650,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** The map this game runs on (milestone 27). */
-  get mapId(): MapId | 'keep' {
+  get mapId(): LevelMapId {
     return this.keepModule ? 'keep' : this.currentMap;
   }
 

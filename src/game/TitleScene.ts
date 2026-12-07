@@ -50,7 +50,7 @@ import type { ButtonOptions } from './ui/button';
 // score.
 
 import Phaser from 'phaser';
-import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, LEVELS, MAP_IDS, MAPS, type Difficulty, type MapId, type LevelDef } from '../sim';
+import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, LEVELS, MAP_IDS, MAPS, type Difficulty, type FieldMapId, type MapId, type LevelDef } from '../sim';
 import { loadEnemySheets } from './anim/enemySprites';
 import { drawMapThumbnail } from './draw/map';
 import { loadKeepThumbnails } from './draw/keepThumbnail';
@@ -169,8 +169,8 @@ export interface GameStartData {
   campaignKeep?: boolean;
   level?: LevelDef;
   difficulty: Difficulty;
-  /** The map (milestone 27); Meadow when left out. */
-  map?: MapId;
+  /** The map (milestone 27); Meadow when left out. A campaign level may name the Mountain Pass. */
+  map?: FieldMapId;
   painted?: PaintedAssets;
   classicTowerIcons?: ClassicTowerIcons;
   paintedFallback?: boolean;
@@ -806,7 +806,9 @@ export class TitleScene extends Phaser.Scene {
   private startGame(data: GameStartData): void {
     if (this.starting || this.restartPending) return;
     this.starting = true;
-    if (this.lookStore.get() !== 'painted') {
+    // The Mountain Pass has no painted board yet: it plays in Classic whatever look is chosen.
+    const paintedMap = this.lookStore.get() === 'painted' && data.map !== 'pass' ? data.map ?? DEFAULT_MAP : undefined;
+    if (!paintedMap) {
       if (newInterface()) void this.startClassic(data);
       else this.scene.start('game', data);
       return;
@@ -819,12 +821,12 @@ export class TitleScene extends Phaser.Scene {
     this.refreshLoading();
     const canvasScale = this.game.canvas.getBoundingClientRect().width / this.scale.gameSize.width;
     const density = paintedDensity(canvasScale, window.devicePixelRatio);
-    void loadPainted(this.textures, data.map ?? DEFAULT_MAP, density, (progress) => {
+    void loadPainted(this.textures, paintedMap, density, (progress) => {
       this.progress = progress;
       this.refreshLoading();
     }, request.signal, sharp ? { sharp: true, level: data.level } : undefined).then(async (painted) => {
       let showpiece: GameStartData['showpiece'];
-      if (painted && this.lookStore.showpieceRequested && (data.map ?? DEFAULT_MAP) === 'meadow' && (!data.level || data.level.id === 1)) {
+      if (painted && this.lookStore.showpieceRequested && paintedMap === 'meadow' && (!data.level || data.level.id === 1)) {
         // Bound both the optional code fetch and art decode. A broken
         // experiment must still let the player into their Painted game.
         const timer = setTimeout(() => request.abort(), 8000);

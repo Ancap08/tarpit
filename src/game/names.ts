@@ -8,7 +8,7 @@ import { ACT_THREE_LEVELS } from '../sim/actThreeLevels.ts';
 import { BOONS } from '../sim/boons.ts';
 import { BARREL_RECHARGE_TICKS } from '../sim/specials.ts';
 import { TICKS_PER_SECOND } from '../sim/time.ts';
-import type { BoonId, Difficulty, EnemyType, LevelDef, LevelFeat, LevelTaxes, MapId, SpecialType, TargetingMode, TaxKind, TowerLevel, TowerType, UpgradePath } from '../sim';
+import type { BoonId, Difficulty, EnemyType, LevelDef, LevelFeat, LevelMapId, LevelTaxes, MapId, SpecialType, TargetingMode, TaxKind, TowerLevel, TowerType, UpgradePath } from '../sim';
 
 /** The wave 10 boss (docs/SCOPE-v4.md, milestone 23): the HUD boss bar and the wave 10 preview. */
 export const BOSS_NAME = 'Assessor Grumblefoot';
@@ -87,8 +87,9 @@ export const KEEP_TEXT = {
   back: 'Back to title',
 } as const;
 
-export const MAP_NAMES: Readonly<Record<MapId | 'keep', string>> = {
+export const MAP_NAMES: Readonly<Record<LevelMapId, string>> = {
   keep: OLD_KEEP_NAME,
+  pass: 'Mountain Pass',
   meadow: 'Meadow',
   switchback: 'Switchback',
   riverbend: 'Riverbend',

@@ -37,6 +37,8 @@ function mapPrint(scene: Phaser.Scene, level: LevelDef, rect: Rect, caption: Pha
   const fallback = scene.add.graphics();
   const map = resolveMap(level.map);
   drawMapThumbnail(fallback, map, rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 4);
+  // The Mountain Pass has no painted plate yet; its ink thumbnail stands in.
+  if (level.map === 'pass') return [frame, fallback, caption];
   const controller = new AbortController();
   const key = `clean-card-map:${level.map}`;
   const plate = scene.add.image(rect.x + 4, rect.y + 4, '__DEFAULT').setOrigin(0).setVisible(false);

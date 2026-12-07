@@ -9,7 +9,8 @@
 import type Phaser from 'phaser';
 import type { MapDef, Point, Rect } from '../../sim';
 import { COLORS } from '../palette';
-import { decorFor, type Decor } from '../decor/recipe';
+import { CELL, sameCell, type Cell } from '../../sim';
+import { cragsOf, decorFor, hash01, type Decor } from '../decor/recipe';
 
 export const PATH_WIDTH = 40;
 
@@ -75,6 +76,87 @@ function water(g: Phaser.GameObjects.Graphics, box: Rect, mapHeight: number): vo
   // Milestone 34: the old fixed ripple strokes gave way to flow lines and glints (decor/livingMap.ts).
 }
 
+/** The Mountain Pass's high ground; the Old Keep's high sites are drawn by its own art. */
+const highGround = (map: MapDef): readonly Cell[] => map.id === 'pass' ? map.highSites ?? [] : [];
+
+/**
+ * Crags (milestone 67, the Mountain Pass): each block of cells is bare rock
+ * seen from above, a field of peaks lit from the north-west. A peak covers
+ * one cell, or four where the block has room, so the rock never reads as a
+ * grid and never leaves the cells the build rule refuses.
+ */
+function crags(g: Phaser.GameObjects.Graphics, rocks: readonly Rect[]): void {
+  // A shadow thrown south-east onto the ground, under every block.
+  g.fillStyle(COLORS.treeShadow, 0.22);
+  for (const r of rocks) g.fillRect(r.x + 3, r.y + 4, r.width, r.height);
+  for (const [index, r] of rocks.entries()) {
+    g.fillStyle(COLORS.cragGap, 1);
+    g.fillRect(r.x, r.y, r.width, r.height);
+    const cols = r.width / CELL;
+    const rows = r.height / CELL;
+    const taken = new Set<number>();
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        if (taken.has(row * cols + col)) continue;
+        const k = (r.y / CELL + row) * 100 + r.x / CELL + col;
+        const big = col + 1 < cols && row + 1 < rows && !taken.has(row * cols + col + 1) && hash01(977 + index, k, 0) < 0.42;
+        const span = big ? 2 : 1;
+        for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) taken.add((row + dy) * cols + col + dx);
+        peak(g, r.x + col * CELL, r.y + row * CELL, span * CELL, hash01(977 + index, k, 1), hash01(977 + index, k, 2), big);
+      }
+    }
+  }
+}
+
+/** One peak filling the square at (x, y): four faces meeting at a summit set off-centre. */
+function peak(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, u: number, v: number, snow: boolean): void {
+  const inset = 1;
+  const [l, t, r, b] = [x + inset, y + inset, x + size - inset, y + size - inset];
+  const sx = x + size * (0.36 + u * 0.28);
+  const sy = y + size * (0.34 + v * 0.28);
+  const face = (color: number, ax: number, ay: number, bx: number, by: number) => {
+    g.fillStyle(color, 1);
+    g.fillTriangle(ax, ay, bx, by, sx, sy);
+  };
+  face(COLORS.cragFace, l, t, r, t);
+  face(COLORS.cragLight, l, b, l, t);
+  face(COLORS.cragShade, r, t, r, b);
+  face(COLORS.cragDark, r, b, l, b);
+  if (!snow) return;
+  // Snow on the tallest: a small cap round the summit, wider on the lit side.
+  const cap = size * 0.2;
+  g.fillStyle(COLORS.cragSnow, 1);
+  g.fillPoints([
+    { x: sx - cap, y: sy + cap * 0.35 }, { x: sx - cap * 0.3, y: sy - cap }, { x: sx + cap * 0.55, y: sy - cap * 0.35 },
+    { x: sx + cap * 0.2, y: sy + cap * 0.3 }, { x: sx - cap * 0.25, y: sy + cap * 0.8 },
+  ], true);
+}
+
+/**
+ * High ground (milestone 67): each marked cell is a raised step of paler
+ * turf. Where the next cell is not high the step ends in a stone lip, with
+ * slope ticks on the downhill (south) side as a map would draw them.
+ */
+function highTurf(g: Phaser.GameObjects.Graphics, sites: readonly Cell[]): void {
+  const high = (col: number, row: number) => sites.some(site => sameCell(site, { col, row }));
+  for (const { col, row } of sites) {
+    const x = col * CELL;
+    const y = row * CELL;
+    g.fillStyle(COLORS.highTurf, 1);
+    g.fillRect(x, y, CELL, CELL);
+    g.fillStyle(COLORS.highLip, 1);
+    if (!high(col, row - 1)) g.fillRect(x, y, CELL, 2);
+    if (!high(col - 1, row)) g.fillRect(x, y, 2, CELL);
+    if (!high(col + 1, row)) g.fillRect(x + CELL - 2, y, 2, CELL);
+    if (high(col, row + 1)) continue;
+    g.fillRect(x, y + CELL - 4, CELL, 4);
+    g.fillStyle(COLORS.stoneShade, 1);
+    g.fillRect(x, y + CELL - 1, CELL, 2);
+    g.lineStyle(1.5, COLORS.bankSoft, 0.9);
+    for (let i = 0; i < 4; i++) g.lineBetween(x + 4 + i * 8, y + CELL + 2, x + 4 + i * 8, y + CELL + 6);
+  }
+}
+
 const FLOWER_TONES = [COLORS.flowerCream, COLORS.flowerYellow, COLORS.flowerLilac];
 
 /** Milestone 34: the grass texture under everything: patches, flowers, stones and the still tufts. */
@@ -136,6 +218,14 @@ export function drawMapThumbnail(g: Phaser.GameObjects.Graphics, map: MapDef, x:
   const px = (p: Point) => ({ x: x + p.x * s, y: y + p.y * s });
   g.fillStyle(COLORS.grass, 1);
   g.fillRect(x, y, map.width * s, map.height * s);
+  g.fillStyle(COLORS.highTurf, 1);
+  for (const site of highGround(map)) g.fillRect(x + site.col * CELL * s, y + site.row * CELL * s, CELL * s, CELL * s);
+  for (const rock of cragsOf(map)) {
+    g.fillStyle(COLORS.cragShade, 1);
+    g.fillRect(x + rock.x * s, y + rock.y * s, rock.width * s, rock.height * s);
+    g.fillStyle(COLORS.cragLight, 1);
+    g.fillRect(x + rock.x * s, y + rock.y * s, rock.width * s, Math.min(1.5, rock.height * s));
+  }
   for (const box of map.water ?? []) {
     const top = px({ x: box.x, y: box.y });
     const r = box.y + box.height >= map.height ? POOL_CORNER * s : 0;
@@ -181,7 +271,9 @@ export function drawMapThumbnail(g: Phaser.GameObjects.Graphics, map: MapDef, x:
 export function drawMap(g: Phaser.GameObjects.Graphics, map: MapDef, decor: Decor = decorFor(map)): void {
   g.fillStyle(COLORS.grass, 1);
   g.fillRect(0, 0, map.width, map.height);
+  highTurf(g, highGround(map));
   grassTexture(g, decor);
+  crags(g, cragsOf(map));
 
   for (const box of map.water ?? []) water(g, box, map.height);
   // Milestone 34: a soft darker margin outside the trail's edge, then the edge and the strip.
