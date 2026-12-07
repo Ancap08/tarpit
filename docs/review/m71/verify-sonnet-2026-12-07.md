@@ -69,3 +69,23 @@ Concluded by reading only (not run):
 - Hold-and-drag-off cancel of quick hands by running it (read only).
 - Mid-level save/resume (a relayout carries the same state object, so the fields persist by reading; not run).
 - Free-play/exhibition cheat regressions beyond the specs named above.
+
+## Follow-up: b553742
+
+Kyle's ruling on finding 1: in a campaign level five Gold presses find only the purse; the cheat does not answer there. b553742 merged cleanly into `m71-verify` (merge dfc9d9c).
+
+**Verdict: ready. Finding 1 is resolved.**
+
+Read from the diff `1764faa..b553742`:
+- `src/game/goldTaps.ts`: `goldTapsAnswer` returns `cheat` when the helps do not answer gestures, otherwise `purse` before the purse is found and `null` after. `helpsAnswerGestures` is the old rule (campaign level; in test mode only with `&helps=1`). `GameScene.goldTap` calls it (null does nothing).
+- Test mode without `&helps=1` in a campaign level: `helpsAnswerGestures` false, so the old cheat. Free play and the Keep exhibition have no `state.level`, so the cheat. All three have unit tests (`src/game/goldTaps.test.ts`, 6 tests). The ten-press test checks gold is +50 only, `cheated` false, then a bot win earns 3 stars.
+- The e2e `purseByGold` now expects gold +50 only, `cheated` false and no "cheat used" mark after ten presses.
+
+Run:
+- lint clean; typecheck clean.
+- `npm test`: 161 files, 3,174 tests passed (includes my 4 verifier tests).
+- Rebuilt (`npm run build`), then `PW_PORT=4175 npx playwright test e2e/helps.spec.ts e2e/helps-phone.spec.ts --workers=1`: 13 passed.
+
+Not checked: the full Playwright suite; that other existing gold cheat specs still pass beyond the two helps specs (they run in test mode without `&helps=1`, which the unit and e2e tests above show is unchanged).
+
+Note: the "cheat used" mark and the banner-less cheat remain in Free play and the exhibition, unchanged.
