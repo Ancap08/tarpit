@@ -1,5 +1,6 @@
 // All scenery and its texture URLs belong to the hidden visit.
 import Phaser from 'phaser';
+import { KEEP_FIRST_LEVEL } from '../../sim/keepLevels';
 import type { MapDef, Point } from '../../sim';
 import { trailPointAt } from '../../sim/map';
 import type { Layout } from '../layout';
@@ -32,7 +33,7 @@ export function currentKeepPlateSet(game: Phaser.Game, portrait: boolean, level?
   const closedRoad = level?.keepRoads === 'east' || level?.keepRoads === 'west';
   const phone = Math.min(window.innerWidth, window.innerHeight) <= 600;
   return keepPlateSet(portrait, Math.ceil(game.canvas.getBoundingClientRect().width * devicePixelRatio),
-    level?.keepSky, closedRoad, actThree, phone, level?.id === 21);
+    level?.keepSky, closedRoad, actThree, phone, level?.id === KEEP_FIRST_LEVEL);
 }
 
 export interface KeepAssets {
@@ -47,7 +48,7 @@ export async function loadKeep(game: Phaser.Game, portrait: boolean, signal: Abo
   const set = currentKeepPlateSet(game, portrait, level, actThree);
   const images = new Map<Plate, HTMLImageElement>();
   const installed: Plate[] = [];
-  const rentOverdue = level?.id === 21;
+  const rentOverdue = level?.id === KEEP_FIRST_LEVEL;
   let surround: KeepSurround | undefined;
   const release = () => {
     surround?.destroy();
@@ -180,7 +181,7 @@ export class KeepView {
   constructor(private readonly scene: GameScene, private readonly layout: Layout, map: MapDef,
       private readonly clock: GameClock, private readonly frozen: boolean, Governor: typeof DetailGovernor, assets: KeepAssets,
       framed = false, siegeArt = false) {
-    this.rentOverdue = scene.state.level?.id === 21;
+    this.rentOverdue = scene.state.level?.id === KEEP_FIRST_LEVEL;
     this.finishedOpening = framed || this.rentOverdue;
     const query = new URLSearchParams(location.search);
     const perf = query.get('perf') === '1';

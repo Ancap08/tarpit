@@ -7,6 +7,7 @@ import {
   type Difficulty,
 } from '../sim';
 import { LEVEL_NAMES, LEVEL_NEW, LEVEL_STORY, STORY_TEXT } from './names';
+import { ACT_THREE_LEVELS } from '../sim/actThreeLevels';
 import { KEEP_LEVELS } from '../sim/keepLevels';
 import { townCondition } from './decor/townCondition';
 
@@ -70,7 +71,7 @@ describe('the story copy', () => {
     expect(STORY_TEXT.openingReply).toBe("We counted it. It's ours.");
     expect(STORY_TEXT.loss).toBe('The Crown thanks you for your contribution.');
     expect(STORY_TEXT.ending).toBe('The King went home with empty pockets. The gold stayed where it was earned. Taxation is theft.');
-    expect(Object.keys(LEVEL_STORY).map(Number)).toEqual([...LEVELS, ...KEEP_LEVELS].map(level => level.id));
+    expect(Object.keys(LEVEL_STORY).map(Number)).toEqual([...LEVELS, ...ACT_THREE_LEVELS, ...KEEP_LEVELS].map(level => level.id));
   });
 
   it('keeps the tactical twist and the new-this-level line for every level', () => {

@@ -113,6 +113,7 @@
 // which keeps it if it beats the stored best for this map and level.
 
 import Phaser from 'phaser';
+import { KEEP_FIRST_LEVEL } from '../sim/keepLevels';
 import { actThreeEnabled } from './keep/switch';
 import type { BoardView, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
@@ -653,7 +654,7 @@ export class GameScene extends Phaser.Scene {
       ? this.keepModule.createKeep(new URLSearchParams(location.search).get('survey') === '1')
       : createGame({ difficulty: this.difficulty, map: this.currentMap, level: this.campaignLevel }));
     const base = currentLayout();
-    const rentOverdue = this.state.level?.id === 21;
+    const rentOverdue = this.state.level?.id === KEEP_FIRST_LEVEL;
     this.siegeView = undefined;
     const clean = this.modernInterface && (this.state.map.id !== 'keep' || this.siegeScreens);
     const flat = clean ? (base.turned ? cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, LEVELS, parseProgress, serializeProgress, type CampaignProgress } from '../../sim';
+import { ACT_THREE_LEVELS } from '../../sim/actThreeLevels';
 import { KEEP_LEVELS } from '../../sim/keepLevels';
 import { distanceOnRoad } from '../../sim/roads';
 import { createKeep } from '../../sim/oldKeep';
@@ -14,11 +15,14 @@ import { campaignResultText } from './endText';
 // Verifier (Claude Sonnet), milestone 52c: the switch, saved progress, the end
 // text and the sound budget, tested without a browser.
 
+// Milestone 66: the campaign with the switch on is levels 1 to 25 and then
+// the Old Keep at 31 to 35, so a save "through" a level follows that order.
+const ordered = [...LEVELS, ...ACT_THREE_LEVELS, ...KEEP_LEVELS].map(level => level.id);
 const allThrough = (last: number): CampaignProgress =>
-  Object.fromEntries(Array.from({ length: last }, (_, i) => [i + 1, 2 as const]));
+  Object.fromEntries(ordered.filter(id => id <= last).map(id => [id, 2 as const]));
 
 function won(levelId: number) {
-  const level = [...LEVELS, ...KEEP_LEVELS].find(l => l.id === levelId)!;
+  const level = [...LEVELS, ...ACT_THREE_LEVELS, ...KEEP_LEVELS].find(l => l.id === levelId)!;
   const state = createGame({ level });
   state.phase = 'won';
   state.wave = level.waves.length;
@@ -27,19 +31,23 @@ function won(levelId: number) {
 }
 
 describe('the Act Three switch', () => {
-  it('opens nothing past level 20 with the switch off, even for a full 25-level save', () => {
-    expect(campaignOpen(allThrough(25), 21, false)).toBe(false);
-    expect(campaignOpen(allThrough(25), 25, false)).toBe(false);
+  it('opens nothing past level 20 with the switch off, even for a full save', () => {
+    for (const id of [21, 25, 31, 35]) expect(campaignOpen(allThrough(35), id, false)).toBe(false);
     expect(campaignOpen(allThrough(20), 21, true)).toBe(true);
     expect(campaignOpen(allThrough(19), 21, true)).toBe(false);
     expect(campaignOpen(allThrough(24), 25, true)).toBe(true);
     expect(campaignOpen(allThrough(24), 26, true)).toBe(false);
+    expect(campaignOpen(allThrough(24), 31, true)).toBe(false);
+    expect(campaignOpen(allThrough(25), 31, true)).toBe(true);
+    expect(campaignOpen(allThrough(34), 35, true)).toBe(true);
+    expect(campaignOpen(allThrough(35), 36, true)).toBe(false);
   });
 
   it('shows no Act Three stop and no new "next" with the switch off, whatever the save holds', () => {
-    const save = allThrough(25);
+    const save = allThrough(35);
     for (const portrait of [true, false]) {
       expect(campaignStops(portrait, save, 3, false)).toEqual([]);
+      expect(campaignStops(portrait, save, 4, false)).toEqual([]);
       const ids = [1, 2].flatMap(act => campaignStops(portrait, save, act as 1 | 2, false)).map(s => s.id);
       expect(ids).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
       expect([1, 2].flatMap(act => campaignStops(portrait, save, act as 1 | 2, false)).some(s => s.next)).toBe(false);
@@ -57,15 +65,16 @@ describe('the Act Three switch', () => {
     expect(on.complete).toBe('');
   });
 
-  it('ends the campaign after level 25 only, and only with the switch on', () => {
-    for (const id of [21, 22, 23, 24]) expect(campaignResultText(won(id), allThrough(id), true)!.complete).toBe('');
-    const last = campaignResultText(won(25), allThrough(25), true)!;
+  it('ends the campaign after level 35 only, and only with the switch on', () => {
+    for (const id of ordered.filter(id => id > 20 && id < 35)) expect(campaignResultText(won(id), allThrough(id), true)!.complete).toBe('');
+    expect(campaignResultText(won(25), allThrough(25), true)!.nextId).toBe(31);
+    const last = campaignResultText(won(35), allThrough(35), true)!;
     expect(last.complete).not.toBe('');
     expect(last.nextId).toBeNull();
   });
 
-  it('keeps stars for levels 21 to 25 through a save, load and re-save', () => {
-    const save: CampaignProgress = { ...allThrough(20), 21: 3, 22: 0, 23: 1, 24: 2, 25: 3 };
+  it('keeps stars for levels 21 to 35 through a save, load and re-save', () => {
+    const save: CampaignProgress = { ...allThrough(20), 21: 3, 22: 0, 23: 1, 24: 2, 25: 3, 31: 3, 32: 0, 33: 1, 34: 2, 35: 3 };
     expect(parseProgress(serializeProgress(save))).toEqual(save);
   });
 });

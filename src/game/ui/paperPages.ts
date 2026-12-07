@@ -21,7 +21,7 @@ import { drawStarRow } from './starRow';
 type Scene = Phaser.Scene;
 type Graphics = Phaser.GameObjects.Graphics;
 type Text = Phaser.GameObjects.Text;
-const actNames = [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree] as const;
+const actNames = [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree, CAMPAIGN_TEXT.actFour] as const;
 
 class PaperPage {
   readonly height: number;
@@ -275,7 +275,7 @@ export function drawPaperTitle(scene: Scene, portrait: boolean, first: boolean, 
 export function drawPaperMap(
   scene: Scene, portrait: boolean, stops: CampaignStop[], lockedMessage: string | null,
   act: CampaignAct, secondActOpen: boolean, action: CardAction, select: (stop: CampaignStop) => void,
-  switchAct: (act: CampaignAct) => void, back: () => void, thirdActOpen?: boolean,
+  switchAct: (act: CampaignAct) => void, back: () => void, actsOpen?: readonly boolean[],
 ): Text {
   const p = new PaperPage(scene, portrait, action, 872);
   p.back(back);
@@ -290,7 +290,7 @@ export function drawPaperMap(
   const tileH = portrait ? 104 : 70;
   const split = portrait ? .275 : .41;
   const columns = portrait ? 2 : 5;
-  const steps = act === 3 ? (
+  const steps = act === 4 ? (
     portrait ? [[-.54, 1], [.56, .77], [-.37, .51], [.57, .27], [0, .02]]
       : [[-1, .98], [-.52, .78], [0, .48], [.52, .18], [1, 0]]
   ) : stops.map((_, i) => {
@@ -299,7 +299,7 @@ export function drawPaperMap(
     const col = row % 2 ? columns - 1 - n : n;
     return [(2 * col / (columns - 1) - 1) * (row % 2 ? .86 : 1), portrait ? row / 4 : row * .87 + n % 2 * .12];
   });
-  if (act === 3) {
+  if (act === 4) {
     engraving(p.ink, portrait ? p.cx - p.inner * .30 : p.cx + 140, trailTop - 8, portrait ? 1.38 : .9, 'keep');
     if (portrait) {
       engraving(p.ink, p.cx - p.inner * .27, trailTop + (trailBottom - trailTop) * .25, 1.1, 'hills');
@@ -347,16 +347,16 @@ export function drawPaperMap(
   const status = p.label(lockedMessage ?? (act > 1 ? CAMPAIGN_TEXT.featStar : ''), portrait ? 22 : 14, p.inner, PRINT.muted);
   p.place(status, statusY);
   const tabY = statusY + (portrait ? 42 : 24);
-  if (thirdActOpen === undefined) {
+  if (actsOpen === undefined) {
     const other = act === 1 ? 2 : 1;
     const tab = p.button('act', p.row(0, 1, tabY), actNames[other - 1], () => switchAct(other),
       { icon: act === 1 && !secondActOpen ? 'lock' : 'arrow' });
     tab.setLocked(act === 1 && !secondActOpen);
   } else {
-    ([1, 2, 3] as const).forEach(target => {
-      const open = target === 1 || (target === 2 ? secondActOpen : thirdActOpen);
-      const tab = p.button(`act:${target}`, p.row(target - 1, 3, tabY), CAMPAIGN_TEXT.actTabs[target - 1],
-        () => switchAct(target), { primary: target === act, icon: open ? undefined : 'lock' }, portrait ? 23 : 17);
+    actsOpen.forEach((open, index) => {
+      const target = (index + 1) as CampaignAct;
+      const tab = p.button(`act:${target}`, p.row(index, actsOpen.length, tabY), CAMPAIGN_TEXT.actTabs[index],
+        () => switchAct(target), { primary: target === act, icon: open ? undefined : 'lock' }, portrait ? 20 : 17);
       tab.setLocked(!open);
       tab.setPicked(target === act);
     });
@@ -370,6 +370,7 @@ const notices = {
   opening: [STORY_TEXT.openingNotice, STORY_TEXT.openingReply],
   secondAct: [STORY_TEXT.secondActNotice, STORY_TEXT.secondActReply],
   thirdAct: [STORY_TEXT.thirdActNotice, STORY_TEXT.thirdActReply],
+  fourthAct: [STORY_TEXT.fourthActNotice, STORY_TEXT.fourthActReply],
 } as const;
 
 export function drawPaperStory(scene: Scene, portrait: boolean, which: Broadside, action: CardAction, proceed: () => void, frozen: boolean): Button {
@@ -489,8 +490,9 @@ export function drawPaperOwner(
     p.row(i % columns, columns, storyY + Math.floor(i / columns) * step), OWNER_TEXT[which], () => story(which)));
   const storyBottom = storyY + Math.ceil(ownerStories.length / columns) * step;
   const tipsY = p.place(heading, storyBottom) + p.gap;
-  // Landscape uses nine columns so the story previews and numbered tips fit on one sheet.
-  const tipColumns = portrait ? 5 : 9;
+  // Enough columns that the story previews and four acts of numbered tips fit on
+  // one sheet; six across is the most a narrow phone page holds at 44 CSS px each.
+  const tipColumns = portrait ? 6 : 12;
   const tipH = portrait ? p.tap : 45;
   const tipStep = tipH + 8;
   levels.forEach(({ id }, i) => button(`owner:tips:${id}`,

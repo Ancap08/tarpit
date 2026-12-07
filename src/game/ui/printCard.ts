@@ -4,7 +4,7 @@ import { drawKeepThumbnail } from '../draw/keepThumbnail';
 import { drawMapThumbnail } from '../draw/map';
 import {
   CAMPAIGN_TEXT, LEVEL_NAMES, LEVEL_NEW, LEVEL_STORY, MAP_NAMES, TITLE_TEXT,
-  cardFeatText, levelFeatRow, levelNumberText, levelTaxRows, siegeRuleLines,
+  cardFeatText, levelFeatRow, levelNumberText, levelRuleRows, siegeRuleLines,
 } from '../names';
 import { FONT } from '../palette';
 import { scoutingMap } from '../skin/scoutingMap';
@@ -76,7 +76,7 @@ export function drawPrintedCard(
   };
   const buttonH = portrait ? 84 : 50;
   make('back', { x: page.x, y: portrait ? 3 : 6, width: portrait ? 128 : 112, height: buttonH }, CAMPAIGN_TEXT.back, back, { icon: 'back', bare: true, paperGrow: 8 });
-  const act = [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree][levelAct(level.id) - 1];
+  const act = [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree, CAMPAIGN_TEXT.actFour][levelAct(level.id) - 1];
   const bodySize = portrait ? 23 : 17;
   const col = (text: string, size = bodySize, wrap = measure, color: string = PRINT.ink, style?: string) => {
     const label = printedText(scene, text, size, wrap, color, style);
@@ -119,7 +119,7 @@ export function drawPrintedCard(
     { description: cardFeatText(level.feat!), icon: 'sparkle' },
   ] : level.feat
     ? [
-      ...levelTaxRows(level.taxes ?? {}).map(({ kind, title, description }) => ({
+      ...levelRuleRows(level).map(({ kind, title, description }) => ({
         title, description, icon: kind === 'windowTax' ? 'window' as const : 'crown' as const,
       })),
       { ...levelFeatRow(level.feat), icon: 'sparkle', feat: true },
