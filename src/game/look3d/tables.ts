@@ -3,7 +3,7 @@
 // tower type, enemy type or map id that has an entry here is drawn, and one
 // that has none is not. Parts b and c add entries (and models); the spike
 // has one of each.
-import type { Cell, EnemyType, MapDef, TowerType } from '../../sim';
+import type { Cell, EnemyType, MapDef, Point, TowerType } from '../../sim';
 import type { LayoutKind } from '../layout';
 import { MEADOW } from './boards/meadow';
 import { PASS_BOARD } from './boards/pass';
@@ -256,6 +256,14 @@ export interface BoardKind {
    * reads white under the board's light. Without it the kit's colours stand.
    */
   snow?: { day: readonly [number, number, number]; night: readonly [number, number, number] };
+  /**
+   * Milestone 70: the centre lines of the roads other than the main one
+   * (MapDef.otherRoads) that the board's own painters (ground.under, ground.over) draw on
+   * `map`, each carried in past the board's edge. The ground paints only the
+   * main road; a board whose map has other roads declares them here, and
+   * boards.test.ts holds every road its enemies walk to a declared line.
+   */
+  paintedRoads?(map: MapDef): readonly (readonly Point[])[];
 }
 
 /**

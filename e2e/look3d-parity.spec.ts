@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { CAST_LEVEL } from '../src/game/look3d/castScenario';
+import { castLevel } from '../src/game/look3d/castScenario';
 import { BOARD_CELLS, BOARDS_3D, openClassicSpike, openLook3d, placeLongbow } from './look3d';
 
 // Milestone 60: the 3D look only draws. The same inputs (six Longbows placed
@@ -132,15 +132,16 @@ for (const board of BOARDS_3D) {
   test(`Classic and the 3D look play all six towers on ${board} to the same sim event record`, async ({ browser }) => {
     test.setTimeout(480_000);
     const classicPage = await browser.newPage();
-    await openClassicSpike(classicPage, board, CAST_LEVEL);
+    // The 3D look's own scenario for the board (on the Pass its second file takes the goat track).
+    await openClassicSpike(classicPage, board, castLevel(board));
     const classic = await playCast(classicPage, BOARD_CELLS[board]);
     await classicPage.close();
     const page3d = await browser.newPage();
     await openLook3d(page3d, `test=1&towers=all&board=${board}`);
     const look3d = await playCast(page3d, BOARD_CELLS[board]);
     await page3d.close();
-    // Every tower fired, in both looks (on Switchback the Goblins do not live to reach the Cannon).
-    expect(classic.fired).toEqual([...CAST].filter((type) => board !== 'switchback' || type !== 'cannon').sort());
+    // Every tower fired, in both looks (on Switchback and the Pass the Goblins do not live to reach the Cannon, last along the road).
+    expect(classic.fired).toEqual([...CAST].filter((type) => (board !== 'switchback' && board !== 'pass') || type !== 'cannon').sort());
     expect(classic.kills).toBeGreaterThan(60);
     expect(look3d.ticks).toBe(classic.ticks);
     expect(look3d.state).toBe(classic.state);

@@ -100,6 +100,17 @@ function squareToRoad(cell: Cell, map: MapDef): number {
   return nearest;
 }
 
+/** How far point `p` is from polyline `line`. */
+function lineDistance(p: Point, line: readonly Point[]): number {
+  let nearest = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (length * length)));
+    nearest = Math.min(nearest, Math.hypot(p.x - (a.x + (b.x - a.x) * t), p.y - (a.y + (b.y - a.y) * t)));
+  }
+  return nearest;
+}
+
 /** The roads on the board as figures walk them: their centre lines and as far each side as a crowd spreads. */
 function roadPoints(map: MapDef): Point[] {
   const spread = Math.max(...Object.values(ENEMY_KINDS).map((kind) => kind.spread)) + 2;
@@ -160,20 +171,43 @@ describe('every board the 3D look draws', () => {
     for (const id of MAP_IDS) expect(BOARDS[id], id).toBeDefined();
   });
 
-  it.each(boards)('%s: the road drawn is every road its enemies walk', (_id, _board, map) => {
-    // The ground paints one trail, along map.path, carried past the board at each end. A board with a second road would need it painted too.
-    // TODO(milestone 70): the Pass's goat track (PASS_GOAT_TRACK.otherRoads) is painted by the Pass's own painter (boards/pass.ts,
-    // paintPass), not by the ground's trail; nothing here proves it yet. Give BoardKind a declaration that its painter draws its
-    // other roads (or measure the painted patch) and test it here; until then the second road is checked by the test below only.
-    if (map !== PASS_GOAT_TRACK) expect(map.otherRoads).toBeUndefined();
+  it.each(boards)('%s: the road drawn is every road its enemies walk', (_id, board, map) => {
+    // The ground paints one trail, along map.path, carried past the board at each end.
     const line = trailLine(map);
     expect(line.slice(1, -1)).toEqual(map.path);
     expect(line[0].x).toBeLessThan(0);
     expect(line[line.length - 1].x).toBeGreaterThan(MAP_WIDTH);
     for (const wave of spikeLevel(map.id as (typeof MAP_IDS)[number]).waves) for (const group of wave.groups) expect(group.road).toBeUndefined();
+    // Milestone 70: any other road (the Pass's goat track) is drawn by the board's own painter, which declares where (BoardKind.paintedRoads):
+    // from where it enters the board to where it joins the main road, every 4 px of it lies on a declared line, and that line starts off the board.
+    const painted = board.paintedRoads?.(map) ?? [];
+    for (const road of map.otherRoads ?? []) {
+      expect(roadIds(map)).toContain(road.id);
+      const own = [...road.approach, map.path[road.joinIndex]];
+      expect(roadPath(map, road.id).path.slice(0, own.length)).toEqual(own);
+      const missed: string[] = [];
+      for (let i = 1; i < own.length; i++) {
+        const a = own[i - 1], b = own[i], length = Math.hypot(b.x - a.x, b.y - a.y);
+        for (let d = 0; d <= length; d += 4) {
+          const p = { x: a.x + ((b.x - a.x) * d) / length, y: a.y + ((b.y - a.y) * d) / length };
+          if (!painted.some((drawn) => lineDistance(p, drawn) < 0.5)) missed.push(`${road.id} at ${Math.round(p.x)},${Math.round(p.y)}`);
+        }
+      }
+      expect(missed).toEqual([]);
+      const entry = painted.find((drawn) => lineDistance(own[0], drawn) < 0.5)!;
+      expect(entry[0].x < 0 || entry[0].x > MAP_WIDTH || entry[0].y < 0 || entry[0].y > MAP_HEIGHT, `${road.id} is drawn in from past the board's edge`).toBe(true);
+    }
   });
 
-  it.todo('pass with the goat track: the goat track is drawn where its enemies walk (milestone 70, see the TODO above)');
+  it('the painted-road test can fail: a road the painter does not declare is missed', () => {
+    const drawn = BOARDS.pass!.paintedRoads!(PASS_GOAT_TRACK)[0];
+    // A goat track sent a cell further south than the line the Pass paints is off it.
+    const moved = drawn.map((p) => ({ x: p.x, y: p.y + 32 }));
+    const [a, b] = PASS_GOAT_TRACK.otherRoads![0].approach, middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    expect(lineDistance(middle, moved)).toBeGreaterThan(30);
+    expect(lineDistance(middle, drawn)).toBeLessThan(0.5);
+    expect(BOARDS.meadow!.paintedRoads).toBeUndefined();
+  });
 
   it.each(boards)('%s: nothing buildable is drawn as road', (_id, board, map) => {
     const reach = roadReach(board.ground);

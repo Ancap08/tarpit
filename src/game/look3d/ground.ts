@@ -29,9 +29,9 @@ export interface GroundKind {
   /** Flat stone showing through the grass, off the trail. */
   stone?: { patches: number; colours: readonly string[]; shade: string };
   water?: WaterKind;
-  /** Anything else of the board's own painted over the grass and under the trail (the Pass's rock, ledge and goat track), in sim px. */
+  /** Anything else of the board's own painted over the grass and under the trail (the Pass's rock and ledge), in sim px. */
   under?(ctx: CanvasRenderingContext2D, map: MapDef): void;
-  /** Anything of the board's own painted over the trail, before the wildflowers (the Pass's stone risers where the road climbs), in sim px. */
+  /** Anything of the board's own painted over the trail, before the wildflowers (the Pass's goat track, clear of the stones laid off the trail, and its stone risers where the road climbs), in sim px. */
   over?(ctx: CanvasRenderingContext2D, map: MapDef): void;
 }
 

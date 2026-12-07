@@ -1,16 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { BOARD_CELLS, openLook3d } from './look3d';
+import { BOARD_CELLS, openLook3d, PASS_TAPS } from './look3d';
 import { tap, tapCell } from './phone';
 
 // Milestone 62, on the phone (390 x 844, touch): Riverbend and Switchback in
 // portrait, each through its own portrait camera, in both interfaces. This
 // file runs in the look3d project (one worker), so it sets the phone's
-// device itself, as look3d-phone.spec.ts does.
+// device itself, as look3d-phone.spec.ts does. Milestone 70: the Mountain
+// Pass too, with a tap on each kind of its cells (the raised crest's steps
+// and middle, the shelf, the tarn's shores, the gorge's bank).
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
 
-const order = (a: { col: number }, b: { col: number }) => a.col - b.col;
+const order = (a: { col: number; row: number }, b: { col: number; row: number }) => a.col - b.col || a.row - b.row;
 
-for (const board of ['riverbend', 'switchback'] as const) {
+for (const board of ['riverbend', 'switchback', 'pass'] as const) {
   for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
     test(`${board} in portrait: it draws, taps reach their cells and it ticks, in ${name}`, async ({ page }) => {
       await openLook3d(page, `${query}&board=${board}`);
@@ -23,7 +25,9 @@ for (const board of ['riverbend', 'switchback'] as const) {
       expect(await page.evaluate(() => window.__tarpit!.look3d!()!.hiders)).toBe(0);
       expect(opened.kind).toBe('portrait');
       expect(opened.map).toMatchObject({ width: 480, height: 960 });
-      const cells = BOARD_CELLS[board];
+      const cells = board === 'pass' ? [...BOARD_CELLS.pass, ...PASS_TAPS] : BOARD_CELLS[board];
+      // Fourteen Longbows on the Pass: the gold cheat pays for those past the scenario's six.
+      if (cells.length > 6) await page.evaluate(() => window.__tarpit!.cheatGold!());
       await tap(page, 'bar:longbow');
       for (const cell of cells) {
         // The first tap shows the tower on the cell; the second places it.
@@ -48,3 +52,20 @@ for (const board of ['riverbend', 'switchback'] as const) {
     });
   }
 }
+
+// Milestone 70: the Pass on a phone on its side (844 x 390, the letterboxed layout), each kind of cell tapped.
+test('pass on its side: taps reach each kind of cell, the raised crest\'s included', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openLook3d(page, 'test=1&ui=new&board=pass');
+  expect(await page.evaluate(() => window.__tarpit!.layout())).toBe('landscape');
+  expect(await page.evaluate(() => window.__tarpit!.look3d!()!.hiders)).toBe(0);
+  const cells = [...BOARD_CELLS.pass, ...PASS_TAPS];
+  await page.evaluate(() => window.__tarpit!.cheatGold!());
+  await tap(page, 'bar:longbow');
+  for (const cell of cells) {
+    await tapCell(page, cell);
+    await tapCell(page, cell);
+  }
+  const built = await page.evaluate(() => window.__tarpit!.state!().towers.map((tower) => tower.cell));
+  expect(built.sort(order)).toEqual([...cells].sort(order));
+});

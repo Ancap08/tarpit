@@ -10,7 +10,19 @@ export const BOARD_CELLS = {
   meadow: SPIKE_CELLS,
   riverbend: [{ col: 3, row: 10 }, { col: 10, row: 6 }, { col: 12, row: 4 }, { col: 17, row: 4 }, { col: 19, row: 7 }, { col: 24, row: 10 }],
   switchback: [{ col: 4, row: 4 }, { col: 12, row: 4 }, { col: 12, row: 7 }, { col: 15, row: 7 }, { col: 14, row: 10 }, { col: 22, row: 10 }],
+  // Milestone 70: the Mountain Pass, a campaign board (?board=pass). Beside the road, on the shelf, on the crest, the gorge's west bank, beside the tarn, past the gorge.
+  pass: [{ col: 4, row: 6 }, { col: 12, row: 4 }, { col: 15, row: 1 }, { col: 21, row: 6 }, { col: 20, row: 10 }, { col: 24, row: 11 }],
 };
+/**
+ * Milestone 70: one of each kind of cell on the Pass a tap must reach, beyond its six. The raised crest
+ * (row 1, cols 11 to 21, 34 px high) at its west end's lowest step (11 px), its second step (22 px), its
+ * middle and its east end's lowest step; the shelf west of the climb; beside the tarn on its west and
+ * north shores; and the gorge's west bank beside the road down it.
+ */
+export const PASS_TAPS = [
+  { col: 11, row: 1 }, { col: 12, row: 1 }, { col: 17, row: 1 }, { col: 21, row: 1 },
+  { col: 6, row: 6 }, { col: 12, row: 7 }, { col: 16, row: 5 }, { col: 21, row: 9 },
+];
 /**
  * The build cells the exit cottage stands in front of, seen from the landscape camera
  * (src/game/look3d/boards/boards.test.ts holds the same list against the kit's own triangles).
@@ -19,6 +31,8 @@ export const BEHIND_THE_COTTAGE = {
   meadow: [{ col: 28, row: 3 }, { col: 29, row: 1 }, { col: 29, row: 3 }],
   riverbend: [{ col: 28, row: 9 }, { col: 29, row: 7 }, { col: 29, row: 9 }],
   switchback: [{ col: 28, row: 9 }, { col: 29, row: 7 }, { col: 29, row: 9 }],
+  // On the Pass the cottage hides no cell: the gorge's east wall and the south-east corner are crag.
+  pass: [],
 };
 export type Board3d = keyof typeof BOARD_CELLS;
 export const BOARDS_3D = Object.keys(BOARD_CELLS) as Board3d[];

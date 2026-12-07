@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BOARDS_3D, openLook3d } from './look3d';
+import { BOARD_CELLS, BOARDS_3D, openLook3d, PASS_TAPS } from './look3d';
 import { tap, tapCell } from './phone';
 
 // Milestone 63, the floating layout (?layout=a): a phone on its side in the
@@ -198,6 +198,26 @@ for (const phone of PHONES) {
     // It is over no cell either.
     const cells = (await measure(page)).cells;
     for (const cell of cells) expect(overlap(cell, boon), 'the held reward over a cell').toBe(false);
+  });
+}
+
+// Milestone 70: on the Pass every kind of cell takes a tap in the floating layout too: the raised crest's
+// steps and middle, the shelf, the tarn's shores and the gorge's bank. Nothing on the Pass hides a cell.
+for (const phone of PHONES) {
+  test(`${phone.name}, pass: taps build on each kind of cell`, async ({ page }) => {
+    test.setTimeout(360_000);
+    await open(page, phone, '&board=pass');
+    expect(await page.evaluate(() => window.__tarpit!.look3d!()!)).toMatchObject({ hiders: 0, hiddenCells: 0 });
+    const cells = [...BOARD_CELLS.pass, ...PASS_TAPS];
+    await page.evaluate(() => window.__tarpit!.cheatGold!());
+    await tap(page, 'bar:longbow');
+    for (const cell of cells) {
+      await tapCell(page, cell);
+      await tapCell(page, cell);
+    }
+    const built = await page.evaluate(() => window.__tarpit!.state!().towers.map((tower) => tower.cell));
+    const order = (a: { col: number; row: number }, b: { col: number; row: number }) => a.col - b.col || a.row - b.row;
+    expect(built.sort(order)).toEqual([...cells].sort(order));
   });
 }
 

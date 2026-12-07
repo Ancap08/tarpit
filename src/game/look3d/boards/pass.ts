@@ -473,8 +473,25 @@ function paintPass(ctx: CanvasRenderingContext2D, map: MapDef): void {
   ctx.fillRect(left - 6, bottom, right - left + 12, 14);
   paintRockBits(ctx, { x: left - 8, y: bottom + 2, width: right - left + 16, height: 12 }, 140, rand);
 
-  // The goat track: a narrow pale ledge path, about half the road's width, a dark lip on its downhill (south) side.
-  const goat = goatLine(map);
+  // The goat track's end under the road's bank, where it joins; the rest of it is painted over the trail's stones (paintOver).
+  paintGoat(ctx, map, (cut) => ctx.rect(cut, PATCH.y, PATCH.x + PATCH.width - cut, PATCH.height));
+}
+
+/**
+ * The goat track: a narrow pale ledge path, about half the road's width, a
+ * dark lip on its downhill (south) side, a granite rib and kerbs at its way
+ * in. Painted in two parts, clipped where it meets the road's bank (`cut`,
+ * a board x: the track runs west of it but for its join): its end under the
+ * trail (paintPass), the rest over the trail's stones (paintOver), which the
+ * ground keeps off the road alone. Its own seed, so the parts match.
+ */
+function paintGoat(ctx: CanvasRenderingContext2D, map: MapDef, clip: (cut: number) => void): void {
+  const rand = mulberry(7373);
+  const goat = goatLine(map), join = goat[goat.length - 1];
+  ctx.save();
+  ctx.beginPath();
+  clip(join.x - PATH_WIDTH / 2);
+  ctx.clip();
   const stroke = (width: number, style: string, dy = 0) => {
     ctx.save();
     ctx.lineJoin = 'round';
@@ -524,11 +541,13 @@ function paintPass(ctx: CanvasRenderingContext2D, map: MapDef): void {
     ctx.arc(x, y, 0.8 + rand() * 1.6, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 }
 
-/** Over the trail: worn stone risers across the road where it climbs to the crest and drops into the gorge. */
+/** Over the trail: the goat track (but its join), and worn stone risers across the road where it climbs to the crest and drops into the gorge. */
 function paintOver(ctx: CanvasRenderingContext2D, map: MapDef): void {
   const rand = mulberry(7272);
+  paintGoat(ctx, map, (cut) => ctx.rect(PATCH.x, PATCH.y, cut - PATCH.x, PATCH.height));
   const climb = map.path[5], crest = map.path[6], fall = map.path[7], gorge = map.path[8];
   const riser = (x: number, y: number) => {
     for (const [dy, width, style] of [[2.2, 3, 'rgba(60, 60, 56, 0.4)'], [0, 1.8, 'rgba(238, 234, 220, 0.65)']] as const) {
@@ -611,4 +630,6 @@ export const PASS_BOARD: BoardKind = {
   rise: { height: 34, rock: '#80858a', ends: [11, 22], crag: true },
   // The day's key light is warm (sky.ts): snow cooled to meet it reads white, blue in the shade; the night's light is cool already.
   snow: { day: [0.94, 1.04, 1.36], night: [0.98, 1, 1.06] },
+  // Milestone 70: paintGoat draws the goat track along this line (on the Pass with the track shut as well as open).
+  paintedRoads: (map) => [goatLine(map)],
 };

@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { BEHIND_THE_COTTAGE, BOARD_CELLS, BOARDS_3D, openLook3d, placeLongbow } from './look3d';
+import { BEHIND_THE_COTTAGE, BOARD_CELLS, BOARDS_3D, openLook3d, PASS_TAPS, placeLongbow } from './look3d';
 
 // Milestone 62: Riverbend and Switchback in the 3D look, by URL
 // (?look=3d&board=riverbend). No pixel baselines: each board must load, draw,
 // tick and take Longbows through its own camera's cellToPage, in both
 // interfaces. The portrait half is look3d-boards-phone.spec.ts; that nothing
 // buildable is drawn as water or road, and that no scenery hides a cell or
-// the road, is src/game/look3d/boards/boards.test.ts.
+// the road, is src/game/look3d/boards/boards.test.ts. Milestone 70 adds the
+// Mountain Pass (?board=pass), a campaign board drawn for review the same way.
 
-const order = (a: { col: number }, b: { col: number }) => a.col - b.col;
+const order = (a: { col: number; row: number }, b: { col: number; row: number }) => a.col - b.col || a.row - b.row;
 
-for (const board of ['riverbend', 'switchback'] as const) {
+for (const board of ['riverbend', 'switchback', 'pass'] as const) {
   const cells = BOARD_CELLS[board];
 
   test(`${board} loads in the 3D look with its own kit, draws, takes Longbows and ticks`, async ({ page }) => {
@@ -27,8 +28,8 @@ for (const board of ['riverbend', 'switchback'] as const) {
     // Only this board's kit is fetched.
     const kits = fetched.filter((path) => /-kit-[^/]*\.glb$/.test(path)).map((path) => path.split('/').pop()!.replace(/-kit-.*$/, ''));
     expect(kits).toEqual([board]);
-    // Riverbend has water and Switchback has none.
-    expect(opened.view.water === null).toBe(board !== 'riverbend');
+    // Riverbend has water (and the Pass its tarn), Switchback has none.
+    expect(opened.view.water === null).toBe(board === 'switchback');
 
     for (const cell of cells.slice(0, 3)) await placeLongbow(page, cell);
     const built = await page.evaluate(() => window.__tarpit!.state!().towers.map((tower) => tower.cell));
@@ -47,8 +48,8 @@ for (const board of ['riverbend', 'switchback'] as const) {
     expect(after.view.enemies).toBe(after.state.enemies.length);
     expect(after.view.enemies).toBeGreaterThan(0);
     expect(after.view.triangles).toBeGreaterThan(before.triangles);
-    // The water moves with the game's ticks, and only with them.
-    if (board === 'riverbend') {
+    // The water moves with the game's ticks, and only with them (the tarn's still surface drifts too, slowly).
+    if (board !== 'switchback') {
       expect(after.view.water).toBeGreaterThan(before.water!);
       const held = await page.evaluate(() => window.__tarpit!.look3d!()!.water);
       expect(held).toBe(after.view.water);
@@ -70,14 +71,16 @@ for (const board of ['riverbend', 'switchback'] as const) {
 
   test(`${board}: a click on the far row and on the near row reaches the cell under it`, async ({ page }) => {
     await openLook3d(page, `test=1&board=${board}`);
-    const corners = await page.evaluate(() => {
+    // On the Pass, every kind of cell too: the raised crest's steps and middle as well as the ground's.
+    const extra = board === 'pass' ? PASS_TAPS : [];
+    const corners = await page.evaluate((extra) => {
       const api = window.__tarpit!;
       const layout = (api.game.scene.getScene('game') as unknown as { boardLayout: { cellAt(x: number, y: number): unknown; cellCenter(c: unknown): { x: number; y: number } } }).boardLayout;
-      return [{ col: 0, row: 0 }, { col: 29, row: 0 }, { col: 0, row: 14 }, { col: 29, row: 14 }, { col: 15, row: 7 }].map((cell) => {
+      return [{ col: 0, row: 0 }, { col: 29, row: 0 }, { col: 0, row: 14 }, { col: 29, row: 14 }, { col: 15, row: 7 }, ...extra].map((cell) => {
         const c = layout.cellCenter(cell);
         return { cell, back: layout.cellAt(c.x, c.y), page: api.cellToPage(cell.col, cell.row), canvas: c };
       });
-    });
+    }, extra);
     for (const { cell, back, page: point, canvas } of corners) {
       expect(back).toEqual(cell);
       expect(point.x).toBeCloseTo(canvas.x, 3);
@@ -93,10 +96,16 @@ const solid = (page: import('@playwright/test').Page) => page.evaluate(() => win
 
 for (const board of BOARDS_3D) {
   for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
-    test(`${board}: the cottage steps aside for the cells behind it, and a click on each builds there, in ${name}`, async ({ page }) => {
-      const cells = BEHIND_THE_COTTAGE[board];
+    const cells = BEHIND_THE_COTTAGE[board];
+    const title = cells.length ? 'the cottage steps aside for the cells behind it, and a click on each builds there' : 'nothing stands in front of a build cell, so nothing fades';
+    test(`${board}: ${title}, in ${name}`, async ({ page }) => {
       await openLook3d(page, `${query}&board=${board}`);
       const idle = await page.evaluate(() => window.__tarpit!.look3d!()!);
+      if (!cells.length) {
+        // Milestone 70: on the Pass nothing stands in front of a build cell, so nothing fades.
+        expect(idle).toMatchObject({ hiders: 0, hiddenCells: 0, solid: 1 });
+        return;
+      }
       expect(idle.hiders).toBe(1);
       expect(idle.hiddenCells).toBe(cells.length);
       expect(idle.solid).toBe(1);
@@ -128,6 +137,24 @@ for (const board of BOARDS_3D) {
       await expect.poll(() => solid(page), { timeout: 20_000 }).toBe(1);
     });
   }
+}
+
+// Milestone 70: a click reaches every kind of cell on the Pass, the raised crest's included, in both interfaces.
+for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
+  test(`pass: a click on each kind of cell builds there, in ${name}`, async ({ page }) => {
+    await openLook3d(page, `${query}&board=pass`);
+    const cells = [...BOARD_CELLS.pass, ...PASS_TAPS];
+    await page.evaluate(() => window.__tarpit!.cheatGold!());
+    for (const cell of cells) await placeLongbow(page, cell);
+    const built = await page.evaluate(() => window.__tarpit!.state!().towers.map((tower) => tower.cell));
+    expect(built.sort(order)).toEqual([...cells].sort(order));
+    const view = await page.evaluate(() => {
+      window.__tarpit!.step!(1);
+      return window.__tarpit!.look3d!()!;
+    });
+    expect(view.towers).toBe(cells.length);
+    expect(view.hiders).toBe(0);
+  });
 }
 
 test('a board the 3D look does not have is Meadow', async ({ page }) => {
