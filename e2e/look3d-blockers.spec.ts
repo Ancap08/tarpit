@@ -56,16 +56,20 @@ test('the Barricade lies across the road, and its wreck shows a moment when it b
     scene.advance(14, false);
     api.step!(1);
     const landed = { drop: cast().drop, cracks: cast().cracks };
-    // Cracks at two thirds and at one third of its health (the test's own hand on the health).
+    // A set of cracks more at three quarters, a half and a quarter of its health (the test's own hand on the health).
     const wall = (api.game.scene.getScene('game') as unknown as { state: { blockers: { kind: string; hp: number; maxHp: number }[] } }).state.blockers.find((one) => one.kind === 'barricade')!;
     const cracks: number[] = [];
-    for (const share of [0.7, 0.6, 0.3]) {
+    for (const share of [0.8, 0.7, 0.45, 0.2]) {
       wall.hp = wall.maxHp * share;
       api.step!(1);
       cracks.push(cast().cracks);
     }
-    let wreck = false, ticks = 0;
-    for (; ticks < 6000 && api.state!().blockers.length > 0; ticks++) scene.advance(1, false);
+    let wreck = false, ticks = 0, chips = 0;
+    // The enemies' blows knock chips off it as they break it.
+    for (; ticks < 6000 && api.state!().blockers.length > 0; ticks++) {
+      scene.advance(1, false);
+      chips = Math.max(chips, cast().chips);
+    }
     scene.advance(2, false);
     api.step!(1);
     wreck = cast().wreck;
@@ -75,21 +79,22 @@ test('the Barricade lies across the road, and its wreck shows a moment when it b
     const lying = cast().splinters;
     scene.advance(300, false);
     api.step!(1);
-    return { placed, standing, dropping, landed, cracks, wreck, gone, ticks, wreckAfter: cast().wreck, splinters, lying, swept: cast().splinters };
+    return { placed, standing, dropping, landed, cracks, wreck, gone, ticks, chips, wreckAfter: cast().wreck, splinters, lying, swept: cast().splinters };
   });
   expect(seen.dropping).toBeGreaterThan(5);
   expect(seen.landed).toEqual({ drop: 0, cracks: 0 });
-  expect(seen.cracks).toEqual([0, 1, 2]);
+  expect(seen.cracks).toEqual([0, 1, 2, 3]);
   // Splinters lie where it broke for eight seconds, after the wreck has sunk away.
   expect(seen).toMatchObject({ splinters: 18, lying: 18, swept: 0 });
   expect(seen.placed).toBe(true);
   expect(seen.standing).toBe(true);
   expect(seen.ticks).toBeLessThan(6000);
+  expect(seen.chips).toBeGreaterThan(0);
   expect(seen).toMatchObject({ wreck: true, gone: false, wreckAfter: false });
 });
 
 for (const board of ['meadow', 'riverbend', 'switchback']) {
-  test(`${board}: the Guards stand in a file on the road, at a bend too, and each bar is over its man`, async ({ page }) => {
+  test(`${board}: the Guards stand in a file on the road, at a bend too, under one level squad bar`, async ({ page }) => {
     await openLook3d(page, `test=1&towers=all&board=${board}`);
     const seen = await page.evaluate(() => {
       const api = window.__tarpit!;
@@ -110,7 +115,9 @@ for (const board of ['meadow', 'riverbend', 'switchback']) {
         return Math.hypot(x - (a.x + (b.x - a.x) * t), y - (a.y + (b.y - a.y) * t));
       }));
       const drawn = api.look3dCast!()!.blockers.at, bars = api.ui!().special.guards;
+      const row = bars.map((one) => ({ slot: one.id % 4, ...one.hpBar! })).sort((a, b) => a.slot - b.slot);
       return {
+        row, feet: drawn.map((man) => scene.boardLayout.toScreen(man).y),
         placed, back: drawn.map((man) => { const was = first.find((one) => one.id === man.id); return was ? Math.hypot(was.x - man.x, was.y - man.y) : -1; }),
         men: drawn.map((man) => {
           const bar = bars.find((one) => one.id === man.id), under = scene.boardLayout.toScreen(man);
@@ -128,6 +135,11 @@ for (const board of ['meadow', 'riverbend', 'switchback']) {
       expect(man.barOff).toBeGreaterThanOrEqual(0);
       expect(man.barOff).toBeLessThan(0.75);
     }
+    // One level row, slot by slot left to right with a gap between, above every man's feet.
+    expect(seen.row).toHaveLength(4);
+    expect(new Set(seen.row.map((bar) => bar.y)).size).toBe(1);
+    for (let i = 1; i < 4; i++) expect(seen.row[i].x).toBeGreaterThanOrEqual(seen.row[i - 1].x + seen.row[i - 1].width);
+    expect(seen.row[0].y + seen.row[0].height).toBeLessThan(Math.min(...seen.feet));
   });
 }
 

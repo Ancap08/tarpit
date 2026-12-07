@@ -1,13 +1,16 @@
 // Milestone 63, the Barricade and the Guards in the 3D look: strips of the
-// Barricade dropping in, cracking at two thirds and one third of its health
-// and leaving splinters, and of the Guards marching in and saluting as they
-// stand down. 1280 x 800 and 844 x 390, by day and at night. Run after
+// Barricade dropping in, chipped by blows, cracking at three quarters, a half
+// and a quarter of its health and leaving splinters, and of the Guards
+// marching in and saluting as they stand down. 1280 x 800 and 844 x 390, by
+// day and at night, and the Barricade's on the light setting too; and the
+// whole 844 x 390 screen with both on the road (`in-play-<sky>`). Run after
 // `npm run build`:
 //
 //   PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63BlockersReview.ts
 //
 // PW_DIST names a build other than `dist`, PW_OUT a folder other than the
-// review folder; `--quick` makes the 1280 x 800 day strips only.
+// review folder; `--quick` makes the 1280 x 800 day strips only; ONLY=<text>
+// makes only the pictures whose name has that text.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -20,17 +23,28 @@ import { FFMPEG } from './m60Tools.ts';
 const port = Number(process.env.PW_PORT);
 assert.ok(Number.isInteger(port) && port > 0, 'Set PW_PORT to a dedicated preview port.');
 const output = process.env.PW_OUT ?? 'docs/review/m63-specials', quick = process.argv.includes('--quick');
+const only = (name: string) => !process.env.ONLY || name.includes(process.env.ONLY);
 const SIZES = [{ width: 1280, height: 800, dpr: 2, half: 130 }, { width: 844, height: 390, dpr: 3, half: 80 }].slice(0, quick ? 1 : 2);
 const ffmpeg = (...args: string[]) => execFileSync(FFMPEG, ['-y', '-loglevel', 'error', ...args]);
 type Scene = { advance(n: number, redraw: boolean): void; state: { blockers: { kind: string; hp: number; maxHp: number; ticksLeft?: number }[] } };
 /** Each strip: what is done before each picture. `step` plays ticks; `hp` sets the Barricade's health share; `leave` ends the Guards' time. */
-type Move = { step: number; hp?: number; leave?: boolean; untilBroken?: boolean };
+type Move = { step: number; hp?: number; leave?: boolean; untilBroken?: boolean; untilHit?: boolean };
 const STRIPS: Record<string, { special: 'barricade' | 'guards'; moves: Move[] }> = {
   'barricade-drop': { special: 'barricade', moves: [{ step: 2 }, { step: 4 }, { step: 3 }, { step: 3 }, { step: 20 }] },
-  'barricade-cracks': { special: 'barricade', moves: [{ step: 30 }, { step: 1, hp: 0.6 }, { step: 1, hp: 0.3 }, { step: 0, hp: 0.001, untilBroken: true }, { step: 12 }, { step: 200 }] },
+  'barricade-cracks': { special: 'barricade', moves: [{ step: 30 }, { step: 1, hp: 0.7 }, { step: 1, hp: 0.45 }, { step: 1, hp: 0.2 }, { step: 0, hp: 0.001, untilBroken: true }, { step: 12 }, { step: 200 }] },
+  'barricade-hit': { special: 'barricade', moves: [{ step: 0, untilHit: true }, { step: 3 }, { step: 4 }, { step: 5 }, { step: 6 }] },
   'guards-march': { special: 'guards', moves: [{ step: 2 }, { step: 6 }, { step: 6 }, { step: 6 }, { step: 12 }] },
   'guards-salute': { special: 'guards', moves: [{ step: 40 }, { step: 6, leave: true }, { step: 8 }, { step: 10 }, { step: 16 }, { step: 16 }] },
 };
+
+/** A page at `size`: by day, at night, or by day on the light setting. */
+async function open(size: (typeof SIZES)[number], sky: string) {
+  const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.dpr });
+  await page.goto(`http://127.0.0.1:${port}/?test=1&look=3d&towers=all${sky === 'night' ? '&sky=night' : ''}`);
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  if (sky === 'light') await page.evaluate(() => window.__tarpit!.look3dQuality!('light'));
+  return page;
+}
 
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const server = await preview({ preview: { port, strictPort: true, host: '127.0.0.1' }, build: { outDir: process.env.PW_DIST ?? 'dist' }, logLevel: 'silent' });
@@ -38,11 +52,10 @@ const dir = await mkdtemp(join(tmpdir(), 'm63-blockers-'));
 await mkdir(output, { recursive: true });
 try {
   for (const [name, strip] of Object.entries(STRIPS)) {
-    for (const sky of quick ? ['day'] : ['day', 'night']) {
+    if (!only(name)) continue;
+    for (const sky of quick ? ['day'] : strip.special === 'barricade' ? ['day', 'night', 'light'] : ['day', 'night']) {
       for (const size of SIZES) {
-        const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.dpr });
-        await page.goto(`http://127.0.0.1:${port}/?test=1&look=3d&towers=all${sky === 'night' ? '&sky=night' : ''}`);
-        await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+        const page = await open(size, sky);
         const at = await page.evaluate((special) => {
           const api = window.__tarpit!;
           const scene = api.game.scene.getScene('game') as unknown as Scene;
@@ -73,6 +86,11 @@ try {
               if (move.leave && blocker.kind === 'guard') blocker.ticksLeft = 1;
             }
             for (let k = 0; k < move.step; k++) api.step!(1);
+            // Until an enemy's blow lands (it knocks chips off), and a tick on.
+            if (move.untilHit) {
+              for (let k = 0; k < 900 && (api.look3dCast!()!.blockers.chips ?? 0) === 0; k++) api.step!(1);
+              api.step!(1);
+            }
             // Until the enemy's next blow breaks it, and two ticks on.
             if (move.untilBroken) {
               for (let k = 0; k < 600 && scene.state.blockers.some((blocker) => blocker.kind === 'barricade'); k++) api.step!(1);
@@ -92,12 +110,40 @@ try {
       }
     }
   }
+  // The whole phone screen: the Barricade on the road's fourth stretch (it runs down the screen on the Meadow, so the
+  // barrier is seen face on), struck and at 45% of its health, and the Guards a stretch nearer the town, with their bar.
+  for (const sky of quick || !only('in-play') ? [] : ['day', 'night', 'light']) {
+    const size = SIZES[SIZES.length - 1], page = await open(size, sky);
+    await page.evaluate(() => {
+      const api = window.__tarpit!;
+      const scene = api.game.scene.getScene('game') as unknown as Scene;
+      api.startWave!();
+      const path = api.state!().map.path, mid = (i: number) => ({ x: (path[i].x + path[i + 1].x) / 2, y: (path[i].y + path[i + 1].y) / 2 });
+      const wall = mid(3), men = mid(Math.min(4, path.length - 2));
+      const state = scene.state as unknown as { specialCharges: number; lastSpecialTick?: number; specialRechargeTicks: number };
+      const use = (type: 'barricade' | 'guards', at: { x: number; y: number }) => {
+        // The rig's own charge, as the browser tests give it: a wave gives one.
+        state.specialCharges = 1;
+        state.lastSpecialTick = -1;
+        state.specialRechargeTicks = 0;
+        return api.useSpecialAt!(type, at.x, at.y);
+      };
+      const used = [use('barricade', wall), use('guards', men)];
+      if (!used.every((one) => one.ok)) throw new Error(`a blocker was refused: ${JSON.stringify(used)}`);
+      for (let k = 0; k < 900 && (api.look3dCast!()!.blockers.chips ?? 0) === 0; k++) api.step!(1);
+      for (const blocker of scene.state.blockers) if (blocker.kind === 'barricade') blocker.hp = blocker.maxHp * 0.45;
+      api.step!(2);
+    });
+    await page.waitForTimeout(150);
+    const file = `in-play-${sky}-${size.width}x${size.height}.jpg`;
+    await page.screenshot({ path: join(output, file), type: 'jpeg', quality: 80 });
+    await page.close();
+    console.log(file);
+  }
   // While aiming: the Guards' four places, the Barricade snapped to the road, and each refused off the road with the reason.
-  for (const sky of quick ? ['day'] : ['day', 'night']) {
+  for (const sky of !only('aim') ? [] : quick ? ['day'] : ['day', 'night']) {
     for (const size of SIZES) {
-      const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.dpr });
-      await page.goto(`http://127.0.0.1:${port}/?test=1&look=3d&towers=all${sky === 'night' ? '&sky=night' : ''}`);
-      await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+      const page = await open(size, sky);
       const spots = await page.evaluate(() => {
         const api = window.__tarpit!;
         api.startWave!();

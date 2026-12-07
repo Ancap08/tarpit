@@ -469,7 +469,6 @@ type GameStartData = TitleStartData & { level?: GameState['level'] };
 /** ?perf=1 in the 3D look: the scope's measure is 40 enemies and 6 towers. */
 const PERF_HORDE_3D = 40;
 /** Where the 3D look stands a guard (look3d/guardFile.ts), for the bar over him. */
-const guardSpot3d = (p: Point & { angle: number }, id: number): Point => guardSpot(p, id, { x: 0, y: 0 });
 
 export class GameScene extends Phaser.Scene {
   state: GameState = createGame();
@@ -542,6 +541,8 @@ export class GameScene extends Phaser.Scene {
   private shots = new ShotEffects();
   private specialFx!: SpecialEffects;
   private barricadeFx!: BarricadeEffects;
+  /** Where the 3D look stands a guard: down the road's crown, the file stretched along the road (look3d/guardFile.ts). */
+  private readonly guardSpot3d = (p: Point & { angle: number; distance?: number; road?: string }, id: number): Point => guardSpot(p, id, { x: 0, y: 0 }, this.state.map);
   private guardFx!: GuardEffects;
   /** The aim circle's centre cross, above the sprites (milestone 30 follow-up). */
   private aimCross!: Phaser.GameObjects.Graphics;
@@ -2260,7 +2261,7 @@ export class GameScene extends Phaser.Scene {
     // Milestone 63: the 3D look draws the Barricade and the Guards as models; their bars stay here.
     const drawn3d = this.view3d?.blockersDrawn;
     // The 3D look stands the Guards down the road's crown: their bars and aim marks follow.
-    this.guardFx.foot = drawn3d?.guards ? guardSpot3d : guardFoot;
+    this.guardFx.foot = drawn3d?.guards ? this.guardSpot3d : guardFoot;
     if (!drawn3d?.barricade) {
       this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
       this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);

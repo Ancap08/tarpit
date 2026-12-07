@@ -14,9 +14,14 @@ import { GUARD_FOOT, guardSpot } from './guardFile';
 import { BARRIER_KIND, GUARD_KIND } from './tables';
 
 const NEVER = -1e9;
+
+const jot = (seed: number): number => {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
 const GUARD_CONTACT = GUARD_FOOT;
 
-type Spot = { x: number; y: number; angle: number };
+type Spot = { x: number; y: number; angle: number; distance?: number; road?: string };
 
 export { guardSpot };
 
@@ -29,6 +34,8 @@ export function barrierLean(since: number): number {
 
 /** The Barricade, in ticks and sim px: it drops `fall` px in `drop` ticks, lands with a beat of `beat` ticks, and its splinters fly `flight` ticks and lie until `splinters`. */
 export const BARRIER_SHOW = { drop: 8, fall: 34, beat: 8, squash: 0.2, splinters: 480, flight: 22, pieces: 18, reach: 30 } as const;
+/** Chips knocked off the barrier by blows: `chips` at a time, flying `flight` ticks, at most one burst every `every` ticks (the sim strikes every tick of contact). */
+export const BARRIER_CHIPS = { chips: 5, flight: 22, every: 15, bursts: 2, reach: 44, up: 24, size: 11 } as const;
 /** The Guards, in ticks and sim px: they march `from` px up the road in `march` ticks; standing down, they hold the salute (spear upright, the middle of the Leave clip) for `salute` ticks. */
 export const GUARD_SHOW = { march: 20, from: 64, stride: 9, swing: 0.36, salute: 24, saluteAt: 0.5 } as const;
 
@@ -45,10 +52,28 @@ export function barrierBeat(since: number): number {
   return u < 0 || u >= 1 ? 1 : 1 - BARRIER_SHOW.squash * Math.sin(Math.PI * u) * (1 - u);
 }
 
-/** The cracks a barrier shows at `hp` of `maxHp`: none above two thirds, one set to a third, both below. */
-export function barrierCracks(hp: number, maxHp: number): 0 | 1 | 2 {
+/** The sets of cracks a barrier shows at `hp` of `maxHp`: none above three quarters, one more at each quarter below. */
+export function barrierCracks(hp: number, maxHp: number): 0 | 1 | 2 | 3 {
   const share = maxHp > 0 ? hp / maxHp : 1;
-  return share > 2 / 3 ? 0 : share > 1 / 3 ? 1 : 2;
+  return share > 0.75 ? 0 : share > 0.5 ? 1 : share > 0.25 ? 2 : 3;
+}
+
+/** How the standing barrier wears with each set of cracks: its wood a step darker, and at the last it sags (radians, toward the town). */
+export function barrierWear(cracks: number): { shade: number; sag: number } {
+  return { shade: 1 - 0.13 * cracks, sag: cracks >= 3 ? 0.07 : 0 };
+}
+
+/** Chip `i` of a burst `since` ticks after the blow, from the barrier's top (`top` above the road): knocked up and out, down on the road at the end; `scale` 0 once gone. */
+export function chipPlace(seed: number, i: number, since: number, top: number, out: { x: number; y: number; z: number; spin: number; scale: number }): typeof out {
+  const a = jot(seed + i * 4.1) * Math.PI * 2, far = BARRIER_CHIPS.reach * (0.5 + 0.5 * jot(seed + i * 6.7));
+  const u = since / BARRIER_CHIPS.flight, v = Math.min(1, Math.max(0, u)), out_ = 1 - (1 - v) * (1 - v);
+  // Out fast and slowing; up at `up` px a flight and down under a pull that lands it on the road at the end.
+  out.x = Math.cos(a) * far * out_;
+  out.z = Math.sin(a) * far * out_;
+  out.y = top + BARRIER_CHIPS.up * v - (top + BARRIER_CHIPS.up) * v * v;
+  out.spin = u * (3 + 5 * jot(seed + i));
+  out.scale = since < 0 || u >= 1 ? 0 : 1 - Math.max(0, (u - 0.7) / 0.3);
+  return out;
 }
 
 /**
@@ -68,11 +93,6 @@ export function guardMarch(since: number): number {
   const u = since / GUARD_SHOW.march;
   return GUARD_SHOW.from * (1 - u) * (1 - u * 0.35);
 }
-
-const jot = (seed: number): number => {
-  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
 
 /** Splinter `i` of a broken barrier `since` ticks after it broke, from the break: thrown a little way, then lying; `scale` 0 once gone. */
 export function splinterPlace(seed: number, i: number, since: number, out: { x: number; y: number; z: number; spin: number; scale: number }): typeof out {
@@ -118,7 +138,17 @@ export class Blockers {
   private placedKey = '';
   private dusted = true;
   private readonly cracks: THREE.Group[] = [];
+  /** The standing barrier's wood, darkened a step with each set of cracks (barrierWear). */
+  private readonly woods: { material: THREE.MeshStandardMaterial; base: THREE.Color }[] = [];
+  private worn = -1;
   private readonly splinters: THREE.InstancedMesh;
+  /** Chips knocked off by blows: a few bursts, sharing the splinters' look. */
+  private readonly chips: THREE.InstancedMesh;
+  private readonly bursts: { x: number; z: number; at: number; seed: number }[] = [];
+  private chipAt = NEVER;
+  private chipsShown = 0;
+  /** How tall the barrier stands (world units), for where chips fly from. */
+  private top = 0;
   private readonly broke = { x: 0, z: 0, seed: 0 };
   private readonly piecePlace = { x: 0, y: 0, z: 0, spin: 0, scale: 0 };
   private readonly matrix = new THREE.Matrix4();
@@ -140,15 +170,31 @@ export class Blockers {
     private readonly assets: Look3dAssets,
     private readonly fx: BoardFx,
   ) {
-    this.splinters = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.22, 0.2), new THREE.MeshLambertMaterial({ color: 0x8a6a42 }), BARRIER_SHOW.pieces);
+    // Freshly split wood is pale: the splinters and the chips show against the road and the barrier's own timber.
+    this.splinters = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.22, 0.2), new THREE.MeshLambertMaterial({ color: 0xe0bb84 }), BARRIER_SHOW.pieces);
     this.splinters.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.splinters.frustumCulled = false;
     this.splinters.castShadow = true;
     this.splinters.count = 0;
     scene.add(this.splinters);
+    // The chips share the splinters' material, so they make no shader of their own. Their geometry is a copy: two
+    // instanced meshes on one geometry share its vertex binding, and the chips were drawn with the splinters' places.
+    this.chips = new THREE.InstancedMesh(this.splinters.geometry.clone(), this.splinters.material, BARRIER_CHIPS.chips * BARRIER_CHIPS.bursts);
+    this.chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.chips.frustumCulled = false;
+    this.chips.count = 0;
+    scene.add(this.chips);
+    for (let i = 0; i < BARRIER_CHIPS.bursts; i++) this.bursts.push({ x: 0, z: 0, at: NEVER, seed: 0 });
     this.barrier = this.piece(BARRIER_KIND.node);
+    this.barrier?.traverse((node) => {
+      if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial) this.woods.push({ material: node.material, base: node.material.color.clone() });
+    });
     this.wreck = this.piece(BARRIER_KIND.broken);
-    if (this.barrier) this.crack(this.barrier);
+    if (this.barrier) {
+      this.rail(this.barrier);
+      this.top = new THREE.Box3().setFromObject(this.barrier).max.y;
+      this.crack(this.barrier);
+    }
     // The barrier's copy carries its cracks: every part of the copies is shown while they warm.
     for (const piece of [this.barrier, this.wreck]) if (piece) this.warmers.add(piece.clone());
     this.warmers.traverse((node) => {
@@ -179,34 +225,69 @@ export class Blockers {
     }
   }
 
-  /** The cracks on the barrier's two faces: dark jagged lines, the first set from two thirds of its health and the second from one third. */
+  /**
+   * A pale cap along the barrier's top: seen from the game's camera it is the edge that parts the timber from the
+   * brown road. Its own material, made here at load.
+   */
+  private rail(barrier: THREE.Object3D): void {
+    const box = new THREE.Box3().setFromObject(barrier), wide = box.max.x - box.min.x, tall = box.max.y - box.min.y, deep = box.max.z - box.min.z;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(wide * 0.96, tall * 0.07, deep * 0.3), new THREE.MeshLambertMaterial({ color: 0xf2d9a2 }));
+    cap.position.set((box.max.x + box.min.x) / 2, box.max.y - tall * 0.02, (box.max.z + box.min.z) / 2);
+    cap.castShadow = true;
+    cap.name = 'BarricadeRail';
+    barrier.add(cap);
+  }
+
+  /**
+   * The cracks: near-black jagged lines over the beam's two sides and across the pale cap, a set more at each quarter
+   * of its health lost (barrierCracks), wide enough to read on a phone at 844 x 390. The model's barrier is open
+   * trestles: only the beam (model height 0.39 to 0.53, 0.07 to a side) and the cap are solid enough to carry them.
+   */
   private crack(barrier: THREE.Object3D): void {
-    const box = new THREE.Box3().setFromObject(barrier), wide = box.max.x - box.min.x, tall = box.max.y - box.min.y;
-    const material = new THREE.MeshBasicMaterial({ color: 0x1c120a }), bar = new THREE.BoxGeometry(1, 1, 1);
-    // Each line as points across the face: [share of the width from its middle, share of the height].
+    const box = new THREE.Box3().setFromObject(barrier), wide = box.max.x - box.min.x, tall = box.max.y - box.min.y, deep = box.max.z - box.min.z;
+    const material = new THREE.MeshBasicMaterial({ color: 0x0b0704 }), bar = new THREE.BoxGeometry(1, 1, 1);
+    const rise = BARRIER_KIND.scale * BARRIER_KIND.rise, low = 0.37 * rise, high = 0.55 * rise, side = 0.075 * rise + 0.3;
+    // Each line over the beam's side: [share of the width from its middle, share of the beam's height].
     const lines: [number, number][][][] = [
-      [[[-0.22, 1], [-0.16, 0.7], [-0.24, 0.45], [-0.15, 0.12]], [[-0.16, 0.7], [-0.05, 0.6]]],
-      [[[0.2, 1], [0.27, 0.72], [0.17, 0.5], [0.25, 0.2], [0.19, 0]], [[0.17, 0.5], [0.05, 0.42]], [[-0.38, 0.85], [-0.33, 0.55], [-0.4, 0.3]]],
+      [[[-0.24, 1], [-0.19, 0.6], [-0.25, 0.25], [-0.2, 0]], [[-0.19, 0.6], [-0.08, 0.5]]],
+      [[[0.18, 1], [0.24, 0.55], [0.17, 0.2], [0.22, 0]], [[0.24, 0.55], [0.36, 0.45]], [[-0.45, 0.8], [-0.36, 0.5], [-0.42, 0.1]]],
+      [[[0.02, 1], [-0.04, 0.6], [0.04, 0.3], [-0.01, 0]], [[0.46, 0.9], [0.4, 0.5], [0.46, 0.1]], [[-0.36, 0.5], [-0.24, 0.35]]],
     ];
-    for (const set of lines) {
+    // Across the cap: [share of the width, share of the depth], one line per set.
+    const over: [number, number][][] = [
+      [[-0.2, -0.5], [-0.16, 0], [-0.22, 0.5]],
+      [[0.22, -0.5], [0.18, 0], [0.24, 0.5]],
+      [[-0.4, -0.5], [-0.37, 0], [-0.41, 0.5]],
+    ];
+    const thick = tall * 0.06;
+    lines.forEach((set, n) => {
       const group = new THREE.Group();
-      for (const face of [box.max.z + 0.3, box.min.z - 0.3]) {
+      for (const face of [side, -side]) {
         for (const line of set) {
           for (let i = 1; i < line.length; i++) {
-            const ax = line[i - 1][0] * wide, ay = box.min.y + line[i - 1][1] * tall, bx = line[i][0] * wide, by = box.min.y + line[i][1] * tall;
+            const ax = line[i - 1][0] * wide, ay = low + line[i - 1][1] * (high - low), bx = line[i][0] * wide, by = low + line[i][1] * (high - low);
             const piece = new THREE.Mesh(bar, material);
             piece.position.set((ax + bx) / 2, (ay + by) / 2, face);
             piece.rotation.z = Math.atan2(by - ay, bx - ax);
-            piece.scale.set(Math.hypot(bx - ax, by - ay) + tall * 0.03, tall * 0.045, 0.6);
+            piece.scale.set(Math.hypot(bx - ax, by - ay) + thick * 0.6, thick, 0.6);
             group.add(piece);
           }
         }
       }
+      // The line over the cap lies flat on it.
+      const cap = over[n], z0 = (box.max.z + box.min.z) / 2, capDeep = deep * 0.3;
+      for (let i = 1; i < cap.length; i++) {
+        const ax = cap[i - 1][0] * wide, az = z0 + cap[i - 1][1] * capDeep, bx = cap[i][0] * wide, bz = z0 + cap[i][1] * capDeep;
+        const piece = new THREE.Mesh(bar, material);
+        piece.position.set((ax + bx) / 2, box.max.y + tall * 0.015 + 0.3, (az + bz) / 2);
+        piece.rotation.y = -Math.atan2(bz - az, bx - ax);
+        piece.scale.set(Math.hypot(bx - ax, bz - az) + thick * 0.6, 0.6, thick);
+        group.add(piece);
+      }
       group.visible = false;
       barrier.add(group);
       this.cracks.push(group);
-
-    }
+    });
   }
 
   /** True when this level's Guards and Barricade are drawn here (their model was fetched), so the flat ones are not. */
@@ -244,8 +325,8 @@ export class Blockers {
     return figure;
   }
 
-  private place(figure: GuardFigure, at: Spot): void {
-    const spot = guardSpot(at, figure.id, this.spot);
+  private place(figure: GuardFigure, at: Spot, map: GameState['map']): void {
+    const spot = guardSpot(at, figure.id, this.spot, map);
     // He marches in from the town's side (down the road) to his place; the sim holds the road from the first tick.
     const back = this.calm ? 0 : guardMarch(this.now - figure.cameAt);
     figure.root.position.set(spot.x + Math.cos(at.angle) * back, back > 0 ? Math.abs(Math.sin((back / GUARD_SHOW.stride) * Math.PI)) * 1.6 : 0, spot.y + Math.sin(at.angle) * back);
@@ -258,6 +339,13 @@ export class Blockers {
     if (!source) return null;
     const holder = new THREE.Group(), mesh = source.clone();
     mesh.position.set(0, 0, 0);
+    // Lighter timber than the model's own, to part it from the brown road (the same program: only its colour differs).
+    mesh.traverse((node) => {
+      if (node instanceof THREE.Mesh && !Array.isArray(node.material)) {
+        node.material = (node.material as THREE.MeshStandardMaterial).clone();
+        (node.material as THREE.MeshStandardMaterial).color.multiplyScalar(BARRIER_KIND.light);
+      }
+    });
     // It spans the road (its X); its height and depth are drawn larger, beside figures larger than life.
     mesh.scale.set(BARRIER_KIND.scale, BARRIER_KIND.scale * BARRIER_KIND.rise, BARRIER_KIND.scale * BARRIER_KIND.rise);
     holder.add(mesh);
@@ -276,7 +364,18 @@ export class Blockers {
       } else if (event.kind === 'guardDown') this.leave(event.guardId, 'fall', state.tick);
       else if (event.kind === 'squadGone' && event.reason !== 'destroyed') {
         for (const guard of event.guards) this.leave(guard.id, 'leave', state.tick);
-      } else if (event.kind === 'blockerHit' && event.guardId === undefined) this.hitAt = state.tick;
+      } else if (event.kind === 'blockerHit' && event.guardId === undefined) {
+        this.hitAt = state.tick;
+        // A few chips fly from the blow, a burst at most every BARRIER_CHIPS.every ticks.
+        if (state.tick - this.chipAt >= BARRIER_CHIPS.every) {
+          this.chipAt = state.tick;
+          const burst = this.bursts.reduce((old, one) => (one.at < old.at ? one : old));
+          burst.x = event.x;
+          burst.z = event.y;
+          burst.at = state.tick;
+          burst.seed = event.x * 0.23 + event.y * 0.41 + state.tick * 0.017;
+        }
+      }
       else if (event.kind === 'blockerBreak') {
         this.brokeAt = state.tick;
         this.broke.x = event.x;
@@ -324,7 +423,7 @@ export class Blockers {
         figure.cameAt = t;
       }
       figure.seen = frame;
-      this.place(figure, blocker);
+      this.place(figure, blocker, state.map);
       const since = t - figure.struckAt;
       const striking = since >= 0 && since < kind.strikeTicks;
       const length = figure.actions.get(kind.clips.idle)?.getClip().duration ?? 2;
@@ -392,14 +491,34 @@ export class Blockers {
         this.barrier.visible = true;
         this.barrier.position.set(wall.x, barrierDrop(since), wall.y);
         this.barrier.scale.set(1, barrierBeat(since), 1);
-        const cracked = barrierCracks(wall.hp, wall.maxHp);
+        const cracked = barrierCracks(wall.hp, wall.maxHp), wear = barrierWear(cracked);
         this.cracks.forEach((group, i) => (group.visible = cracked > i));
-        this.barrier.rotation.set(barrierLean(t - this.hitAt), yawTo(-Math.cos(wall.angle), -Math.sin(wall.angle)), 0, 'YXZ');
+        if (cracked !== this.worn) {
+          this.worn = cracked;
+          for (const wood of this.woods) wood.material.color.copy(wood.base).multiplyScalar(wear.shade);
+        }
+        this.barrier.rotation.set(barrierLean(t - this.hitAt) + wear.sag, yawTo(-Math.cos(wall.angle), -Math.sin(wall.angle)), 0, 'YXZ');
       }
     } else {
       this.placedKey = '';
       if (this.barrier) this.barrier.visible = false;
     }
+    // Chips: knocked up off the top by blows, falling to the road and gone.
+    let chips = 0;
+    for (const burst of this.bursts) {
+      const since = t - burst.at;
+      if (since < 0 || since >= BARRIER_CHIPS.flight) continue;
+      for (let i = 0; i < BARRIER_CHIPS.chips; i++) {
+        // The splinters' box is 1 x 0.22 x 0.2: a chip is BARRIER_CHIPS.size px thick each way.
+        const piece = chipPlace(burst.seed, i, since, this.top, this.piecePlace), long = (16 + 10 * jot(burst.seed + i * 2.3)) * piece.scale;
+        this.turn.setFromAxisAngle(this.axis.set(Math.cos(i * 2.1), 1, Math.sin(i * 2.1)).normalize(), piece.spin + i);
+        this.matrix.compose(this.at.set(burst.x + piece.x, 1 + piece.y, burst.z + piece.z), this.turn, this.size.set(Math.max(0.0001, long), (BARRIER_CHIPS.size / 0.22) * piece.scale + 0.0001, (BARRIER_CHIPS.size / 0.2) * piece.scale + 0.0001));
+        this.chips.setMatrixAt(chips++, this.matrix);
+      }
+    }
+    this.chips.count = chips;
+    this.chipsShown = chips;
+    if (chips > 0) this.chips.instanceMatrix.needsUpdate = true;
     // Splinters: thrown out as it breaks, lying on the road a while, then gone.
     const broken = t - this.brokeAt, lying = broken >= 0 && broken < BARRIER_SHOW.splinters;
     this.splinters.count = lying ? BARRIER_SHOW.pieces : 0;
@@ -435,15 +554,17 @@ export class Blockers {
   }
 
   /** Test hook. */
-  counts(): { guards: number; striking: number; going: number; barricade: boolean; wreck: boolean; at: { id: number; x: number; y: number }[]; cracks: number; splinters: number; drop: number } {
+  counts(): { guards: number; striking: number; going: number; barricade: boolean; wreck: boolean; at: { id: number; x: number; y: number }[]; cracks: number; splinters: number; drop: number; chips: number } {
     let striking = 0;
     for (const figure of this.guards.values()) if (this.now - figure.struckAt < GUARD_KIND.strikeTicks) striking++;
     // Where each standing guard is drawn, in the sim's own units.
     const at = [...this.guards.values()].map((figure) => ({ id: figure.id, x: figure.root.position.x, y: figure.root.position.z }));
-    return { guards: this.guards.size, striking, going: this.going.length, barricade: !!this.barrier?.visible, wreck: !!this.wreck?.visible, at, cracks: this.barrier?.visible ? this.cracks.filter((group) => group.visible).length : 0, splinters: this.warmSplinter ? 0 : this.splinters.count, drop: this.barrier?.visible ? this.barrier.position.y : 0 };
+    return { guards: this.guards.size, striking, going: this.going.length, barricade: !!this.barrier?.visible, wreck: !!this.wreck?.visible, at, cracks: this.barrier?.visible ? this.cracks.filter((group) => group.visible).length : 0, splinters: this.warmSplinter ? 0 : this.splinters.count, drop: this.barrier?.visible ? this.barrier.position.y : 0, chips: this.chipsShown };
   }
 
   destroy(): void {
+    this.chips.geometry.dispose();
+    this.chips.dispose();
     for (const figure of [...this.guards.values(), ...this.going, ...this.spare]) release(figure, figure.root);
   }
 }
