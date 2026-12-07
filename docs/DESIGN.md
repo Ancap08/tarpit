@@ -1017,6 +1017,29 @@ small type under the Gold number and saves no best score for the rest of
 that game (the stored best stays as it was); Play again starts a clean
 game.
 
+## Hidden helps (milestone 71)
+
+Two actions in `helps.ts`, in campaign levels (a game with a level, 1 to
+35) only; Free play and the Keep exhibition refuse them with
+`not-campaign`. Neither sets `state.cheated`.
+
+- `findPurse(state)` adds 50 gold (`PURSE_GOLD`), records `purseTick` and
+  emits `purse {gold}`, in setup or a wave, once per level
+  (`already-found`).
+- `useQuickHandsHelp(state)` needs the purse found (`no-purse`), is used
+  once per level (`already-used`), only in a wave (`not-in-wave`) and only
+  while the special recharges (`not-recharging`). It ends the recharge as
+  its natural end does (one charge, a barrel wait's ready tick set),
+  records `quickHandsTick` and emits `quickHandsHelp`.
+
+Stars are earned as usual and each feat is judged on what happened;
+**Bare hands** is also missed when quick hands was used. The level result
+records which helps were used. On screen, in a campaign level the first
+five presses on the Gold readout within 2 s find the purse instead of the
+gold cheat (five more are the cheat); once the purse is found, a press on
+the recharging Special button held 1 s uses quick hands, and that press's
+release does not open the Special popup.
+
 ## Waves
 
 The campaign has two acts. Waves 1 to 10 end with Grumblefoot. Waves 11

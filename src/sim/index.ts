@@ -13,6 +13,7 @@ export * from './headless';
 export * from './towers';
 export * from './combat';
 export * from './actions';
+export * from './helps';
 export * from './specials';
 export * from './blockers';
 export * from './roads';
