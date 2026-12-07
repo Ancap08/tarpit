@@ -1,5 +1,12 @@
 # Milestone 66: four acts, and Act Three levels 21 to 25
 
+> **Changed in milestone 68.** After the owner's rulings, levels 21, 22 and
+> 24 were reshaped for margin, the act grew to ten levels, and L8's mean
+> drop was scoped to levels 1 to 20, so `checkCampaign` now passes over 1 to
+> 30. The gate tables and the L8 section below describe milestone 66 as it
+> was delivered. The current numbers are in `docs/review/m68/README.md`;
+> the draft words are listed in `words.md` in this folder.
+
 Branch `m66-act-three`, cut from `b57ea18`. Measured on 2026-12-06 on this
 Mac. Everything new is behind `?act3=1` (or the owner link).
 

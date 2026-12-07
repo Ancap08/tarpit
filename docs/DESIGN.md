@@ -2500,7 +2500,7 @@ The level record can declare an ending boss. A separate context names the introd
 - L5 checks durations at 1× without early calls. Good must stay within the peak count. R1 allows six walkers and four flyers in each sliding three-second window. Person must keep all opening lives. The closing wave must meet the enemy minimum or contain a boss, and must include any declared ending boss.
 - L6 varies HP and starting gold separately at the listed endpoints, rounding scaled gold to the nearest integer. Good and Person may each move at most one star. Both must still win intro and middle levels.
 - L7 checks the record and requires terminal runs with no refused actions.
-- L8 checks Good’s finale lives and the difference between the first and last thirds’ mean lives. Each cohort contains the campaign length divided by three, rounded down, with at least one level. A single-level list has no mean-drop comparison.
+- L8 checks Good’s finale lives and the difference between the first and last thirds’ mean lives. Each cohort contains the campaign length divided by three, rounded down, with at least one level. A single-level list has no mean-drop comparison. The mean drop covers the first twenty stops only (`GATE_LIMITS.meanLivesDropStops`): a longer list is cut to its first twenty before the cohorts are taken, so the result for levels 1 to 10 and 1 to 20 is what it was, and later acts are judged by the Person step (see “The four acts”). The finale check still applies to any level in the finale band.
 
 The second act uses the late band through level 19 and the finale band on
 level 20. The original level 10 keeps its finale check. L4 and L8 span all
@@ -2669,13 +2669,13 @@ this order:
 |---|---|---|---|
 | One | 1 to 10 | `LEVELS` | the three maps |
 | Two | 11 to 20 | `LEVELS` | the three maps |
-| Three | 21 to 25 (26 to 30 follow on the Mountain Pass) | `ACT_THREE_LEVELS` | the three maps |
+| Three | 21 to 30 | `ACT_THREE_LEVELS` | the three maps, then the Mountain Pass |
 | Four | 31 to 35 | `KEEP_LEVELS` | the Old Keep |
 
 `LEVELS` is unchanged: its length and contents are what the first two
 acts, Free play and the W8 tests depend on. With the switch off the
 campaign is `LEVELS` and nothing else. Order is the order of the three
-lists, not the numbers: level 25 leads to level 31, and a level opens when
+lists, not the numbers: level 30 leads to level 31, and a level opens when
 every level before it in that order has a saved pass.
 
 | # | Board | Name | What it changes | Feat |
@@ -2685,19 +2685,50 @@ every level before it in that order has a saved pass.
 | 23 | Riverbend | Audit Season | Grumblefoot in waves 3 and 5 and at the end | Not a penny |
 | 24 | Meadow | Compound Interest | ten waves, health growing from wave 1 | Few hands (5) |
 | 25 | Switchback | Permits in Triplicate | Rationing (4 towers) with Window Tax (7%) | Bare hands |
+| 26 | Mountain Pass | The Climb | Wolf and Goblin packs on the coil | Few hands (4) |
+| 27 | Mountain Pass | The Crest | Harpies in every wave, over a troll and a shield column | Not a penny |
+| 28 | Mountain Pass | The Narrows | Curfew (19%) | Bare hands |
+| 29 | Mountain Pass | The Goat Track | every Wolf comes by the second road | Not a penny |
+| 30 | Mountain Pass | The Summit | Grumblefoot in wave 5, Grumblemaw in wave 8 | Bare hands |
 
-Each passes `checkLevel` in the `late` band. The level card lists what a
-level changes as a rule line read from the level's own record
-(`levelRuleRows` in `names.ts`), above its taxes.
+Levels 21 to 29 pass `checkLevel` in the `late` band and level 30 in the
+`finale` band. The level card lists what a level changes as a rule line
+read from the level's own record (`levelRuleRows` in `names.ts`), above
+its taxes.
 
-**The gate across the act.** `checkCampaign` over levels 1 to 25 passes
-every rule except L8. L8 wants Good's mean lives to fall by 3 from the
-first third of the campaign to the last; Not a penny makes Good finish
-levels 21 and 23 on all 20 lives, so the last third cannot fall that far.
-The act is held to the Person step instead, the measure the Old Keep uses
-(W7): Person's mean lives across the act are at least 1.5
-(`GATE_LIMITS.actMeanDrop`) below Act Two's. `npm run sim` prints the act
-and fails if a level or the step fails.
+**The gate across the act.** `checkCampaign` over levels 1 to 30 passes
+every rule. L8's mean drop in Good's lives is a rule for levels 1 to 20
+(`GATE_LIMITS.meanLivesDropStops`); Not a penny makes Good finish four of
+these ten levels on all 20 lives, so the act is judged as the Old Keep is
+(W7), by the Person step: Person's mean lives across the act are at least
+1.5 (`GATE_LIMITS.actMeanDrop`) below Act Two's. `npm run sim` prints the
+act and fails if a campaign rule or the step fails.
+
+The step is met with nothing to spare (13.8 against 12.3). Three rules
+hold Person's lives up: Not a penny needs Good on 20 and P1 keeps Person
+within 6 of Good, so Person ends on 14 or more on levels 21, 23, 27 and
+29; a taxed level needs Person on 13 or more under every small nudge (25
+and 28); and S1 allows no fall of more than 5 between neighbours. The
+other four levels carry the step.
+
+**Margin.** Levels 21, 22, 24 and 29 were shaped to pass the whole gate
+across a band of start gold, not at one figure. The lever is the same in
+each: the bots spend their whole purse on the opening, so a level is
+steady where the start gold stays between two prices and jumpy where it
+crosses one. The review notes in `docs/review/m68/` give the band measured
+for every level.
+
+**The goat track.** `PASS_GOAT_TRACK` is the Pass with one named road
+more: in at the west edge (0,160), through the crags to (160,160) and
+(160,96), joining the road at (320,96) where the crest begins. It is 1248
+px against the road's 2016 and skips the coil. It crosses crag cells only,
+so the build mask is the Pass's. `levelMap(level)` gives a Pass level that
+sends any group by a named road this board, and every other level the
+board it had; `validLevel` accepts a named road off the Keep only where
+the level's board has it. Level 29 sends every Wolf by `goat` and nothing
+else. Classic draws the track narrower than the road. The next-wave line
+names the two ways in as "Road" and "Track". None of the Old Keep's
+screen (gate, road signs, siege layout) comes with it.
 
 **Saves.** `tarpit.campaign` stays version 2. The Old Keep's stars were
 kept under 21 to 25 before this milestone. A save that holds a level
@@ -2713,7 +2744,7 @@ again can move Act Three stars a second time.
 IV); Left and Right step between the last stop of one act and the first of
 the next. Act Three's page uses the same ten-stop trail as the first two;
 the crag belongs to Act Four. Each of Acts Two, Three and Four has a
-broadside on its first visit. Level 25's result carries the act's close
+broadside on its first visit. Level 30's result carries the act's close
 with the switch on. Seen tips are kept per list: `tarpit.seenTips` for
 levels 1 to 20, `tarpit.seenActThreeTips` for Act Three and
 `tarpit.seenSiegeTips` for the Old Keep. The record is chosen by which

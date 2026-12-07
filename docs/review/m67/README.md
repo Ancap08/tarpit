@@ -102,4 +102,6 @@ What the tests hold:
   crest would cross only crag and road cells, which keeps the build mask
   the same with and without it. A scratch run confirmed the mask is
   identical and the track would be 1248 px against the road's 2016; no
-  committed test holds it yet (milestone 68).
+  committed test holds it yet (milestone 68). Since built in milestone 68
+  as `PASS_GOAT_TRACK`, with `src/sim/passRoads.test.ts` holding the mask
+  and the lengths.
