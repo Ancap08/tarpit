@@ -2893,3 +2893,8 @@ can change it; "Kyle" means Kyle decided.
   rollback on the same address does this; it gets a tester note, not a
   code change. Found by the Sonnet verifier (`docs/review/m66/` on
   `m66-verify`).
+- **Ruling (coordinator), milestone 70:** the Pass crest's high cells stand
+  34 px up in the middle, stepping down to 22 and 11 px at each end, so it
+  reads as height and still hides no build cell from either camera (a flat
+  slab could be at most about 13 px). The Pass alone gets a whiter snow
+  tint; the other boards are unchanged. Proposed by the world implementer.
