@@ -7,6 +7,7 @@ import { LEVELS, allTowers } from '../sim/levels.ts';
 import { ACT_THREE_LEVELS } from '../sim/actThreeLevels.ts';
 import { BOONS } from '../sim/boons.ts';
 import { BARREL_RECHARGE_TICKS } from '../sim/specials.ts';
+import { PURSE_GOLD } from '../sim/helps.ts';
 import { TICKS_PER_SECOND } from '../sim/time.ts';
 import type { BoonId, Difficulty, EnemyType, LevelDef, LevelFeat, LevelMapId, LevelTaxes, MapId, SpecialType, TargetingMode, TaxKind, TowerLevel, TowerType, UpgradePath } from '../sim';
 
@@ -336,6 +337,12 @@ export function speedLabel(speed: 1 | 2 | 3): string {
 
 /** The small mark under the Gold readout once the gold cheat was used (milestone 30). */
 export const CHEAT_MARK = 'cheat used';
+
+/** Milestone 71: the short banner each hidden help shows when it works (heading and line under it). */
+export const HELP_TEXT = {
+  purse: { text: 'A purse in the grass.', sub: `${PURSE_GOLD} gold.` },
+  quickHands: { text: 'Quick hands.', sub: 'The Special is ready.' },
+} as const;
 
 /**
  * Milestone 31 (effects): the wave banners ("Wave 3", "Wave 3 cleared" with

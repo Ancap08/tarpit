@@ -71,6 +71,19 @@ describe('campaign result', () => {
     expect(result?.details).toContain(`Lives left: ${lives}`);
   });
 
+  it('records the hidden helps used (milestone 71) and shows nothing for them', () => {
+    const state = createGame({ level: LEVELS[0] });
+    state.phase = 'won';
+    state.lives = 20;
+    const plain = campaignResultText(state, {})!;
+    expect(plain.helps).toEqual({ purse: false, quickHands: false });
+    state.purseTick = 5;
+    state.quickHandsTick = 900;
+    const helped = campaignResultText(state, {})!;
+    expect(helped.helps).toEqual({ purse: true, quickHands: true });
+    expect({ ...helped, helps: plain.helps }).toEqual(plain);
+  });
+
   it('keeps the town reply and closes Act One on a win at stop ten', () => {
     const state = createGame({ level: LEVELS[9] });
     state.phase = 'won';

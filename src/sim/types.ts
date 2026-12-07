@@ -358,6 +358,13 @@ export interface GameState {
   nextZoneId: number;
   /** Milestone 30: the gold cheat was used in this game (grantCheatGold). */
   cheated: boolean;
+  /**
+   * Milestone 71, the hidden helps (helps.ts): the tick the coin purse was
+   * found and the tick quick hands readied the special. Absent until used,
+   * so a game that never uses them is unchanged.
+   */
+  purseTick?: number;
+  quickHandsTick?: number;
   /** Ticks since the current wave started; the first tick of a wave is 0. */
   waveTick: number;
   /** Enemies spawned so far in the current wave, per group index. */

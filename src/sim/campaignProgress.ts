@@ -29,7 +29,7 @@ export function moveKeepStars(progress: CampaignProgress): CampaignProgress {
   return moved;
 }
 
-type LevelResult = Pick<GameState, 'level' | 'lives' | 'phase' | 'cheated' | 'towersBuilt' | 'leaks' | 'lastSpecialTick' | 'gate' | 'boughtRepair'>;
+type LevelResult = Pick<GameState, 'level' | 'lives' | 'phase' | 'cheated' | 'towersBuilt' | 'leaks' | 'lastSpecialTick' | 'gate' | 'boughtRepair'> & Partial<Pick<GameState, 'quickHandsTick'>>;
 
 export function levelStars(state: LevelResult): Stars {
   if (!state.level || state.cheated || state.phase !== 'won' || state.lives <= 0) return 0;
@@ -42,7 +42,8 @@ export function levelStars(state: LevelResult): Stars {
 export function earnedFeat(state: LevelResult, feat: LevelFeat): boolean {
   switch (feat.kind) {
     case 'noLeaks': return state.leaks === 0;
-    case 'noSpecials': return state.lastSpecialTick === undefined;
+    // Milestone 71: a quick-hands special counts as a special used.
+    case 'noSpecials': return state.lastSpecialTick === undefined && state.quickHandsTick === undefined;
     case 'noRepairs': return !state.boughtRepair;
     case 'unbroken': return !!state.gate && state.gate.hp > 0 && !state.gate.fallen;
     case 'maxTowers': return state.towersBuilt !== undefined && state.towersBuilt <= feat.limit;

@@ -1,7 +1,7 @@
 // Words on the win and lose screens. No Phaser, so it is unit tested.
 
 import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, actLevels, campaignOpen, campaignLevels, nextLevelId } from './campaignMap';
-import { TWO_STAR_LIVES, THREE_STAR_LIVES, earnedFeat, lastWave, levelStars, type CampaignProgress, type GameState } from '../../sim';
+import { TWO_STAR_LIVES, THREE_STAR_LIVES, earnedFeat, helpsUsed, lastWave, levelStars, type CampaignProgress, type GameState } from '../../sim';
 import { CAMPAIGN_END, END_TEXT, LEVEL_STORY, STORY_TEXT, featResultText, heldBoonsText, livesLeftText, reachedWaveText, starGoalText, starSlots } from '../names';
 
 export type EndKind = 'won' | 'lost';
@@ -41,6 +41,8 @@ export function campaignResultText(state: GameState, progress: CampaignProgress,
   const complete = won && levelId === campaignLevels(actThree).at(-1)?.id ? CAMPAIGN_END.complete : '';
   return {
     kind, levelId, stars, lives, nextId, slots, hint, feat, actClose, complete,
+    /** Milestone 71: which hidden helps this level used; recorded, not shown. */
+    helps: helpsUsed(state),
     // A review scenario (the 3D look's) has no story of its own.
     story: won ? LEVEL_STORY[levelId]?.reply ?? '' : STORY_TEXT.loss,
     title: won ? END_TEXT.wonTitle : END_TEXT.lostTitle,

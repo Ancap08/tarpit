@@ -105,3 +105,53 @@ Test counts above are implementers' reports. The coordinator looked at
 commits, pictures and review notes, and loaded the builds, but reran no
 suite. Nothing on `m63-world` after 842f73a or on `m66-act-three` after
 5b4daf5 exists.
+
+## Update, 2026-12-07 about 06:00 (this replaces anything above it contradicts)
+
+**In flight when the coordinator stopped:**
+
+| Who | Where | Doing | Last known commit |
+|---|---|---|---|
+| Cast window, session `local_a3334a1f-cb07-45b0-ae21-b838d3253ad1` | `tarpit-m60`, `m61b-towers` | Specials batch: Fire Arrows showpiece is in (efb5e67, Kyle: "great"); now the Keg, Barricade, Guards marching, aiming previews, a small extra Fire Arrows pass (denser volley, more visible archers, replace the unreadable FIRE lettering, thin the stacked health bars, hit label nearer, tidy damage numbers; do NOT change when the archers leave), and the Tar Barrel's looks as "tar and feather". | efb5e67 |
+| World window, session `local_d70beb5c-8fb9-4d31-be72-cce2568c1cdf` | `tarpit-m62`, `m63-world` | Milestone 70: merge `m66-act-three` into `m63-world`, send one or two rough stills of the Mountain Pass in 3D to `docs/review/m70/` for Kyle, then build it. | 842f73a |
+| An Opus background agent of the old coordinator window | `tarpit-m66`, `m66-act-three` | Milestone 71 (two hidden helps: coin purse, then quick hands; spec in `docs/SCOPE-v5.md`). It reports to the old window, so read its commits and `DEVLOG.md` in the worktree instead. It was told not to start a full browser run. | 5082789 at start |
+
+Those two windows report to the window that started them, not to you.
+Message each once (SendMessage to the session id) saying you are the
+coordinator now and asking it to send its reports to you; otherwise read
+their worktrees (`git log`, `docs/review/`).
+
+**Preview servers** (started from the old window; if a link is dead,
+restart it from the worktree):
+
+- 4180, `tarpit-m60`: cast build, newest Specials. `http://192.168.1.178:4180/?look=3d&ui=new&towers=all&layout=a`
+- 4181, `tarpit-m62`: joined 3D build. Same query string.
+- 4182, `tarpit-m66`: levels 21 to 30 in Classic. `http://192.168.1.178:4182/?owner=1`, then the Owner page on the title opens any level (`?act3=1` alone does not unlock them; `?owner=0` turns owner mode off).
+
+**Kyle's decisions since the first notes** are now in `DECISIONS.md` at
+5082789 on `m66-act-three`. In short: layout A with timber and brass
+controls is liked; Fire Arrows concept B and the Specials list approved;
+tar and feather; Pass graphics wanted, 3D first; the two hidden helps;
+level difficulty is good; tips stay as drafted (a sarcastic rewrite may
+come later; offer five samples when he asks).
+
+**When work lands, the coordinator's steps are:**
+
+1. Read the commits and review notes; look at the pictures yourself; load
+   the build at 844 x 390 if it is visual.
+2. Send Kyle the pictures (SendUserFile) and the link, say plainly what
+   was checked by whom and what was not, and give your own read.
+3. To put cast work on the joined link, ask the world window to merge
+   `m61b-towers` into `m63-world` and rebuild `dist` (not during its full
+   browser run).
+4. When milestone 71 is committed, rebuild is already in `tarpit-m66/dist`;
+   4182 serves it. Tell Kyle how to try it: tap the gold coin five times
+   fast; then hold the Special button for a second while it recharges.
+   The choices that are his to change: stars still count, per level, 50
+   gold.
+
+**Still not done by anyone:** verification of `m63-world` and
+`m66-act-three` by a different model; a full browser run on
+`m66-act-three` after 5b4daf5; the Pass in the Painted look (milestone
+69, held: it only matters if Painted is still the default when levels 26
+to 30 ship; Kyle has not decided).

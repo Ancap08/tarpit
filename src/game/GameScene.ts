@@ -65,6 +65,14 @@
 // CHEAT_WINDOW_MS call grantCheatGold. A cheated game records no best score
 // (recordScore) for the rest of that game; Play again starts a clean one.
 //
+// Hidden helps (milestone 71, sim/helps.ts), in a campaign level only and,
+// in test mode, only with &helps=1: CHEAT_TAPS presses on the Gold readout
+// within CHEAT_WINDOW_MS find the coin purse instead of the cheat, and later
+// ones do nothing; the gold cheat does not answer there (Kyle, goldTaps.ts).
+// Once the purse is found, a press on the Special button held
+// QUICK_HANDS_HOLD_MS while it recharges readies it; the release after that
+// hold does not also open the Special popup.
+//
 // Layouts (milestone 32b): the scene is built for the layout of the window
 // at create() (layoutSwitch.ts currentLayout): landscape, or portrait with
 // the map turned a quarter turn. When the window changes shape,
@@ -149,6 +157,9 @@ import {
   sellTower,
   setTargeting,
   grantCheatGold,
+  findPurse,
+  useQuickHandsHelp,
+  quickHandsRefusal,
   pickBoon,
   specialRadius,
   startWave,
@@ -213,6 +224,7 @@ import { SiegeControls } from './ui/siegeControls';
 import { drawGateMarker, drawSiegeRoads, SiegeGateEffects, type GateHistory } from './draw/siege';
 import { SiegeActors } from './draw/siegeActors';
 import { callEarlyInfo, CHEAT_TAPS, CHEAT_WINDOW_MS, Hud, specialReady, specialRecharge } from './hud';
+import { goldTapsAnswer, helpsAnswerGestures } from './goldTaps';
 import { Button } from './ui/button';
 import { PANEL_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
@@ -277,6 +289,8 @@ export type Speed = 1 | 2 | 3;
 export const SPEED_HOLD_MS = 300;
 /** A touch press while aiming held this long, unmoved, becomes a hold: the lifted circle shows (milestone 30). */
 export const AIM_HOLD_MS = 300;
+/** Milestone 71: a press on the recharging Special button held this long uses quick hands. */
+export const QUICK_HANDS_HOLD_MS = 1000;
 /** Ignore the map half of a double tap when the first tap closes the reward panel. */
 const REWARD_MAP_GUARD_MS = 300;
 
@@ -534,6 +548,10 @@ export class GameScene extends Phaser.Scene {
   private speedPress: { t0: number; before: Speed; holding: boolean } | null = null;
   /** Scene times of the recent presses on the Gold readout (milestone 30, the cheat). */
   private goldTaps: number[] = [];
+  /** Milestone 71: a press on the recharging Special button that may become quick hands (when it started), or null. */
+  private specialHold: { t0: number } | null = null;
+  /** Milestone 71: quick hands fired during this press, so its release must not open the Special popup. */
+  private swallowSpecialClick = false;
   /** A 3x hold ended without its release (milestone 30 review): the button's late click must not toggle. */
   private speedHoldLost = false;
   /** The special being aimed (milestone 25b), or null. */
@@ -725,6 +743,8 @@ export class GameScene extends Phaser.Scene {
     this.speedPress = null;
     this.speedHoldLost = false;
     this.goldTaps = [];
+    this.specialHold = null;
+    this.swallowSpecialClick = false;
     this.aim = new Aim(this.state.map);
     this.eventCursor = new EventCursor();
     // A resumed game's current events were already handed out before the relayout.
@@ -990,6 +1010,8 @@ export class GameScene extends Phaser.Scene {
       if (this.layout.onMap(x, y) && performance.now() < this.mapBlockedUntil) return;
       this.held.dismiss();
       if (contains(this.hud.rects().gold, screen.x, screen.y)) this.goldTap();
+      this.swallowSpecialClick = false;
+      this.specialHold = contains(this.hud.rects().special, screen.x, screen.y) && this.quickHandsOpen() ? { t0: this.time.now } : null;
       if (this.specialPointerDown(x, y, p.wasTouch, screen)) return;
       if (p.wasTouch) this.onTap(x, y);
       else this.onPointerDown(x, y);
@@ -1002,6 +1024,11 @@ export class GameScene extends Phaser.Scene {
       // page) cancels, so the drag does not stick to the pointer.
       if (this.press !== null && !this.press.touch && !p.wasTouch && mouseDragLost(p.isDown, p.buttons)) {
         this.press = null;
+      }
+      // Milestone 71: a quick-hands press that leaves the Special button ends.
+      if (this.specialHold !== null) {
+        const screen = this.siegeView ? p : { x, y };
+        if (!contains(this.hud.rects().special, screen.x, screen.y)) this.specialHold = null;
       }
       // The same for a 3x speed hold (PR review): its release was lost, so it ends here.
       if (this.speedPress !== null && !p.wasTouch && mouseDragLost(p.isDown, p.buttons)) this.releaseLostHolds();
@@ -1020,12 +1047,14 @@ export class GameScene extends Phaser.Scene {
       if (this.paused) return;
       const { x, y } = this.mapInput(p);
       this.endSpeedPress();
+      this.specialHold = null;
       if (this.aimPress !== null) this.endAimPress(x, y);
       else this.endPress(x, y, true);
     });
     this.input.on('pointerupoutside', () => {
       if (this.paused) return;
       this.endSpeedPress();
+      this.specialHold = null;
       // A touch aim released outside the canvas fires nothing.
       this.aimPress = null;
       this.touchAim = null;
@@ -1127,6 +1156,7 @@ export class GameScene extends Phaser.Scene {
       this.speedHoldLost = this.speedPress !== null;
       this.speedPress = null;
       this.goldTaps = [];
+      this.specialHold = null;
       this.clearPickAndPanel();
       this.cancelSpecial();
       this.held.dismiss();
@@ -1375,6 +1405,11 @@ export class GameScene extends Phaser.Scene {
 
   /** The HUD's Special button: cancel aiming or the popup if either is on, else select the only special or open the popup. */
   private onSpecialButton(): void {
+    // Milestone 71: the release that ends a quick-hands hold is not a tap.
+    if (this.swallowSpecialClick) {
+      this.swallowSpecialClick = false;
+      return;
+    }
     if (this.paused || this.endScreen.kind || !specialReady(this.state)) return;
     if (this.aiming !== null || this.specialMenuOpen) {
       this.cancelSpecial();
@@ -1464,19 +1499,71 @@ export class GameScene extends Phaser.Scene {
     if (this.paused) return;
     if (this.speedPress?.holding) this.speedHoldLost = true;
     this.endSpeedPress();
+    this.specialHold = null;
     this.aimPress = null;
     this.touchAim = null;
     this.press = null;
     this.redraw();
   }
 
-  /** A press on the Gold readout (milestone 30): the CHEAT_TAPS-th within CHEAT_WINDOW_MS grants the cheat gold. */
+  /**
+   * A press on the Gold readout (milestones 30 and 71): the CHEAT_TAPS-th
+   * within CHEAT_WINDOW_MS finds the purse, grants the cheat gold or does
+   * nothing (goldTaps.ts goldTapsAnswer).
+   */
   private goldTap(): void {
     const now = this.time.now;
     this.goldTaps = [...this.goldTaps.filter((t) => now - t <= CHEAT_WINDOW_MS), now];
     if (this.goldTaps.length < CHEAT_TAPS) return;
     this.goldTaps = [];
-    this.cheatGold();
+    const answer = goldTapsAnswer(this.state, this.helpsAllowed);
+    if (answer === 'purse') this.findPurse();
+    else if (answer === 'cheat') this.cheatGold();
+  }
+
+  /**
+   * Milestone 71: the hidden helps answer gestures in a campaign level only
+   * (Free play and the Keep exhibition have no level), and in test mode only
+   * when the page asks for them with &helps=1.
+   */
+  private get helpsAllowed(): boolean {
+    return helpsAnswerGestures(this.state, isTestMode(), window.location.search);
+  }
+
+  /** Milestone 71: a press on the Special button now could become quick hands. */
+  private quickHandsOpen(): boolean {
+    return this.helpsAllowed && !this.paused && !this.endScreen.kind && quickHandsRefusal(this.state) === null;
+  }
+
+  /** Every frame (milestone 71): a quick-hands press held QUICK_HANDS_HOLD_MS readies the special; one that can no longer work ends. */
+  private checkSpecialHold(): void {
+    const d = this.specialHold;
+    if (d === null) return;
+    if (!this.quickHandsOpen()) {
+      this.specialHold = null;
+      return;
+    }
+    if (this.time.now - d.t0 < QUICK_HANDS_HOLD_MS) return;
+    this.specialHold = null;
+    if (this.quickHandsHelp().ok) this.swallowSpecialClick = true;
+  }
+
+  /** The coin purse through the sim (milestone 71); also the test hook. */
+  findPurse(): PlayAction<ReturnType<typeof findPurse>> {
+    if (this.paused) return PAUSED;
+    const result = findPurse(this.state);
+    this.takeEvents();
+    this.redraw();
+    return result;
+  }
+
+  /** Quick hands through the sim (milestone 71); also the test hook. */
+  quickHandsHelp(): PlayAction<ReturnType<typeof useQuickHandsHelp>> {
+    if (this.paused) return PAUSED;
+    const result = useQuickHandsHelp(this.state);
+    this.takeEvents();
+    this.redraw();
+    return result;
   }
 
   /** The gold cheat through the sim (milestone 30); also the test hook. */
@@ -1755,6 +1842,7 @@ export class GameScene extends Phaser.Scene {
     if (this.paused || this.leaving) return;
     this.checkSpeedHold();
     this.checkAimHold();
+    this.checkSpecialHold();
     if (this.autoTick) {
       // Ticks beyond the cap are dropped (see loop.ts for why).
       const ticks = this.clock.frame(delta, this.speed, this.game.loop.rawDelta);

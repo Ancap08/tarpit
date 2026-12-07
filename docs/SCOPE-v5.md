@@ -1852,6 +1852,48 @@ New rule code only where named above. No new dependency. The 20 MB and
 10 MB caps hold; about 2 MB of the 20 is free and the finale will want
 some of it. A different model verifies each milestone.
 
+## Milestone 71: two hidden helps (Kyle, 2026-12-07)
+
+Kyle likes the difficulty of levels 21 to 30 and wants a cheat that is
+"slick and has a small benefit", unlike the old unlock button. Two hidden
+helps, the second reached only through the first.
+
+**The coin purse.** In a campaign level, tapping the gold coin in the
+header five times within two seconds finds a purse: 50 gold, once in that
+level. A short line says so ("A purse in the grass. 50 gold.") with the
+coin sound. Nothing on screen hints at it beforehand.
+
+**Quick hands.** In a level where the purse has been found, pressing and
+holding the Special button for one second while it is recharging makes it
+ready at once, one time in that level. Before the purse is found the long
+press does nothing. A short line says so.
+
+Rules:
+
+- Campaign levels only (1 to 35). Not in Free play, not in the Keep
+  exhibition links, not in test mode unless a test asks for it.
+- Both are sim actions on a tick, so a game stays deterministic and a
+  replay holds. They do not set `state.cheated`; stars are earned as
+  usual, and a feat that the help would make meaningless (for example
+  "Not a penny" style gold feats, or a no-Special feat) is judged on what
+  actually happened: purse gold counts as gold received, a quick-hands
+  Special counts as a Special used.
+- The balance gate and the test players never use them. Levels 1 to 35
+  are unchanged in outcome for a game that does not use them, and every
+  existing golden test passes untouched.
+- Works in every look and both interfaces, by touch, mouse and keyboard
+  (keyboard: no binding; the helps are found by touch or click).
+- Each help records that it was used in the level's result, so a later
+  milestone can show or count it. Nothing is shown on the level map now.
+
+Evidence: unit tests for both actions (once per level, the order rule,
+campaign only, feats judged on what happened, no change without use);
+browser tests in both interfaces at a phone and a desktop size; the sim
+report unchanged.
+
+Not decided (Kyle): whether the purse's 50 gold is the right size; whether
+finding the purse should stay unlocked across levels.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |

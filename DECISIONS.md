@@ -2861,3 +2861,44 @@ can change it; "Kyle" means Kyle decided.
   new interface and the 3D look become defaults; the wording of the new
   levels' notices, which are the implementer's drafts.
 
+- **Decided (Kyle), 2026-12-07:** a phone on its side keeps layout A with
+  the controls in timber, brass and parchment and whole-tower pictures on
+  the cards; he called the polished version "much better". The redrawn
+  Specials are good and are to be pushed further: the Fire Arrows as an
+  over-the-top showpiece (concept B: archers by the town, a horn, a wall
+  of arrows, a camera dip and a brief slow moment), the Guards drawn on
+  the road, the Tar Barrel as "tar and feather" in its looks, and the
+  improvement list for the Keg, Barricade and Guards. He played levels 21
+  to 30 in Classic, liked them and their difficulty, and asked for the
+  Mountain Pass's graphics; the 3D look is built first (milestone 70).
+  The level tips stay as drafted for now; he may rewrite them all later
+  in a sarcastic voice. Model use: Sonnet for mechanical work, Opus for
+  subagents, Fable spent with care.
+- **Decided (Kyle), 2026-12-07, milestone 71:** two hidden helps, the coin
+  purse first and a Special help that only works once the purse is
+  found. The sizes, the gestures and the rule that stars are still earned
+  are the coordinator's reading (scope, milestone 71) and are his to
+  change after he tries it.
+- **Ruling (coordinator):** level 21's gold band of minus 7% to plus 10%
+  is accepted; the full band breaks S1 and the act step. The Act Three
+  broadside is not carried over for old Keep saves.
+- **Decided (Kyle), 2026-12-07, milestone 71:** in a campaign level, five
+  presses on the Gold readout find only the purse; the milestone 30 gold
+  cheat no longer answers there, so ten presses cannot cost a child the
+  level's stars. Free play and the Keep exhibition keep the cheat. Raised
+  by the coordinator after the implementer had both on the same gesture.
+- **Ruling (coordinator), milestones 66 to 68 verification:** the Keep
+  star move can repeat if one address loads a new save in an old build and
+  then the new build again (the old build drops the marker). Only a
+  rollback on the same address does this; it gets a tester note, not a
+  code change. Found by the Sonnet verifier (`docs/review/m66/` on
+  `m66-verify`).
+- **Ruling (coordinator), milestone 70:** the Pass crest's high cells stand
+  34 px up in the middle, stepping down to 22 and 11 px at each end, so it
+  reads as height and still hides no build cell from either camera (a flat
+  slab could be at most about 13 px). The Pass alone gets a whiter snow
+  tint; the other boards are unchanged. Proposed by the world implementer.
+- **Ruling (coordinator), milestone 70:** the goat track is painted on
+  every Pass level in the 3D look, also 26 to 28 and 30 where it is shut,
+  as in the blockout and in Classic: it is part of the mountain, and the
+  shut levels show it is there. Open to Kyle.
