@@ -34,7 +34,8 @@ import { skyLight, type SkyName } from './sky';
 import { Grade } from './grade';
 import { Smoke } from './smoke';
 import { sways, WIND, WIND_PER_TICK } from './sway';
-import { tuftMesh } from './tufts';
+import { tuftMesh, tuftsUnder, type Pool } from './tufts';
+import { TAR_POOL, poolEdge, zoneAge } from './specials';
 import { stepDown, type World } from './world';
 import { Town } from './town';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
@@ -106,6 +107,8 @@ export interface ViewState {
   graded: boolean;
   /** Grass tufts drawn, and whether the town smokes. */
   tufts: number;
+  /** Tufts laid flat under pools of tar. */
+  flatTufts: number;
   smoke: boolean;
   /** How far the board's water has drifted downstream, in sim px; null on a board without water. */
   water: number | null;
@@ -343,6 +346,9 @@ export class BoardView {
   // Scratch, so the hot paths make nothing.
   private readonly spot: TrailSpot = { x: 0, y: 0, angle: 0 };
   private readonly tint: Tint = { ...NO_TINT };
+  /** The pools of tar the tufts were last laid flat for, and how many lie flat. */
+  private tarKey = '';
+  private flatTufts = 0;
   private readonly fx: BoardFx;
   private readonly machines: Machines;
   private readonly blockers: Blockers;
@@ -1020,6 +1026,7 @@ export class BoardView {
       }
     }
     this.machines.pose(state, t, dt);
+    this.blockers.calm = this.calm.matches;
     this.blockers.pose(state, t);
     this.town.pose(state, t, this.calm.matches);
 
@@ -1119,6 +1126,17 @@ export class BoardView {
       else for (const material of arrow.materials) material.opacity = solid;
     }
     this.fx.pose(state, t, this.spotOf);
+    // No grass pokes through a pool of tar: the tufts in it lie flat from the barrel's landing until the pool is gone.
+    if (this.tufts) {
+      let key = '';
+      for (const zone of state.zones) if (zone.type === 'tarBarrel' && zoneAge(zone, state.tick, t) >= TAR_POOL.flight) key += `${zone.id},`;
+      if (key !== this.tarKey) {
+        this.tarKey = key;
+        const pools: Pool[] = state.zones.filter((zone) => zone.type === 'tarBarrel' && zoneAge(zone, state.tick, t) >= TAR_POOL.flight)
+          .map((zone) => ({ x: zone.x, y: zone.y, radius: zone.radius, edge: (angle: number) => poolEdge(zone.id, angle) }));
+        this.flatTufts = tuftsUnder(this.tufts, pools);
+      }
+    }
   }
 
   /** The arrow of `flight` stays in the enemy it struck, as it flew in. */
@@ -1449,6 +1467,7 @@ export class BoardView {
       solid: Math.min(1, ...this.hiders.map((hider) => hider.opacity)),
       graded: this.graded,
       tufts: this.tufts?.count ?? 0,
+      flatTufts: this.flatTufts,
       smoke: !!this.smoke,
       held: [...this.towers.values()].filter((tower) => tower.heldFrom !== NEVER).length,
       ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),

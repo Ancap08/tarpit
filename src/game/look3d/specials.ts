@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { MAP_HEIGHT, MAP_WIDTH, SPECIAL_DEFS, isTarred, type GameState, type Zone } from '../../sim';
 import type { EnemySpot } from './fx';
-import { DUSK, VOLLEY, WORD_FLAMES, archerPlace, arrowPlace, duskAfter, hash, panicAt, raiseToward, volleyArrow, wordBreak, wordPlace, type VolleyArrow } from './volley';
+import { FEATHERS, featherPlace, sackPlace, type FeatherPlace } from './feathers';
+import { DUSK, VOLLEY, archerPlace, arrowPlace, blazeStands, duskAfter, hash, panicAt, raiseToward, volleyArrow, volleyShade, type VolleyArrow } from './volley';
 
 export { VOLLEY, arrowPlace, hash, volleyArrow, type VolleyArrow };
 
@@ -30,14 +31,20 @@ export interface Detail {
   sheen: boolean;
   /** Archers on the town side. */
   archers: number;
-  /** The Fire Arrows' showpiece: the word in flames, the panic, the camera's dip and the slow moment. */
+  /** Tar and feather: feathers from the burst sack, tufts stuck to each tarred enemy, and whether those shed as they walk. */
+  feathers: number;
+  stuck: number;
+  shed: boolean;
+  /** Arrows more in the air than leave a flame: they make the volley a wall. */
+  wall: number;
+  /** The Fire Arrows' showpiece: the great flame, the panic, the camera's dip and the slow moment. */
   show: boolean;
   /** Soft-edged fire and smoke; solid shapes without. */
   soft: boolean;
 }
 export const DETAIL: Record<'full' | 'light', Detail> = {
-  full: { puffs: 1, arrows: 60, debris: 28, emberEvery: 3, sheen: true, archers: 16, show: true, soft: true },
-  light: { puffs: 0.5, arrows: 24, debris: 12, emberEvery: 8, sheen: false, archers: 12, show: false, soft: false },
+  full: { puffs: 1, arrows: 60, debris: 28, emberEvery: 3, sheen: true, archers: 16, wall: 60, feathers: 72, stuck: 5, shed: true, show: true, soft: true },
+  light: { puffs: 0.5, arrows: 24, debris: 12, emberEvery: 8, sheen: false, archers: 12, wall: 12, feathers: 27, stuck: 3, shed: false, show: false, soft: false },
 };
 
 /** The Keg, in ticks: the ring reaches the true radius at `ring`, the scorch holds then fades. */
@@ -55,7 +62,7 @@ export function kegLight(since: number, distance: number, radius: number): numbe
 }
 
 /** The barrel flies `flight` ticks, the pool spreads over `spread`, loses its shine over its last `dry` ticks and fades over its last `fade` (the flat looks' 60). */
-export const TAR_POOL = { flight: 16, spread: 36, dry: 150, fade: 60, fromX: -170, fromZ: 200, apex: 95 } as const;
+export const TAR_POOL = { flight: 16, spread: 36, dry: 150, fade: 60, apex: 95, bootsOff: 24 } as const;
 
 const TAU = Math.PI * 2;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -81,12 +88,12 @@ export function debrisPlace(seed: number, i: number, since: number, radius: numb
   return out;
 }
 
-/** The barrel at `age` ticks, from the zone's middle, until it lands at `TAR_POOL.flight`. */
-export function barrelPlace(age: number, out: { x: number; y: number; z: number }): boolean {
+/** The barrel at `age` ticks, from the zone's middle, until it lands at `TAR_POOL.flight`: thrown from (`fromX`, `fromZ`), the town's side. */
+export function barrelPlace(age: number, fromX: number, fromZ: number, out: { x: number; y: number; z: number }): boolean {
   if (age < 0 || age >= TAR_POOL.flight) return false;
   const u = age / TAR_POOL.flight, back = 1 - u;
-  out.x = TAR_POOL.fromX * back;
-  out.z = TAR_POOL.fromZ * back;
+  out.x = fromX * back;
+  out.z = fromZ * back;
   out.y = 8 + TAR_POOL.apex * 4 * u * back + 60 * back;
   return true;
 }
@@ -107,6 +114,16 @@ export function poolEdge(zoneId: number, a: number): number {
 /** How wet the pool still is with `ticksLeft` to go: 1 until it starts to dry, 0 when dry. */
 export function poolWet(ticksLeft: number): number {
   return clamp01((ticksLeft - TAR_POOL.fade) / (TAR_POOL.dry - TAR_POOL.fade));
+}
+
+/**
+ * How deep the tar stands on an enemy with `left` ticks of the special's
+ * slow to go (0 to 1): full while it lasts, off over its last
+ * `TAR_POOL.bootsOff` ticks. The sim keeps the slow a while after an enemy
+ * leaves the pool, so the tar leaves with it.
+ */
+export function tarOnFeet(left: number): number {
+  return clamp01(left / TAR_POOL.bootsOff);
 }
 
 /** How strongly a zone shows over its last second. */
@@ -141,11 +158,16 @@ interface ZoneView {
   rim?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   sheen?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
   barrel?: THREE.Object3D;
+  sack?: THREE.Mesh;
+  feathers: number;
   // Fire.
   char?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   light?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   edge?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** The volley's shadow crossing the board. */
+  shade?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   arrows: number;
+  wall: number;
   archers: number;
   /** The showpiece is played for this zone (the setting it was cast on). */
   show: boolean;
@@ -155,7 +177,7 @@ const EDGE_STEPS = 56;
 const FIRE = 0xff7a1a, EMBER = 0xffc35a, SOOT = 0x15110f, TAR = 0x120d0b, TAR_DRY = 0x3d342c;
 const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
 /** How much larger than their own measure the archers are drawn: about a guard's height. */
-const ARCHER = 2.5;
+const ARCHER = 2.9;
 
 /**
  * A soft round spot: white, solid out to `core` of its radius and fading to
@@ -214,7 +236,6 @@ export class Specials {
   private readonly arrow: VolleyArrow = { x: 0, z: 0, start: 0, land: 0 };
   private readonly p = { x: 0, y: 0, z: 0 };
   private readonly q = { x: 0, y: 0, z: 0 };
-  private readonly w = { x: 0, z: 0 };
   private frame = 0;
   private waders = 0;
   /** Smoke, dust and tar are drawn unlit: at night they are dimmed by this much so they do not glow. */
@@ -225,13 +246,31 @@ export class Specials {
   private readonly bows: THREE.InstancedMesh;
   private readonly nocked: THREE.InstancedMesh;
   private readonly lights: THREE.InstancedMesh;
+  private readonly tips: THREE.InstancedMesh;
+  /** A banner either side of the road's end, up while the archers are. */
+  private readonly poles: THREE.InstancedMesh;
+  private readonly cloths: THREE.InstancedMesh;
+  /** The arrows that only fly, and the great flame in the middle of a circle (three tongues, each with its heart). */
+  private readonly wall: THREE.InstancedMesh;
+  private readonly blaze: THREE.InstancedMesh;
+  private readonly blazeCore: THREE.InstancedMesh;
+  /** Tar and feather: every feather in the air, on a pool's edge or on an enemy; and the enemies wearing them. */
+  private readonly feathers: THREE.InstancedMesh;
+  private readonly feathered = new Set<number>();
+  private readonly feather: FeatherPlace = { x: 0, y: 0, z: 0, spin: 0, turn: 0, size: 0, lying: false };
+  private readonly euler = new THREE.Euler();
+  private plumes = 0;
+  private wearing = 0;
+  private walled = 0;
+  private blazes = 0;
+  private readonly shadeAt = { along: 0, dark: 0 };
   private readonly loose: THREE.Sprite | null;
   /** How far the arrows are raised (0 to 1), where they are aimed, and when that was last told. */
   private raise = 0;
   private readonly aimed = { x: MAP_WIDTH / 2, z: MAP_HEIGHT / 2 };
   private toldMs = -1;
   private duskNow = 0;
-  private shown = { archers: 0, loose: false, word: false };
+  private shown = { archers: 0, loose: false, blaze: false };
   private readonly scares: { x: number; y: number; reach: number; strength: number }[] = [];
   private scared = 0;
   private warming = 0;
@@ -246,10 +285,13 @@ export class Specials {
     this.bows = instanced(new THREE.TorusGeometry(7, 0.7, 5, 10, Math.PI).rotateZ(-Math.PI / 2).translate(0, 0, 0), lit(0x5a3a1e), most);
     this.nocked = instanced(new THREE.BoxGeometry(0.7, 0.7, 13).translate(0, 0, -6.5), lit(0x4a3524), most);
     this.lights = instanced(new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffb040, fog: false }), most);
-    this.tunics.castShadow = this.heads.castShadow = true;
+    this.tips = instanced(new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xfff0b0, fog: false }), most);
+    this.poles = instanced(new THREE.CylinderGeometry(0.9, 1.1, 1, 6).translate(0, 0.5, 0), lit(0x5a3a1e), 2);
+    this.cloths = instanced(new THREE.BoxGeometry(26, 18, 0.8).translate(-13.5, -9, 0), lit(0xc22a1c), 2);
+    this.tunics.castShadow = this.heads.castShadow = this.poles.castShadow = true;
     for (let i = 0; i < 4; i++) this.scares.push({ x: 0, y: 0, reach: 0, strength: 0 });
     this.loose = typeof document === 'undefined' ? null : this.cue('LOOSE!');
-    scene.add(this.tunics, this.heads, this.bows, this.nocked, this.lights);
+    scene.add(this.tunics, this.heads, this.bows, this.nocked, this.lights, this.tips, this.poles, this.cloths);
     if (this.loose) scene.add(this.loose);
     this.debris = instanced(new THREE.BoxGeometry(1, 0.7, 1.3), new THREE.MeshLambertMaterial(), KEG.blasts * KEG.pieces);
     this.debris.castShadow = true;
@@ -263,7 +305,12 @@ export class Specials {
     this.cores = instanced(cone, new THREE.MeshBasicMaterial({ color: 0xffe38a, fog: false }), 2 * DETAIL.full.arrows);
     this.boots = instanced(new THREE.CylinderGeometry(0.8, 1.1, 1, 10, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1d1612).multiplyScalar(this.dim), fog: false }), 96);
     this.strands = instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1d1612).multiplyScalar(this.dim), fog: false }), 192);
-    scene.add(this.debris, this.arrows, this.flames, this.cores, this.boots, this.strands);
+    this.wall = instanced(shaft, this.arrows.material as THREE.Material, 2 * DETAIL.full.wall);
+    this.blaze = instanced(cone, this.flames.material as THREE.Material, 6);
+    this.blazeCore = instanced(cone, this.cores.material as THREE.Material, 6);
+    // A feather: a flat pale leaf two long. Unlit, so it is dimmed at night like the smoke.
+    this.feathers = instanced(new THREE.OctahedronGeometry(1, 0).scale(1, 0.14, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfbf8ee).multiplyScalar(night ? 0.78 : 1), fog: false }), 2 * DETAIL.full.feathers + 96 * DETAIL.full.stuck);
+    scene.add(this.debris, this.arrows, this.flames, this.cores, this.wall, this.blaze, this.blazeCore, this.boots, this.strands, this.feathers);
     for (const type of ['tarBarrel', 'tarBarrel', 'fireArrows', 'fireArrows'] as const) this.spare.push(this.make(type));
   }
 
@@ -322,7 +369,7 @@ export class Specials {
     return this.duskNow * DUSK;
   }
 
-  /** How hard an enemy at (x, y) panics now (0 to 1): inside a circle whose word is burning. */
+  /** How hard an enemy at (x, y) panics now (0 to 1): inside a circle whose great flame stands. */
   panic(x: number, y: number): number {
     let most = 0;
     for (let i = 0; i < this.scared; i++) {
@@ -334,7 +381,7 @@ export class Specials {
 
   private poseArchers(state: GameState, t: number): void {
     // After the tap they stand a second with bows up, then go.
-    let after = 0, loosedFor = -1, dusk = 0, word = false;
+    let after = 0, loosedFor = -1, dusk = 0, blaze = false;
     this.scared = 0;
     for (const zone of state.zones) {
       if (zone.type !== 'fireArrows') continue;
@@ -348,7 +395,7 @@ export class Specials {
       }
       if (!show) continue;
       dusk = Math.max(dusk, duskAfter(age));
-      word ||= age >= VOLLEY.word && age < VOLLEY.wordEnd;
+      blaze ||= blazeStands(age) > 0;
       const strength = panicAt(age);
       if (strength > 0 && this.scared < this.scares.length) {
         const scare = this.scares[this.scared++];
@@ -376,10 +423,26 @@ export class Specials {
       this.matrix.compose(this.at, this.turn, this.size.setScalar(drawn ? size : 0.0001));
       this.nocked.setMatrixAt(i, this.matrix);
       const flicker = 0.8 + 0.2 * Math.sin(t / 3.1 + i * 2.3);
-      this.matrix.compose(this.at, this.still, this.size.set(4 * size, drawn ? 8 * size * flicker : 0.0001, 4 * size));
+      // The flaming tip: large and pale-hearted, so the line is seen from across the board.
+      this.matrix.compose(this.at, this.still, this.size.set(6.5 * size, drawn ? 13 * size * flicker : 0.0001, 6.5 * size));
       this.lights.setMatrixAt(i, this.matrix);
+      this.at.z += 1.5;
+      this.matrix.compose(this.at, this.still, this.size.set(3.4 * size, drawn ? 7.5 * size * flicker : 0.0001, 3.4 * size));
+      this.tips.setMatrixAt(i, this.matrix);
     }
-    for (const mesh of [this.tunics, this.heads, this.bows, this.nocked, this.lights]) {
+    // A banner either side of the road's end goes up with them.
+    const flown = Math.min(1, up * 1.6);
+    for (let i = 0; i < 2; i++) {
+      const z = this.town.y + (i === 0 ? -1 : 1) * 31, sway = 0.16 * Math.sin(t / 9 + i * 1.7);
+      this.matrix.compose(this.at.set(x - 6, 0, z), this.still, this.size.set(1.3, 70 * flown, 1.3));
+      this.poles.setMatrixAt(i, this.matrix);
+      this.turn.setFromAxisAngle(UP, sway);
+      this.matrix.compose(this.at.set(x - 6, 69 * flown, z), this.turn, this.size.setScalar(Math.max(0.0001, flown)));
+      this.cloths.setMatrixAt(i, this.matrix);
+    }
+    this.poles.count = this.cloths.count = count > 0 ? 2 : 0;
+    this.poles.instanceMatrix.needsUpdate = this.cloths.instanceMatrix.needsUpdate = true;
+    for (const mesh of [this.tunics, this.heads, this.bows, this.nocked, this.lights, this.tips]) {
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
     }
@@ -394,7 +457,7 @@ export class Specials {
         this.loose.material.opacity = clamp01((VOLLEY.looseShown - loosedFor) / 10);
       }
     }
-    this.shown = { archers: count, loose: called, word };
+    this.shown = { archers: count, loose: called, blaze };
   }
 
   // ---------------------------------------------------------------- the Powder Keg
@@ -521,6 +584,8 @@ export class Specials {
     view.told = -1;
     view.arrows = this.detail.arrows;
     view.archers = this.detail.archers;
+    view.wall = this.detail.wall;
+    view.feathers = this.detail.feathers;
     view.show = this.detail.show;
     view.group.visible = true;
     view.group.scale.setScalar(1);
@@ -535,7 +600,7 @@ export class Specials {
   /** A zone's pieces and their materials. */
   private make(type: Zone['type']): ZoneView {
     const group = new THREE.Group();
-    const view: ZoneView = { id: -1, type, group, seen: 0, told: -1, arrows: 0, archers: 1, show: false };
+    const view: ZoneView = { id: -1, type, group, seen: 0, told: -1, arrows: 0, wall: 0, feathers: 0, archers: 1, show: false };
     if (type === 'tarBarrel') {
       view.pool = this.band(TAR, 0.94);
       view.rim = this.band(0x3a2a1e, 0.85);
@@ -548,16 +613,24 @@ export class Specials {
       });
       view.barrel = this.barrel();
       view.barrel.visible = false;
+      // The sack of feathers thrown after it.
+      view.sack = new THREE.Mesh(new THREE.IcosahedronGeometry(7, 1).scale(1, 1.25, 0.8), new THREE.MeshLambertMaterial({ color: 0xe6dcc4 }));
+      view.sack.castShadow = true;
+      view.sack.visible = false;
+      this.scene.add(view.sack);
       group.add(view.pool, view.rim, ...view.sheen);
       this.scene.add(view.barrel);
     } else {
       view.char = new THREE.Mesh(this.spotGeometry, flat(SOOT, 0, this.stain));
       view.light = new THREE.Mesh(this.spotGeometry, flat(FIRE, 0, this.spot, true));
       view.edge = new THREE.Mesh(this.ringGeometry, flat(EMBER, 0, null, true));
-      view.char.renderOrder = view.edge.renderOrder = 2;
+      view.shade = new THREE.Mesh(this.spotGeometry, flat(0x05070c, 0, this.spot));
+      // The grass stands higher than the road: the shadow is drawn over whatever it crosses.
+      view.shade.material.depthTest = false;
+      view.char.renderOrder = view.edge.renderOrder = view.shade.renderOrder = 2;
       view.light.renderOrder = 3;
       view.light.position.y = 0.2;
-      group.add(view.char, view.light, view.edge);
+      group.add(view.char, view.light, view.edge, view.shade);
     }
     group.visible = false;
     this.scene.add(group);
@@ -583,6 +656,11 @@ export class Specials {
         view.barrel.position.set(MAP_WIDTH / 2, 2, MAP_HEIGHT / 2);
         view.barrel.scale.setScalar(0.01);
       }
+      if (view.sack) {
+        view.sack.visible = on;
+        view.sack.position.set(MAP_WIDTH / 2, 2, MAP_HEIGHT / 2);
+        view.sack.scale.setScalar(0.01);
+      }
       for (const mesh of view.sheen ?? []) mesh.visible = on;
     }
     if (this.loose && on && !this.loose.visible) {
@@ -596,6 +674,7 @@ export class Specials {
   private retire(view: ZoneView): void {
     view.group.visible = false;
     if (view.barrel) view.barrel.visible = false;
+    if (view.sack) view.sack.visible = false;
     this.spare.push(view);
   }
 
@@ -623,17 +702,45 @@ export class Specials {
       mesh.scale.set(0.42, 1, 0.11 + 0.03 * Math.sin(t / 37 + i * 2.1));
       mesh.material.opacity = (0.34 + 0.12 * Math.sin(t / 23 + i * 1.9)) * wet * fade * (0.6 + 0.4 * dim);
     }
-    // The barrel comes over the board's near edge, turning, and bursts where it lands.
-    const flying = barrelPlace(age, this.p);
+    // The barrel is thrown from the town's side, turning, and bursts where it lands.
+    const flying = barrelPlace(age, this.town.x - zone.x, this.town.y - zone.y, this.p);
     view.barrel!.visible = flying;
     view.barrel!.scale.setScalar(1.5);
     if (flying) {
       view.barrel!.position.set(zone.x + this.p.x, this.p.y, zone.y + this.p.z);
       view.barrel!.rotation.set(age * 0.45, 0.6, age * 0.2);
     }
+    // Tar and feather: a sack follows the barrel and bursts over the pool; its feathers drift down, sink, or lie on the edge until the tar dries.
+    const sacked = sackPlace(age, this.town.x - zone.x, this.town.y - zone.y, this.p);
+    view.sack!.visible = sacked;
+    view.sack!.scale.setScalar(1.7);
+    if (sacked) {
+      view.sack!.position.set(zone.x + this.p.x, this.p.y, zone.y + this.p.z);
+      view.sack!.rotation.set(age * 0.3, 0.4, age * 0.17);
+    }
+    const lie = clamp01(wet * 6) * fade, one = this.feather;
+    for (let i = 0, cap = this.feathers.instanceMatrix.count; i < view.feathers && this.plumes < cap; i++) {
+      if (!featherPlace(zone.id, i, age, r, one)) break;
+      const size = 5 * one.size * (one.lying ? lie : 1);
+      if (size <= 0.01) continue;
+      this.turn.setFromEuler(this.euler.set(one.spin, one.turn, 0.25));
+      this.matrix.compose(this.at.set(zone.x + one.x, one.y, zone.y + one.z), this.turn, this.size.setScalar(size));
+      this.feathers.setMatrixAt(this.plumes++, this.matrix);
+    }
     const { from, to } = this.ticks(view, age);
     for (let k = from; k <= to; k++) {
       const seed = zone.id * 31.7 + k * 0.731;
+      if (k === FEATHERS.burst) {
+        // The sack bursts: a white puff and a few scraps of cloth.
+        for (let i = 0, count = this.n(12); i < count; i++) {
+          const a = hash(seed + i * 3.1) * TAU, s = 0.5 + 1.1 * hash(seed + i * 7.7);
+          f.emit(zone.x, FEATHERS.high, zone.y, Math.cos(a) * s, 0.5 * hash(seed + i * 1.3), Math.sin(a) * s, 0xffffff, 0xe8e4d8, 0.62 + 0.38 * dim, 8, 14, 20 + 8 * hash(seed + i), 0.01, 0);
+        }
+        for (let i = 0, count = this.n(5); i < count; i++) {
+          const a = hash(seed + 40 + i * 2.9) * TAU;
+          f.emit(zone.x, FEATHERS.high, zone.y, Math.cos(a) * 1.1, 1.2 + hash(seed + i), Math.sin(a) * 1.1, 0xd9cdb0, 0xb9ad92, dim, 2.4, 1.2, 30, 0.1, 0);
+        }
+      }
       if (k === TAR_POOL.flight) {
         // The splash: tar thrown up and out, a ring to the true edge, bits of barrel.
         f.ring(zone.x, zone.y, 0x241a14, r * 0.2, r, 22, 0.9);
@@ -657,8 +764,33 @@ export class Specials {
     const r = zone.radius, f = this.puffs, fade = zoneFade(zone.ticksLeft), count = view.arrows;
     const { from, to } = this.ticks(view, age);
     let landed = 0;
-    // The word in flames (full setting): each flame of it stands in its letter, then goes to its own arrow.
-    const apart = view.show ? wordBreak(age) : 1, worded = view.show && age < VOLLEY.wordEnd + VOLLEY.breakUp;
+    // The great flame (full setting) stands in the middle; the ordinary flames burn low under it until it settles.
+    const stands = view.show ? blazeStands(age) : 0;
+    // The volley's shadow crosses the board under the arrows, from the town side to the point hit.
+    const shade = volleyShade(age, this.shadeAt), wayX = this.town.x - zone.x, wayZ = this.town.y - zone.y;
+    view.shade!.visible = shade.dark > 0;
+    view.shade!.position.set(wayX * (1 - shade.along), 0.1, wayZ * (1 - shade.along));
+    view.shade!.rotation.y = Math.atan2(-wayZ, wayX);
+    view.shade!.scale.set(r * (1.1 + 1.3 * (1 - shade.along)), 1, r * (0.95 + 0.5 * (1 - shade.along)));
+    view.shade!.material.opacity = 0.6 * shade.dark;
+    // The arrows that only fly: they thicken the volley into a wall, and stand where they struck.
+    for (let i = 0, cap = this.wall.instanceMatrix.count; i < view.wall && this.walled < cap; i++) {
+      const arrow = volleyArrow(zone.id * 1.7 + 3, i, view.wall, r, this.arrow);
+      const fromX = wayX, fromZ = archerPlace((i * 5 + 3) % view.archers, this.town.y, this.town.height) - zone.y;
+      if (!arrowPlace(arrow, age, fromX, fromZ, this.p)) continue;
+      const down = age >= arrow.land;
+      arrowPlace(arrow, Math.min(age, arrow.land) - 1.5, fromX, fromZ, this.q);
+      this.to.set(this.p.x - this.q.x, this.p.y - this.q.y, this.p.z - this.q.z).normalize();
+      this.turn.setFromUnitVectors(AHEAD, this.to);
+      this.matrix.compose(this.at.set(zone.x + this.p.x, this.p.y + (down ? -2 : 0), zone.y + this.p.z), this.turn, this.size.setScalar(down ? fade * 0.8 : 2.2));
+      this.wall.setMatrixAt(this.walled++, this.matrix);
+      for (let k = from; k <= to; k++) {
+        if (k > arrow.start && k < arrow.land && (k + i) % 4 === 0) {
+          arrowPlace(arrow, k, fromX, fromZ, this.q);
+          f.emit(zone.x + this.q.x, this.q.y, zone.y + this.q.z, 0, 0.08, 0, 0xffe9a0, 0xff5a12, 1.3, 2.8, 0.6, 9, 0, 0);
+        }
+      }
+    }
     for (let i = 0; i < count && used < this.arrows.instanceMatrix.count; i++) {
       const arrow = volleyArrow(zone.id, i, count, r, this.arrow);
       // It leaves the bow of one of the archers on the town side.
@@ -670,33 +802,16 @@ export class Specials {
       this.to.set(this.p.x - this.q.x, this.p.y - this.q.y, this.p.z - this.q.z).normalize();
       this.turn.setFromUnitVectors(AHEAD, this.to);
       const x = zone.x + this.p.x, z = zone.y + this.p.z;
-      this.matrix.compose(this.at.set(x, this.p.y + (down ? -2 : 0), z), this.turn, this.size.setScalar(down ? fade * (worded ? 0.45 + 0.55 * apart : 1) : 2.2));
+      this.matrix.compose(this.at.set(x, this.p.y + (down ? -2 : 0), z), this.turn, this.size.setScalar(down ? fade : 2.2));
       this.arrows.setMatrixAt(used, this.matrix);
       // The flame it leaves: up in a sixth of a second, flickering, down with the zone.
-      let lit = down ? clamp01((age - arrow.land) / VOLLEY.light) * fade : 0, fx = x + 2, fz = z - 1, wide = 1, tall = 1;
-      if (worded) {
-        // In the word a flame is small and steady enough to read; one outside the word burns low until the word breaks up.
-        const inWord = i < WORD_FLAMES && wordPlace(i, r, this.w);
-        if (inWord) {
-          fx = zone.x + this.w.x + (fx - zone.x - this.w.x) * apart;
-          fz = zone.y + this.w.z + (fz - zone.y - this.w.z) * apart;
-        }
-        // A flame of the word is narrow and low, so the rows stay apart; the others wait for the word to break up.
-        if (inWord) {
-          wide = 0.45 + 0.55 * apart;
-          tall = 0.5 + 0.5 * apart;
-          // Its bright heart, so the letters read over the burning ground.
-          for (let k = from; k <= to; k++) {
-            if (down && k >= VOLLEY.word && k < VOLLEY.wordEnd && (k + i) % 2 === 0) f.emit(fx, 6, fz + 2, 0, 0.1, 0, 0xfff0b0, 0xff8a20, 1.45, 4, 2, 6, 0, 0);
-          }
-        } else lit *= apart;
-      }
+      const lit = (down ? clamp01((age - arrow.land) / VOLLEY.light) * fade : 0) * (1 - 0.45 * stands), fx = x + 2, fz = z - 1;
       const flicker = (0.78 + 0.22 * Math.sin(t / 5.4 + i * 1.7)) * (0.9 + 0.1 * Math.sin(t / 2.3 + i * 0.9));
       const lean = Math.sin(t / 11 + i) * 1.2;
-      this.matrix.compose(this.at.set(fx, 1, fz), this.still, this.size.set(12 * lit * wide, Math.max(0.001, 27 * flicker * lit * tall), 12 * lit * wide));
+      this.matrix.compose(this.at.set(fx, 1, fz), this.still, this.size.set(12 * lit, Math.max(0.001, 27 * flicker * lit), 12 * lit));
       this.flames.setMatrixAt(used, this.matrix);
       // The pale heart of the flame stands a little nearer the camera, so the outer flame does not hide it.
-      this.matrix.compose(this.at.set(fx + lean * 0.3, 1, fz + 4.5), this.still, this.size.set(7 * lit * wide, Math.max(0.001, 17 * flicker * lit * tall), 7 * lit * wide));
+      this.matrix.compose(this.at.set(fx + lean * 0.3, 1, fz + 4.5), this.still, this.size.set(7 * lit, Math.max(0.001, 17 * flicker * lit), 7 * lit));
       this.cores.setMatrixAt(used, this.matrix);
       used++;
       if (down) landed++;
@@ -718,11 +833,30 @@ export class Specials {
       }
     }
     const burning = (landed / count) * fade;
+    // The great flame: three tongues and their pale hearts, as tall as the circle is wide, and a ring that flares to the true edge as it lights.
+    if (stands > 0 && this.blazes + 3 <= this.blaze.instanceMatrix.count) {
+      for (let n = 0; n < 3; n++) {
+        const side = n === 0 ? 0 : n === 1 ? -1 : 1, part = n === 0 ? 1 : 0.66;
+        const flicker = 0.86 + 0.14 * Math.sin(t / 3.7 + n * 2.1) * Math.sin(t / 1.9 + n);
+        const bx = zone.x + side * r * 0.2 + Math.sin(t / 6 + n) * 1.5, wideAt = r * 0.44 * part * stands, tallAt = r * 1.5 * part * stands * flicker;
+        this.matrix.compose(this.at.set(bx, 1, zone.y + (n === 0 ? 0 : 3)), this.still, this.size.set(wideAt, Math.max(0.001, tallAt), wideAt));
+        this.blaze.setMatrixAt(this.blazes, this.matrix);
+        this.matrix.compose(this.at.set(bx, 1, zone.y + 7), this.still, this.size.set(wideAt * 0.62, Math.max(0.001, tallAt * 0.66), wideAt * 0.62));
+        this.blazeCore.setMatrixAt(this.blazes++, this.matrix);
+      }
+      for (let k = from; k <= to; k++) {
+        if (k === VOLLEY.blaze || k === VOLLEY.blaze + 5) f.ring(zone.x, zone.y, 0xffd070, r * 0.15, r, 18, 1);
+        if (k >= VOLLEY.blaze && k < VOLLEY.blazeEnd && k % 3 === 0) {
+          const a = hash(zone.id + k * 0.61);
+          f.emit(zone.x + (a - 0.5) * r * 0.4, r * (0.3 + 0.5 * a), zone.y + 4, 0, 0.7 + 0.5 * a, 0, 0xfff0b0, 0xff7a1a, 1.4, r * 0.16, r * 0.05, 16, 0, 0, 1);
+        }
+      }
+    }
     // The ground chars, glows and flickers; a thin ring marks the true edge.
     view.char!.scale.setScalar(r * 1.02);
     view.char!.material.opacity = 0.7 * burning;
     view.light!.scale.setScalar(r * 1.3);
-    view.light!.material.opacity = burning * (worded ? 0.3 + 0.7 * apart : 1) * (0.5 + 0.07 * Math.sin(t / 4.1) + 0.05 * Math.sin(t / 1.7 + 2));
+    view.light!.material.opacity = burning * (0.5 + 0.07 * Math.sin(t / 4.1) + 0.05 * Math.sin(t / 1.7 + 2));
     view.edge!.scale.setScalar(r);
     view.edge!.material.opacity = 0.55 * fade * clamp01(age / 12) * (0.8 + 0.2 * Math.sin(t / 9));
     for (let k = from; k <= to; k++) {
@@ -747,21 +881,39 @@ export class Specials {
     const cap = this.boots.instanceMatrix.count, strandCap = this.strands.instanceMatrix.count;
     for (const enemy of state.enemies) {
       if (boots >= cap) break;
-      if (!isTarred(enemy)) continue;
+      // The Tar Barrel's own slow: it lasts a while after the pool is left.
+      const coat = tarOnFeet(enemy.specialSlowTicksLeft ?? 0);
+      if (coat <= 0 || !isTarred(enemy)) {
+        this.feathered.delete(enemy.id);
+        continue;
+      }
       const at = spot(enemy.id);
       if (!at || at.altitude > 0) continue;
       let inside = false;
       for (const zone of state.zones) {
         if (zone.type !== 'tarBarrel') continue;
         const reach = zone.radius * poolSpread(zoneAge(zone, state.tick, t));
-        if ((at.x - zone.x) ** 2 + (at.y - zone.y) ** 2 <= reach * reach) inside = true;
+        if ((at.x - zone.x) ** 2 + (at.y - zone.y) ** 2 > reach * reach) continue;
+        inside = true;
+        // Once the sack has burst, whoever wades the tar comes out feathered.
+        if (zoneAge(zone, state.tick, t) >= FEATHERS.burst + 8) this.feathered.add(enemy.id);
       }
-      if (!inside) continue;
-      // Tar to the shins, and strings of it pulled up as each foot lifts.
-      const girth = at.girth, deep = at.height * 0.17;
+      if (this.feathered.has(enemy.id)) {
+        this.wearing++;
+        for (let k = 0, cap = this.feathers.instanceMatrix.count; k < this.detail.stuck && this.plumes < cap; k++) {
+          const a = hash(enemy.id * 5.3 + k * 2.9) * TAU, up = at.height * (0.34 + 0.58 * hash(enemy.id * 1.7 + k * 7.1)), out = at.girth * 0.82;
+          this.turn.setFromEuler(this.euler.set(a * 2, -a, 0.9 + 0.25 * Math.sin(t / 5 + enemy.id + k * 2.1)));
+          this.matrix.compose(this.at.set(at.x + Math.cos(a) * out, up, at.y + Math.sin(a) * out), this.turn, this.size.setScalar(Math.max(3.4, at.girth * 0.62) * coat));
+          this.feathers.setMatrixAt(this.plumes++, this.matrix);
+        }
+        // A few are shed as it walks (full setting).
+        if (this.detail.shed && (this.frame + enemy.id * 7) % 23 === 0) this.puffs.emit(at.x, at.height * 0.6, at.y, 0.25 * (hash(enemy.id + this.frame) - 0.5), 0.3, 0.25 * (hash(enemy.id * 3 + this.frame) - 0.5), 0xffffff, 0xf2eee2, 0.62 + 0.38 * this.dim, 1.5, 1.1, 46, 0.012, 0);
+      }
+      // Tar to the shins, in the pool and for as long as it clings after; strings of it pulled up as each foot lifts in the pool.
+      const girth = at.girth, deep = at.height * 0.17 * coat;
       this.matrix.compose(this.at.set(at.x, 0.8, at.y), this.still, this.size.set(girth * 0.95, deep, girth * 0.95));
       this.boots.setMatrixAt(boots++, this.matrix);
-      if (!this.detail.sheen) continue;
+      if (!this.detail.sheen || !inside) continue;
       for (let k = 0; k < 2 && strands < strandCap; k++) {
         const a = hash(enemy.id * 3.3 + k) * TAU + Math.sin(t / 31 + enemy.id) * 0.4;
         const pull = 0.5 + 0.5 * Math.sin(t / 7 + enemy.id * 1.9 + k * Math.PI);
@@ -775,6 +927,12 @@ export class Specials {
       }
       if ((this.frame + enemy.id) % 11 === 0) this.puffs.emit(at.x + (hash(enemy.id + this.frame) - 0.5) * girth, deep * 2.2, at.y, 0, 0, 0, 0x1c1512, 0x1c1512, this.dim, 1.5, 0.8, 16, 0.05, 0);
     }
+    // Ids of enemies gone from the board are let go now and then.
+    if (this.feathered.size > 0 && this.frame % 240 === 0) {
+      for (const id of this.feathered) if (!state.enemies.some((enemy) => enemy.id === id)) this.feathered.delete(id);
+    }
+    this.feathers.count = this.plumes;
+    this.feathers.instanceMatrix.needsUpdate = true;
     this.waders = boots;
     this.boots.count = boots;
     this.strands.count = strands;
@@ -788,6 +946,7 @@ export class Specials {
   pose(state: GameState, t: number, spot: (id: number) => EnemySpot | null): void {
     const frame = ++this.frame;
     let used = 0;
+    this.walled = this.blazes = this.plumes = this.wearing = 0;
     for (const zone of state.zones) {
       let view = this.zones.get(zone.id);
       if (!view) this.zones.set(zone.id, view = this.view(zone));
@@ -798,6 +957,9 @@ export class Specials {
     }
     this.arrows.count = this.flames.count = this.cores.count = used;
     this.arrows.instanceMatrix.needsUpdate = this.flames.instanceMatrix.needsUpdate = this.cores.instanceMatrix.needsUpdate = true;
+    this.wall.count = this.walled;
+    this.blaze.count = this.blazeCore.count = this.blazes;
+    this.wall.instanceMatrix.needsUpdate = this.blaze.instanceMatrix.needsUpdate = this.blazeCore.instanceMatrix.needsUpdate = true;
     for (const [id, view] of this.zones) {
       if (view.seen !== frame) {
         this.retire(view);
@@ -811,14 +973,14 @@ export class Specials {
   }
 
   /** Test hook: what is showing. */
-  counts(): { zones: number; arrows: number; flames: number; debris: number; wading: number; pools: number; barrels: number; archers: number; raise: number; dusk: number; loose: boolean; word: boolean; panicking: number } {
+  counts(): { zones: number; arrows: number; flames: number; debris: number; wading: number; pools: number; barrels: number; archers: number; raise: number; dusk: number; loose: boolean; blaze: boolean; wall: number; shade: number; banners: number; feathers: number; feathered: number; sacks: number; panicking: number } {
     let pools = 0, barrels = 0, debris = 0;
     for (const view of this.zones.values()) {
       if (view.pool?.visible) pools++;
       if (view.barrel?.visible) barrels++;
     }
     for (const blast of this.blasts) if (this.debris.count > 0 && blast.born > -1e8) debris += blast.count;
-    return { zones: this.zones.size, arrows: this.arrows.count, flames: this.flames.count, debris: this.debris.count > 0 ? debris : 0, wading: this.waders, pools, barrels, archers: this.shown.archers, raise: this.raise, dusk: this.dusk, loose: this.shown.loose, word: this.shown.word, panicking: this.scared };
+    return { zones: this.zones.size, arrows: this.arrows.count, flames: this.flames.count, debris: this.debris.count > 0 ? debris : 0, wading: this.waders, pools, barrels, archers: this.shown.archers, raise: this.raise, dusk: this.dusk, loose: this.shown.loose, blaze: this.shown.blaze, wall: this.wall.count, shade: Math.max(0, ...[...this.zones.values()].map((view) => (view.shade?.visible ? view.shade.material.opacity : 0))), banners: this.poles.count, feathers: this.feathers.count, feathered: this.wearing, sacks: [...this.zones.values()].filter((view) => view.sack?.visible).length, panicking: this.scared };
   }
 
   destroy(): void {

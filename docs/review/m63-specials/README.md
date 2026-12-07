@@ -64,7 +64,7 @@ is already at work.
   a quarter of a second, and a scorch that fades over seven seconds. The
   camera jolts (not under reduce-motion).
 - **Fire Arrows.** See "The Fire Arrows as a showpiece" below: archers on
-  the town side, a volley of 60, the word in flames, then the burning
+  the town side, a volley of 60 (and 60 more that only fly), one great flame, then the burning
   ground. Each arrow strikes with a flash and sparks, stays stuck in the
   ground and leaves a flame. The ground chars and glows, embers and smoke
   rise, and a thin ring marks the true edge. All of it lasts the zone's
@@ -82,8 +82,8 @@ is already at work.
 | File | What it shows |
 | --- | --- |
 | `keg-<sky>-<size>.jpg` | Six moments: 2, 7, 14, 30, 70 and 200 ticks after the Keg (60 ticks are a second). |
-| `fireArrows-<sky>-<size>.jpg` | 12, 32, 60, 120, 400 and 635 ticks: the volley, the word, the burning ground, the end. |
-| `tarBarrel-<sky>-<size>.jpg` | 9, 19, 32, 70, 400 and 620 ticks: the throw, the splash, the pool, the pool drying. |
+| `fireArrows-<sky>-<size>.jpg` | 12, 32, 60, 120, 400 and 635 ticks: the volley, the great flame, the burning ground, the end. |
+| `tarBarrel-<sky>-<size>.jpg` | 9, 19, 50, 62, 80, 120, 240 and 620 ticks: the throw, the splash, the pool, the sack of feathers bursting, the feathers coming down and on those wading, the pool drying. |
 | `play-<special>-<sky>-<size>.jpg` | The whole screen at the third moment. |
 | `<special>-day-844x390-light.jpg` | The same on the light setting. |
 | `frames.json` | The frame times below. |
@@ -168,14 +168,15 @@ own radius. The numbers are in `src/game/look3d/volley.ts`.
   whole steps as before. Neither happens under reduce-motion or on the
   light setting.
 - **Half a second to two and a half.** Enemies in the circle turn about and
-  hop (drawn on their sim places; not under reduce-motion). The flames
-  stand as the word FIRE inside the true radius for 1.5 s, then go to their
-  arrows and burn as before. The sky is back by 1.5 s.
+  hop (drawn on their sim places; not under reduce-motion). One great
+  flame stands in the middle of the circle for 1.5 s, then settles into
+  the ordinary flames (see "The third batch"; it spelt FIRE at first,
+  which could not be read on a phone). The sky is back by 1.5 s.
 - **No more than it does.** One volley, inside nine tenths of the true
   radius; the thin ring marks the true edge for the zone's whole time.
 
 **Tests.** `src/game/look3d/volley.test.ts`: the numbers above, the
-archers on all three boards, the word inside the radius, the clock at 1x
+archers on all three boards, the great flame and the shadow, the clock at 1x
 and 2x through a slow moment, and the sim reaching the same state whether
 or not the clock ran slow. `e2e/look3d-specials.spec.ts`: the volley, the
 wind-up and cancel in test mode and in play, and reduce-motion.
@@ -190,35 +191,122 @@ them at the screen's own pixels). Reproduce:
 
 **Weak points.**
 
-- **The word is hard to read on a phone.** The true radius is 90 px, so
-  each letter is about 12 px wide at 844 x 390, and enemies on the road
-  stand over its upper rows. It reads as rows of bright flames more than
-  as a word.
 - The dimmed sky is a quarter, as asked; by day it is easy to miss.
 - The archers stand at the board's east edge; on the Meadow some of the
   line is behind the town's buildings or under the interface's bar.
 - The slow moment, the camera dip and the panic were checked by test, not
   watched on a phone.
 
+## The second batch: Keg, Tar Barrel, Barricade, Guards, aiming
+
+Looks only, as before. Nothing makes a material or a light in play.
+
+- **Powder Keg.** Every pooled mark, zone piece and cue is made at load
+  and drawn for three frames too small to see, so shaders compile and
+  pictures upload then (and again after a change of setting). On the full
+  setting the fireball, the smoke and the dust are soft-edged quads with
+  the soft spot the marks already use; the light setting keeps the solid
+  shapes. Enemies within 1.8 radii are lit for 14 ticks by a warm tint.
+- **Tar Barrel.** The barrel is thrown from the town's side. Tar stays on
+  an enemy's feet for the sim's linger after the pool (60 ticks, longer
+  with Sticky Tar), going over its last 24. The tufts in the pool lie flat
+  from the barrel's landing until the pool is gone.
+- **Barricade.** It drops in over 8 ticks, lands with a squash and two
+  puffs of dust, shows one set of cracks from two thirds of its health and
+  a second from one third, and leaves 18 splinters on the road for eight
+  seconds when it breaks.
+- **Guards.** They march 64 px up the road to their places in 20 ticks
+  (the sim holds the road from the first tick). Standing down, they hold
+  the salute (spear upright, shield presented) for 24 ticks. **The guard's
+  model has no Cheer clip** (its clips are Fall, Idle, Leave and Strike):
+  the salute is the middle of its Leave clip, held, and the march is its
+  legs swung in code over the Idle clip.
+- **Aiming in 3D.** The area specials show their true radius, as before.
+  The Guards show their four places, the Barricade a bar across the road
+  where it snaps to, and a refused point a red mark with the reason from
+  the sim's placement (`guardsPlacement`, `barricadePlacement`).
+- **Sounds.** Choosing a Special plays the choice's chime (the Fire Arrows
+  the horn); each already lands with its own sound. One recipe is new, the
+  horn, made with the same synthesizer as the rest.
+- None of the drop, the march or the salute happens under reduce-motion.
+
+**The first-use frame.** In the first 0.3 s after the first cast, the
+slowest frame with bloom and grade was 38.6 ms before (40.0 ms at night)
+and 11.0 to 15.5 ms after in three runs (13.4 to 16.4 at night). What is
+left as the worst frame of a run (18 to 28 ms) falls on a later Keg, 3.0
+or 4.5 s in, when the measuring rig kills eight or more enemies on one
+tick; it was there before the warm-up and is not traced further.
+
+**Tests.** `specials.test.ts` (blast light, tar on feet, tufts in the
+pool, the throw), `blockers.test.ts` (drop, beat, cracks, splinters,
+march, salute), `e2e/look3d-specials.spec.ts` ("every Special's shader is
+ready before play": using all three adds no shader program) and
+`e2e/look3d-blockers.spec.ts` (drop, cracks, splinters, march, the aim
+previews and the refusal reason).
+
+**Pictures.** `barricade-drop-`, `barricade-cracks-`, `guards-march-`,
+`guards-salute-` and `aim-on-the-road-<sky>-<size>.jpg`. Reproduce:
+
+    PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63BlockersReview.ts
+
+## The third batch: after Kyle played it on his phone
+
+Looks only, as before: nothing in `src/sim` changed.
+
+- **Fire Arrows, a denser wall.** 60 more arrows fly with the 60 that
+  leave a flame (12 more on the light setting) and stand where they
+  struck. A soft shadow crosses the board under the volley, from the town
+  side to the point hit, and is gone as the arrows land.
+- **The archers are easier to see.** They are drawn larger, the flaming
+  tips are three times the size with a pale heart, and a red banner goes
+  up either side of the road's end while they stand. When they stand down
+  is as it was.
+- **The word FIRE is gone.** In its place one great flame of three
+  tongues, about as tall as the circle is wide, stands in the middle for
+  1.5 s while a ring flares out to the true edge; then it settles into
+  the ordinary flames.
+- **Tar and feather** (Kyle's idea). Half a second after the cast, when
+  the pool is out, a sack thrown from the town side bursts over it at
+  about one second. 72 feathers (27 on the light setting) drift down for
+  one to two seconds; two in three sink into the tar, the rest lie on the
+  pool's edge until it dries. An enemy that wades the tar after the burst
+  wears five white feathers (three on light) for as long as the sim keeps
+  it tarred, and sheds one now and then (not on light). The name, the
+  rules and the timings of the Tar Barrel are the sim's and unchanged.
+- **Health bars over a crowd.** In the 3D look, bars that would lie over
+  one another are thinned: the most hurt keeps its bar, and a bar that
+  would cover one already kept is left out (`src/game/draw/barThin.ts`).
+  Ten bars in a staircase become a row of three or four.
+- **The hit label** sits half as far above the blast as before: beside
+  the circle's far edge, not over the trees.
+- **Damage numbers over a crowd.** In the 3D look, of numbers raised
+  within 30 px of one another in the same quarter second one is shown
+  (`HitGate` in `src/game/draw/barThin.ts`, called from the scene). The
+  interface's own file that draws them (`src/game/ui/hitNumbers.ts`) is
+  untouched; merging the hidden numbers into a total would be a change
+  there.
+
+**Tests.** `volley.test.ts` (the great flame, the shadow),
+`feathers.test.ts` (the sack, the drift, the edge and the sinking),
+`src/game/draw/barThin.test.ts`, and `e2e/look3d-specials.spec.ts` (the
+wall, the shadow, the banners, the sack, feathers in the air and on those
+wading; the shader check now covers the sack and the feathers).
+
 ## Weak points
 
-- **One slow frame.** The worst frame with bloom was 39.9 ms, once in five
-  seconds. It was not traced; a first use of a new kind of mark compiles a
-  shader, which is the likely cause. An iPhone may show it as a single
-  hitch on the first Keg of a visit.
-- **The hit label covers the middle of the blast.** The interface's
-  "8 hit" label is drawn over the hit point for the first second. It
-  belongs to the interface track.
-- The fireball, the smoke and the flames are solid low-polygon shapes, as
-  the rest of the look's effects are; there is no soft-edged smoke.
+- **Later Kegs still cost a frame.** See "The first-use frame" above.
+- The Barricade is small beside the figures, so its cracks and splinters
+  are small too, and a crowd on the road hides the splinters.
+- A guard's bar is at his place from the first tick, while he marches to
+  it; and the men stand a third of a second after the sim has let them go.
+- The reason for a refusal is drawn in the 3D board; if the interface
+  shows the same words, they show twice.
+- The flames on the ground and the sparks are solid low-polygon shapes;
+  on the light setting so are the fireball and the smoke.
 - The scorch and the pool are flat marks on the ground. Grass tufts stand
   up through them, and a crowd standing on the road hides the scorch's
   far half.
-- The barrel always comes from the near side, wherever the special is
-  used.
-- An enemy's tar boots and strands are drawn only inside the pool; outside
-  it a slowed enemy keeps the dark ring and tint it had before.
-- The Barricade is unchanged.
+- An enemy's strands of tar are drawn only inside the pool.
 
 ## Not verified
 

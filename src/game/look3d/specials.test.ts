@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIAL_DEFS } from '../../sim';
 import { NO_TINT, enemyTint } from './tint';
+import { underPool } from './tufts';
+import { ZONE_LINGER_TICKS } from '../../sim/specials';
 import {
-  DETAIL, KEG, TAR_POOL, barrelPlace, debrisPlace, kegLight, kegRing, poolEdge, poolSpread, poolWet, softSpot, zoneAge, zoneFade,
+  DETAIL, KEG, TAR_POOL, barrelPlace, debrisPlace, kegLight, kegRing, poolEdge, poolSpread, poolWet, softSpot, tarOnFeet, zoneAge, zoneFade,
   type Piece,
 } from './specials';
 
@@ -20,6 +22,19 @@ describe('the Specials in the 3D look (milestone 63)', () => {
     }
     expect(kegRing(KEG.ring, radius)).toBeCloseTo(radius, 9);
     expect(kegRing(0, radius)).toBeLessThan(radius * 0.2);
+  });
+
+  it('tar clings to feet for the sim\'s linger after the pool, and grass in the pool lies flat', () => {
+    expect(tarOnFeet(ZONE_LINGER_TICKS)).toBe(1);
+    expect(tarOnFeet(TAR_POOL.bootsOff)).toBe(1);
+    expect(tarOnFeet(TAR_POOL.bootsOff / 2)).toBeCloseTo(0.5, 9);
+    expect(tarOnFeet(0)).toBe(0);
+    expect(TAR_POOL.bootsOff).toBeLessThan(ZONE_LINGER_TICKS);
+    const radius = SPECIAL_DEFS.tarBarrel.radius, pool = { x: 300, y: 200, radius, edge: (a: number) => poolEdge(7, a) };
+    expect(underPool(300, 200, [pool])).toBe(true);
+    expect(underPool(300 + radius * 0.7, 200, [pool])).toBe(true);
+    expect(underPool(300 + radius + 6, 200, [pool])).toBe(false);
+    expect(underPool(300, 200, [])).toBe(false);
   });
 
   it('the Keg lights those near it for a few ticks, as a tint that is not taken for a hit', () => {
@@ -58,11 +73,13 @@ describe('the Specials in the 3D look (milestone 63)', () => {
 
   it('the barrel is in the air until it lands, and the pool spreads from there to the whole radius', () => {
     const p = { x: 0, y: 0, z: 0 };
-    expect(barrelPlace(0, p)).toBe(true);
-    expect(Math.hypot(p.x, p.z)).toBeGreaterThan(200);
-    expect(barrelPlace(TAR_POOL.flight - 1, p)).toBe(true);
+    // Thrown from the town's side: it starts there and ends at the zone's middle.
+    expect(barrelPlace(0, 400, -120, p)).toBe(true);
+    expect(p.x).toBeCloseTo(400, 9);
+    expect(p.z).toBeCloseTo(-120, 9);
+    expect(barrelPlace(TAR_POOL.flight - 1, 400, -120, p)).toBe(true);
     expect(Math.hypot(p.x, p.z)).toBeLessThan(30);
-    expect(barrelPlace(TAR_POOL.flight, p)).toBe(false);
+    expect(barrelPlace(TAR_POOL.flight, 400, -120, p)).toBe(false);
     expect(poolSpread(TAR_POOL.flight - 1)).toBe(0);
     let last = 0;
     for (let age = TAR_POOL.flight; age <= TAR_POOL.flight + TAR_POOL.spread; age++) {

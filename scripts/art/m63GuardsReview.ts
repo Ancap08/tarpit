@@ -28,7 +28,8 @@ try {
       const corner = api.state!().map.path[2];
       const used = api.useSpecialAt!('guards', corner.x, corner.y);
       if (!used.ok) throw new Error(`the Guards were refused: ${JSON.stringify(used)}`);
-      for (let i = 0; i < 20; i++) api.step!(1);
+      // Past the march in, so they stand at their places.
+      for (let i = 0; i < 30; i++) api.step!(1);
       return api.cellToPage(Math.floor(corner.x / 32), Math.floor(corner.y / 32));
     });
     await page.waitForTimeout(200);

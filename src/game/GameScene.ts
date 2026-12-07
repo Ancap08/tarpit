@@ -214,6 +214,7 @@ import { callEarlyInfo, CHEAT_TAPS, CHEAT_WINDOW_MS, Hud, specialReady, specialR
 import { Button } from './ui/button';
 import { PANEL_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
+import { HitGate } from './draw/barThin';
 import { uiBounds, uiObject } from './ui/devicePixels';
 import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, pressFeel, roundPoints, rounded, skinFor, textMetrics, useInterface } from './ui/newTheme';
 import { DeviceTextFit, textSlot } from './ui/deviceText';
@@ -470,6 +471,8 @@ export class GameScene extends Phaser.Scene {
   private towerBadges?: Phaser.GameObjects.Graphics;
   private badgeKey = '';
   private hitNumbers?: HitNumbers;
+  /** Milestone 63, the 3D look: of damage numbers raised close together at once, one is shown (draw/barThin.ts). */
+  private readonly hitGate = new HitGate();
   private buildConfirm?: Button;
   private readonly bannerMainFit = new DeviceTextFit();
   private readonly bannerHintFit = new DeviceTextFit();
@@ -831,7 +834,7 @@ export class GameScene extends Phaser.Scene {
     this.hitNumbers = clean ? new HitNumbers(this, () => this.animationTime, this.layout, placeFieldLabel) : undefined;
     this.fx = this.autoTick ? new Effects(this, this.enemySprites, this.state.map, (flash, dx) => this.hud.livesFx(flash, dx), this.layout, this.clock,
       this.keep ? 'rgba(0,0,0,0)' : clean ? CLEAN.ground : undefined, this.siegeScreens && this.layout.turned,
-      this.hitNumbers ? (point, damage) => this.hitNumbers?.hit(point, damage) : undefined, !!this.look3d) : null;
+      this.hitNumbers ? (point, damage) => this.hitNumber(point, damage) : undefined, !!this.look3d) : null;
     this.placeDust = clean && this.autoTick && !this.look3d && !this.keepModule ? new PlaceDust(this, this.layout, () => this.clock.nowMs) : undefined;
     this.denyMark = clean && this.autoTick && !this.keepModule ? new DenyMark(this, this.layout, () => this.clock.nowMs, pressFeel(this) === 'full') : undefined;
     if (this.showpieceType && this.paintedAssets) {
@@ -1397,12 +1400,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Start aiming `type` (from the popup, or directly with one special unlocked); clears the tower pick and panel. */
+  private hitNumber(point: { x: number; y: number }, damage: number): void {
+    if (this.look3d && !this.hitGate.pass(point.x, point.y, this.animationTime)) return;
+    this.hitNumbers?.hit(point, damage);
+  }
+
   private selectSpecial(type: SpecialType): void {
     if (this.paused || this.endScreen.kind || !specialReady(this.state)) return;
     this.clearPickAndPanel();
     this.specialMenuOpen = false;
     // Milestone 63: the archers' horn as they raise their arrows (3D look).
     if (type === 'fireArrows' && this.aiming !== type && this.view3d) sound.play('special.horn');
+    // Any other special chosen: the choice's own chime (it lands with its own sound, fx/effects.ts).
+    else if (this.aiming !== type) sound.play('select');
     this.aiming = type;
     this.touchAim = null;
     this.aimPress = null;
@@ -1857,7 +1867,7 @@ export class GameScene extends Phaser.Scene {
       }
       if (this.hitNumbers && !this.fx && event.kind === 'hit') {
         const spot = this.enemySprites.spot(event.enemyId);
-        if (spot) this.hitNumbers.hit(spot, event.damage);
+        if (spot) this.hitNumber(spot, event.damage);
       }
       if (event.kind !== 'exit') continue;
       const spot = this.enemySprites.spot(event.enemyId);
@@ -2240,6 +2250,11 @@ export class GameScene extends Phaser.Scene {
         this.aim3d.x = world.x;
         this.aim3d.y = world.y;
         this.aim3d.radius = specialRadius(this.aiming, this.state.boons);
+        // Milestone 63: the Guards' four places or the Barricade snapped to the road, or the sim's refusal and its reason.
+        const wall = this.barricadeAim(centre), squad = this.guardsAim(centre), placement = wall?.placement ?? squad?.placement;
+        this.aim3d.ok = placement?.ok;
+        this.aim3d.reason = placement && !placement.ok ? BARRICADE_AIM_REASONS[placement.reason] : null;
+        this.aim3d.places = wall?.placement.ok ? [wall.placement.point] : squad?.placement.ok ? squad.marks : undefined;
         marks.aim = this.aim3d;
       } else marks.aim = null;
       // Milestone 63: the special chosen, aimed anywhere yet or not (on touch the circle shows only on a hold).

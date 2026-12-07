@@ -5,7 +5,7 @@ import { guardsPlacement } from '../../sim/blockers';
 import { roadIds, roadPath } from '../../sim/roads';
 import { GUARD_ACROSS_OFFSET } from '../draw/guards';
 import { PATH_WIDTH } from '../draw/map';
-import { barrierLean } from './blockers';
+import { BARRIER_SHOW, GUARD_SHOW, barrierBeat, barrierCracks, barrierDrop, barrierLean, guardLeave, guardMarch, splinterPlace } from './blockers';
 import { GUARD_FILE, GUARD_FOOT, guardSpot } from './guardFile';
 import { clipSeconds } from './glb';
 import { modelsFor } from './needs';
@@ -13,6 +13,44 @@ import { SPIKE_LEVEL } from './scenario';
 import { BARRIER_KIND, FIGURE_SIZE, GUARD_KIND } from './tables';
 
 describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
+  it('the Barricade drops in, lands with a beat, cracks at two thirds and one third, and leaves splinters', () => {
+    expect(barrierDrop(0)).toBe(BARRIER_SHOW.fall);
+    for (let since = 1; since < BARRIER_SHOW.drop; since++) expect(barrierDrop(since)).toBeLessThan(barrierDrop(since - 1));
+    expect(barrierDrop(BARRIER_SHOW.drop)).toBe(0);
+    expect(barrierDrop(-1)).toBe(0);
+    expect(barrierBeat(BARRIER_SHOW.drop - 1)).toBe(1);
+    expect(barrierBeat(BARRIER_SHOW.drop + 2)).toBeLessThan(1);
+    expect(barrierBeat(BARRIER_SHOW.drop + BARRIER_SHOW.beat)).toBe(1);
+    expect([1, 0.67, 0.66, 0.34, 0.33, 0.01].map((share) => barrierCracks(share * 300, 300))).toEqual([0, 0, 1, 1, 2, 2]);
+    const piece = { x: 0, y: 0, z: 0, spin: 0, scale: 0 };
+    for (let i = 0; i < BARRIER_SHOW.pieces; i++) {
+      expect(splinterPlace(3.3, i, 0, piece).y).toBe(0);
+      expect(splinterPlace(3.3, i, BARRIER_SHOW.flight / 2, piece).y).toBeGreaterThan(0);
+      // Lying on the road, within the road's width of where it broke.
+      const lying = splinterPlace(3.3, i, BARRIER_SHOW.flight + 40, piece);
+      expect(lying.y).toBeCloseTo(0, 9);
+      expect(Math.hypot(lying.x, lying.z)).toBeLessThanOrEqual(BARRIER_SHOW.reach);
+      expect(lying.scale).toBe(1);
+      expect(splinterPlace(3.3, i, BARRIER_SHOW.splinters, piece).scale).toBe(0);
+    }
+  });
+
+  it('the Guards march in over a third of a second and hold the salute as they stand down', () => {
+    expect(guardMarch(0)).toBe(GUARD_SHOW.from);
+    for (let since = 1; since <= GUARD_SHOW.march; since++) expect(guardMarch(since)).toBeLessThan(guardMarch(since - 1));
+    expect(guardMarch(GUARD_SHOW.march)).toBe(0);
+    expect(guardMarch(-5)).toBe(0);
+    const clip = GUARD_KIND.leaveTicks, at = clip * GUARD_SHOW.saluteAt;
+    expect(guardLeave(0, clip)).toBe(0);
+    expect(guardLeave(at, clip)).toBeCloseTo(GUARD_SHOW.saluteAt, 9);
+    expect(guardLeave(at + GUARD_SHOW.salute / 2, clip)).toBe(GUARD_SHOW.saluteAt);
+    expect(guardLeave(at + GUARD_SHOW.salute, clip)).toBeCloseTo(GUARD_SHOW.saluteAt, 9);
+    expect(guardLeave(clip + GUARD_SHOW.salute, clip)).toBe(1);
+    // With no salute (reduce-motion) it is the clip, start to end.
+    expect(guardLeave(clip / 4, clip, 0)).toBeCloseTo(0.25, 9);
+    expect(guardLeave(clip, clip, 0)).toBe(1);
+  });
+
   // The road as drawn is PATH_WIDTH wide about its centre line.
   const toRoad = (path: readonly { x: number; y: number }[], x: number, y: number) => Math.min(...path.slice(1).map((b, i) => {
     const a = path[i], length = Math.hypot(b.x - a.x, b.y - a.y);

@@ -2,9 +2,9 @@
 // town side raise flaming arrows while the special is aimed (aiming does not
 // stop the game, so the wind-up costs no game time); on the tap a wall of
 // arrows crosses the board and lands within a few ticks of each other; the
-// camera dips and the game's clock slows for a moment; the flames on the
-// ground spell FIRE inside the true radius, then break into the ordinary
-// burning ground. Looks only: the sim burns from the tap, for its own time,
+// camera dips and the game's clock slows for a moment; one great flame stands
+// in the middle of the true radius, then settles into the ordinary burning
+// ground. (It spelt FIRE in small flames at first: unreadable on a phone.) Looks only: the sim burns from the tap, for its own time,
 // over its own radius. Pure numbers and no three.js, so the scene (the
 // clock) and the tests can use them.
 
@@ -24,13 +24,13 @@ export function hash(seed: number): number {
 /**
  * Ticks, from the tap. Arrows leave over `spread`, each flies `flight`, so
  * all are down by `land`; a flame is full `light` ticks after its arrow.
- * The sky is dim until `land` and back by `skyBack`. Flames spell the word
- * from `word` to `wordEnd` and have broken up `breakUp` ticks later; enemies
+ * The sky is dim until `land` and back by `skyBack`. The great flame stands
+ * from `blaze` to `blazeEnd` and has settled `breakUp` ticks later; enemies
  * in the circle panic over the same time.
  */
 export const VOLLEY = {
   spread: 6, flight: 20, land: 26, light: 10, inside: 0.9, bow: 40, apex: 110,
-  skyBack: 90, word: 30, wordEnd: 120, breakUp: 26, looseShown: 34, archersStay: 60, archersGo: 20,
+  skyBack: 90, blaze: 30, blazeEnd: 120, breakUp: 26, looseShown: 34, archersStay: 60, archersGo: 20,
 } as const;
 /** How much of the sky's light goes while the arrows are raised and in the air. */
 export const DUSK = 0.25;
@@ -78,33 +78,26 @@ export function archerPlace(i: number, exitY: number, mapHeight: number, clear =
   return exitY;
 }
 
-// F, I, R, E on a grid three wide and five tall: [column, row] of each flame.
-const LETTERS: readonly (readonly [number, number])[][] = [
-  [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [1, 2], [0, 3], [0, 4]],
-  [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2], [1, 3], [0, 4], [1, 4], [2, 4]],
-  [[0, 0], [1, 0], [2, 1], [0, 1], [0, 2], [1, 2], [0, 3], [2, 3], [0, 4], [2, 4]],
-  [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [1, 2], [0, 3], [0, 4], [1, 4], [2, 4]],
-];
-const WORD: readonly (readonly [number, number])[] = LETTERS.flatMap((letter, n) => letter.map(([col, row]) => [n * 4.3 + col, row] as const));
-/** Flames in the word. */
-export const WORD_FLAMES = WORD.length;
-
-/**
- * Where flame `i` of the word stands, from the zone's middle, for a zone of
- * `radius`: false for a flame that is not in the word. The word is laid
- * left to right across the board and stays inside the radius.
- */
-export function wordPlace(i: number, radius: number, out: { x: number; z: number }): boolean {
-  if (i < 0 || i >= WORD.length) return false;
-  const [col, row] = WORD[i], wide = 3 * 4.3 + 2, step = (radius * 1.4) / wide, rise = radius * 0.27;
-  out.x = (col - wide / 2) * step;
-  out.z = (row - 2) * rise;
-  return true;
+/** How far the great flame has settled into the ordinary burning ground at `age`: 0 while it stands, 1 once it has gone. */
+export function blazeSettle(age: number): number {
+  return smooth((age - VOLLEY.blazeEnd) / VOLLEY.breakUp);
 }
 
-/** How far flame `i` has gone from its place in the word (0) to its arrow's own place (1) at `age`. A flame not in the word is always at its arrow. */
-export function wordBreak(age: number): number {
-  return smooth((age - VOLLEY.wordEnd) / VOLLEY.breakUp);
+/** How tall the great flame stands at `age` (0 to 1): up in a tenth of a second, down as it settles. */
+export function blazeStands(age: number): number {
+  return clamp01((age - VOLLEY.blaze) / 6) * (1 - blazeSettle(age));
+}
+
+/**
+ * The shadow of the volley on the ground at `age`: how far along the way
+ * from the town side (0) to the point hit (1), and how dark (0 to 1). It
+ * crosses the board with the arrows and is gone as they land.
+ */
+export function volleyShade(age: number, out: { along: number; dark: number }): { along: number; dark: number } {
+  const u = clamp01((age - VOLLEY.spread / 2) / VOLLEY.flight);
+  out.along = u;
+  out.dark = age < 0 ? 0 : clamp01(age / 4) * (1 - clamp01((age - VOLLEY.land) / 6));
+  return out;
 }
 
 /** How dim the sky is `age` ticks after the tap: 1 until the arrows are down, then back to 0. */
@@ -113,9 +106,9 @@ export function duskAfter(age: number): number {
   return age <= VOLLEY.land ? 1 : 1 - smooth((age - VOLLEY.land) / (VOLLEY.skyBack - VOLLEY.land));
 }
 
-/** How hard an enemy inside the circle panics `age` ticks after the tap: in over a quarter second, out again by the time the word breaks up. */
+/** How hard an enemy inside the circle panics `age` ticks after the tap: in over a quarter second, out again by the time the great flame settles. */
 export function panicAt(age: number): number {
-  return Math.min(smooth((age - VOLLEY.word) / 14), 1 - smooth((age - VOLLEY.wordEnd) / VOLLEY.breakUp));
+  return Math.min(smooth((age - VOLLEY.blaze) / 14), 1 - smooth((age - VOLLEY.blazeEnd) / VOLLEY.breakUp));
 }
 
 /** How far the archers' arrows are raised `ms` later, going toward raised (`up`) or lowered. */

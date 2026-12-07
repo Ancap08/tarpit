@@ -12,7 +12,10 @@ import * as THREE from 'three';
 import { CELL, MAP_HEIGHT, MAP_WIDTH, cellKey, isTarred, type GameEvent, type GameState, type SpecialType } from '../../sim';
 import type { Look3dAssets } from './assets';
 import { DETAIL, KEG, Specials, softSpot, type Puffer } from './specials';
-import { UPGRADE_MARKS, type ShotKind } from './tables';
+import { GUARD_KIND, UPGRADE_MARKS, type ShotKind } from './tables';
+import { BARRICADE_AIM_REASONS } from '../names';
+import { PATH_WIDTH } from '../draw/map';
+import { GUARD_FOOT } from './guardFile';
 
 const PUFFS = 1024;
 /** Numbers kept for each puff. */
@@ -43,7 +46,17 @@ export interface AimMark {
   x: number;
   y: number;
   radius: number;
+  /** The Guards and the Barricade: the sim's placement took the point (true) or refused it. Left out for the area specials. */
+  ok?: boolean;
+  /** Why it was refused, in the game's words. */
+  reason?: string | null;
+  /** Where each guard will stand, or the one point the Barricade snaps to on the road (with the road's direction there). */
+  places?: readonly { x: number; y: number; angle?: number }[];
 }
+
+/** The reasons a placement on the road is refused, each drawn once at load for the 3D aim (names.ts BARRICADE_AIM_REASONS). */
+export const AIM_REASONS = Object.values(BARRICADE_AIM_REASONS);
+const REFUSED = 0xe5484d, PLACE_OK = 0x7fe3a2;
 
 interface Mark {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -117,6 +130,13 @@ export class BoardFx implements Puffer {
   private readonly aimGroup = new THREE.Group();
   private readonly aimFill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly aimEdge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly aimCross = new THREE.Group();
+  // The Guards' four places, the Barricade snapped across the road, and a refused point with its reason: all made at load.
+  private readonly aimPlaces: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly aimWall: THREE.Group;
+  private readonly aimNo: THREE.Group;
+  private readonly aimWhy: THREE.Sprite | null;
+  private aimShown = { places: 0, wall: false, refused: false, reason: '' };
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
   private readonly size = new THREE.Vector3();
@@ -172,7 +192,7 @@ export class BoardFx implements Puffer {
     this.burnRings = rings(BURN);
     this.aimFill = new THREE.Mesh(this.discGeometry, flatMaterial(0xffffff, 0.22));
     this.aimEdge = new THREE.Mesh(this.ringGeometry, flatMaterial(0xffffff, 0.95));
-    const cross = new THREE.Group();
+    const cross = this.aimCross;
     for (const turn of [0, Math.PI / 2]) {
       const bar = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.4).rotateX(-Math.PI / 2), flatMaterial(0xfff6d8, 0.95));
       bar.rotation.y = turn;
@@ -182,6 +202,39 @@ export class BoardFx implements Puffer {
     this.aimGroup.position.y = 1.6;
     this.aimGroup.renderOrder = 3;
     this.aimGroup.visible = false;
+    // A guard's place: a disc the size of his footprint with a pale edge.
+    const foot = GUARD_KIND.scale * GUARD_FOOT;
+    for (let i = 0; i < 4; i++) {
+      const place = new THREE.Mesh(this.discGeometry, flatMaterial(PLACE_OK, 0.62));
+      const edge = new THREE.Mesh(this.ringGeometry, flatMaterial(0xf4fff6, 0.95));
+      edge.position.y = 0.15;
+      edge.renderOrder = 4;
+      place.add(edge);
+      place.scale.setScalar(foot);
+      place.renderOrder = 3;
+      place.visible = false;
+      this.aimPlaces.push(place);
+    }
+    // The Barricade where it will stand: a bar across the whole road, and posts at its ends.
+    this.aimWall = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(PATH_WIDTH, 9, 5).translate(0, 5.5, 0), flatMaterial(PLACE_OK, 0.55));
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(PATH_WIDTH + 6, 12).rotateX(-Math.PI / 2).translate(0, 0.3, 0), flatMaterial(0xf4fff6, 0.5));
+    this.aimWall.add(shadow, bar);
+    for (const side of [-1, 1]) this.aimWall.add(new THREE.Mesh(new THREE.BoxGeometry(4, 14, 6).translate(side * (PATH_WIDTH / 2), 7, 0), flatMaterial(0xf4fff6, 0.9)));
+    this.aimWall.renderOrder = 3;
+    this.aimWall.visible = false;
+    // Refused: a red disc with a bar through it, and the reason over it.
+    this.aimNo = new THREE.Group();
+    const no = new THREE.Mesh(this.discGeometry, flatMaterial(REFUSED, 0.4)), rim = new THREE.Mesh(this.ringGeometry, flatMaterial(REFUSED, 0.95));
+    const slash = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.26).rotateX(-Math.PI / 2), flatMaterial(REFUSED, 0.95));
+    slash.rotation.y = Math.PI / 4;
+    this.aimNo.add(no, rim, slash);
+    this.aimNo.scale.setScalar(16);
+    this.aimNo.renderOrder = 3;
+    this.aimNo.visible = false;
+    this.aimWhy = typeof document === 'undefined' ? null : this.reasons();
+    scene.add(...this.aimPlaces, this.aimWall, this.aimNo);
+    if (this.aimWhy) scene.add(this.aimWhy);
     scene.add(this.puffs, this.softSmoke, this.softFire, this.tarRings, this.burnRings, this.aimGroup);
   }
 
@@ -509,10 +562,67 @@ export class BoardFx implements Puffer {
     }
   }
 
+  /** Every refusal reason on one picture, a row each, drawn once at load: the sprite shows the row it needs. */
+  private reasons(): THREE.Sprite {
+    const canvas = document.createElement('canvas'), row = 64;
+    canvas.width = 512;
+    canvas.height = row * AIM_REASONS.length;
+    const ctx = canvas.getContext('2d')!;
+    ctx.font = '700 34px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    AIM_REASONS.forEach((reason, i) => {
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = '#2a0f10';
+      ctx.strokeText(reason, 256, row * i + row / 2 + 2);
+      ctx.fillStyle = '#ffd9d6';
+      ctx.fillText(reason, 256, row * i + row / 2 + 2);
+    });
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.repeat.set(1, 1 / AIM_REASONS.length);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    sprite.scale.set(176, 22, 1);
+    sprite.renderOrder = 10;
+    sprite.visible = false;
+    return sprite;
+  }
+
+  /** The Guards' places, the Barricade on the road, or the refused point with its reason. */
+  private aimOnRoad(mark: AimMark | null): void {
+    const placing = !!mark && mark.ok !== undefined, ok = placing && mark.ok === true, places = ok ? mark.places ?? [] : [];
+    const guards = ok && mark.type === 'guards', wall = ok && mark.type === 'barricade' && places.length > 0;
+    this.aimPlaces.forEach((place, i) => {
+      place.visible = guards && i < places.length;
+      if (place.visible) place.position.set(places[i].x, 1.7, places[i].y);
+    });
+    this.aimWall.visible = wall;
+    if (wall) {
+      this.aimWall.position.set(places[0].x, 0, places[0].y);
+      // Across the road: the bar's length lies square to the road's direction.
+      this.aimWall.rotation.y = Math.PI / 2 - (places[0].angle ?? 0);
+    }
+    const refused = placing && !ok;
+    this.aimNo.visible = refused;
+    const row = refused ? AIM_REASONS.indexOf((mark.reason ?? '') as (typeof AIM_REASONS)[number]) : -1;
+    if (refused) this.aimNo.position.set(mark.x, 1.8, mark.y);
+    if (this.aimWhy) {
+      this.aimWhy.visible = refused && row >= 0;
+      if (this.aimWhy.visible) {
+        this.aimWhy.position.set(mark!.x, 46, mark!.y);
+        // The picture's rows run top to bottom; a texture's v runs bottom to top.
+        this.aimWhy.material.map!.offset.y = 1 - (row + 1) / AIM_REASONS.length;
+      }
+    }
+    this.aimShown = { places: guards ? places.length : 0, wall, refused, reason: refused ? mark.reason ?? '' : '' };
+  }
+
   /** The circle of a special being aimed (Keg, Tar Barrel, Fire Arrows), or none. */
   aim(mark: AimMark | null, nowMs = this.time * (1000 / 60), chosen: SpecialType | null = mark?.type ?? null): void {
     // The Fire Arrows' archers raise their arrows while it is chosen, and lower them when it is not.
     this.specials.aiming(chosen === 'fireArrows', mark ? mark.x : null, mark ? mark.y : null, nowMs);
+    this.aimOnRoad(mark);
     const colour = mark ? SPECIAL_COLOURS[mark.type] : undefined;
     this.aimGroup.visible = !!mark && colour !== undefined && mark.radius > 0;
     if (!mark || colour === undefined) return;
@@ -524,11 +634,11 @@ export class BoardFx implements Puffer {
   }
 
   /** Test hook: what is showing. */
-  counts(): { puffs: number; marks: number; zones: number; tarred: number; burning: number; upgradeMarks: number; badges: number; aiming: boolean } {
+  counts(): { puffs: number; marks: number; zones: number; tarred: number; burning: number; upgradeMarks: number; badges: number; aiming: boolean; aim: { places: number; wall: boolean; refused: boolean; reason: string } } {
     return {
       puffs: this.puffs.count + this.softFire.count + this.softSmoke.count, marks: this.marks.filter((mark) => this.time >= mark.born && this.time - mark.born < mark.life).length, zones: this.specials.counts().zones,
       tarred: this.tarRings.count, burning: this.burnRings.count, upgradeMarks: this.towerMarks.size,
-      badges: [...this.towerMarks.values()].filter((marks) => marks.badge).length, aiming: this.aimGroup.visible,
+      badges: [...this.towerMarks.values()].filter((marks) => marks.badge).length, aiming: this.aimGroup.visible, aim: this.aimShown,
     };
   }
 

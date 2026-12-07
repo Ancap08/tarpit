@@ -27,7 +27,7 @@ const GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--d
 const MOMENTS = {
   keg: [2, 7, 14, 30, 70, 200],
   fireArrows: [12, 32, 60, 120, 400, 635],
-  tarBarrel: [9, 19, 32, 70, 400, 620],
+  tarBarrel: [9, 19, 50, 62, 80, 120, 240, 620],
 } as const;
 type Special = keyof typeof MOMENTS;
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] as Special : undefined;

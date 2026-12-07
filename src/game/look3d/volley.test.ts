@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createGame, MAP_HEIGHT, MAP_IDS, MAPS, SPECIAL_DEFS, tick, useSpecial, startWave } from '../../sim';
 import { GameClock, STEP_MS } from '../loop';
 import {
-  DUSK, HUSH, RAISE_MS, VOLLEY, WORD_FLAMES, archerPlace, arrowPlace, duskAfter, hushFactor, panicAt, raiseToward, volleyArrow, wordBreak, wordPlace,
+  DUSK, HUSH, RAISE_MS, VOLLEY, archerPlace, arrowPlace, duskAfter, hushFactor, panicAt, raiseToward, blazeSettle, blazeStands, volleyArrow, volleyShade,
   type VolleyArrow,
 } from './volley';
 
@@ -76,36 +76,40 @@ describe('the Fire Arrows as a showpiece (milestone 63)', () => {
     expect(duskAfter(600)).toBe(0);
   });
 
-  it('the word FIRE is spelt in flames inside the true radius, then breaks up', () => {
-    expect(WORD_FLAMES).toBe(37);
-    expect(WORD_FLAMES).toBeLessThanOrEqual(60);
-    const p = { x: 0, z: 0 }, seen = new Set<string>();
-    let left = 0, right = 0;
-    for (let i = 0; i < WORD_FLAMES; i++) {
-      expect(wordPlace(i, radius, p)).toBe(true);
-      expect(Math.hypot(p.x, p.z)).toBeLessThan(radius * 0.9);
-      seen.add(`${p.x.toFixed(2)},${p.z.toFixed(2)}`);
-      left = Math.min(left, p.x);
-      right = Math.max(right, p.x);
-    }
-    // No two flames on one spot, and the word is as wide as it can be made.
-    expect(seen.size).toBe(WORD_FLAMES);
-    expect(right - left).toBeGreaterThan(radius * 1.2);
-    expect(wordPlace(WORD_FLAMES, radius, p)).toBe(false);
-    expect(wordBreak(VOLLEY.word)).toBe(0);
-    expect(wordBreak(VOLLEY.wordEnd)).toBe(0);
-    expect(wordBreak(VOLLEY.wordEnd + VOLLEY.breakUp)).toBe(1);
-    // From half a second to two seconds after the tap, then the ordinary burning ground for the rest of the zone's time.
-    expect(VOLLEY.word).toBe(30);
-    expect(VOLLEY.wordEnd).toBe(120);
-    expect(VOLLEY.wordEnd + VOLLEY.breakUp).toBeLessThan(SPECIAL_DEFS.fireArrows.zoneTicks / 4);
+  it('one great flame stands in the circle from half a second to two seconds after the tap, then settles', () => {
+    expect(blazeStands(VOLLEY.blaze)).toBe(0);
+    expect(blazeStands(VOLLEY.blaze + 6)).toBe(1);
+    expect(blazeStands(VOLLEY.blazeEnd)).toBe(1);
+    expect(blazeStands(VOLLEY.blazeEnd + VOLLEY.breakUp / 2)).toBeCloseTo(0.5, 9);
+    expect(blazeStands(VOLLEY.blazeEnd + VOLLEY.breakUp)).toBe(0);
+    expect(blazeSettle(VOLLEY.blaze)).toBe(0);
+    expect(blazeSettle(VOLLEY.blazeEnd + VOLLEY.breakUp)).toBe(1);
+    expect(VOLLEY.blaze).toBe(30);
+    expect(VOLLEY.blazeEnd).toBe(120);
+    // Then the ordinary burning ground for the rest of the zone's time.
+    expect(VOLLEY.blazeEnd + VOLLEY.breakUp).toBeLessThan(SPECIAL_DEFS.fireArrows.zoneTicks / 4);
   });
 
-  it('enemies panic only while the word burns', () => {
+  it('the shadow of the volley crosses from the town side to the point hit and is gone as the arrows land', () => {
+    const at = { along: 0, dark: 0 };
+    expect(volleyShade(0, at)).toEqual({ along: 0, dark: 0 });
+    expect(volleyShade(4, at).dark).toBe(1);
+    let last = -1;
+    for (let age = 0; age <= VOLLEY.land; age++) {
+      const along = volleyShade(age, at).along;
+      expect(along).toBeGreaterThanOrEqual(last);
+      last = along;
+    }
+    expect(last).toBe(1);
+    expect(volleyShade(VOLLEY.land, at).dark).toBe(1);
+    expect(volleyShade(VOLLEY.land + 6, at).dark).toBe(0);
+  });
+
+  it('enemies panic only while the great flame stands', () => {
     expect(panicAt(0)).toBe(0);
-    expect(panicAt(VOLLEY.word)).toBe(0);
+    expect(panicAt(VOLLEY.blaze)).toBe(0);
     expect(panicAt(80)).toBe(1);
-    expect(panicAt(VOLLEY.wordEnd + VOLLEY.breakUp)).toBe(0);
+    expect(panicAt(VOLLEY.blazeEnd + VOLLEY.breakUp)).toBe(0);
     expect(panicAt(400)).toBe(0);
   });
 });

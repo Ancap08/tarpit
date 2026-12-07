@@ -36,7 +36,7 @@ const look = (page: Page, ticks = 0, drawn = 1) => page.evaluate(({ ticks, drawn
   const scene = api.game.scene.getScene('game') as unknown as { advance(n: number, redraw: boolean): void };
   if (ticks > drawn) scene.advance(ticks - drawn, false);
   for (let i = 0; i < Math.min(ticks, drawn); i++) api.step!(1);
-  return { ...api.look3dCast!()!, zones: api.state!().zones.length, phase: api.state!().phase, brightness: api.look3d!()!.brightness };
+  return { ...api.look3dCast!()!, zones: api.state!().zones.length, phase: api.state!().phase, brightness: api.look3d!()!.brightness, flatTufts: api.look3d!()!.flatTufts };
 }, { ticks, drawn });
 
 /** Play on, drawing nothing, until no zone is left; then one drawn step. */
@@ -45,7 +45,7 @@ const toZonesEnd = (page: Page) => page.evaluate(() => {
   const scene = api.game.scene.getScene('game') as unknown as { advance(n: number, redraw: boolean): void };
   for (let i = 0; i < 2000 && api.state!().zones.length > 0; i++) scene.advance(1, false);
   api.step!(1);
-  return { ...api.look3dCast!()!, zones: api.state!().zones.length };
+  return { ...api.look3dCast!()!, zones: api.state!().zones.length, flatTufts: api.look3d!()!.flatTufts };
 });
 
 test('the Powder Keg: a flash, a ring, a scorch, fire, smoke and flung pieces, all gone in time', async ({ page }) => {
@@ -68,7 +68,7 @@ test('the Powder Keg: a flash, a ring, a scorch, fire, smoke and flung pieces, a
   expect(after.specials.debris).toBe(0);
 });
 
-test('the Fire Arrows: archers loose a wall of arrows from the town side, the word burns, then the ground for the zone\'s whole time', async ({ page }) => {
+test('the Fire Arrows: archers loose a wall of arrows from the town side, one great flame stands, then the ground burns for the zone\'s whole time', async ({ page }) => {
   await open(page);
   const seen = await cast(page, 'fireArrows', 5);
   expect(seen.ok).toBe(true);
@@ -76,23 +76,27 @@ test('the Fire Arrows: archers loose a wall of arrows from the town side, the wo
   expect(seen.before.specials).toMatchObject({ archers: 0, dusk: 0, loose: false });
   // The archers stand with bows up, the cue shows, the sky is a quarter dimmer, and arrows are in the air.
   const early = await look(page);
-  expect(early.specials).toMatchObject({ archers: 16, loose: true, word: false });
+  expect(early.specials).toMatchObject({ archers: 16, loose: true, blaze: false });
   expect(early.specials.dusk).toBeCloseTo(0.25, 5);
   expect(early.specials.arrows).toBeGreaterThan(0);
+  // More arrows fly than leave a flame, their shadow is on the ground, and a banner stands either side of the road's end.
+  expect(early.specials.wall).toBeGreaterThan(0);
+  expect(early.specials.shade).toBeGreaterThan(0);
+  expect(early.specials.banners).toBe(2);
   expect(early.brightness).toBeLessThan(seen.brightness * 0.9);
-  // Half a second on every arrow is down, the word burns and those in the circle panic.
+  // Half a second on every arrow is down, the great flame stands and those in the circle panic.
   const word = await look(page, 40, 3);
-  expect(word.specials).toMatchObject({ zones: 1, arrows: 60, flames: 60, word: true, loose: false });
+  expect(word.specials).toMatchObject({ zones: 1, arrows: 60, flames: 60, wall: 60, shade: 0, blaze: true, loose: false });
   expect(word.specials.panicking).toBe(1);
   expect(word.fx.burning).toBeGreaterThan(0);
   // By two and a half seconds the sky is back, the archers are gone and the ground burns as before.
   const burning = await look(page, 130, 14);
-  expect(burning.specials).toMatchObject({ archers: 0, dusk: 0, word: false, flames: 60, panicking: 0 });
+  expect(burning.specials).toMatchObject({ archers: 0, dusk: 0, blaze: false, flames: 60, panicking: 0 });
   expect(burning.fx.puffs).toBeGreaterThan(2);
   expect(burning.brightness).toBeGreaterThan(seen.brightness * 0.9);
   const after = await toZonesEnd(page);
   expect(after.zones).toBe(0);
-  expect(after.specials).toMatchObject({ zones: 0, arrows: 0, flames: 0, archers: 0 });
+  expect(after.specials).toMatchObject({ zones: 0, arrows: 0, flames: 0, wall: 0, banners: 0, archers: 0 });
 });
 
 test('aiming the Fire Arrows: the archers raise their arrows and the sky dims; a cancelled aim lowers them', async ({ page }) => {
@@ -119,15 +123,24 @@ test('aiming the Fire Arrows: the archers raise their arrows and the sky dims; a
   expect(seen).toMatchObject({ zones: 0, charges: 1 });
 });
 
-test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on those wading, nothing after', async ({ page }) => {
+test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on those wading, then the sack of feathers, nothing after', async ({ page }) => {
   await open(page);
   const seen = await cast(page, 'tarBarrel', 5);
   expect(seen.ok).toBe(true);
   expect(seen.zone).toMatchObject({ type: 'tarBarrel', radius: 100 });
   const early = await look(page);
-  expect(early.specials).toMatchObject({ zones: 1, barrels: 1, pools: 0 });
-  const pooled = await look(page, 70);
-  expect(pooled.specials).toMatchObject({ zones: 1, barrels: 0, pools: 1 });
+  expect(early.specials).toMatchObject({ zones: 1, barrels: 1, pools: 0, sacks: 0, feathers: 0, feathered: 0 });
+  // Tar and feather: the sack is in the air once the pool is out.
+  expect((await look(page, 38)).specials).toMatchObject({ pools: 1, sacks: 1, feathers: 0 });
+  expect(early.flatTufts).toBe(0);
+  const pooled = await look(page, 60);
+  expect(pooled.specials).toMatchObject({ zones: 1, barrels: 0, pools: 1, sacks: 0 });
+  // The sack has burst: feathers in the air, and on those wading.
+  expect(pooled.specials.feathers).toBeGreaterThan(72);
+  expect(pooled.specials.feathered).toBeGreaterThan(0);
+  expect(pooled.specials.feathered).toBeLessThanOrEqual(pooled.specials.wading);
+  // No grass pokes through the pool: the tufts in it lie flat.
+  expect(pooled.flatTufts).toBeGreaterThan(0);
   // Every enemy on the ground inside the pool wades: tar to its shins.
   const inside = await page.evaluate(() => {
     const api = window.__tarpit!, state = api.state!(), zone = state.zones[0];
@@ -138,7 +151,8 @@ test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on t
   expect(pooled.specials.wading).toBeLessThanOrEqual(inside.tarred);
   const after = await toZonesEnd(page);
   expect(after.zones).toBe(0);
-  expect(after.specials).toMatchObject({ zones: 0, pools: 0, barrels: 0 });
+  expect(after.specials).toMatchObject({ zones: 0, pools: 0, barrels: 0, sacks: 0 });
+  expect(after.flatTufts).toBe(0);
 });
 
 test('every Special\'s shader is ready before play: using all three makes no new one', async ({ page }) => {
@@ -172,8 +186,8 @@ test('every Special\'s shader is ready before play: using all three makes no new
 test('the light setting draws the Specials with less', async ({ page }) => {
   await open(page);
   await cast(page, 'fireArrows', 60, true);
-  // The archers and a smaller volley from the town side; no word, no dimmed sky, no panic.
-  expect((await look(page)).specials).toMatchObject({ arrows: 24, flames: 24, archers: 12, word: false, dusk: 0, panicking: 0 });
+  // The archers and a smaller volley from the town side; no great flame, no dimmed sky, no panic.
+  expect((await look(page)).specials).toMatchObject({ arrows: 24, flames: 24, wall: 12, archers: 12, blaze: false, dusk: 0, panicking: 0 });
 });
 
 for (const query of ['look=3d&ui=new&towers=all&layout=a', 'look=3d&towers=all']) {
@@ -247,7 +261,8 @@ test('in play: choosing the Fire Arrows winds up without stopping the game, the 
   expect(raised.raise).toBe(1);
   expect(raised.dusk).toBeCloseTo(0.25, 5);
   // The wind-up cost no game time: the game ran on under it, and nothing was spent.
-  expect(raised.tick).toBeGreaterThan(chosen.tick + 10);
+  // (Software drawing gives about one tick a frame and four frames a second, so a few ticks, not a fixed share of 2.5 s.)
+  expect(raised.tick).toBeGreaterThan(chosen.tick + 3);
   expect(raised).toMatchObject({ zones: 0, charges: 1 });
 
   // Cancelled: they lower, the sky returns.
