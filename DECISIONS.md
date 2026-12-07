@@ -2831,3 +2831,33 @@ can change it; "Kyle" means Kyle decided.
 - **Scoped (Fable):** milestones 66 to 70 from an Opus planning agent's
   proposal. Its code references were not rechecked by the coordinator;
   the implementer checks them as it goes.
+- **Decided (Kyle), 2026-12-06, the castle:** the finale is a tiered
+  citadel that joins concepts B and C: three walls stepping up a cliff,
+  falling back a tier as each gate breaks. One tier per Keep level now;
+  the whole climb in one level later. The wow moments are live camera
+  moves on the game model, with pre-rendered stills only on cards and the
+  win screen. The concept needs a second pass for scale before anything
+  is built. He liked the game-weight pictures and the dusk gate shot most.
+  Concepts are in `docs/review/finale-citadel/` on the coordinator's
+  machine, not committed.
+- **Decided (Kyle), the 3D look:** camera B; bloom and the grade stay (his
+  iPhone read a median of 16 to 17 ms and a 95th of 23 to 30 with it on);
+  the Musketeer is "ok for now"; the enemies, crews, Guards and Barricade
+  are approved, and the specials keep being improved. A phone on its side
+  gets layout A (the board at the safe width, controls floating in the
+  corners), built behind `&layout=a` for him to try. The Start Wave pulse
+  was too faint and was made stronger; he then called it clear. The knock
+  is approved.
+- **Merged:** pull request 74 (milestones 60 and 61a) and 75 (the README
+  opening) to `main`; 73 closed. The repository description was reworded.
+- **Ruling (coordinator), milestone 66:** rule L8 (Good's lives falling by
+  three across the campaign's thirds) cannot hold over levels 1 to 25
+  with the scope's feats, because "Not a penny" pins Good at 20 lives on
+  two levels. Act Three is judged as the Old Keep is, by the Person
+  step, and L8 is applied to levels 1 to 20 only. The checker for 1 to 20
+  is unchanged. Level 21 passes only inside a three-gold window and is to
+  be reshaped; levels 22 and 24 are to be given more margin.
+- **Not decided (Kyle):** whether layout A becomes the default; when the
+  new interface and the 3D look become defaults; the wording of the new
+  levels' notices, which are the implementer's drafts.
+
