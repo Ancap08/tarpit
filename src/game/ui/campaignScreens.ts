@@ -190,7 +190,7 @@ export function drawOwnerPage(scene: Phaser.Scene, portrait: boolean, levels: re
   const cx = width / 2;
   const paper = scene.add.graphics();
   broadside(paper, width, height);
-  label(scene, cx, portrait ? 58 : 45, OWNER_TEXT.title, portrait ? 36 : 34, ink);
+  label(scene, cx, portrait ? 44 : 45, OWNER_TEXT.title, portrait ? 36 : 34, ink);
 
   const keys: string[] = [];
   const button = (key: string, rect: Rect, text: string, click: () => void, size: number) => {
@@ -205,17 +205,17 @@ export function drawOwnerPage(scene: Phaser.Scene, portrait: boolean, levels: re
   // Portrait keeps every target 80 px square (44 CSS px on the shortest phone)
   // and five numbers to a row, so the rows close up as the campaign grows.
   ownerStories.forEach((which, index) => button(`owner:${which}`,
-    grid(index, portrait ? 2 : 4, portrait ? 448 : 888, portrait ? 92 : 78, portrait ? 80 : 48, 8, portrait ? 2 : 8),
+    grid(index, portrait ? 2 : 4, portrait ? 448 : 888, portrait ? 86 : 78, portrait ? 80 : 48, 8, portrait ? 2 : 8),
     OWNER_TEXT[which], () => story(which), 18));
-  button('owner:reset', row(portrait ? 422 : 193, 432, portrait ? 80 : 46), OWNER_TEXT.reset, reset, portrait ? 17 : 18);
-  const tipsY = portrait ? 516 : 263;
+  button('owner:reset', row(portrait ? 416 : 193, 432, portrait ? 80 : 46), OWNER_TEXT.reset, reset, portrait ? 17 : 18);
+  const tipsY = portrait ? 522 : 263;
   label(scene, cx, tipsY, CAMPAIGN_TEXT.tips, 24, ink);
   const tipColumns = portrait ? 5 : 10;
   const tipRows = Math.ceil(levels.length / tipColumns);
-  const tipTop = portrait ? 530 : 285;
-  const backY = portrait ? 1108 : 524;
+  const tipTop = portrait ? 548 : 285;
+  const backY = portrait ? 1112 : 524;
   const tipH = portrait ? 80 : 44;
-  const tipGap = portrait ? Math.min(8, Math.floor((backY - 6 - tipTop - tipRows * tipH) / Math.max(1, tipRows - 1))) : 4;
+  const tipGap = portrait ? Math.min(8, Math.floor((backY - 4 - tipTop - tipRows * tipH) / Math.max(1, tipRows - 1))) : 4;
   levels.forEach(({ id }, index) => button(`owner:tips:${id}`,
     grid(index, tipColumns, portrait ? 432 : 888, tipTop, tipH, portrait ? 8 : 4, tipGap),
     String(id), () => tips(id), portrait ? 24 : 20));
