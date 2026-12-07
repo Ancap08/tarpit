@@ -10,6 +10,8 @@ const TAR_COAT = 0.55;
 const TAR = [0.16, 0.13, 0.11] as const;
 const BURN = [1, 0.36, 0.06] as const;
 const FLASH = [1, 0.96, 0.82] as const;
+/** The light a Keg's blast throws on those near it: warm, with too little blue to be taken for a hit. */
+const BLAST = [0.6, 0.3, 0.035] as const;
 
 export interface Tint {
   /** Multiplies the figure's own colours. */
@@ -22,9 +24,10 @@ export const NO_TINT: Readonly<Tint> = { r: 1, g: 1, b: 1, er: 0, eg: 0, eb: 0 }
 
 /**
  * The tint of an enemy `sinceHit` ticks after it was last hit, at time `t`
- * (ticks; `seed` sets its flicker apart from its neighbours').
+ * (ticks; `seed` sets its flicker apart from its neighbours'). `lit` (0 to
+ * 1) is how strongly a Keg's blast lights it.
  */
-export function enemyTint(sinceHit: number, tarred: boolean, burning: boolean, t: number, seed: number, out: Tint): Tint {
+export function enemyTint(sinceHit: number, tarred: boolean, burning: boolean, t: number, seed: number, out: Tint, lit = 0): Tint {
   const coat = tarred ? TAR_COAT : 0;
   out.r = 1 + (TAR[0] - 1) * coat;
   out.g = 1 + (TAR[1] - 1) * coat;
@@ -34,8 +37,8 @@ export function enemyTint(sinceHit: number, tarred: boolean, burning: boolean, t
   // Hit: brightest on the tick of the hit, gone by FLASH_TICKS.
   const u = sinceHit >= 0 && sinceHit < FLASH_TICKS ? 1 - sinceHit / FLASH_TICKS : 0;
   const flash = 0.75 * u * u;
-  out.er = BURN[0] * glow + FLASH[0] * flash;
-  out.eg = BURN[1] * glow + FLASH[1] * flash;
-  out.eb = BURN[2] * glow + FLASH[2] * flash;
+  out.er = BURN[0] * glow + FLASH[0] * flash + BLAST[0] * lit;
+  out.eg = BURN[1] * glow + FLASH[1] * flash + BLAST[1] * lit;
+  out.eb = BURN[2] * glow + FLASH[2] * flash + BLAST[2] * lit;
   return out;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIAL_DEFS } from '../../sim';
+import { NO_TINT, enemyTint } from './tint';
 import {
-  DETAIL, KEG, TAR_POOL, barrelPlace, debrisPlace, kegRing, poolEdge, poolSpread, poolWet, softSpot, zoneAge, zoneFade,
+  DETAIL, KEG, TAR_POOL, barrelPlace, debrisPlace, kegLight, kegRing, poolEdge, poolSpread, poolWet, softSpot, zoneAge, zoneFade,
   type Piece,
 } from './specials';
 
@@ -19,6 +20,22 @@ describe('the Specials in the 3D look (milestone 63)', () => {
     }
     expect(kegRing(KEG.ring, radius)).toBeCloseTo(radius, 9);
     expect(kegRing(0, radius)).toBeLessThan(radius * 0.2);
+  });
+
+  it('the Keg lights those near it for a few ticks, as a tint that is not taken for a hit', () => {
+    const radius = SPECIAL_DEFS.keg.radius;
+    expect(kegLight(0, 0, radius)).toBe(1);
+    expect(kegLight(0, radius, radius)).toBeGreaterThan(0.5);
+    expect(kegLight(0, radius * KEG.lightReach, radius)).toBe(0);
+    expect(kegLight(KEG.light, 0, radius)).toBe(0);
+    expect(kegLight(-1, 0, radius)).toBe(0);
+    for (let since = 1; since < KEG.light; since++) expect(kegLight(since, 40, radius)).toBeLessThan(kegLight(since - 1, 40, radius));
+    // Warm, and under the blue by which a hit's flash is known (view.ts tints()).
+    const lit = enemyTint(-1, false, false, 0, 1, { ...NO_TINT }, 1);
+    expect(lit.er).toBeGreaterThan(lit.eg);
+    expect(lit.eg).toBeGreaterThan(lit.eb);
+    expect(lit.eb).toBeLessThan(0.04);
+    expect(enemyTint(-1, false, false, 0, 1, { ...NO_TINT })).toEqual(NO_TINT);
   });
 
   it('the Keg\'s pieces fly up, come down near the blast, lie, and are gone', () => {

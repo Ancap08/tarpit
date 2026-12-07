@@ -6,7 +6,8 @@
 //
 // Headless Chromium on this Mac's GPU (ANGLE on Metal). `--only keg` (or
 // fireArrows, tarBarrel) makes one special's strips; `--light` uses the
-// light setting and adds `-light` to the names.
+// light setting and adds `-light` to the names. PW_DIST names a build other
+// than `dist`, PW_OUT a folder other than the review folder.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -19,7 +20,7 @@ import { FFMPEG } from './m60Tools.ts';
 const port = Number(process.env.PW_PORT);
 assert.ok(Number.isInteger(port) && port > 0, 'Set PW_PORT to a dedicated preview port.');
 const origin = `http://127.0.0.1:${port}`;
-const output = 'docs/review/m63-specials';
+const output = process.env.PW_OUT ?? 'docs/review/m63-specials';
 const SIZES = [{ width: 1280, height: 800, dpr: 2, half: 170 }, { width: 844, height: 390, dpr: 3, half: 105 }];
 const GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
 /** Ticks after the cast at which each strip's pictures are taken. */
@@ -57,7 +58,7 @@ async function cast(page: Page, sky: string, special: Special): Promise<{ x: num
 }
 
 const browser = await chromium.launch({ args: GPU });
-const server = await preview({ preview: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'silent' });
+const server = await preview({ preview: { port, strictPort: true, host: '127.0.0.1' }, build: { outDir: process.env.PW_DIST ?? 'dist' }, logLevel: 'silent' });
 const dir = await mkdtemp(join(tmpdir(), 'm63-specials-'));
 await mkdir(output, { recursive: true });
 try {

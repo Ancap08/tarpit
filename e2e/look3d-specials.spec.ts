@@ -141,6 +141,34 @@ test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on t
   expect(after.specials).toMatchObject({ zones: 0, pools: 0, barrels: 0 });
 });
 
+test('every Special\'s shader is ready before play: using all three makes no new one', async ({ page }) => {
+  await open(page);
+  const seen = await page.evaluate(() => {
+    const api = window.__tarpit!;
+    const scene = api.game.scene.getScene('game') as unknown as { state: { specialCharges: number; lastSpecialTick?: number; specialRechargeTicks: number } };
+    api.startWave!();
+    // A few drawn frames, so the warm-up at load is over.
+    for (let i = 0; i < 8; i++) api.step!(1);
+    const before = api.look3d!()!.programs, marks = api.look3dCast!()!.fx.marks;
+    const at = api.state!().map.path[1];
+    const used: boolean[] = [];
+    for (const type of ['keg', 'tarBarrel', 'fireArrows'] as const) {
+      // The test's own charge: a wave gives one.
+      scene.state.specialCharges = 1;
+      scene.state.lastSpecialTick = -1;
+      scene.state.specialRechargeTicks = 0;
+      used.push(api.useSpecialAt!(type, at.x, at.y).ok);
+      for (let i = 0; i < 45; i++) api.step!(1);
+    }
+    return { before, marks, used, after: api.look3d!()!.programs, zones: api.state!().zones.length };
+  });
+  expect(seen.used).toEqual([true, true, true]);
+  expect(seen.zones).toBe(2);
+  expect(seen.marks).toBe(0);
+  expect(seen.before).toBeGreaterThan(0);
+  expect(seen.after).toBe(seen.before);
+});
+
 test('the light setting draws the Specials with less', async ({ page }) => {
   await open(page);
   await cast(page, 'fireArrows', 60, true);

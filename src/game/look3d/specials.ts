@@ -32,14 +32,28 @@ export interface Detail {
   archers: number;
   /** The Fire Arrows' showpiece: the word in flames, the panic, the camera's dip and the slow moment. */
   show: boolean;
+  /** Soft-edged fire and smoke; solid shapes without. */
+  soft: boolean;
 }
 export const DETAIL: Record<'full' | 'light', Detail> = {
-  full: { puffs: 1, arrows: 60, debris: 28, emberEvery: 3, sheen: true, archers: 16, show: true },
-  light: { puffs: 0.5, arrows: 24, debris: 12, emberEvery: 8, sheen: false, archers: 12, show: false },
+  full: { puffs: 1, arrows: 60, debris: 28, emberEvery: 3, sheen: true, archers: 16, show: true, soft: true },
+  light: { puffs: 0.5, arrows: 24, debris: 12, emberEvery: 8, sheen: false, archers: 12, show: false, soft: false },
 };
 
 /** The Keg, in ticks: the ring reaches the true radius at `ring`, the scorch holds then fades. */
-export const KEG = { ring: 16, ringFade: 26, flash: 10, scorch: 420, scorchHold: 0.55, debris: 130, gravity: 0.16, blasts: 3, pieces: 32 } as const;
+export const KEG = { ring: 16, ringFade: 26, flash: 10, scorch: 420, scorchHold: 0.55, debris: 130, gravity: 0.16, blasts: 3, pieces: 32, light: 14, lightReach: 1.8 } as const;
+/**
+ * How strongly a Keg that went off `since` ticks ago, `distance` px away
+ * with blast `radius`, lights a figure (0 to 1): brightest at once and near,
+ * gone by `KEG.light` ticks and at `KEG.lightReach` radii. A tint on the
+ * figure, not a light.
+ */
+export function kegLight(since: number, distance: number, radius: number): number {
+  if (!(since >= 0 && since < KEG.light)) return 0;
+  const near = 1 - distance / (radius * KEG.lightReach), now = 1 - since / KEG.light;
+  return near <= 0 ? 0 : Math.min(1, near * 1.6) * now * now;
+}
+
 /** The barrel flies `flight` ticks, the pool spreads over `spread`, loses its shine over its last `dry` ticks and fades over its last `fade` (the flat looks' 60). */
 export const TAR_POOL = { flight: 16, spread: 36, dry: 150, fade: 60, fromX: -170, fromZ: 200, apex: 95 } as const;
 
@@ -107,7 +121,7 @@ export function zoneAge(zone: Zone, tick: number, t: number): number {
 
 /** What the effects ask of the board's loose puffs and ground marks (fx.ts). */
 export interface Puffer {
-  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, to: number, gain: number, size0: number, size1: number, life: number, gravity: number, delay: number): void;
+  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, to: number, gain: number, size0: number, size1: number, life: number, gravity: number, delay: number, soft?: number): void;
   glow(x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, additive: boolean, hold: number): void;
   ring(x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number): void;
   stain(x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, hold: number): void;
@@ -220,6 +234,8 @@ export class Specials {
   private shown = { archers: 0, loose: false, word: false };
   private readonly scares: { x: number; y: number; reach: number; strength: number }[] = [];
   private scared = 0;
+  private warming = 0;
+  private warmed = false;
 
   /** `town`: where the road leaves the board (sim px) and the board's height: the archers line that edge. */
   constructor(private readonly scene: THREE.Scene, private readonly puffs: Puffer, night: boolean, private readonly town = { x: MAP_WIDTH, y: MAP_HEIGHT / 2, height: MAP_HEIGHT }) {
@@ -248,6 +264,7 @@ export class Specials {
     this.boots = instanced(new THREE.CylinderGeometry(0.8, 1.1, 1, 10, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1d1612).multiplyScalar(this.dim), fog: false }), 96);
     this.strands = instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1d1612).multiplyScalar(this.dim), fog: false }), 192);
     scene.add(this.debris, this.arrows, this.flames, this.cores, this.boots, this.strands);
+    for (const type of ['tarBarrel', 'tarBarrel', 'fireArrows', 'fireArrows'] as const) this.spare.push(this.make(type));
   }
 
   /** The setting changed: what is cast from now on is drawn with this much. */
@@ -397,22 +414,22 @@ export class Specials {
     for (let i = 0, count = this.n(26); i < count; i++) {
       const a = hash(seed + i * 3.1) * TAU, s = (radius / 42) * (0.25 + 0.75 * hash(seed + i * 7.7)), up = 0.6 + 2 * hash(seed + i * 1.3);
       f.emit(x + Math.cos(a) * radius * 0.1, radius * 0.14, z + Math.sin(a) * radius * 0.1, Math.cos(a) * s, up, Math.sin(a) * s, 0xfff0a8, 0xd6400c, 1.5,
-        radius * (0.2 + 0.14 * hash(seed + i)), radius * 0.05, 18 + 16 * hash(seed + i * 2.2), 0.012, 0);
+        radius * (0.2 + 0.14 * hash(seed + i)), radius * 0.05, 18 + 16 * hash(seed + i * 2.2), 0.012, 0, 1);
     }
     for (let i = 0, count = this.n(12); i < count; i++) {
       const a = hash(seed + 40 + i * 2.3) * TAU, s = (radius / 80) * hash(seed + i * 4.4);
-      f.emit(x, radius * 0.18, z, Math.cos(a) * s, 0.9 + 0.7 * hash(seed + i * 6.1), Math.sin(a) * s, 0xe8701c, 0x2a1a14, 1, radius * 0.13, radius * 0.2, 22 + 10 * hash(seed + i), 0, 5 + i * 0.6);
+      f.emit(x, radius * 0.18, z, Math.cos(a) * s, 0.9 + 0.7 * hash(seed + i * 6.1), Math.sin(a) * s, 0xe8701c, 0x2a1a14, 1, radius * 0.13, radius * 0.2, 22 + 10 * hash(seed + i), 0, 5 + i * 0.6, 1);
     }
     // The smoke column: let go over the next second, rising for two more.
     for (let i = 0, count = this.n(22); i < count; i++) {
       const a = hash(seed + 80 + i * 1.9) * TAU, off = radius * 0.3 * hash(seed + i * 8.3);
       f.emit(x + Math.cos(a) * off, radius * 0.2, z + Math.sin(a) * off, 0.12 + 0.08 * hash(seed + i * 3.3), 0.55 + 0.4 * hash(seed + i * 5.9), -0.05, 0x2c2826, 0x8c8782, dim,
-        radius * 0.1, radius * (0.17 + 0.1 * hash(seed + i)), 95 + 55 * hash(seed + i * 2.7), -0.001, 6 + i * 2.6);
+        radius * 0.1, radius * (0.17 + 0.1 * hash(seed + i)), 95 + 55 * hash(seed + i * 2.7), -0.001, 6 + i * 2.6, 2);
     }
     // Dirt thrown along the ground to the edge of the blast, and sparks over it.
     for (let i = 0, count = this.n(20); i < count; i++) {
       const a = (i / count) * TAU + hash(seed + i) * 0.3, s = (radius / 24) * (0.7 + 0.3 * hash(seed + i * 2.9));
-      f.emit(x + Math.cos(a) * radius * 0.15, 2.5, z + Math.sin(a) * radius * 0.15, Math.cos(a) * s, 0.35, Math.sin(a) * s, 0xb9a47c, 0x8f7c5c, dim, radius * 0.07, radius * 0.13, 22 + 8 * hash(seed + i * 1.7), 0.02, 1);
+      f.emit(x + Math.cos(a) * radius * 0.15, 2.5, z + Math.sin(a) * radius * 0.15, Math.cos(a) * s, 0.35, Math.sin(a) * s, 0xb9a47c, 0x8f7c5c, dim, radius * 0.07, radius * 0.13, 22 + 8 * hash(seed + i * 1.7), 0.02, 1, 2);
     }
     for (let i = 0, count = this.n(18); i < count; i++) {
       const a = hash(seed + 120 + i * 3.3) * TAU, s = (radius / 30) * (0.4 + 0.6 * hash(seed + i * 9.7));
@@ -425,6 +442,16 @@ export class Specials {
     const tones = [0x6b5236, 0x55412b, 0x7a6244, 0x8a5a2c, 0x3a3230];
     for (let i = 0; i < KEG.pieces; i++) this.debris.setColorAt(base + i, this.colour.set(tones[Math.floor(hash(seed + i * 6.7) * tones.length)]));
     this.debris.instanceColor!.needsUpdate = true;
+  }
+
+  /** How strongly a blast lights a figure at (x, y) at time `t` (0 to 1). */
+  lit(x: number, y: number, t: number): number {
+    let most = 0;
+    for (const blast of this.blasts) {
+      const since = t - blast.born;
+      if (since >= 0 && since < KEG.light) most = Math.max(most, kegLight(since, Math.hypot(x - blast.x, y - blast.z), blast.radius));
+    }
+    return most;
   }
 
   private poseDebris(t: number): void {
@@ -488,46 +515,82 @@ export class Specials {
 
   private view(zone: Zone): ZoneView {
     const at = this.spare.findIndex((view) => view.type === zone.type);
-    let view = at < 0 ? undefined : this.spare.splice(at, 1)[0];
-    if (!view) {
-      const group = new THREE.Group();
-      view = { id: zone.id, type: zone.type, group, seen: 0, told: -1, arrows: 0, archers: 1, show: false };
-      if (zone.type === 'tarBarrel') {
-        view.pool = this.band(TAR, 0.94);
-        view.rim = this.band(0x3a2a1e, 0.85);
-        view.rim.position.y = 0.12;
-        view.sheen = [0, 1, 2].map(() => {
-          const mesh = new THREE.Mesh(this.spotGeometry, flat(0xa9bcd6, 0, this.spot, true));
-          mesh.position.y = 0.2;
-          mesh.renderOrder = 3;
-          return mesh;
-        });
-        view.barrel = this.barrel();
-        group.add(view.pool, view.rim, ...view.sheen);
-        this.scene.add(view.barrel);
-      } else {
-        view.char = new THREE.Mesh(this.spotGeometry, flat(SOOT, 0, this.stain));
-        view.light = new THREE.Mesh(this.spotGeometry, flat(FIRE, 0, this.spot, true));
-        view.edge = new THREE.Mesh(this.ringGeometry, flat(EMBER, 0, null, true));
-        view.char.renderOrder = view.edge.renderOrder = 2;
-        view.light.renderOrder = 3;
-        view.light.position.y = 0.2;
-        group.add(view.char, view.light, view.edge);
-      }
-      this.scene.add(group);
-    }
+    // Two of each are made at load; a third at once is made here.
+    const view = at < 0 ? this.make(zone.type) : this.spare.splice(at, 1)[0];
     view.id = zone.id;
     view.told = -1;
     view.arrows = this.detail.arrows;
     view.archers = this.detail.archers;
     view.show = this.detail.show;
     view.group.visible = true;
+    view.group.scale.setScalar(1);
     view.group.position.set(zone.x, 1.15, zone.y);
     if (view.pool && view.rim) {
       this.poolShape(view.pool.geometry, zone.id, 0, 1);
       this.poolShape(view.rim.geometry, zone.id, 0.93, 1);
     }
     return view;
+  }
+
+  /** A zone's pieces and their materials. */
+  private make(type: Zone['type']): ZoneView {
+    const group = new THREE.Group();
+    const view: ZoneView = { id: -1, type, group, seen: 0, told: -1, arrows: 0, archers: 1, show: false };
+    if (type === 'tarBarrel') {
+      view.pool = this.band(TAR, 0.94);
+      view.rim = this.band(0x3a2a1e, 0.85);
+      view.rim.position.y = 0.12;
+      view.sheen = [0, 1, 2].map(() => {
+        const mesh = new THREE.Mesh(this.spotGeometry, flat(0xa9bcd6, 0, this.spot, true));
+        mesh.position.y = 0.2;
+        mesh.renderOrder = 3;
+        return mesh;
+      });
+      view.barrel = this.barrel();
+      view.barrel.visible = false;
+      group.add(view.pool, view.rim, ...view.sheen);
+      this.scene.add(view.barrel);
+    } else {
+      view.char = new THREE.Mesh(this.spotGeometry, flat(SOOT, 0, this.stain));
+      view.light = new THREE.Mesh(this.spotGeometry, flat(FIRE, 0, this.spot, true));
+      view.edge = new THREE.Mesh(this.ringGeometry, flat(EMBER, 0, null, true));
+      view.char.renderOrder = view.edge.renderOrder = 2;
+      view.light.renderOrder = 3;
+      view.light.position.y = 0.2;
+      group.add(view.char, view.light, view.edge);
+    }
+    group.visible = false;
+    this.scene.add(group);
+    return view;
+  }
+
+  /** Show every spare piece for a few frames, too small to see, so its shader and picture are ready (fx.ts warm()). */
+  warm(): void {
+    this.warming = 3;
+  }
+
+  private poseWarm(): void {
+    const on = this.warming > 0;
+    if (on) this.warming--;
+    else if (!this.warmed) return;
+    this.warmed = on;
+    for (const view of this.spare) {
+      view.group.visible = on;
+      view.group.position.set(MAP_WIDTH / 2, 1.15, MAP_HEIGHT / 2);
+      view.group.scale.setScalar(0.01);
+      if (view.barrel) {
+        view.barrel.visible = on;
+        view.barrel.position.set(MAP_WIDTH / 2, 2, MAP_HEIGHT / 2);
+        view.barrel.scale.setScalar(0.01);
+      }
+      for (const mesh of view.sheen ?? []) mesh.visible = on;
+    }
+    if (this.loose && on && !this.loose.visible) {
+      this.loose.visible = true;
+      this.loose.position.set(MAP_WIDTH / 2, 2, MAP_HEIGHT / 2);
+      this.loose.scale.setScalar(0.01);
+      this.loose.material.opacity = 0.004;
+    }
   }
 
   private retire(view: ZoneView): void {
@@ -744,6 +807,7 @@ export class Specials {
     this.poseArchers(state, t);
     this.poseDebris(t);
     this.wade(state, t, spot);
+    this.poseWarm();
   }
 
   /** Test hook: what is showing. */

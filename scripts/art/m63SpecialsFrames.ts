@@ -15,7 +15,7 @@ import { preview } from 'vite';
 const port = Number(process.env.PW_PORT);
 assert.ok(Number.isInteger(port) && port > 0, 'Set PW_PORT to a dedicated preview port.');
 const origin = `http://127.0.0.1:${port}`;
-const output = 'docs/review/m63-specials';
+const output = process.env.PW_OUT ?? 'docs/review/m63-specials';
 const ARGS = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-frame-rate-limit', '--disable-gpu-vsync'];
 const ROWS = [
   { name: 'full, bloom and grade', query: '', quality: 'full' },
@@ -25,7 +25,7 @@ const ROWS = [
 ] as const;
 
 await mkdir(output, { recursive: true });
-const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port, strictPort: true } });
+const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port, strictPort: true }, build: { outDir: process.env.PW_DIST ?? 'dist' } });
 const browser = await chromium.launch({ args: ARGS });
 const rows: Record<string, unknown>[] = [];
 try {
@@ -46,19 +46,23 @@ try {
         useSpecialAt(type: string, x: number, y: number): { ok: boolean };
       };
       const scene = api.game.scene.getScene('game') as unknown as Scene;
-      const sample = (ms: number, each?: (elapsed: number) => void) => new Promise<{ median: number; p95: number; worst: number; frames: number }>((resolve) => {
-        const times: number[] = [];
+      const sample = (ms: number, each?: (elapsed: number) => void) => new Promise<{ median: number; p95: number; worst: number; frames: number; worstAt: number; first: number }>((resolve) => {
+        const times: number[] = [], ends: number[] = [];
         let last = performance.now();
         const begin = last;
         const frame = (now: number) => {
           times.push(now - last);
+          ends.push(now - begin);
           last = now;
           each?.(now - begin);
           if (now - begin < ms) requestAnimationFrame(frame);
           else {
             times.shift();
+            ends.shift();
+            // The slowest frame and when it ended, and the slowest of the first 0.3 s (a first use shows there).
+            const worstAt = ends[times.indexOf(Math.max(...times))], first = Math.max(...times.filter((_, i) => ends[i] <= 300));
             const sorted = [...times].sort((a, b) => a - b);
-            resolve({ median: sorted[Math.floor(sorted.length / 2)], p95: sorted[Math.floor(sorted.length * 0.95)], worst: sorted[sorted.length - 1], frames: sorted.length });
+            resolve({ median: sorted[Math.floor(sorted.length / 2)], p95: sorted[Math.floor(sorted.length * 0.95)], worst: sorted[sorted.length - 1], frames: sorted.length, worstAt, first });
           }
         };
         requestAnimationFrame(frame);
@@ -102,7 +106,7 @@ try {
     rows.push({
       setting: row.name, graded: result.graded, enemies: result.enemies, drawn: result.drawn,
       'median before': round(result.before.median), 'p95 before': round(result.before.p95),
-      'median with specials': round(result.during.median), 'p95 with specials': round(result.during.p95), 'worst frame': round(result.during.worst),
+      'median with specials': round(result.during.median), 'p95 with specials': round(result.during.p95), 'worst frame': round(result.during.worst), 'worst frame at ms': Math.round(result.during.worstAt), 'worst of first 0.3 s': round(result.during.first),
       frames: result.during.frames, kegs: result.kegs, ...result.most, drawCalls: result.drawCalls, triangles: result.triangles,
     });
     await context.close();

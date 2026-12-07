@@ -80,6 +80,8 @@ export interface ViewState {
   fallen: number;
   shots: number;
   drawCalls: number;
+  /** Shader programs the renderer holds: one made in play shows here. */
+  programs: number;
   triangles: number;
   /** GPU objects alive: a sold tower must give its own back. */
   textures: number;
@@ -422,6 +424,7 @@ export class BoardView {
       this.renderer.info.autoReset = false;
     }
     this.readout = options.perf ? this.makeReadout(options.perf.load) : null;
+    this.fx.facing = this.camera.quaternion;
     this.applyQuality();
     this.observer = new ResizeObserver(this.fitNow);
     this.observer.observe(phaserCanvas);
@@ -1048,7 +1051,7 @@ export class BoardView {
       scrub(figure, kind.clips.hit, Math.max(0, flinch), hit);
       scrub(figure, kind.clips.fall, 0, 0);
       figure.mixer.update(0);
-      paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint));
+      paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint, this.fx.lit(figure.x, figure.y)));
       this.layout.camera.projectInto(figure.x, figure.y, kind.altitude + kind.top * kind.scale, figure.bar);
     }
     for (const [id, figure] of this.enemies) {
@@ -1427,6 +1430,7 @@ export class BoardView {
       fallen: this.fallen.length,
       shots: this.flights.length,
       drawCalls: info.render.calls,
+      programs: info.programs?.length ?? 0,
       triangles: info.render.triangles,
       textures: info.memory.textures,
       geometries: info.memory.geometries,
