@@ -1,7 +1,9 @@
-// Milestone 70, "show before building big": look stills of the Mountain Pass
-// blockout in the 3D look (?look=3d&board=pass), at 1280 x 800 and at
-// 844 x 390 (the floating layout), each quiet and with a wave running past
-// six towers. Run after `npm run build`:
+// Milestone 70: look stills of the Mountain Pass in the 3D look
+// (?look=3d&board=pass), at 1280 x 800 and at 844 x 390 (the floating
+// layout), each quiet and with a wave running past six towers, one at night
+// and one on a portrait phone. (The blockout's stills, pass-blockout-*.jpg,
+// were taken by this script's first version, commit fd93856.) Run after
+// `npm run build`:
 //
 //   PW_PORT=4174 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m70Stills.ts
 import assert from 'node:assert/strict';
@@ -15,10 +17,13 @@ assert.ok(Number.isInteger(port) && port > 0, 'Set PW_PORT to a dedicated previe
 const origin = `http://127.0.0.1:${port}`;
 const output = process.env.M70_OUT ?? 'docs/review/m70';
 const GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
+/** Each still: its file name, the viewport, the query, and whether a wave runs past six towers in a second still. */
 const SCREENS = [
-  { name: '1280x800', width: 1280, height: 800, query: '' },
-  { name: '844x390', width: 844, height: 390, query: '&layout=a' },
-];
+  { name: 'pass-1280x800', width: 1280, height: 800, query: '', wave: true },
+  { name: 'pass-844x390', width: 844, height: 390, query: '&layout=a', wave: true },
+  { name: 'pass-night-844x390', width: 844, height: 390, query: '&layout=a&sky=night', wave: false },
+  { name: 'pass-390x844', width: 390, height: 844, query: '', wave: false },
+].filter((s) => !process.env.M70_ONLY || process.env.M70_ONLY.split(',').includes(s.name));
 /** The board's review cells (boards/pass.ts) and a tower for each. */
 const CELLS = [{ col: 4, row: 6 }, { col: 12, row: 4 }, { col: 15, row: 1 }, { col: 21, row: 6 }, { col: 20, row: 10 }, { col: 24, row: 11 }];
 const TOWERS = ['longbow', 'musketeer', 'cannon', 'tarpit', 'mortar', 'firepot'];
@@ -49,7 +54,8 @@ try {
       const page = await context.newPage();
       page.on('pageerror', (error) => console.error(`${screen.name}: ${error.message}`));
       await open(page, screen.query);
-      await page.screenshot({ path: join(output, `pass-blockout-${screen.name}.jpg`), type: 'jpeg', quality: 88 });
+      await page.screenshot({ path: join(output, `${screen.name}.jpg`), type: 'jpeg', quality: 88 });
+      if (!screen.wave) continue;
       for (const [i, cell] of CELLS.entries()) {
         await click(page, `bar:${TOWERS[i]}`);
         const p = await page.evaluate(({ col, row }) => window.__tarpit!.cellToPage(col, row), cell);
@@ -62,7 +68,7 @@ try {
       await click(page, 'startWave');
       await page.mouse.move(2, 2);
       await page.waitForTimeout(9000);
-      await page.screenshot({ path: join(output, `pass-blockout-wave-${screen.name}.jpg`), type: 'jpeg', quality: 88 });
+      await page.screenshot({ path: join(output, `${screen.name.replace('pass-', 'pass-wave-')}.jpg`), type: 'jpeg', quality: 88 });
       console.log(`${screen.name}: done`);
     } finally {
       await context.close();

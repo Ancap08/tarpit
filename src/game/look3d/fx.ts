@@ -112,7 +112,8 @@ export class BoardFx implements Puffer {
   private frame = 0;
   private time = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false) {
+  /** `lift` is the ground's height at a board point (milestone 70, rise.ts): what marks a tower on a high cell stands on its slab. */
+  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false, private readonly lift: (x: number, z: number) => number = () => 0) {
     this.specials = new Specials(scene, this, night);
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ fog: false }), PUFFS);
     this.puffs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -188,7 +189,7 @@ export class BoardFx implements Puffer {
 
   /** Dust kicked up on the ground. */
   dust(x: number, z: number, count: number): void {
-    this.burst(x, 2, z, count, x * 0.37 + z * 0.11 + this.time, 0xb9a47c, 0.55, 0.35, 3.2, 26, 0.012);
+    this.burst(x, 2 + this.lift(x, z), z, count, x * 0.37 + z * 0.11 + this.time, 0xb9a47c, 0.55, 0.35, 3.2, 26, 0.012);
   }
 
   /** A gun going off: a flash at the muzzle and smoke that drifts up. */
@@ -320,7 +321,7 @@ export class BoardFx implements Puffer {
         const x = event.cell.col * CELL + CELL / 2, z = event.cell.row * CELL + CELL / 2;
         this.pop(cellKey(event.cell), event.kind);
         this.dust(x, z + 6, event.kind === 'upgrade' ? 4 : 8);
-        if (event.kind === 'upgrade') this.burst(x, 18, z, 14, x + z, GOLD, 1.2, 1.5, 1.6, 22, 0.07);
+        if (event.kind === 'upgrade') this.burst(x, 18 + this.lift(x, z), z, 14, x + z, GOLD, 1.2, 1.5, 1.6, 22, 0.07);
       } else if (event.kind === 'move') {
         this.pops.delete(cellKey(event.from));
       } else if (event.kind === 'special') {
@@ -387,10 +388,11 @@ export class BoardFx implements Puffer {
       marks.seen = frame;
       const x = tower.cell.col * CELL + CELL / 2, z = tower.cell.row * CELL + CELL / 2;
       const scale = UPGRADE_MARKS.scale * this.towerScale(key);
-      marks.ring?.position.set(x, 0.6, z);
+      const lift = this.lift(x, z);
+      marks.ring?.position.set(x, 0.6 + lift, z);
       marks.ring?.scale.setScalar(scale);
       // The badge stands at the cell's far right corner, as the Painted badge sits up and right of its tower.
-      marks.badge?.position.set(x + CELL * 0.36, 0, z - CELL * 0.36);
+      marks.badge?.position.set(x + CELL * 0.36, lift, z - CELL * 0.36);
       marks.badge?.scale.setScalar(scale);
     }
     for (const [key, marks] of this.towerMarks) {
@@ -444,7 +446,7 @@ export class BoardFx implements Puffer {
     const colour = mark ? SPECIAL_COLOURS[mark.type] : undefined;
     this.aimGroup.visible = !!mark && colour !== undefined && mark.radius > 0;
     if (!mark || colour === undefined) return;
-    this.aimGroup.position.set(mark.x, 1.6, mark.y);
+    this.aimGroup.position.set(mark.x, 1.6 + this.lift(mark.x, mark.y), mark.y);
     this.aimFill.scale.setScalar(mark.radius);
     this.aimEdge.scale.setScalar(mark.radius);
     this.aimFill.material.color.set(colour);

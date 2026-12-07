@@ -29,6 +29,8 @@ export interface Targets {
   strike(id: number, toX: number, toY: number, ground: boolean, out: THREE.Vector3): THREE.Vector3;
   /** Where a road starts: a new tower looks that way. */
   start: { x: number; y: number };
+  /** The ground's height at board point (x, y): a machine on a high cell stands on its slab (milestone 70, rise.ts). */
+  lift(x: number, y: number): number;
 }
 
 interface Moving {
@@ -213,7 +215,7 @@ export class Machines {
     if (machine) this.drop(machine);
     machine = this.build(type, kind, key, false);
     const x = cell.col * CELL + CELL / 2, y = cell.row * CELL + CELL / 2;
-    machine.root.position.set(x, 0, y);
+    machine.root.position.set(x, this.targets.lift(x, y), y);
     if (this.ghost && this.ghost.kind === kind && this.ghostCell === key) machine.yaw = machine.aim = this.ghost.yaw;
     else {
       // A new machine looks down the board, toward the road's start, or at an enemy already in range.
@@ -282,7 +284,7 @@ export class Machines {
       machine.muzzle.getWorldPosition(flight.from);
     } else {
       const ahead = kind.muzzleAt.ahead * kind.scale;
-      flight.from.set(at.x + (dx / d) * ahead, kind.muzzleAt.height * kind.scale, at.z + (dy / d) * ahead);
+      flight.from.set(at.x + (dx / d) * ahead, at.y + kind.muzzleAt.height * kind.scale, at.z + (dy / d) * ahead);
     }
     this.targets.strike(targetId, toX, toY, flight.shot.impact === 'blast', flight.to);
     flight.leave = leave;
@@ -490,7 +492,7 @@ export class Machines {
       ghost.aim = yawTo(toward.x - x, toward.y - y);
       if (ghost !== this.ghost || key !== this.ghostCell) ghost.yaw = ghost.aim;
       this.ghostCell = key;
-      ghost.root.position.set(x, 0, y);
+      ghost.root.position.set(x, this.targets.lift(x, y), y);
       ghost.level = 1;
       this.poseMachine(ghost, this.time, dt, 1);
     } else this.ghostCell = -1;

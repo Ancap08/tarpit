@@ -1,12 +1,13 @@
 // The 3D look's chunk. The main bundle imports this file only with
 // import(), and only when the page was opened with ?look=3d.
-import { isMapId, type Cell, type FieldMapId, type KeepSky, type LevelDef, type MapDef } from '../../sim';
+import { isMapId, levelMap, type Cell, type FieldMapId, type KeepSky, type LevelDef, type MapDef } from '../../sim';
 import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
 import { landscapeCamera } from './candidates';
 import { castLevel } from './castScenario';
 import { paradeLevel } from './paradeScenario';
+import { raisedGround } from './rise';
 import { measureDisplay, type Quality } from './gauge';
 import { modelsFor } from './needs';
 import { spikeLevel } from './scenario';
@@ -68,10 +69,12 @@ export async function loadLook3d(night = false, asked: string | null = null, cam
   const [assets, displayMs]: [Look3dAssets, number] = await Promise.all([loadAssets(modelsFor(level), board.kit), measureDisplay()]);
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.
   const chosen: { quality: Quality; pinned: boolean } = { quality: 'full', pinned: false };
+  // Milestone 70: the board's raised ground, if it has any, on the map this level is played on.
+  const raised = raisedGround(board, levelMap(level));
   return {
     level: night ? { ...level, keepSky: 'night storm' } : level,
     cells: board.cells,
-    layout: (base, scene) => new Layout3d(base, scene, base.kind === 'landscape' ? landscapeCamera(camera, board.cameras.landscape) : board.cameras.portrait),
+    layout: (base, scene) => new Layout3d(base, scene, base.kind === 'landscape' ? landscapeCamera(camera, board.cameras.landscape) : board.cameras.portrait, raised),
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
       world,

@@ -40,6 +40,7 @@ import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type En
 import { enemyTint, NO_TINT, type Tint } from './tint';
 import { between, Trails, type TrailSpot } from './trails';
 import { Water } from './water';
+import { slabMesh } from './slabs';
 import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
@@ -353,6 +354,10 @@ export class BoardView {
   };
   private readonly v1 = new THREE.Vector3();
   private readonly v2 = new THREE.Vector3();
+  /** The ground's height at board point (x, y): on a high cell, its slab's top (milestone 70, rise.ts); else 0. */
+  private readonly lift = (x: number, y: number): number => this.layout.raised?.heightAt(x, y) ?? 0;
+  /** The height of the ground a cell's tower stands on. */
+  private readonly cellLift = (cell: Cell): number => this.lift(cell.col * CELL + CELL / 2, cell.row * CELL + CELL / 2);
 
   constructor(
     private readonly phaserCanvas: HTMLCanvasElement,
@@ -400,13 +405,14 @@ export class BoardView {
     this.scene.add(this.cellMark, this.selectMark);
     this.cellMark.visible = this.selectMark.visible = false;
 
-    this.fx = new BoardFx(this.scene, assets, options.sky === 'night');
+    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', this.lift);
     this.blockers = new Blockers(this.scene, assets, this.fx);
     this.town = new Town(this.scene, assets, this.fx, map);
     this.machines = new Machines(this.scene, assets, this.fx, {
       nearest: (x, y, range) => this.nearest(x, y, range),
       strike: (id, toX, toY, ground, out) => this.strike(id, toX, toY, ground, out),
       start: map.path[0],
+      lift: this.lift,
     });
 
     if (options.world.grade) {
@@ -480,6 +486,8 @@ export class BoardView {
     patch.receiveShadow = true;
     patch.renderOrder = 1;
     this.scene.add(field, patch);
+    // Milestone 70: raised ground, its top the same painted patch, lit, shaded and hazed as the ground is.
+    if (this.layout.raised) this.scene.add(slabMesh(this.layout.raised, painted, board.rise?.rock));
     if (world.ground) {
       this.tufts = tuftMesh(this.map, board.ground, world.motion && !stillness());
       this.scene.add(this.tufts);
@@ -531,7 +539,7 @@ export class BoardView {
           const along = box.max.x * 0.45 * unit * spot.scale, cos = Math.cos(spot.turn), sin = Math.sin(spot.turn);
           roofs.push({ x: spot.x + cos * along, y: box.max.y * unit * spot.scale * 0.94, z: spot.y - sin * along });
         }
-        const behind = cellsBehind(stand(laid.piece, shape, unit, spot), eye, cells);
+        const behind = cellsBehind(stand(laid.piece, shape, unit, spot), eye, cells, this.cellLift);
         if (!behind.length) {
           open.push(spot);
           continue;
@@ -749,7 +757,7 @@ export class BoardView {
     if (tower) return tower;
     tower = this.figure(kind, key, false);
     const x = cell.col * CELL + CELL / 2, y = cell.row * CELL + CELL / 2;
-    tower.root.position.set(x, 0, y);
+    tower.root.position.set(x, this.lift(x, y), y);
     const ghost = this.ghost;
     const target = this.nearest(x, y, TOWER_DEFS[type].base.range);
     if (ghost && ghost.kind === kind && this.ghostCell === key) {
@@ -846,7 +854,7 @@ export class BoardView {
     const d = Math.hypot(dx, dy) || 1;
     const flight = this.flight(kind);
     const ahead = kind.muzzle.ahead * kind.scale, side = (kind.muzzle.side ?? 0) * kind.scale;
-    flight.from.set(at.x + (dx / d) * ahead - (dy / d) * side, (kind.lift + kind.muzzle.height) * kind.scale, at.z + (dy / d) * ahead + (dx / d) * side);
+    flight.from.set(at.x + (dx / d) * ahead - (dy / d) * side, at.y + (kind.lift + kind.muzzle.height) * kind.scale, at.z + (dy / d) * ahead + (dx / d) * side);
     this.strike(targetId, toX, toY, false, flight.to);
     flight.launch = launch;
     flight.land = land;
@@ -1214,10 +1222,10 @@ export class BoardView {
     const kind = marks.ghost ? this.figureKind(marks.ghost) : undefined;
     this.machines.mark(marks.ghost, hover, marks.ok, this.dt);
     this.fx.aim(marks.aim ?? null);
-    const hx = hover ? hover.col * CELL + CELL / 2 : 0, hy = hover ? hover.row * CELL + CELL / 2 : 0;
+    const hx = hover ? hover.col * CELL + CELL / 2 : 0, hy = hover ? hover.row * CELL + CELL / 2 : 0, hz = this.lift(hx, hy);
     this.cellMark.visible = !!hover && !!marks.ghost;
     if (hover) {
-      this.cellMark.position.set(hx, 1.2, hy);
+      this.cellMark.position.set(hx, 1.2 + hz, hy);
       this.cellMark.material.color.set(marks.ok ? 0x9be27c : 0xe2574a);
     }
     // The ghost: the tower being placed, standing on the hovered cell.
@@ -1234,7 +1242,7 @@ export class BoardView {
         this.ghostTarget = false;
       }
       this.ghostCell = key;
-      ghost.root.position.set(hx, 0, hy);
+      ghost.root.position.set(hx, hz, hy);
       // With an enemy in range it draws its bow and holds it, as the tower will stand when placed.
       if (target) {
         ghost.aim = yawTo(target.x - hx, target.y - hy);
@@ -1249,11 +1257,11 @@ export class BoardView {
 
     const selected = marks.selected;
     this.selectMark.visible = !!selected;
-    if (selected) this.selectMark.position.set(selected.col * CELL + CELL / 2, 1.4, selected.row * CELL + CELL / 2);
+    if (selected) this.selectMark.position.set(selected.col * CELL + CELL / 2, 1.4 + this.cellLift(selected), selected.row * CELL + CELL / 2);
     for (let i = 0; i < marks.rings.length; i++) {
       const mark = marks.rings[i], ring = this.ring(i);
       ring.visible = true;
-      ring.position.set(mark.cell.col * CELL + CELL / 2, 1, mark.cell.row * CELL + CELL / 2);
+      ring.position.set(mark.cell.col * CELL + CELL / 2, 1 + this.cellLift(mark.cell), mark.cell.row * CELL + CELL / 2);
       ring.scale.setScalar(mark.range);
       // A least range is a muted red edge with nothing filled.
       const [fill, edge] = ring.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
@@ -1480,7 +1488,8 @@ export class BoardView {
       return out;
     };
     const each = (fn: (node: THREE.Object3D) => void) => roots.forEach((root) => root.traverse(fn));
-    for (const root of roots) root.position.set(x, root.position.y, y);
+    // A tower measured on a high cell stands on its slab (milestone 70).
+    for (const root of roots) root.position.set(x, root.position.y + (what.tower ? this.lift(x, y) : 0), y);
     for (const root of roots) root.visible = false;
     const ground = draw();
     for (const root of roots) root.visible = true;

@@ -31,6 +31,8 @@ export interface GroundKind {
   water?: WaterKind;
   /** Anything else of the board's own painted over the grass and under the trail (the Pass's rock, ledge and goat track), in sim px. */
   under?(ctx: CanvasRenderingContext2D, map: MapDef): void;
+  /** Anything of the board's own painted over the trail, before the wildflowers (the Pass's stone risers where the road climbs), in sim px. */
+  over?(ctx: CanvasRenderingContext2D, map: MapDef): void;
 }
 
 /** A board's water: its colours, and how fast its surface drifts downstream. */
@@ -299,6 +301,7 @@ export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: Ground
     ctx.ellipse(p.x, p.y, r * 1.2, r * 0.9, rand() * 3, 0, Math.PI * 2);
     ctx.fill();
   }
+  ground.over?.(ctx, map);
   // Wildflowers off the trail.
   for (let i = 0; i < 420; i++) {
     const x = PATCH.x + rand() * PATCH.width, y = PATCH.y + rand() * PATCH.height;

@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
-import { CELL, GRID_COLS, GRID_ROWS, MAP_IDS } from '../../sim';
+import { PlaneGeometry, Texture, Vector3, type MeshLambertMaterial } from 'three';
+import { CELL, GRID_COLS, GRID_ROWS, isBuildableTerrain, MAP_IDS, MAPS, PASS, PASS_HIGH_GROUND, type Cell, type FieldMapId, type MapDef } from '../../sim';
 import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingControls, floatingLandscape, LANDSCAPE, landscapePhone, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
 import { bleedScene, Layout3d } from './camera';
 import { CAMERA_CANDIDATES, landscapeCamera } from './candidates';
 import { drawingCamera } from './lens';
 import { BOARDS } from './tables';
+import { RaisedGround, raisedGround } from './rise';
+import { SLAB_ROCK, slabMesh } from './slabs';
+import { PATCH } from './ground';
+import { buildCells, slabHides } from './boards/sight';
+
+/**
+ * Every board the look draws: the maps a player can pick and (milestone 70) the campaign's Mountain Pass, whose
+ * high cells are raised ground.
+ */
+const BOARD_IDS: readonly FieldMapId[] = [...MAP_IDS, 'pass'];
+const mapOf = (id: FieldMapId): MapDef => (id === 'pass' ? PASS : MAPS[id]);
+const raisedOf = (id: FieldMapId): RaisedGround | undefined => raisedGround(BOARDS[id], mapOf(id));
+/** True for a cell the camera cannot see the centre of, because raised ground stands in front of it. */
+function behindSlab(layout: Layout3d, cell: Cell): boolean {
+  const raised = layout.raised;
+  if (!raised || raised.raised(cell)) return false;
+  return slabHides(raised, layout.camera.spec.position, { x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 });
+}
 
 /** Every layout the look is drawn in: both orientations, both interfaces. */
 const phone = cleanPortrait({ width: 390, height: 844 }, false);
@@ -19,11 +37,11 @@ const layouts: [string, Layout, { x: number; y: number; width: number; height: n
   ['portrait, new interface, tablet', wide, cleanBattlefield(wide, false)],
 ];
 /** Each board's own cameras (milestone 62), in every layout. */
-const cases: [string, Layout3d][] = MAP_IDS.flatMap((id) => layouts.flatMap(([name, base, scene]): [string, Layout3d][] => [
-  [`${id}, ${name}`, new Layout3d(base, scene, BOARDS[id]!.cameras[base.kind])],
+const cases: [string, Layout3d][] = BOARD_IDS.flatMap((id) => layouts.flatMap(([name, base, scene]): [string, Layout3d][] => [
+  [`${id}, ${name}`, new Layout3d(base, scene, BOARDS[id]!.cameras[base.kind], raisedOf(id))],
   // Milestone 63: each landscape angle under review.
   ...(base.kind === 'landscape' ? Object.keys(CAMERA_CANDIDATES).map((camera): [string, Layout3d] =>
-    [`${id}, ${name}, camera ${camera}`, new Layout3d(base, scene, landscapeCamera(camera, BOARDS[id]!.cameras.landscape))]) : []),
+    [`${id}, ${name}, camera ${camera}`, new Layout3d(base, scene, landscapeCamera(camera, BOARDS[id]!.cameras.landscape), raisedOf(id))]) : []),
 ]));
 
 /** Where the camera that draws puts a board point, in canvas px. */
@@ -35,18 +53,18 @@ function drawn(layout: Layout3d, x: number, y: number, height: number): { x: num
 
 // Milestone 63, the full-bleed study: a phone on its side (844 x 390), where the game's canvas leaves a band of the
 // page each side, in the old interface and the new. The picture is widened to the page's edges; the board must not move.
-const bled: [string, Layout3d][] = MAP_IDS.flatMap((id) => ([
+const bled: [string, Layout3d][] = BOARD_IDS.flatMap((id) => ([
   ['old interface', LANDSCAPE, undefined, { left: 99.2, width: 645.5 }],
   ['new interface', CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false), { left: 145, width: 554 }],
 ] as const).map(([name, base, scene, box]): [string, Layout3d] => {
-  const layout = new Layout3d(base, scene, BOARDS[id]!.cameras.landscape);
-  return [`${id}, landscape, ${name}, full-bleed`, new Layout3d(base, bleedScene(layout, box, 844), BOARDS[id]!.cameras.landscape)];
+  const layout = new Layout3d(base, scene, BOARDS[id]!.cameras.landscape, raisedOf(id));
+  return [`${id}, landscape, ${name}, full-bleed`, new Layout3d(base, bleedScene(layout, box, 844), BOARDS[id]!.cameras.landscape, raisedOf(id))];
 }));
 cases.push(...bled);
 /** ?bleed=2: the whole 844 x 390 page behind the new interface. */
-const whole: [string, Layout3d][] = MAP_IDS.map((id): [string, Layout3d] => {
-  const layout = new Layout3d(CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false), BOARDS[id]!.cameras.landscape);
-  return [`${id}, landscape, new interface, the whole page`, new Layout3d(CLEAN_LANDSCAPE, bleedScene(layout, { left: 145, top: 0, width: 554, height: 390 }, { width: 844, height: 390 }), BOARDS[id]!.cameras.landscape)];
+const whole: [string, Layout3d][] = BOARD_IDS.map((id): [string, Layout3d] => {
+  const layout = new Layout3d(CLEAN_LANDSCAPE, cleanBattlefield(CLEAN_LANDSCAPE, false), BOARDS[id]!.cameras.landscape, raisedOf(id));
+  return [`${id}, landscape, new interface, the whole page`, new Layout3d(CLEAN_LANDSCAPE, bleedScene(layout, { left: 145, top: 0, width: 554, height: 390 }, { width: 844, height: 390 }), BOARDS[id]!.cameras.landscape, raisedOf(id))];
 });
 cases.push(...whole);
 /**
@@ -59,10 +77,10 @@ const PHONES = [
   { name: '782 x 360', parent: { width: 782, height: 360 }, box: { left: 0, top: 0, width: 782, height: 360 }, page: { width: 782, height: 360 } },
   { name: '844 x 300', parent: { width: 750, height: 279 }, box: { left: 47, top: 0, width: 750, height: 279 }, page: { width: 844, height: 300 } },
 ];
-const floating: [string, Layout3d][] = MAP_IDS.flatMap((id) => PHONES.map(({ name, parent, box, page }): [string, Layout3d] => {
+const floating: [string, Layout3d][] = BOARD_IDS.flatMap((id) => PHONES.map(({ name, parent, box, page }): [string, Layout3d] => {
   const base = floatingLandscape(parent);
-  const layout = new Layout3d(base, { x: 0, y: 0, width: base.width, height: base.height }, BOARDS[id]!.cameras.landscape);
-  return [`${id}, floating, ${name}`, new Layout3d(base, bleedScene(layout, box, page), BOARDS[id]!.cameras.landscape)];
+  const layout = new Layout3d(base, { x: 0, y: 0, width: base.width, height: base.height }, BOARDS[id]!.cameras.landscape, raisedOf(id));
+  return [`${id}, floating, ${name}`, new Layout3d(base, bleedScene(layout, box, page), BOARDS[id]!.cameras.landscape, raisedOf(id))];
 }));
 cases.push(...floating);
 
@@ -106,7 +124,8 @@ describe('the floating layout for a phone on its side', () => {
     const plates = [float.stats, float.topPlate, float.cardsPlate, float.controlsPlate, float.middle];
     for (let col = 0; col < GRID_COLS; col++) for (let row = 0; row < GRID_ROWS; row++) {
       const c = layout.cellCenter({ col, row });
-      expect(layout.cellAt(c.x, c.y)).toEqual({ col, row });
+      // A cell behind raised ground (the Pass's crag behind its crest) is the slab's to tap.
+      if (!behindSlab(layout, { col, row })) expect(layout.cellAt(c.x, c.y)).toEqual({ col, row });
       const cell = layout.cellRect({ col, row });
       for (const plate of plates) {
         expect(cell.x < plate.x + plate.width && plate.x < cell.x + cell.width && cell.y < plate.y + plate.height && plate.y < cell.y + cell.height,
@@ -163,7 +182,10 @@ describe('the camera that draws and the camera that places taps', () => {
   it.each(cases)('a tap on a drawn cell centre reaches that cell: %s', (_name, layout) => {
     for (let col = 0; col < GRID_COLS; col++) {
       for (let row = 0; row < GRID_ROWS; row++) {
-        const s = drawn(layout, col * CELL + CELL / 2, row * CELL + CELL / 2, 0);
+        const p = { x: col * CELL + CELL / 2, y: row * CELL + CELL / 2 };
+        // On raised ground the cell is drawn on its slab's top; a cell behind a slab is not drawn where a tap can reach it.
+        if (behindSlab(layout, { col, row })) continue;
+        const s = drawn(layout, p.x, p.y, layout.heightAt(p));
         expect(layout.cellAt(s.x, s.y)).toEqual({ col, row });
       }
     }
@@ -181,5 +203,154 @@ describe('the camera that draws and the camera that places taps', () => {
       const s = layout.toScreen(p);
       expect(layout.onMap(s.x, s.y)).toBe(true);
     }
+  });
+});
+
+// Milestone 70: the Mountain Pass's high cells are raised ground (rise.ts). Every layout above, on the Pass.
+const passCases = cases.filter(([name]) => name.startsWith('pass,'));
+const passBuild = buildCells(PASS);
+const centre = (cell: Cell) => ({ x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 });
+
+describe('raised ground', () => {
+  it('is the Pass\'s eleven high cells, one slab, and no other board\'s', () => {
+    for (const id of MAP_IDS) expect(raisedOf(id), id).toBeUndefined();
+    const raised = raisedOf('pass')!;
+    expect(raised.height).toBeGreaterThan(0);
+    expect(raised.slabs).toEqual([{ row: 1, from: 11, to: 21, left: 352, right: 704, top: 32, bottom: 64 }]);
+    for (const cell of PASS_HIGH_GROUND) expect(raised.raised(cell)).toBe(true);
+    expect(raised.raised({ col: 10, row: 1 })).toBe(false);
+    expect(raised.raised({ col: 11, row: 2 })).toBe(false);
+    // Edges as cells have them: left and top in, right and bottom out.
+    expect(raised.heightAt(352, 32)).toBe(raised.height);
+    expect(raised.heightAt(703.9, 63.9)).toBe(raised.height);
+    expect(raised.heightAt(704, 48)).toBe(0);
+    expect(raised.heightAt(500, 64)).toBe(0);
+  });
+
+  it('makes runs of side-by-side cells, a slab for each run', () => {
+    const raised = new RaisedGround(10, [{ col: 3, row: 2 }, { col: 1, row: 2 }, { col: 2, row: 2 }, { col: 5, row: 2 }, { col: 2, row: 4 }, { col: 2, row: 2 }]);
+    expect(raised.slabs.map((s) => [s.row, s.from, s.to])).toEqual([[2, 1, 3], [2, 5, 5], [4, 2, 2]]);
+  });
+
+  it('a ray meets a slab through its top or its side, and the high cell above that side is the one hit', () => {
+    const raised = new RaisedGround(20, [{ col: 1, row: 1 }, { col: 2, row: 1 }]);
+    // Straight down onto the top of cell 2,1.
+    expect(raised.hit({ x: 80, y: 100, z: 48 }, { x: 0, y: -1, z: 0 })).toMatchObject({ t: 80, height: 20, cell: { col: 2, row: 1 } });
+    // Level, from the south, into the south side below the top: cell 1,1.
+    expect(raised.hit({ x: 40, y: 10, z: 200 }, { x: 0, y: 0, z: -1 })).toMatchObject({ t: 136, height: 10, cell: { col: 1, row: 1 } });
+    // Level, from the east, into the east side: the last cell of the run.
+    expect(raised.hit({ x: 300, y: 5, z: 50 }, { x: -1, y: 0, z: 0 })).toMatchObject({ t: 204, cell: { col: 2, row: 1 } });
+    // Over the top, and beside it: no hit.
+    expect(raised.hit({ x: 40, y: 30, z: 200 }, { x: 0, y: 0, z: -1 })).toBeNull();
+    expect(raised.hit({ x: 120, y: 100, z: 48 }, { x: 0, y: -1, z: 0 })).toBeNull();
+  });
+
+  it('the Pass is one board of every layout tested above', () => {
+    // Six layouts plus each angle under review in each of the two landscape ones, two full-bleed, the whole page and three phones.
+    expect(passCases).toHaveLength(6 + 2 * Object.keys(CAMERA_CANDIDATES).length + 2 + 1 + 3);
+    for (const [, layout] of passCases) expect(layout.raised).toBeDefined();
+  });
+
+  it.each(passCases)('a tap where a build cell is drawn reaches it, the eleven high cells too: %s', (_name, layout) => {
+    expect(passBuild.length).toBeGreaterThan(100);
+    for (const cell of PASS_HIGH_GROUND) expect(isBuildableTerrain(cell, PASS)).toBe(true);
+    for (const cell of passBuild) {
+      // cellToPage (testMode.ts) is cellCenter through the page's scale.
+      const c = layout.cellCenter(cell);
+      expect(layout.cellAt(c.x, c.y), `cell ${cell.col},${cell.row}`).toEqual(cell);
+      // The camera that draws puts the cell's centre there too.
+      const d = drawn(layout, centre(cell).x, centre(cell).y, layout.heightAt(centre(cell)));
+      expect(Math.hypot(d.x - c.x, d.y - c.y)).toBeLessThan(0.01);
+    }
+  });
+
+  it.each(passCases)('nothing buildable is behind the slab\'s middle, and what is, is crag: %s', (_name, layout) => {
+    for (let col = 0; col < GRID_COLS; col++) for (let row = 0; row < GRID_ROWS; row++) {
+      if (behindSlab(layout, { col, row })) expect(isBuildableTerrain({ col, row }, PASS), `cell ${col},${row}`).toBe(false);
+    }
+  });
+
+  it.each(passCases)('a high cell is drawn above where it would be on the ground, and its own size there: %s', (_name, layout) => {
+    const h = layout.raised!.height;
+    for (const cell of PASS_HIGH_GROUND) {
+      const p = centre(cell), top = layout.toScreen(p), ground = layout.camera.project(p);
+      expect(top).toEqual(layout.camera.project(p, h));
+      expect(top.y).toBeLessThan(ground.y - h * layout.camera.scaleAt(p) * 0.3);
+      const rect = layout.cellRect(cell);
+      expect(rect.x + rect.width / 2).toBeCloseTo(top.x, 6);
+      expect(rect.y + rect.height / 2).toBeCloseTo(top.y, 6);
+      expect(rect.width).toBeCloseTo(CELL * layout.camera.scaleAt(p, h), 6);
+      // And a tap on the top comes back to the point on the top.
+      const back = layout.toWorld(top);
+      expect(Math.hypot(back.x - p.x, back.y - p.y)).toBeLessThan(1e-6);
+      // A ground cell is drawn where it was.
+      expect(layout.toScreen(centre({ col: cell.col, row: 3 }))).toEqual(layout.camera.project(centre({ col: cell.col, row: 3 })));
+    }
+  });
+
+  it.each(passCases)('a tap on the slab\'s face is the high cell above it; just under its foot, the ground cell there: %s', (_name, layout) => {
+    const raised = layout.raised!, h = raised.height, eye = layout.camera.spec.position, slab = raised.slabs[0];
+    // The faces the camera sees: the south face in both, and the east face too from the portrait camera, east of the board.
+    // `beyond` is a ground point 1 px out from the foot of the face, and `below` the cell it is in.
+    const faces: { at: (cell: Cell) => { x: number; y: number }; beyond: (cell: Cell) => { x: number; y: number }; below: (cell: Cell) => Cell; cells: readonly Cell[] }[] = [
+      { at: (cell) => ({ x: centre(cell).x, y: slab.bottom }), beyond: (cell) => ({ x: centre(cell).x, y: slab.bottom + 1 }), below: (cell) => ({ col: cell.col, row: 2 }), cells: PASS_HIGH_GROUND },
+    ];
+    if (eye.x > slab.right) {
+      faces.push({ at: (cell) => ({ x: slab.right, y: centre(cell).y }), beyond: (cell) => ({ x: slab.right + 1, y: centre(cell).y }), below: () => ({ col: 22, row: 1 }), cells: [PASS_HIGH_GROUND[10]] });
+    }
+    expect(faces).toHaveLength(layout.kind === 'portrait' ? 2 : 1);
+    for (const { at, beyond, below, cells } of faces) {
+      for (const cell of cells) {
+        for (const up of [0.15, 0.5, 0.85]) {
+          const s = layout.camera.project(at(cell), h * up);
+          const hit = layout.slabAt(s);
+          expect(hit, `cell ${cell.col},${cell.row}`).not.toBeNull();
+          // It struck the side, below the top.
+          expect(hit!.height).toBeLessThan(h - 0.01);
+          expect(layout.cellAt(s.x, s.y)).toEqual(cell);
+          const back = layout.toWorld(s);
+          expect(raised.heightAt(back.x, back.y)).toBe(h);
+        }
+        // Just past its foot the ground is the ground's.
+        const s = layout.camera.project(beyond(cell), 0);
+        expect(layout.slabAt(s)).toBeNull();
+        expect(layout.cellAt(s.x, s.y)).toEqual(below(cell));
+      }
+    }
+  });
+
+  it('is drawn as one static mesh: the painted patch on the tops, plain rock on the sides, each face turned out', () => {
+    const raised = new RaisedGround(22, [...PASS_HIGH_GROUND, { col: 2, row: 9 }]);
+    const painted = new Texture();
+    const mesh = slabMesh(raised, painted);
+    expect(mesh.castShadow && mesh.receiveShadow).toBe(true);
+    const [top, rock] = mesh.material as MeshLambertMaterial[];
+    expect(top.map).toBe(painted);
+    expect(`#${rock.color.getHexString()}`).toBe(SLAB_ROCK);
+    const g = mesh.geometry, position = g.getAttribute('position'), normal = g.getAttribute('normal'), uv = g.getAttribute('uv'), index = g.getIndex()!;
+    // Two slabs: a top (two triangles) and four sides (two each) for each.
+    expect(g.groups.map((group) => [group.count / 3, group.materialIndex])).toEqual([[4, 0], [16, 1]]);
+    const v = (i: number) => new Vector3().fromBufferAttribute(position, i);
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      const facing = v(b).sub(v(a)).cross(v(c).sub(v(a))).normalize();
+      expect(facing.dot(new Vector3().fromBufferAttribute(normal, a))).toBeCloseTo(1, 6);
+    }
+    // A top's corners sample the patch where the ground plane lays it: u across from its west edge, v up from its near edge.
+    for (let i = 0; i < 8; i++) {
+      const p = v(i);
+      expect(p.y).toBe(22);
+      expect(uv.getX(i)).toBeCloseTo((p.x - PATCH.x) / PATCH.width, 6);
+      expect(uv.getY(i)).toBeCloseTo(1 - (p.z - PATCH.y) / PATCH.height, 6);
+    }
+    // The same as the painted patch itself, laid as view.ts lays it (turned flat, centred on PATCH): its corners' UVs follow the same rule.
+    const ground = new PlaneGeometry(PATCH.width, PATCH.height).rotateX(-Math.PI / 2).translate(PATCH.x + PATCH.width / 2, 0, PATCH.y + PATCH.height / 2);
+    const gp = ground.getAttribute('position'), guv = ground.getAttribute('uv');
+    for (let i = 0; i < gp.count; i++) {
+      expect(guv.getX(i)).toBeCloseTo((gp.getX(i) - PATCH.x) / PATCH.width, 6);
+      expect(guv.getY(i)).toBeCloseTo(1 - (gp.getZ(i) - PATCH.y) / PATCH.height, 6);
+    }
+    expect(slabMesh(raised, painted, '#405060').material).toHaveLength(2);
+    expect(`#${((slabMesh(raised, painted, '#405060').material as MeshLambertMaterial[])[1]).color.getHexString()}`).toBe('#405060');
   });
 });

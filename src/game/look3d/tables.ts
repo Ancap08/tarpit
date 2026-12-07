@@ -33,7 +33,8 @@ export type ModelName =
 export type KitName =
   | 'meadowKit'
   | 'riverbendKit'
-  | 'switchbackKit';
+  | 'switchbackKit'
+  | 'passKit';
 
 /** A tower drawn as a figure that turns to its target, readies, fires and reloads. Lengths are in model units. */
 export interface TowerKind {
@@ -238,6 +239,13 @@ export interface BoardKind {
   cells: readonly Cell[];
   /** What stands on and around it, laid clear of `camera`'s view of the board (its own camera for `kind` when none is given). */
   scenery(map: MapDef, kind: LayoutKind, camera?: CameraSpec): Laid[];
+  /**
+   * Milestone 70: the map's high cells (MapDef.highSites) stand `height` sim
+   * px above the ground, each run of them one slab (rise.ts) with the painted
+   * ground on its top and a rock face (`rock`, a CSS colour; a plain grey
+   * when not given) down its sides. Without it the board is flat.
+   */
+  rise?: { height: number; rock?: string };
 }
 
 /**
@@ -439,7 +447,7 @@ export const BOARDS: Partial<Record<string, BoardKind>> = {
   meadow: MEADOW,
   riverbend: RIVERBEND,
   switchback: SWITCHBACK,
-  // Milestone 70: a rough blockout for review (?board=pass), on the Switchback kit until the Pass has its own.
+  // Milestone 70: the Mountain Pass (?board=pass), a campaign board, on its own kit.
   pass: PASS_BOARD,
 };
 

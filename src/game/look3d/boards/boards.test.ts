@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  CELL, cellCenter, distanceToPath, isBuildableTerrain, MAP_HEIGHT, MAP_IDS, MAP_WIDTH, MAPS, TOWER_DEFS,
+  CELL, cellCenter, distanceToPath, isBuildableTerrain, MAP_HEIGHT, MAP_IDS, MAP_WIDTH, MAPS, PASS, PASS_GOAT_TRACK, roadIds, roadPath, TOWER_DEFS,
   type Cell, type MapDef, type Point,
 } from '../../../sim';
 import type { LayoutKind } from '../../layout';
@@ -17,11 +17,14 @@ import { roadReach, trailLine, waterShapes } from '../ground';
 import { boardFor } from '../index';
 import { spikeLevel } from '../scenario';
 import { BOARDS, ENEMY_KINDS, laidUnit, type BoardKind, type KitName, type Laid } from '../tables';
-import { buildCells, cellsBehind, cellSights, hides, stand, type Shape, type Standing } from './sight';
+import { raisedGround } from '../rise';
+import { buildCells, cellsBehind, cellsBehindSlabs, cellSights, hides, slabHides, stand, type Shape, type Standing } from './sight';
 
-const KIT_FILES: Record<KitName, string> = { meadowKit: 'meadow-kit.glb', riverbendKit: 'riverbend-kit.glb', switchbackKit: 'switchback-kit.glb' };
+const KIT_FILES: Record<KitName, string> = { meadowKit: 'meadow-kit.glb', riverbendKit: 'riverbend-kit.glb', switchbackKit: 'switchback-kit.glb', passKit: 'pass-kit.glb' };
 const LAYOUTS: LayoutKind[] = ['landscape', 'portrait'];
-const boards = MAP_IDS.map((id) => [id, BOARDS[id]!, MAPS[id]] as const);
+/** The maps a player can pick, and (milestone 70) the campaign's Mountain Pass, with its goat track shut and open. */
+const picked = MAP_IDS.map((id) => [id, BOARDS[id]!, MAPS[id]] as const);
+const boards: (readonly [string, BoardKind, MapDef])[] = [...picked, ['pass', BOARDS.pass!, PASS], ['pass with the goat track', BOARDS.pass!, PASS_GOAT_TRACK]];
 const cases: (readonly [string, BoardKind, MapDef, LayoutKind, CameraSpec])[] = boards.flatMap(([id, board, map]) => [
   ...LAYOUTS.map((kind) => [`${id}, ${kind}`, board, map, kind, board.cameras[kind]] as const),
   // Milestone 63: each landscape angle under review, with the scenery laid for it.
@@ -97,12 +100,13 @@ function squareToRoad(cell: Cell, map: MapDef): number {
   return nearest;
 }
 
-/** The road on the board as figures walk it: its centre line and as far each side as a crowd spreads. */
+/** The roads on the board as figures walk them: their centre lines and as far each side as a crowd spreads. */
 function roadPoints(map: MapDef): Point[] {
   const spread = Math.max(...Object.values(ENEMY_KINDS).map((kind) => kind.spread)) + 2;
   const points: Point[] = [];
-  for (let i = 1; i < map.path.length; i++) {
-    const a = map.path[i - 1], b = map.path[i], length = Math.hypot(b.x - a.x, b.y - a.y);
+  // Milestone 70: every road, the Pass's goat track too.
+  for (const path of roadIds(map).map((road) => roadPath(map, road).path)) for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i], length = Math.hypot(b.x - a.x, b.y - a.y);
     const ux = (b.x - a.x) / length, uy = (b.y - a.y) / length;
     for (let d = 0; d <= length; d += 8) {
       for (const side of [-spread, 0, spread]) {
@@ -143,6 +147,18 @@ const BEHIND_THE_COTTAGE: Record<string, string[]> = {
   'switchback, landscape, camera c': ['cell 28,9', 'cell 29,8', 'cell 29,9'],
 };
 
+/**
+ * Milestone 70: what the Pass's raised crest (22 px) hides. From the
+ * portrait camera, east of the board, its west end covers the east half of
+ * cell 10,1 (two of the cell's five sight points): a tower there stands
+ * above it, and a tap on the cell's centre still reaches it (lens.test.ts).
+ * Reported to the coordinator: a slab under 13 px hides none of it.
+ */
+const BEHIND_THE_SLABS: Record<string, string[]> = {
+  'pass, portrait': ['cell 10,1'],
+  'pass with the goat track, portrait': ['cell 10,1'],
+};
+
 describe('every board the 3D look draws', () => {
   it('has an entry for each map a player can pick', () => {
     for (const id of MAP_IDS) expect(BOARDS[id], id).toBeDefined();
@@ -150,13 +166,18 @@ describe('every board the 3D look draws', () => {
 
   it.each(boards)('%s: the road drawn is every road its enemies walk', (_id, _board, map) => {
     // The ground paints one trail, along map.path, carried past the board at each end. A board with a second road would need it painted too.
-    expect(map.otherRoads).toBeUndefined();
+    // TODO(milestone 70): the Pass's goat track (PASS_GOAT_TRACK.otherRoads) is painted by the Pass's own painter (boards/pass.ts,
+    // paintPass), not by the ground's trail; nothing here proves it yet. Give BoardKind a declaration that its painter draws its
+    // other roads (or measure the painted patch) and test it here; until then the second road is checked by the test below only.
+    if (map !== PASS_GOAT_TRACK) expect(map.otherRoads).toBeUndefined();
     const line = trailLine(map);
     expect(line.slice(1, -1)).toEqual(map.path);
     expect(line[0].x).toBeLessThan(0);
     expect(line[line.length - 1].x).toBeGreaterThan(MAP_WIDTH);
     for (const wave of spikeLevel(map.id as (typeof MAP_IDS)[number]).waves) for (const group of wave.groups) expect(group.road).toBeUndefined();
   });
+
+  it.todo('pass with the goat track: the goat track is drawn where its enemies walk (milestone 70, see the TODO above)');
 
   it.each(boards)('%s: nothing buildable is drawn as road', (_id, board, map) => {
     const reach = roadReach(board.ground);
@@ -197,9 +218,11 @@ describe('every board the 3D look draws', () => {
 
   it.each(cases)('%s: no scenery hides a build cell from the camera (but the exit cottage, the cells behind it listed)', (name, board, map, kind, camera) => {
     const eye = camera.position, pieces = standing(board, map, kind, camera), cells = buildCells(map);
+    // Milestone 70: a high cell on raised ground is looked at on its slab's top.
+    const raised = raisedGround(board, map), lift = (cell: Cell) => (raised?.raised(cell) ? raised.height : 0);
     const hidden: string[] = [];
     for (const piece of pieces) {
-      for (const cell of cellsBehind(piece, eye, cells)) {
+      for (const cell of cellsBehind(piece, eye, cells, lift)) {
         hidden.push(piece.piece === 'Cottage' ? `cell ${cell.col},${cell.row}` : `cell ${cell.col},${cell.row} behind ${piece.piece} at ${Math.round(piece.x)},${Math.round(piece.y)}`);
       }
     }
@@ -220,6 +243,24 @@ describe('every board the 3D look draws', () => {
     for (const piece of pieces) if (piece.carriesRoad) expect(heightOf(piece), piece.piece).toBeLessThan(chest);
   });
 
+  it.each(cases)('%s: raised ground hides no build cell and no road from the camera, but those listed', (name, board, map, _kind, camera) => {
+    const raised = raisedGround(board, map);
+    if (!raised) return;
+    const eye = camera.position;
+    const hidden = cellsBehindSlabs(raised, eye, buildCells(map)).map((cell) => `cell ${cell.col},${cell.row}`);
+    for (const p of roadPoints(map)) if (slabHides(raised, eye, p)) hidden.push(`road at ${Math.round(p.x)},${Math.round(p.y)}`);
+    expect(hidden).toEqual(BEHIND_THE_SLABS[name] ?? []);
+  });
+
+  it('the slab test can fail: raised ground hides the cells just behind it, and never its own top', () => {
+    const raised = raisedGround(BOARDS.pass, PASS)!, eye = BOARDS.pass!.cameras.landscape.position;
+    // Row 0, behind the crest from the camera in the south, is crag: as cells, it is hidden.
+    const behind = Array.from({ length: 11 }, (_, i) => ({ col: 11 + i, row: 0 }));
+    expect(cellsBehindSlabs(raised, eye, behind)).toEqual(behind);
+    expect(cellsBehindSlabs(raised, eye, PASS.highSites!)).toEqual([]);
+    expect(cellsBehindSlabs(raised, eye, [{ col: 15, row: 2 }])).toEqual([]);
+  });
+
   it('the hiding test can fail: a tree stood south of a cell hides it from the landscape camera', () => {
     const board = BOARDS.meadow!, cell = buildCells(MAPS.meadow)[40], c = cellCenter(cell);
     const spruce = kitShapes(board.kit).get('Spruce')!;
@@ -233,7 +274,7 @@ describe('every board the 3D look draws', () => {
 });
 
 describe('the scenario on each board', () => {
-  it.each(boards)('%s is played by ?board=%s on its own map', (id) => {
+  it.each(picked)('%s is played by ?board=%s on its own map', (id) => {
     expect(boardFor(id)).toBe(id);
     expect(spikeLevel(id).map).toBe(id);
     expect(spikeLevel(id).waves).toBe(spikeLevel('meadow').waves);

@@ -4,6 +4,7 @@
 // same sums to find the few pieces that do stand in front of a build cell
 // (the exit cottage), so they can step aside while the player builds there.
 import { CELL, GRID_COLS, GRID_ROWS, isBuildableTerrain, type Cell, type MapDef, type Point } from '../../../sim';
+import type { RaisedGround } from '../rise';
 
 /** A kit piece as built: its box and its triangles (nine numbers each), in model units. */
 export interface Shape {
@@ -24,14 +25,15 @@ export function stand(piece: string, shape: Shape, unit: number, spot: { x: numb
  * True when the straight line from the eye to a ground point passes through
  * the piece: through its box first, then through one of its triangles. The
  * last hundredth of the line is the ground point itself: a piece may touch
- * it, not cover it.
+ * it, not cover it. `height` is the ground's height there (milestone 70: a
+ * high cell's slab top, rise.ts).
  */
-export function hides(piece: Standing, eye: { x: number; y: number; z: number }, target: Point): boolean {
+export function hides(piece: Standing, eye: { x: number; y: number; z: number }, target: Point, height = 0): boolean {
   // Into the piece's own axes and units: three.js turns a piece by `turn` about the up axis, so world = spot + R(turn) * unit * model.
   const { x: px0, y: pz0, cos, sin, unit } = piece;
   const ex = eye.x - px0, ez = eye.z - pz0, tx0 = target.x - px0, tz0 = target.y - pz0;
   const ox = (ex * cos - ez * sin) / unit, oy = eye.y / unit, oz = (ex * sin + ez * cos) / unit;
-  const dx = (tx0 * cos - tz0 * sin) / unit - ox, dy = -oy, dz = (tx0 * sin + tz0 * cos) / unit - oz;
+  const dx = (tx0 * cos - tz0 * sin) / unit - ox, dy = height / unit - oy, dz = (tx0 * sin + tz0 * cos) / unit - oz;
   const { min, max, triangles } = piece.shape;
   let near = 0, far = 0.99;
   for (const [o, d, lo, hi] of [[ox, dx, min.x, max.x], [oy, dy, min.y, max.y], [oz, dz, min.z, max.z]]) {
@@ -77,7 +79,29 @@ export function cellSights(cell: Cell): Point[] {
   return [{ x, y }, { x: x - q, y: y - q }, { x: x + q, y: y - q }, { x: x - q, y: y + q }, { x: x + q, y: y + q }];
 }
 
-/** The cells, of those given, that the piece hides any part of from the eye. */
-export function cellsBehind(piece: Standing, eye: { x: number; y: number; z: number }, cells: readonly Cell[]): Cell[] {
-  return cells.filter((cell) => cellSights(cell).some((p) => hides(piece, eye, p)));
+/** The cells, of those given, that the piece hides any part of from the eye. `lift` is a cell's ground height (0 when not given). */
+export function cellsBehind(piece: Standing, eye: { x: number; y: number; z: number }, cells: readonly Cell[], lift?: (cell: Cell) => number): Cell[] {
+  return cells.filter((cell) => {
+    const height = lift ? lift(cell) : 0;
+    return cellSights(cell).some((p) => hides(piece, eye, p, height));
+  });
+}
+
+/**
+ * Milestone 70: the parts of the board raised ground hides. True when the
+ * straight line from the eye to `target` (at `height`) passes through one of
+ * the slabs before its last hundredth: a slab's own top is not hidden by it.
+ */
+export function slabHides(raised: RaisedGround, eye: { x: number; y: number; z: number }, target: Point, height = 0): boolean {
+  const dir = { x: target.x - eye.x, y: height - eye.y, z: target.y - eye.z };
+  const hit = raised.hit(eye, dir);
+  return !!hit && hit.t < 0.99;
+}
+
+/** The cells, of those given, that raised ground hides any part of from the eye. */
+export function cellsBehindSlabs(raised: RaisedGround, eye: { x: number; y: number; z: number }, cells: readonly Cell[]): Cell[] {
+  return cells.filter((cell) => {
+    const height = raised.raised(cell) ? raised.height : 0;
+    return cellSights(cell).some((p) => slabHides(raised, eye, p, height));
+  });
 }

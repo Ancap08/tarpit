@@ -11,6 +11,7 @@
 // built before the renderer exists.
 import { CELL, GRID_COLS, GRID_ROWS, MAP_HEIGHT, MAP_WIDTH, type Cell, type Point, type Rect } from '../../sim';
 import { Layout, LANDSCAPE, type LayoutKind, type Placeable } from '../layout';
+import type { RaisedGround, SlabHit } from './rise';
 
 export interface Vec3 { x: number; y: number; z: number }
 
@@ -99,19 +100,24 @@ export class BoardCamera {
     return out;
   }
 
-  /** Canvas px per sim px at board point `p` (how large a thing standing there is drawn). */
-  scaleAt(p: Point): number {
-    const depth = dot(sub({ x: p.x, y: 0, z: p.y }, this.spec.position), this.forward);
+  /** Canvas px per sim px at board point `p`, `height` px above the ground (how large a thing standing there is drawn). */
+  scaleAt(p: Point, height = 0): number {
+    const depth = dot(sub({ x: p.x, y: height, z: p.y }, this.spec.position), this.forward);
     return this.view.height / (2 * depth * this.tan);
   }
 
-  /** The ground point under a canvas point, or null where the view shows sky. */
-  groundAt(s: Point): Point | null {
+  /** The direction from the camera through a canvas point (not of unit length). */
+  ray(s: Point): Vec3 {
     const nx = ((s.x - this.view.x) / this.view.width) * 2 - 1;
     const ny = 1 - ((s.y - this.view.y) / this.view.height) * 2;
     const f = this.forward, r = this.right, u = this.up;
     const kx = nx * this.tan * this.aspect, ky = ny * this.tan;
-    const dir = { x: f.x + r.x * kx + u.x * ky, y: f.y + r.y * kx + u.y * ky, z: f.z + r.z * kx + u.z * ky };
+    return { x: f.x + r.x * kx + u.x * ky, y: f.y + r.y * kx + u.y * ky, z: f.z + r.z * kx + u.z * ky };
+  }
+
+  /** The ground point under a canvas point, or null where the view shows sky. */
+  groundAt(s: Point): Point | null {
+    const dir = this.ray(s);
     if (dir.y >= -1e-9) return null;
     const t = -this.spec.position.y / dir.y;
     return { x: this.spec.position.x + dir.x * t, y: this.spec.position.z + dir.z * t };
@@ -125,24 +131,40 @@ const NOWHERE: Point = { x: -1e6, y: -1e6 };
  * A layout seen through its board camera. The HUD keeps its place (same
  * canvas, same map box as `base`); every map conversion is the camera's.
  * `scene` is the part of the canvas the 3D picture covers: the map box, or
- * more where the interface shows ground around it.
+ * more where the interface shows ground around it. `raised` is the board's
+ * raised ground, if it has any (milestone 70, rise.ts): a board point on a
+ * high cell is on the slab's top, and a tap meets the slabs before the ground.
  */
 export class Layout3d extends Layout {
   readonly camera: BoardCamera;
   readonly scene: Rect;
+  readonly raised: RaisedGround | undefined;
 
-  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind]) {
+  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind], raised?: RaisedGround) {
     super(base.kind, { width: base.width, height: base.height }, base.map, base.frame);
     // The floating layout frames the board in its own box (layout.ts floatingLandscape); every other in the map box.
     this.camera = new BoardCamera(spec, base.frame ?? this.map);
     this.scene = scene;
+    this.raised = raised;
+  }
+
+  /** The ground's height under board point `p`: a slab's on a high cell, else 0. */
+  heightAt(p: Point): number {
+    return this.raised ? this.raised.heightAt(p.x, p.y) : 0;
+  }
+
+  /** The slab a canvas point shows (its top or a side), or null where it shows the ground or the sky. */
+  slabAt(s: Point): SlabHit | null {
+    return this.raised ? this.raised.hit(this.camera.spec.position, this.camera.ray(s)) : null;
   }
 
   override toScreen(p: Point): Point {
-    return this.camera.project(p);
+    return this.camera.project(p, this.heightAt(p));
   }
 
   override toWorld(s: Point): Point {
+    const slab = this.slabAt(s);
+    if (slab) return this.raised!.onTop(slab);
     return this.camera.groundAt(s) ?? NOWHERE;
   }
 
@@ -158,6 +180,9 @@ export class Layout3d extends Layout {
 
   override cellAt(x: number, y: number): Cell | null {
     if (!this.onMap(x, y)) return null;
+    // A slab is in front of the ground it stands on and the ground behind it: what it shows (top or side) is its high cell.
+    const slab = this.slabAt({ x, y });
+    if (slab) return slab.cell;
     const w = this.camera.groundAt({ x, y });
     if (!w || !(w.x >= 0 && w.x < MAP_WIDTH && w.y >= 0 && w.y < MAP_HEIGHT)) return null;
     const col = Math.floor(w.x / CELL), row = Math.floor(w.y / CELL);
@@ -167,7 +192,7 @@ export class Layout3d extends Layout {
   override cellRect(cell: Cell): Rect {
     const c = { x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 };
     const s = this.toScreen(c);
-    const size = CELL * this.camera.scaleAt(c);
+    const size = CELL * this.camera.scaleAt(c, this.heightAt(c));
     return { x: s.x - size / 2, y: s.y - size / 2, width: size, height: size };
   }
 }

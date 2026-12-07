@@ -46,8 +46,25 @@ function colourPicture(water: WaterKind): HTMLCanvasElement {
   across.addColorStop(1, water.shallow);
   ctx.fillStyle = across;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  // Long soft streaks of lighter and darker water, drawn at their wrapped copies so the picture has no seam.
   const rand = mulberry(62);
+  if (water.still) {
+    // A lake does not run: broad soft shades of deeper and paler water, no streaks (milestone 70, the Pass's tarn).
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * canvas.width, y = rand() * canvas.height, r = 40 + rand() * 60;
+      for (const dy of [-canvas.height, 0, canvas.height]) {
+        const shade = ctx.createRadialGradient(x, y + dy, 0, x, y + dy, r);
+        const tone = i % 3 ? water.deep : water.shallow;
+        shade.addColorStop(0, tone);
+        shade.addColorStop(1, tone + '00');
+        ctx.globalAlpha = 0.08 + rand() * 0.08;
+        ctx.fillStyle = shade;
+        ctx.fillRect(x - r, y + dy - r, r * 2, r * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+    return canvas;
+  }
+  // Long soft streaks of lighter and darker water, drawn at their wrapped copies so the picture has no seam.
   ctx.lineCap = 'round';
   for (let i = 0; i < 90; i++) {
     const x = 6 + rand() * (canvas.width - 12), y = rand() * canvas.height, length = 14 + rand() * 46, lean = (rand() - 0.5) * 5;
@@ -128,7 +145,8 @@ export class Water {
     this.ripples.repeat.set(width / RIPPLE, REACH / RIPPLE);
     const material = new THREE.MeshPhongMaterial({
       map: this.colour,
-      normalMap: this.ripples,
+      // A lake (kind.still) lies flat: no ripples, so its glint is one broad calm sheen.
+      normalMap: kind.still ? null : this.ripples,
       normalScale: new THREE.Vector2(0.5, 0.5),
       specular: new THREE.Color(kind.glint).multiplyScalar(0.1),
       shininess: 14,
