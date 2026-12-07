@@ -185,6 +185,7 @@ export function installGlobal(game: Phaser.Game): void {
       look3dBar: (id: number) => activeGame()?.look3dBar(id) ?? null,
       look3dRings: () => activeGame()?.look3dRings() ?? [],
       look3dCast: () => activeGame()?.look3dCast() ?? null,
+      look3dContrast: (what: { tower?: import('../sim').TowerType; enemy?: import('../sim').EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number) => activeGame()?.look3dContrast(what, x, y) ?? null,
     } : {}),
     ...(selection ? { keep: () => activeGame()?.keepState() ?? null } : {}),
     ...(showpieceVisit ? { showpiece: () => game.scene.isActive('game') ? (game.scene.getScene('game') as GameScene).showpieceState() : null } : {}),

@@ -200,6 +200,11 @@ export class EnemySprites {
     this.airLayer = layer;
   }
 
+  /** The 3D look draws every enemy itself: none of the flat bodies (walkers, bosses, flyers) shows. */
+  hideBodies(): void {
+    for (const layer of [this.layer, this.bossLayer, this.airLayer]) layer.setVisible(false);
+  }
+
   /** Call when a new tick's events arrive: per-tick test flags reset. */
   newTick(): void {
     for (const v of this.views.values()) v.hitThisTick = false;

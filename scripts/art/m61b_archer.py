@@ -1,13 +1,22 @@
-"""Milestone 60 spike: rigged, animated Longbow archer, built by script.
+"""Milestone 61b: the bold stylised Longbow archer, built by script.
+
+The owner's direction: "stylised, but with bolder shapes, a thicker bow and
+brighter trim". The skeleton, rest pose, clips, timing and named nodes are
+those of m60_archer.py, so the Longbow entry in src/game/look3d/tables.ts
+holds unchanged; only the meshes and colours differ. The figure is read from
+a high three-quarter camera at 60-110 px tall, so the masses are big and
+few: a large hood, broad mantle and cape, chunky sleeves, hands and boots,
+a dark belt with a bright buckle, a bow about twice as thick as m60's.
 
 Run headless (Blender 4.5 LTS):
 
-    Blender -b --factory-startup -P scripts/art/m60_archer.py -- [--out FILE.glb]
+    Blender -b --factory-startup -P scripts/art/m61b_archer.py -- --out FILE.glb
         [--preview DIR]            also render preview stills of the built scene
         [--reimport FILE.glb]      instead of building: import a .glb and render
                                    full draw from it into --preview DIR
 
-Blender space: Z up, the archer aims along +Y, feet on Z=0, 1.75 units tall.
+Blender space: Z up, the archer aims along +Y, feet on Z=0, 1.75 units tall
+(the game scales the figure; nothing here is pre-scaled).
 The rest pose is a T-pose facing +Y; every pose is solved in this script
 (forward kinematics for the trunk, two-bone IK for arms and legs) and baked
 to one key per frame, so the build is deterministic and has no constraints.
@@ -26,31 +35,39 @@ FPS = 60
 # Milestone 61a: one draw, loose and reload fills the Longbow's firing
 # interval exactly: 2.5 shots a second (src/sim/towers.ts) is 24 ticks.
 DRAW_FRAMES, LOOSE_FRAMES, RELOAD_FRAMES = 10, 5, 9
-HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_OUT = os.path.normpath(
-    os.path.join(HERE, "..", "..", "assets", "art-3d", "longbow-archer.glb"))
 
-# Palette: the Longbow tower colours from slice_towers.py / meadow.py, plus
-# cloth, skin and slate for the figure.
-HOOD = "#35776A"
-TUNIC = "#285A50"
-LINEN = "#E8D3A0"
-SKIN = "#E2A77C"
-LEATHER = "#713B2C"
-QUIVER = "#8F4D2D"
-SLATE = "#3E4A5A"
-BOOT = "#5B3524"
-GOLD = "#DFAD59"
-STAVE = "#FFB84C"
-PALE = "#F6DFAA"
-RED = "#D85537"
-SHAFT = "#E5B36F"
-PEWTER = "#ADBCC1"
+# Palette. The ground the figure stands on is mid green grass (#5c8040 on
+# the Meadow, #55803f Riverbend, #6f7f42 Switchback) and a light tan road
+# (#b89868 / #c9bb97), lit warm by day and dim blue by night (sky.ts). Mid
+# greens and tans melt into one or the other, so the body is dark (a deep
+# Lincoln green, darker than any grass, and near-black slate below) and the
+# trim is light and saturated (warm gold, cream, scarlet), which separates
+# from the grass by hue and from the road by value, and still catches the
+# blue moonlight at night.
+HOOD = "#22574A"          # hood, mantle, cape: deep Lincoln green
+TUNIC = "#1A4238"         # body under the mantle, a step darker
+INNER = "#0E211B"         # inside the hood
+TRIM = "#FFC93C"          # hood edge, mantle and hem edges, cuffs, buckle, quiver bands
+LINEN = "#F4E4BC"         # sleeves: light, so the arms read against the dark body
+SKIN = "#EDAD80"
+LEATHER = "#4E2A1E"       # bracer, grip, quiver mouth
+BELT = "#9A5A2C"          # a warm belt that breaks the dark body at the waist
+QUIVER = "#D8402A"        # scarlet quiver
+SLATE = "#262C38"         # trousers
+BOOT = "#3E2418"
+BOOT_CUFF = "#F4E4BC"
+STAVE = "#FFAE3A"         # bright amber stave
+PALE = "#FFF3D6"          # string, nocks, bow tips
+RED = "#FF4A2E"           # fletching
+COCK = "#FFF3D6"          # the odd (cock) feather
+SHAFT = "#F7CD86"
+PEWTER = "#DCE6EC"        # arrowhead
+# Platform colours are m60's, unchanged.
+PLATFORM_STRIP = "#35776A"
 OAK = "#8F4D2D"
 BRACE = "#CB8549"
 DECK = "#A9683D"
 DECK2 = "#B87643"
-INNER = "#1D3F39"
 
 V = Vector
 
@@ -256,93 +273,127 @@ def material(name):
 
 
 def arrow_geo(g, tail, direction, w=None, wide=(1, 0, 0), length=ARROW_LEN):
-    """Arrow from `tail` along `direction`; the broadhead lies flat along `wide`."""
+    """Arrow from `tail` along `direction`; the broadhead lies flat along `wide`.
+
+    About twice m60's arrow: a thicker shaft, a broadhead twice as wide and
+    long, and tall fletching (two scarlet vanes and a cream cock feather).
+    """
     tail, d = V(tail), V(direction).normalized()
     wide = V(wide)
     wide = (wide - d * wide.dot(d)).normalized()
-    g.loft([(tail, .011, .011), (tail + d * (length - .08), .011, .011)],
-           SHAFT, w, sides=5, ref=wide)
-    g.loft([(tail + d * (length - .105), .008, .008), (tail + d * (length - .085), .036, .011),
-            (tail + d * length, .002, .002)], PEWTER, w, sides=4, ref=wide, smooth=False)
+    g.loft([(tail, .019, .019), (tail + d * .03, .019, .019)], PALE, w, sides=6, ref=wide,
+           caps=(True, False))
+    g.loft([(tail + d * .03, .019, .019), (tail + d * (length - .12), .019, .019)],
+           SHAFT, w, sides=6, ref=wide, caps=(False, True))
+    g.loft([(tail + d * (length - .155), .016, .016), (tail + d * (length - .12), .068, .02),
+            (tail + d * length, .003, .003)], PEWTER, w, sides=4, ref=wide, smooth=False)
     up = d.cross(wide)
     for k in range(3):
         a = math.tau * k / 3 + math.pi / 2
         r = wide * math.cos(a) + up * math.sin(a)
-        g.loft([(tail + d*.025 + r*.006, .004, .003), (tail + d*.05 + r*.022, .022, .004),
-                (tail + d*.125 + r*.024, .024, .004), (tail + d*.16 + r*.006, .004, .003)],
-               RED, w, sides=4, ref=r, smooth=False)
+        g.loft([(tail + d*.035 + r*.012, .008, .006), (tail + d*.07 + r*.036, .03, .007),
+                (tail + d*.2 + r*.038, .032, .007), (tail + d*.25 + r*.012, .008, .006)],
+               COCK if k == 0 else RED, w, sides=4, ref=r, smooth=False)
 
 
 def build_archer_geo():
     g = Geo()
     hips, spine, chest = {"Hips": 1}, {"Spine": 1}, {"Chest": 1}
+    hs, sc = {"Hips": .5, "Spine": .5}, {"Spine": .5, "Chest": .5}
 
-    # Legs: slate trousers, brown boots.
+    # Legs: near-black trousers, chunky boots with a turned-down cream cuff.
     for side, sx in (("L", -1), ("R", 1)):
         x = sx * .095
-        g.capsule((x, 0, HIP_Z), (x, 0, .50), .082, .06, SLATE, {f"Thigh.{side}": 1})
-        g.capsule((x, 0, .50), (x, 0, .30), .06, .052, SLATE, {f"Shin.{side}": 1})
-        g.capsule((x, 0, .34), (x, 0, ANKLE_Z), .062, .055, BOOT, {f"Shin.{side}": 1})
-        g.loft([((x, -.075, .035), .03, .03), ((x, -.04, .05), .052, .05),
-                ((x, .05, .042), .052, .042), ((x, .13, .03), .05, .03),
-                ((x, .18, .02), .03, .018)],
+        shin = {f"Shin.{side}": 1}
+        g.capsule((x, 0, HIP_Z), (x, 0, .50), .098, .074, SLATE, {f"Thigh.{side}": 1})
+        g.capsule((x, 0, .50), (x, 0, .34), .072, .066, SLATE, shin)
+        g.capsule((x, 0, .38), (x, 0, ANKLE_Z), .084, .078, BOOT, shin)
+        g.loft([((x, 0, .345), .096, .096), ((x, 0, .425), .1, .1)], BOOT_CUFF, shin,
+               axis=(0, 0, 1))
+        g.loft([((x, -.095, .04), .045, .04), ((x, -.055, .065), .074, .065),
+                ((x, .06, .055), .074, .055), ((x, .155, .04), .068, .04),
+                ((x, .215, .028), .044, .024)],
                BOOT, {f"Foot.{side}": 1}, axis=(0, 1, 0))
 
-    # Tunic with a skirt to mid-thigh, belt and buckle.
-    hs, sc = {"Hips": .5, "Spine": .5}, {"Spine": .5, "Chest": .5}
-    g.loft([((0, 0, .70), .19, .14, hips), ((0, 0, .80), .18, .13, hips),
-            ((0, 0, .93), .168, .118, hips), ((0, 0, 1.05), .148, .102, hs),
-            ((0, 0, 1.17), .162, .11, spine), ((0, 0, 1.27), .185, .12, sc),
-            ((0, 0, 1.38), .20, .125, chest), ((0, 0, 1.45), .17, .11, chest),
+    # Tunic with a flared skirt and a bright hem, a wide dark belt, big buckle.
+    g.loft([((0, 0, .64), .238, .182, hips), ((0, 0, .74), .222, .17, hips),
+            ((0, 0, .90), .188, .136, hips), ((0, 0, 1.05), .165, .118, hs),
+            ((0, 0, 1.17), .182, .125, spine), ((0, 0, 1.27), .21, .135, sc),
+            ((0, 0, 1.38), .22, .14, chest), ((0, 0, 1.45), .17, .11, chest),
             ((0, 0, 1.49), .07, .07, chest)],
            TUNIC, sides=10, axis=(0, 0, 1))
-    g.loft([((0, 0, 1.025), .158, .112), ((0, 0, 1.075), .158, .112)],
-           LEATHER, hs, sides=10, axis=(0, 0, 1))
-    g.box((0, .112, 1.05), (.05, .02, .06), GOLD, hs)
+    g.loft([((0, 0, .625), .248, .192), ((0, 0, .675), .246, .19)], TRIM, hips, sides=10,
+           axis=(0, 0, 1), caps=(True, False))
+    g.loft([((0, 0, 1.012), .178, .132), ((0, 0, 1.088), .178, .132)],
+           BELT, hs, sides=10, axis=(0, 0, 1))
+    g.box((0, .138, 1.05), (.09, .03, .09), TRIM, hs)
 
-    # Neck, head, hood and the hood's mantle over the shoulders.
-    g.capsule((0, 0, 1.44), (0, 0, 1.55), .046, .044, SKIN, {"Neck": 1})
+    # Cape down the back, stiff, from the mantle to the back of the knees.
+    g.loft([((0, -.17, .60), .29, .05, hips), ((0, -.16, .80), .27, .055, hips),
+            ((0, -.15, 1.0), .25, .055, hs), ((0, -.15, 1.2), .25, .06, sc),
+            ((0, -.13, 1.36), .28, .08, chest), ((0, -.08, 1.44), .2, .08, chest)],
+           HOOD, sides=10, axis=(0, 0, 1))
+
+    # Neck, a big head, a deep hood with a bright edge, the broad mantle.
+    g.capsule((0, 0, 1.44), (0, 0, 1.55), .056, .054, SKIN, {"Neck": 1})
     head = {"Head": 1}
-    g.ellipsoid((0, .012, 1.63), (0, 0, 1), .112, .086, .098, SKIN, head, sides=10,
+    g.ellipsoid((0, .015, 1.655), (0, 0, 1), .135, .112, .118, SKIN, head, sides=10,
                 steps=(-78, -48, -18, 12, 42, 72))
-    g.box((0, .112, 1.615), (.022, .02, .04), "#C98E66", head)       # nose
-    hz = 1.625
-    g.loft([((0, -.152, hz - .035), .02, .02), ((0, -.125, hz - .012), .068, .07),
-            ((0, -.08, hz), .105, .112), ((0, -.02, hz), .122, .125),
-            ((0, .04, hz), .12, .125), ((0, .075, hz), .108, .116)],
-           HOOD, head, sides=10, axis=(0, 1, 0), caps=(True, False))
-    g.loft([((0, .075, hz), .108, .116), ((0, .058, hz), .09, .104)],
-           INNER, head, sides=10, axis=(0, -1, 0), caps=(False, False))
-    g.loft([((0, 0, 1.345), .262, .15), ((0, 0, 1.39), .25, .145),
-            ((0, 0, 1.45), .17, .115), ((0, 0, 1.50), .10, .09),
-            ((0, 0, 1.54), .075, .075, {"Chest": .5, "Neck": .5})],
-           HOOD, chest, sides=10, axis=(0, 0, 1))
+    g.box((0, .135, 1.64), (.03, .03, .05), "#D08A62", head)        # nose
+    hz = 1.668
+    g.loft([((0, -.205, hz - .05), .02, .02), ((0, -.175, hz - .02), .09, .09),
+            ((0, -.11, hz), .142, .15), ((0, -.03, hz), .156, .164),
+            ((0, .05, hz), .153, .161), ((0, .088, hz), .148, .156)],
+           HOOD, head, sides=12, axis=(0, 1, 0), caps=(True, False))
+    g.loft([((0, .088, hz), .156, .164), ((0, .124, hz), .152, .16),
+            ((0, .128, hz), .126, .134)],
+           TRIM, head, sides=12, axis=(0, 1, 0), caps=(False, False))
+    g.loft([((0, .128, hz), .126, .134), ((0, .07, hz), .1, .11)],
+           INNER, head, sides=12, axis=(0, -1, 0), caps=(False, False))
+    g.loft([((0, 0, 1.30), .29, .19), ((0, 0, 1.38), .29, .19),
+            ((0, 0, 1.46), .27, .17), ((0, 0, 1.52), .21, .14),
+            ((0, 0, 1.565), .11, .10, {"Chest": .5, "Neck": .5})],
+           HOOD, chest, sides=12, axis=(0, 0, 1))
+    g.loft([((0, 0, 1.282), .302, .198), ((0, 0, 1.322), .298, .196)], TRIM, chest,
+           sides=12, axis=(0, 0, 1), caps=(True, False))
 
-    # Arms: linen sleeves, mitt hands, a leather bracer on the bow arm.
+    # Arms: chunky light sleeves, bright cuffs, big mitt hands, a bracer on
+    # the bow arm.
     for side, sx in (("L", -1), ("R", 1)):
         def p(v):
             return V((sx * v.x, v.y, v.z))
-        g.capsule(p(SHO), p(ELB), .064, .05, LINEN, {f"UpperArm.{side}": 1}, ref=(0, 0, 1))
-        g.capsule(p(ELB), p(WRI), .05, .038, LINEN, {f"ForeArm.{side}": 1}, ref=(0, 0, 1))
-        g.ellipsoid(p(WRI + V((.055, 0, 0))), (sx, 0, 0), .058, .04, .044, SKIN,
+        fore = {f"ForeArm.{side}": 1}
+        g.capsule(p(SHO), p(ELB), .074, .068, LINEN, {f"UpperArm.{side}": 1}, ref=(0, 0, 1))
+        g.capsule(p(ELB), p(WRI), .066, .06, LINEN, fore, ref=(0, 0, 1))
+        g.loft([(p(WRI - V((.05, 0, 0))), .076, .076), (p(WRI - V((.004, 0, 0))), .076, .076)],
+               TRIM, fore, ref=(0, 0, 1))
+        g.ellipsoid(p(WRI + V((.062, 0, 0))), (sx, 0, 0), .074, .054, .06, SKIN,
                     {f"Hand.{side}": 1}, ref=(0, 1, 0), steps=(-70, -35, 0, 35, 70))
-    g.loft([(mir(V((.56, 0, 1.42))), .05, .05), (mir(V((.70, 0, 1.42))), .044, .044)],
+    g.loft([(mir(V((.52, 0, 1.42))), .072, .072), (mir(V((.67, 0, 1.42))), .072, .072)],
            LEATHER, {"ForeArm.L": 1}, ref=(0, 0, 1))
 
-    # Quiver on the back, mouth by the right shoulder, three arrows in it.
-    qa, qb = V((-.10, -.165, 1.06)), V((.14, -.185, 1.50))
+    # Scarlet quiver on the cape, mouth by the right shoulder, gold bands,
+    # three arrows in it.
+    qa, qb = V((-.10, -.235, 1.04)), V((.14, -.255, 1.50))
     qd = (qb - qa).normalized()
-    g.loft([(qa - qd*.03, .03, .03), (qa, .05, .05), (qb, .062, .062)],
+    g.loft([(qa - qd*.035, .04, .04), (qa, .068, .068), (qb, .08, .08)],
            QUIVER, chest, sides=8, ref=(0, 1, 0))
-    g.loft([(qb - qd*.03, .066, .066), (qb, .066, .066)], LEATHER, chest, sides=8,
+    for at, r in ((.35, .081), (.88, .088)):
+        c = qa.lerp(qb, at)
+        g.loft([(c - qd*.025, r, r), (c + qd*.025, r, r)], TRIM, chest, sides=8,
+               ref=(0, 1, 0), caps=(False, False))
+    g.loft([(qb - qd*.02, .083, .083), (qb, .083, .083)], LEATHER, chest, sides=8,
            ref=(0, 1, 0), caps=(False, True))
-    for dx, dy in ((-.025, .012), (.025, .01), (0, -.022)):
+    for dx, dy in ((-.032, .016), (.032, .012), (0, -.03)):
         base = qb + V((dx, dy, 0))
-        g.loft([(base, .009, .009), (base + qd*.19, .009, .009)], PALE, chest, sides=4)
-        g.ellipsoid(base + qd*.12, qd, .06, .026, .026, RED, chest, sides=5,
+        g.loft([(base, .012, .012), (base + qd*.2, .012, .012)], PALE, chest, sides=4)
+        g.ellipsoid(base + qd*.135, qd, .075, .038, .038, RED, chest, sides=5,
                     steps=(-70, 0, 70))
 
-    # Longbow: amber stave, leather grip, ivory tips, flax string.
+    # Longbow, about twice m60's: amber stave, dark leather grip with gold
+    # wraps, cream horn tips, a thick cream string. Near the grip the stave
+    # sits a little to the far side of the bow plane, so the thick arrow
+    # (which passes 0.037 to the near side) clears it.
     def bow_w(s):
         a = abs(s)
 
@@ -353,17 +404,24 @@ def build_archer_geo():
         up = "Upper" if s > 0 else "Lower"
         return {k: v for k, v in (("Bow", 1 - w1), (f"Bow{up}1", w1 * (1 - w2)),
                                   (f"Bow{up}2", w1 * w2)) if v > 1e-4}
+
+    def stave(s):
+        off = .03 * max(0., 1 - abs(s) / .35) ** 2
+        return bow_point(s) + V((0, off, 0))
     marks = (0, .1, .2, .32, .44, .55, .66, .8, .93, 1)
     ss_ = [-m for m in reversed(marks[1:])] + list(marks)
-    g.loft([(bow_point(s), .029 - .013 * abs(s), .026 - .012 * abs(s), bow_w(s)) for s in ss_],
-           STAVE, sides=6, ref=(1, 0, 0))
-    g.loft([(bow_point(s), .034, .031) for s in (-.085, 0, .085)], LEATHER, {"Bow": 1},
-           sides=6, ref=(1, 0, 0))
+    g.loft([(stave(s), .066 - .034 * abs(s), .042 - .016 * abs(s), bow_w(s)) for s in ss_],
+           STAVE, sides=8, ref=(1, 0, 0))
+    g.loft([(stave(s), .074, .05) for s in (-.1, 0, .1)], LEATHER, {"Bow": 1},
+           sides=8, ref=(1, 0, 0))
+    for s in (-.1, .1):
+        g.loft([(stave(s - .018), .079, .055), (stave(s + .018), .079, .055)], TRIM,
+               {"Bow": 1}, sides=8, ref=(1, 0, 0), caps=(False, False))
     for s in (-1, 1):
-        g.ellipsoid(bow_point(s), (0, 0, 1), .03, .022, .02, PALE, bow_w(s), sides=5,
+        g.ellipsoid(bow_point(s), (0, 0, 1), .05, .036, .032, PALE, bow_w(s), sides=6,
                     steps=(-70, 0, 70))
-    g.loft([(bow_point(-1), .007, .007, bow_w(-1)), (N0, .007, .007, {"Nock": 1}),
-            (bow_point(1), .007, .007, bow_w(1))], PALE, sides=4, axis=(0, 0, 1))
+    g.loft([(bow_point(-1), .012, .012, bow_w(-1)), (N0, .012, .012, {"Nock": 1}),
+            (bow_point(1), .012, .012, bow_w(1))], PALE, sides=4, axis=(0, 0, 1))
     return g
 
 
@@ -372,7 +430,7 @@ def build_platform_geo():
     for i in range(5):
         g.box(((i - 2) * .22, 0, -.03), (.212, 1.0, .06), DECK if i % 2 == 0 else DECK2)
     g.box((0, 0, -.085), (1.0, .9, .05), OAK)
-    g.box((0, .5, -.045), (.5, .03, .09), HOOD)
+    g.box((0, .5, -.045), (.5, .03, .09), PLATFORM_STRIP)
     for sx in (-1, 1):
         for sy in (-1, 1):
             g.loft([((sx*.41, sy*.36, -.08), .05, .05), ((sx*.52, sy*.45, -.25), .058, .058)],
@@ -748,7 +806,7 @@ def build():
     bake(arm)
     tris = {"Archer": geo.tris(), "NockedArrow": nocked.tris(), "Arrow": flying.tris(),
             "Platform": platform.tris()}
-    print("M60 triangles", tris, "total", sum(tris.values()))
+    print("M61B triangles", tris, "total", sum(tris.values()))
     return arm
 
 
@@ -768,7 +826,7 @@ def export(path):
         export_optimize_animation_size=True,
         export_optimize_animation_keep_anim_armature=True, export_extras=False,
     )
-    print("M60 wrote", path, os.path.getsize(path), "bytes")
+    print("M61B wrote", path, os.path.getsize(path), "bytes")
 
 
 # ----------------------------------------------------------------- preview
@@ -808,7 +866,7 @@ def shot(cam, path, azimuth, elevation, **kw):
     aim_camera(cam, azimuth, elevation, **kw)
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
-    print("M60 preview", path)
+    print("M61B preview", path)
 
 
 def previews(arm, folder):
@@ -845,8 +903,8 @@ def reimport(path, folder):
     clear_scene()
     bpy.ops.import_scene.gltf(filepath=path)
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-    print("M60 reimport objects", sorted(o.name for o in bpy.data.objects))
-    print("M60 reimport actions", sorted(a.name for a in bpy.data.actions))
+    print("M61B reimport objects", sorted(o.name for o in bpy.data.objects))
+    print("M61B reimport actions", sorted(a.name for a in bpy.data.actions))
     os.makedirs(folder, exist_ok=True)
     cam = setup_stage()
     flying = bpy.data.objects.get("Arrow")
@@ -868,7 +926,9 @@ def main():
     if "--reimport" in argv:
         reimport(os.path.abspath(opt("--reimport")), preview or ".")
         return
-    out = os.path.abspath(opt("--out", DEFAULT_OUT))
+    if "--out" not in argv:
+        sys.exit("m61b_archer.py: --out FILE.glb is required")
+    out = os.path.abspath(opt("--out"))
     arm = build()
     export(out)
     if preview:

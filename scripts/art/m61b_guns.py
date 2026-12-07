@@ -12,7 +12,7 @@ the origin, 1 unit = one 32 px cell. Rigid parts only: the game moves the named
 nodes (yaw the Turn, slide the Carriage/Sled, pitch the Barrel), so node names,
 parents and origins are the interface. Every node has identity rotation and
 unit scale at rest; the barrel and tube elevations are baked into their meshes.
-Colours are linear vertex colours on one shared material, like m60_archer.py.
+Colours are linear vertex colours on one shared material, like m61b_archer.py.
 """
 
 import math

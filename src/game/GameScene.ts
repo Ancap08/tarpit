@@ -114,7 +114,7 @@
 
 import Phaser from 'phaser';
 import { actThreeEnabled } from './keep/switch';
-import type { AimMark, BoardView, CastState, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
+import type { AimMark, BoardView, CastState, Contrast, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
 import { broadsideStore } from './seenTips';
 import { duringKeepLoad, finishKeepLoad } from './keep/status';
@@ -1047,7 +1047,8 @@ export class GameScene extends Phaser.Scene {
     });
     if (this.view3d) {
       // The board is drawn in 3D: Phaser's own field layers stay empty of pixels.
-      for (const layer of [this.ground, this.overlay, this.dynamic, this.shotFx, this.aimCross, this.enemySprites.layer]) layer.setVisible(false);
+      for (const layer of [this.ground, this.overlay, this.dynamic, this.shotFx, this.aimCross]) layer.setVisible(false);
+      this.enemySprites.hideBodies();
     }
     this.time.paused = this.paused;
     if (this.paused) this.freezePlay();
@@ -2051,8 +2052,12 @@ export class GameScene extends Phaser.Scene {
     else this.shots.draw(this.shotFx, this.painted);
     this.painted?.endEffects();
     this.specialFx.draw(this.shotFx);
-    this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
-    this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);
+    // Milestone 63: the 3D look draws the Barricade and the Guards as models; their bars stay here.
+    const drawn3d = this.view3d?.blockersDrawn;
+    if (!drawn3d?.barricade) {
+      this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
+      this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);
+    }
     this.bars.clear();
     if (this.siegeScreens && (this.aiming !== null || this.panel.cell !== null || this.pick !== null)) {
       this.enemySprites.drawSiegeFeet(this.bars);
@@ -2074,7 +2079,7 @@ export class GameScene extends Phaser.Scene {
     const held = blocker ? this.state.enemies.filter(enemy =>
       !isFlying(enemy) && enemy.distance === distanceOnRoad(this.state.map, enemy.road, blocker)).length : 0;
     this.barricadeFx.drawHp(this.bars, blocker, this.layout, held);
-    this.guardFx.draw(this.bars, this.state, motion);
+    this.guardFx.draw(this.bars, this.state, motion, !drawn3d?.guards);
     if (!this.painted && !this.clean && !this.view3d) this.labels.update(this.state);
     this.syncEndScreen();
     this.endScreen.animate(this.clock.nowMs);
@@ -2152,6 +2157,11 @@ export class GameScene extends Phaser.Scene {
     if (!this.view3d) return null;
     this.view3d.pose(this.state, 0);
     return this.view3d.cast();
+  }
+
+  /** Test hook (milestone 63): how well a tower or an enemy stands out from the ground at a sim point, from drawn pixels. */
+  look3dContrast(what: { tower?: TowerType; enemy?: import('../sim').EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number): Contrast | null {
+    return this.view3d?.contrast(what, x, y) ?? null;
   }
 
   /** Test hook (milestone 61a): where the 3D look hangs enemy `id`'s health bar, in canvas px. */

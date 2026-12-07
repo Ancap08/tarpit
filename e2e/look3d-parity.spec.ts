@@ -145,8 +145,8 @@ for (const board of BOARDS_3D) {
     expect(look3d.ticks).toBe(classic.ticks);
     expect(look3d.state).toBe(classic.state);
     expect(look3d.hash).toBe(classic.hash);
-    // And the 3D look drew them: five machines beside the Longbow, their shots in the air, the Tar Barrel's zone, six towers' upgrade marks.
-    expect(look3d.drawn).toMatchObject({ machines: 5, zones: 1, marks: 6 });
+    // And the 3D look drew them: four machines beside the Longbow and the Musketeer, their shots in the air, the Tar Barrel's zone, six towers' upgrade marks.
+    expect(look3d.drawn).toMatchObject({ machines: 4, zones: 1, marks: 6 });
     expect(look3d.drawn!.shots).toBeGreaterThan(0);
     console.log(`look3d six-tower parity on ${board}: ${classic.ticks} ticks, ${classic.kills} kills, sha256 ${classic.hash}`);
   });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openLook3d, SPIKE_CELLS } from './look3d';
 
 // Milestone 61b: the towers that are machines (Cannon, Mortar, Tar Pit,
-// Fire Pot, and the Musketeer's stand), their shots, and the states every
+// Fire Pot) beside the two figures (Longbow, Musketeer), their shots, and the states every
 // tower shows: upgrade levels and choices, range and placement previews,
 // the specials, selling. No pixel baselines: each check reads the game's and
 // the view's own state.
@@ -10,7 +10,8 @@ import { openLook3d, SPIKE_CELLS } from './look3d';
 type Quiet = { advance(n: number, redraw: boolean): void };
 // In this order along the trail every tower gets to fire: the weak ones first.
 const CAST = ['tarpit', 'firepot', 'longbow', 'musketeer', 'cannon', 'mortar'] as const;
-const MACHINES = CAST.filter((type) => type !== 'longbow');
+const FIGURES: readonly string[] = ['longbow', 'musketeer'];
+const MACHINES = CAST.filter((type) => !FIGURES.includes(type));
 const open = (page: Page, more = '') => openLook3d(page, `test=1&towers=all${more}`);
 const view = (page: Page) => page.evaluate(() => window.__tarpit!.look3d!()!);
 const key = (cell: { col: number; row: number }) => cell.row * 30 + cell.col;
@@ -26,7 +27,7 @@ async function buildCast(page: Page): Promise<void> {
   }, { cells: SPIKE_CELLS, cast: CAST });
 }
 
-test('every tower is offered, placed and drawn: five machines beside the Longbow', async ({ page }) => {
+test('every tower is offered, placed and drawn: four machines beside the Longbow and the Musketeer', async ({ page }) => {
   await open(page);
   const bar = await page.evaluate(() => Object.keys(window.__tarpit!.uiRects()).filter((name) => name.startsWith('bar:')));
   for (const type of CAST) expect(bar).toContain(`bar:${type}`);
@@ -34,7 +35,9 @@ test('every tower is offered, placed and drawn: five machines beside the Longbow
   await buildCast(page);
   const after = await view(page);
   expect(after.machines.machines).toBe(MACHINES.length);
-  expect(after.towers).toBe(1);
+  // Milestone 63: a gunner stands by the Cannon and by the Mortar.
+  expect(after.machines.crews).toBe(2);
+  expect(after.towers).toBe(FIGURES.length);
   expect(after.triangles).toBeGreaterThan(before);
   // Nothing upgraded: no gold trim, no ring, no badge.
   expect(after.machines.trimmed).toBe(0);
@@ -49,7 +52,7 @@ test('each machine turns to its target, moves as it fires, and its shot lands on
     const scene = api.game.scene.getScene('game') as unknown as Quiet;
     const yaw0 = api.look3dCast!()!.machines.yaws;
     const fired: Record<string, number> = {}, turned: Record<number, number> = {}, moved: Record<number, number> = {};
-    let inAir = 0, impacts = 0, puffs = 0;
+    let inAir = 0, impacts = 0, puffs = 0, flashing = 0, stuck = 0;
     api.startWave!();
     for (let i = 0; i < 2000 && api.state!().phase === 'wave'; i++) {
       // Each tick is posed (not drawn: the test runner's software GL takes seconds a frame) and read.
@@ -59,23 +62,27 @@ test('each machine turns to its target, moves as it fires, and its shot lands on
       inAir = Math.max(inAir, now.machines.shots);
       impacts = Math.max(impacts, now.fx.marks);
       puffs = Math.max(puffs, now.fx.puffs);
+      flashing = Math.max(flashing, now.tints.flashing);
+      stuck = Math.max(stuck, now.stuck);
       for (const [cell, yaw] of Object.entries(now.machines.yaws)) turned[+cell] = Math.max(turned[+cell] ?? 0, Math.abs(yaw - yaw0[+cell]));
       for (const [cell, by] of Object.entries(now.machines.moved)) moved[+cell] = Math.max(moved[+cell] ?? 0, by);
     }
-    return { fired, turned, moved, inAir, impacts, puffs, tally: api.look3dCast!()!.machines, machines };
+    return { fired, turned, moved, inAir, impacts, puffs, flashing, stuck, tally: api.look3dCast!()!.machines, machines };
   }, { machines: MACHINES });
   for (const type of CAST) expect(seen.fired[type], `${type} fired`).toBeGreaterThan(0);
   CAST.forEach((type, i) => {
-    if (type === 'longbow') return;
+    if (FIGURES.includes(type)) return;
     const cell = key(SPIKE_CELLS[i]);
-    // The Musketeer's stand has no part that turns or moves until its figure is made.
-    if (type === 'musketeer') return;
     expect(seen.turned[cell], `${type} turned`).toBeGreaterThan(0.2);
     expect(seen.moved[cell], `${type} moved as it fired`).toBeGreaterThan(0.03);
   });
   expect(seen.inAir).toBeGreaterThan(1);
   expect(seen.impacts).toBeGreaterThan(0);
   expect(seen.puffs).toBeGreaterThan(0);
+  // Milestone 63: an enemy that is hit flashes.
+  expect(seen.flashing).toBeGreaterThan(0);
+  // The Longbow's arrows stay in the Goblins they strike.
+  expect(seen.stuck).toBeGreaterThan(0);
   // With nobody touching the game every shot was foreseen: it left early and landed on the tick the sim fired.
   const machineShots = MACHINES.reduce((sum, type) => sum + seen.fired[type], 0);
   expect(seen.tally.late).toBe(0);
@@ -100,8 +107,7 @@ test('upgrades show: gold trim and a ring at level 2, a badge for each choice at
     });
     return { two, three: read(), paths: api.state!().towers.map((tower) => tower.path) };
   }, SPIKE_CELLS);
-  // The Musketeer's stand has no gold trim of its own: its figure will carry it.
-  const trimmed = MACHINES.length - 1;
+  const trimmed = MACHINES.length;
   expect(levels.two).toEqual({ trimmed, rings: CAST.length, badges: 0 });
   expect(levels.three).toEqual({ trimmed, rings: CAST.length, badges: CAST.length });
   expect(levels.paths.sort()).toEqual(['A', 'A', 'A', 'B', 'B', 'B']);
@@ -149,6 +155,21 @@ test('a sold machine shrinks away and is gone, with what it held', async ({ page
   expect(sold.after.geometries).toBeLessThanOrEqual(before.geometries);
 });
 
+test('the Keg does not shake the camera under reduce-motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  const seen = await page.evaluate(() => {
+    const api = window.__tarpit!;
+    api.startWave!();
+    const ok = api.useSpecialAt!('keg', 60, 272).ok;
+    api.step!(1);
+    return { ok, shakes: api.look3dCast!()!.shakes, marks: api.look3dCast!()!.fx.marks };
+  });
+  expect(seen.ok).toBe(true);
+  expect(seen.marks).toBeGreaterThanOrEqual(2);
+  expect(seen.shakes).toBe(0);
+});
+
 test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arrows\' patch, and rings under those caught', async ({ page }) => {
   await open(page);
   await buildCast(page);
@@ -170,6 +191,7 @@ test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arro
         const before = look().marks;
         results.keg = cast('keg', 60, 272).ok;
         results.kegMarks = look().marks - before;
+        results.shakes = api.look3dCast!()!.shakes;
       }
       if (wave === 3) {
         results.tar = cast('tarBarrel', 60, 272).ok;
@@ -177,6 +199,7 @@ test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arro
         const fx = look();
         results.tarZones = fx.zones;
         results.tarred = fx.tarred;
+        results.coated = api.look3dCast!()!.tints.coated;
         results.simTarred = api.state!().enemies.filter((enemy) => (enemy.specialSlowTicksLeft ?? 0) > 0 || (enemy.slowTicksLeft ?? 0) > 0).length;
       }
       if (wave === 6) {
@@ -185,6 +208,7 @@ test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arro
         const fx = look();
         results.fireZones = fx.zones;
         results.burning = fx.burning;
+        results.glowing = api.look3dCast!()!.tints.glowing;
         results.simBurning = api.state!().enemies.filter((enemy) => (enemy.burnTicksLeft ?? 0) > 0).length;
       }
       for (let i = 0; i < 20_000 && api.state!().phase === 'wave'; i++) scene.advance(1, false);
@@ -195,10 +219,15 @@ test('the specials: the Keg\'s blast, the Tar Barrel\'s puddle and the Fire Arro
   });
   expect(seen).toMatchObject({ keg: true, tar: true, fire: true, tarZones: 1, fireZones: 1, zonesAfter: 0 });
   expect(seen.kegMarks as number).toBeGreaterThanOrEqual(2);
+  // Milestone 63: the Keg shakes the camera once.
+  expect(seen.shakes).toBe(1);
   expect(seen.simTarred as number).toBeGreaterThan(0);
   expect(seen.tarred).toBe(seen.simTarred);
   expect(seen.simBurning as number).toBeGreaterThan(0);
   expect(seen.burning).toBe(seen.simBurning);
+  // Milestone 63: the tarred are drawn dark and the burning glow, each on its own figure.
+  expect(seen.coated).toBe(seen.simTarred);
+  expect(seen.glowing).toBe(seen.simBurning);
 });
 
 test('aiming a special shows its circle on the ground', async ({ page }) => {

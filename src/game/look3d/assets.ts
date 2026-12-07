@@ -1,16 +1,24 @@
 // The 3D look's models. Each is built by a script in scripts/art
-// (m60_archer.py, m60_goblin.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
+// (m61b_archer.py, m63_musketeer.py, m63_guard.py, m63_crew.py, m63_goblin.py, m63_wolf.py, m63_troll.py, m63_shieldbearer.py, m63_harpy.py, m63_grumblefoot.py, m63_grumblemaw.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
 // m62_riverbend_kit.py, m62_switchback_kit.py) and exported from Blender as binary glTF. They load
 // only with ?look=3d: of the boards' kits only the one being played, and of
 // the cast only what the level can show.
 import { Mesh, type AnimationClip, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import archerUrl from '../../../assets/art-3d/longbow-archer.glb?url';
-import archerRealisticUrl from '../../../assets/art-3d/longbow-archer-realistic.glb?url';
+import crewUrl from '../../../assets/art-3d/crew.glb?url';
 import goblinUrl from '../../../assets/art-3d/goblin.glb?url';
 import meadowKitUrl from '../../../assets/art-3d/meadow-kit.glb?url';
 import riverbendKitUrl from '../../../assets/art-3d/riverbend-kit.glb?url';
 import switchbackKitUrl from '../../../assets/art-3d/switchback-kit.glb?url';
+import grumblefootUrl from '../../../assets/art-3d/grumblefoot.glb?url';
+import grumblemawUrl from '../../../assets/art-3d/grumblemaw.glb?url';
+import guardUrl from '../../../assets/art-3d/guard.glb?url';
+import harpyUrl from '../../../assets/art-3d/harpy.glb?url';
+import musketeerUrl from '../../../assets/art-3d/musketeer.glb?url';
+import shieldbearerUrl from '../../../assets/art-3d/shieldbearer.glb?url';
+import trollUrl from '../../../assets/art-3d/troll.glb?url';
+import wolfUrl from '../../../assets/art-3d/wolf.glb?url';
 import gunsUrl from '../../../assets/art-3d/tower-guns.glb?url';
 import potsUrl from '../../../assets/art-3d/tower-pots.glb?url';
 import type { KitName, ModelName } from './tables';
@@ -18,10 +26,18 @@ import type { KitName, ModelName } from './tables';
 /** Cast: figures, machines and shots. A visit fetches those its level can show (needs.ts). */
 const URLS: Record<ModelName, string> = {
   archer: archerUrl,
-  archerRealistic: archerRealisticUrl,
+  crew: crewUrl,
   goblin: goblinUrl,
+  grumblefoot: grumblefootUrl,
+  grumblemaw: grumblemawUrl,
+  guard: guardUrl,
+  harpy: harpyUrl,
+  musketeer: musketeerUrl,
+  shieldbearer: shieldbearerUrl,
   towerGuns: gunsUrl,
   towerPots: potsUrl,
+  troll: trollUrl,
+  wolf: wolfUrl,
 };
 /** Boards: only the kit of the board in play is fetched. */
 const KIT_URLS: Record<KitName, string> = {

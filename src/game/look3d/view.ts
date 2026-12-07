@@ -11,17 +11,23 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
-  CELL, cellKey, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
+  CELL, cellKey, isTarred, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
   type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TowerType,
 } from '../../sim';
-import type { Look3dAssets, Model } from './assets';
+import type { Look3dAssets } from './assets';
 import { bleedScene, type Layout3d } from './camera';
 import { BoardFx, type AimMark, type EnemySpot } from './fx';
 import { QUALITIES, SpeedGauge, type Quality } from './gauge';
 import { boardPatch, grassTile, mulberry, PATCH, waterShapes } from './ground';
+import { clipsFor, ownSkins, paint, release, scrub, shadows, yawTo, type Clips } from './figures';
+import { kegShake } from './shake';
+import { stickSlot, stuckOpacity } from './stick';
+import { contactPatch, disposeContact, ENEMY_CONTACT, TOWER_CONTACT } from './contact';
+import { contrastOf, type Contrast } from './contrast';
 import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { Machines } from './machines';
+import { Blockers } from './blockers';
 import { skyLight, type SkyName } from './sky';
 import { Grade } from './grade';
 import { Smoke } from './smoke';
@@ -29,6 +35,7 @@ import { sways, WIND, WIND_PER_TICK } from './sway';
 import { tuftMesh } from './tufts';
 import { stepDown, type World } from './world';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
+import { enemyTint, NO_TINT, type Tint } from './tint';
 import { between, Trails, type TrailSpot } from './trails';
 import { Water } from './water';
 import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
@@ -102,10 +109,20 @@ export interface ViewState {
   /** Milestone 61b: the machines and their shots, and the effects showing. */
   machines: ReturnType<Machines['counts']>;
   fx: ReturnType<BoardFx['counts']>;
+  /** Milestone 63: live enemies drawn dark with tar, glowing with fire, and lit by a hit just now. */
+  tints: { coated: number; glowing: number; flashing: number };
+  /** Milestone 63: arrows showing stuck in enemies. */
+  stuck: number;
+  /** Milestone 63: times the Keg has shaken the camera (none under reduce-motion). */
+  shakes: number;
+  /** Milestone 63: the Guards and the Barricade on the road. */
+  blockers: ReturnType<Blockers['counts']>;
+  /** Milestone 63: the enemy kinds drawn walking (or flying) and drawn falling since the view was made. */
+  cast: { walked: EnemyType[]; fell: EnemyType[] };
 }
 
 /** Milestone 61b: the machines and effects alone, read without drawing a frame. */
-export type CastState = Pick<ViewState, 'machines' | 'fx'>;
+export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints' | 'stuck' | 'shakes' | 'blockers' | 'cast'>;
 
 export interface ViewOptions {
   sky: SkyName;
@@ -122,11 +139,6 @@ export interface ViewOptions {
   displayMs?: number;
   /** ?perf=1: show the frame-time readout; its first button calls this. */
   perf?: { load(): void };
-}
-
-interface Clips {
-  mixer: THREE.AnimationMixer;
-  actions: Map<string, THREE.AnimationAction>;
 }
 
 interface TowerFigure extends Clips {
@@ -172,6 +184,8 @@ interface EnemyFigure extends Clips {
   fresh: boolean;
   /** Where its health bar hangs, in canvas px. */
   bar: Point;
+  /** Its own copies of the model's materials, so it alone flashes, darkens and glows (tint.ts). */
+  skins: THREE.MeshStandardMaterial[];
 }
 
 interface Flight {
@@ -182,14 +196,24 @@ interface Flight {
   launch: number;
   land: number;
   key: number;
+  targetId: number;
   due: boolean;
   hit: boolean;
   settled: boolean;
+  /** A gun's shot: it has struck, and the tick it last left a puff behind. */
+  landed: boolean;
+  trailed: number;
 }
 
-/** The yaw that turns a model facing -Z (Blender's +Y) to the sim direction (dx, dy). */
-function yawTo(dx: number, dy: number): number {
-  return Math.atan2(-dx, -dy);
+/** A flight's holder points +Z where it goes; the shot's nose is at -Z. */
+const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+
+/** An arrow left in the enemy it struck: a child of that enemy's figure, with a material of its own to fade. */
+interface Stuck {
+  mesh: THREE.Object3D;
+  materials: THREE.Material[];
+  host: EnemyFigure | null;
+  since: number;
 }
 
 function turnToward(from: number, to: number, most: number): number {
@@ -250,47 +274,6 @@ const stillness = (): boolean => window.matchMedia?.('(prefers-reduced-motion: r
 /** How many tufts a tuft mesh was made with. */
 const TUFTS_LAID = (mesh: THREE.InstancedMesh): number => mesh.instanceMatrix.count;
 
-function shadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
-  root.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    node.castShadow = cast;
-    node.receiveShadow = receive;
-    // A skinned mesh's bounds are its rest pose; these figures are always in view.
-    if (node instanceof THREE.SkinnedMesh) node.frustumCulled = false;
-  });
-}
-
-function clipsFor(root: THREE.Object3D, model: Model): Clips {
-  const mixer = new THREE.AnimationMixer(root);
-  const actions = new Map<string, THREE.AnimationAction>();
-  for (const [name, clip] of model.clips) {
-    const action = mixer.clipAction(clip);
-    // Every clip is scrubbed by hand (time and weight), never played by the mixer's clock.
-    action.timeScale = 0;
-    action.setEffectiveWeight(0);
-    action.play();
-    actions.set(name, action);
-  }
-  return { mixer, actions };
-}
-
-/** Set a clip to a fraction of its length. */
-function scrub(clips: Clips, name: string, fraction: number, weight: number): void {
-  const action = clips.actions.get(name);
-  if (!action) return;
-  action.time = Math.max(0, Math.min(0.999, fraction)) * action.getClip().duration;
-  action.setEffectiveWeight(weight);
-}
-
-/** Give back what a figure alone holds: its mixer's bindings and its skeletons' bone textures. Geometry and materials are the model's. */
-function release(figure: Clips, root: THREE.Object3D): void {
-  figure.mixer.stopAllAction();
-  figure.mixer.uncacheRoot(root);
-  root.traverse((node) => {
-    if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
-  });
-  root.removeFromParent();
-}
 
 export class BoardView {
   private readonly host = document.createElement('div');
@@ -308,6 +291,13 @@ export class BoardView {
   private readonly spare = new Map<EnemyKind, EnemyFigure[]>();
   private readonly flights: Flight[] = [];
   private readonly spareFlights = new Map<TowerKind, Flight[]>();
+  private readonly stuck: Stuck[] = [];
+  private readonly walked = new Set<EnemyType>();
+  private readonly fell = new Set<EnemyType>();
+  private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private shakenAt = NEVER;
+  private shakes = 0;
+  private readonly jolt = { x: 0, y: 0 };
   /** Each tower kind's body, stand and shot, taken apart once. */
   private readonly parts = new Map<TowerKind, { body: THREE.Object3D; stand: THREE.Object3D | undefined; shot: THREE.Object3D | undefined }>();
   private readonly scenery: { mesh: THREE.InstancedMesh; spots: number; thins: boolean }[] = [];
@@ -337,8 +327,10 @@ export class BoardView {
   private gone = false;
   // Scratch, so the hot paths make nothing.
   private readonly spot: TrailSpot = { x: 0, y: 0, angle: 0 };
+  private readonly tint: Tint = { ...NO_TINT };
   private readonly fx: BoardFx;
   private readonly machines: Machines;
+  private readonly blockers: Blockers;
   private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0 };
   /** Where enemy `id` is drawn this frame, for what the effects hang on it. */
   private readonly spotOf = (id: number): EnemySpot | null => {
@@ -402,6 +394,7 @@ export class BoardView {
     this.cellMark.visible = this.selectMark.visible = false;
 
     this.fx = new BoardFx(this.scene, assets);
+    this.blockers = new Blockers(this.scene, assets, this.fx);
     this.machines = new Machines(this.scene, assets, this.fx, {
       nearest: (x, y, range) => this.nearest(x, y, range),
       strike: (id, toX, toY, ground, out) => this.strike(id, toX, toY, ground, out),
@@ -699,6 +692,7 @@ export class BoardView {
       root.add(stand);
     }
     shadows(root, !faint, false);
+    if (!faint) root.add(contactPatch(TOWER_CONTACT));
     if (faint) {
       root.traverse((node) => {
         if (!(node instanceof THREE.Mesh)) return;
@@ -769,12 +763,16 @@ export class BoardView {
       const root = cloneSkinned(this.assets.models[kind.model]!.scene);
       root.scale.setScalar(kind.scale);
       shadows(root, true, false);
+      const skins = ownSkins(root);
+      root.add(contactPatch(kind.scale * (kind.contact ?? ENEMY_CONTACT), kind.scale, kind.altitude));
       this.scene.add(root);
       figure = {
+        skins,
         ...clipsFor(root, this.assets.models[kind.model]!), id, type, kind, root, road, distance, before: distance,
         x: 0, y: 0, yaw: 0, hitAt: NEVER, diedAt: NEVER, seen: -1, fresh: true, bar: { x: 0, y: 0 },
       };
     }
+    this.walked.add(type);
     figure.id = id;
     figure.type = type;
     figure.road = road;
@@ -798,6 +796,7 @@ export class BoardView {
   }
 
   private retire(figure: EnemyFigure): void {
+    for (const arrow of this.stuck) if (arrow.host === figure) this.unstick(arrow);
     figure.root.visible = false;
     figure.root.position.y = 0;
     let spare = this.spare.get(figure.kind);
@@ -823,7 +822,7 @@ export class BoardView {
       holder.add(shot);
     }
     this.scene.add(holder);
-    return { kind, holder, from: new THREE.Vector3(), to: new THREE.Vector3(), launch: 0, land: 0, key: 0, due: false, hit: false, settled: false };
+    return { kind, holder, from: new THREE.Vector3(), to: new THREE.Vector3(), launch: 0, land: 0, key: 0, targetId: -1, due: false, hit: false, settled: false, landed: false, trailed: 0 };
   }
 
   private launch(tower: TowerFigure, toX: number, toY: number, targetId: number, launch: number, land: number): Flight {
@@ -831,17 +830,21 @@ export class BoardView {
     const dx = toX - at.x, dy = toY - at.z;
     const d = Math.hypot(dx, dy) || 1;
     const flight = this.flight(kind);
-    const ahead = kind.muzzle.ahead * kind.scale;
-    flight.from.set(at.x + (dx / d) * ahead, (kind.lift + kind.muzzle.height) * kind.scale, at.z + (dy / d) * ahead);
+    const ahead = kind.muzzle.ahead * kind.scale, side = (kind.muzzle.side ?? 0) * kind.scale;
+    flight.from.set(at.x + (dx / d) * ahead - (dy / d) * side, (kind.lift + kind.muzzle.height) * kind.scale, at.z + (dy / d) * ahead + (dx / d) * side);
     this.strike(targetId, toX, toY, false, flight.to);
     flight.launch = launch;
     flight.land = land;
     flight.key = tower.key;
+    flight.targetId = targetId;
     flight.due = flight.hit = flight.settled = false;
     this.flights.push(flight);
     tower.lastLoose = launch;
     tower.heldFrom = NEVER;
     tower.aim = yawTo(dx, dy);
+    flight.landed = false;
+    flight.trailed = launch;
+    if (kind.gun) this.fx.muzzle(flight.from.x, flight.from.y, flight.from.z, dx / d, dy / d, kind.gun.flash, kind.gun.smoke);
     return flight;
   }
 
@@ -854,11 +857,21 @@ export class BoardView {
     return out.set(toX - Math.sin(spot.angle) * side, struck && !ground ? struck.altitude + struck.chest * struck.scale : 1, toY + Math.cos(spot.angle) * side);
   }
 
+  /** Which of the Guards and the Barricade this view draws itself, so the scene does not draw them flat over it. */
+  get blockersDrawn(): { guards: boolean; barricade: boolean } {
+    return this.blockers.drawn;
+  }
+
   /** The player or the sim did something: recompute what is coming if it was the player. */
   onEvents(events: readonly GameEvent[], state: GameState): void {
     this.lookahead.onEvents(events);
     this.fx.onEvents(events);
+    this.blockers.onEvents(events, state);
     for (const event of events) {
+      if (event.kind === 'special' && event.type === 'keg' && !this.calm.matches) {
+        this.shakenAt = state.tick;
+        this.shakes++;
+      }
       if (event.kind !== 'hit' && event.kind !== 'kill' && event.kind !== 'exit') continue;
       const figure = this.enemies.get(event.enemyId);
       if (!figure) continue;
@@ -866,6 +879,7 @@ export class BoardView {
       else {
         this.enemies.delete(event.enemyId);
         if (event.kind === 'kill') {
+          this.fell.add(figure.type);
           figure.diedAt = state.tick;
           this.fallen.push(figure);
         } else this.retire(figure);
@@ -972,6 +986,7 @@ export class BoardView {
       }
     }
     this.machines.pose(state, t, dt);
+    this.blockers.pose(state, t);
 
     // Enemies: walk by distance covered, so a slowed enemy's legs slow with it.
     for (const enemy of state.enemies) {
@@ -996,6 +1011,7 @@ export class BoardView {
       scrub(figure, kind.clips.hit, Math.max(0, flinch), hit);
       scrub(figure, kind.clips.fall, 0, 0);
       figure.mixer.update(0);
+      paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint));
       this.layout.camera.projectInto(figure.x, figure.y, kind.altitude + kind.top * kind.scale, figure.bar);
     }
     for (const [id, figure] of this.enemies) {
@@ -1018,14 +1034,24 @@ export class BoardView {
       scrub(figure, kind.clips.hit, 0, 0);
       scrub(figure, kind.clips.fall, since / 60 / (fall?.getClip().duration ?? 0.8), 1);
       figure.mixer.update(0);
+      // The blow that felled it still flashes; tar and fire are over.
+      paint(figure.skins, enemyTint(since, false, false, t, figure.id, this.tint));
       // It lies a moment, then sinks into the ground.
-      figure.root.position.y = since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : 0;
+      // A flyer drops first, gathering speed.
+      const drop = kind.dropTicks ? Math.min(1, since / kind.dropTicks) : 1;
+      figure.root.position.y = since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : kind.altitude * (1 - drop * drop);
     }
 
     // Shots: a straight run with an arc on top, nose along the path.
     for (let i = this.flights.length - 1; i >= 0; i--) {
-      const flight = this.flights[i];
+      const flight = this.flights[i], gun = flight.kind.gun;
+      if (gun && !flight.landed && flight.settled && t >= flight.land) {
+        // A ball kicks up dust where it strikes.
+        flight.landed = true;
+        this.fx.dust(flight.to.x, flight.to.z, gun.dust);
+      }
       if ((flight.settled && flight.hit) || t > flight.land + MISS_TICKS) {
+        if (flight.hit && flight.kind.sticks) this.stick(flight, t);
         flight.holder.visible = false;
         let spare = this.spareFlights.get(flight.kind);
         if (!spare) this.spareFlights.set(flight.kind, spare = []);
@@ -1040,8 +1066,55 @@ export class BoardView {
       if (f >= 1 && !flight.hit) spot.y = 2;
       flight.holder.position.copy(spot);
       if (f < 1) flight.holder.lookAt(this.along(flight, Math.min(1.02, f + 0.04), rise, this.v2));
+      if (f < 1 && gun?.trail && t - flight.trailed >= gun.trail.every) {
+        flight.trailed = t;
+        this.fx.puffAt(spot.x, spot.y, spot.z, 0, 0.05, 0, gun.trail.colour, gun.trail.size, 0.4, 14);
+      }
+    }
+    // Stuck arrows fade and go.
+    for (const arrow of this.stuck) {
+      if (!arrow.host) continue;
+      const solid = stuckOpacity(t - arrow.since);
+      if (solid <= 0) this.unstick(arrow);
+      else for (const material of arrow.materials) material.opacity = solid;
     }
     this.fx.pose(state, t, this.spotOf);
+  }
+
+  /** The arrow of `flight` stays in the enemy it struck, as it flew in. */
+  private stick(flight: Flight, t: number): void {
+    const host = this.enemies.get(flight.targetId) ?? this.fallen.find((figure) => figure.id === flight.targetId);
+    const model = this.partsOf(flight.kind).shot;
+    if (!host || !model) return;
+    const slot = stickSlot(this.stuck, host);
+    let arrow = this.stuck[slot];
+    if (!arrow) {
+      const mesh = model.clone();
+      const materials: THREE.Material[] = [];
+      mesh.traverse((node) => {
+        if (!(node instanceof THREE.Mesh)) return;
+        const material = (node.material as THREE.Material).clone();
+        material.transparent = true;
+        node.material = material;
+        node.castShadow = false;
+        materials.push(material);
+      });
+      this.stuck[slot] = arrow = { mesh, materials, host: null, since: 0 };
+    }
+    arrow.host = host;
+    arrow.since = t;
+    // Where and how the flight's arrow was as it struck, then carried by the enemy's figure.
+    this.scene.add(arrow.mesh);
+    arrow.mesh.position.copy(flight.to);
+    arrow.mesh.quaternion.copy(flight.holder.quaternion).multiply(HALF_TURN);
+    arrow.mesh.scale.setScalar(flight.kind.scale);
+    arrow.mesh.visible = true;
+    host.root.attach(arrow.mesh);
+  }
+
+  private unstick(arrow: Stuck): void {
+    arrow.mesh.removeFromParent();
+    arrow.host = null;
   }
 
   private along(flight: Flight, u: number, rise: number, out: THREE.Vector3): THREE.Vector3 {
@@ -1175,7 +1248,13 @@ export class BoardView {
     if ((this.frames & 31) === 0) this.fit();
     this.mark(marks);
     this.fade(marks);
+    // The Keg's shake: the camera is moved for this picture only (not in test mode, where frames are stepped by hand).
+    const jolt = kegShake(this.options.steady ? -1 : this.time - this.shakenAt, this.jolt);
+    this.camera.position.x += jolt.x;
+    this.camera.position.y += jolt.y;
     this.draw();
+    this.camera.position.x -= jolt.x;
+    this.camera.position.y -= jolt.y;
     this.frames++;
     // Too slow, measured: step down to the light setting, once, for the rest of the visit.
     if (this.gauge.frame(performance.now()) && !this.pinned && !this.options.steady && this.quality === 'full') {
@@ -1296,11 +1375,105 @@ export class BoardView {
       ghostDraw: !this.ghost ? null : this.ghost.heldFrom === NEVER ? 0 : clamp01((this.time - this.ghost.heldFrom) / this.ghost.kind.drawTicks),
       machines: this.machines.counts(),
       fx: this.fx.counts(),
+      tints: this.tints(),
+      stuck: this.stuckCount(),
+      shakes: this.shakes,
+      blockers: this.blockers.counts(),
+      cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() },
     };
   }
 
+  /**
+   * Test hook (milestone 63): how well one tower or enemy stands out from
+   * the ground at (x, y), measured from three drawn frames (contrast.ts).
+   * The specimen is made for the measure and removed after it.
+   */
+  contrast(what: { tower?: TowerType; enemy?: EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number): Contrast | null {
+    const roots: THREE.Object3D[] = [];
+    let held: (Clips & { root: THREE.Object3D }) | null = null;
+    if (what.tower) {
+      const kind = this.figureKind(what.tower);
+      if (kind) {
+        const tower = this.figure(kind, -77, false);
+        this.poseTower(tower, this.time, 0, false);
+        tower.mixer.update(0);
+        held = tower;
+        roots.push(tower.root);
+      }
+      const machine = this.machines.specimen(what.tower);
+      if (machine) roots.push(machine);
+    } else if (what.blocker) {
+      const made = this.blockers.specimen(what.blocker);
+      if (made) {
+        roots.push(made.root);
+        held = made.clips ? { ...made.clips, root: made.root } : null;
+      }
+    } else if (what.enemy) {
+      const kind = this.enemyKind(what.enemy);
+      if (kind) {
+        const root = cloneSkinned(this.assets.models[kind.model]!.scene);
+        root.scale.setScalar(kind.scale);
+        shadows(root, true, false);
+        root.add(contactPatch(kind.scale * (kind.contact ?? ENEMY_CONTACT), kind.scale, kind.altitude));
+        this.scene.add(root);
+        const figure = { ...clipsFor(root, this.assets.models[kind.model]!), root };
+        scrub(figure, kind.clips.walk, 0.25, 1);
+        figure.mixer.update(0);
+        held = figure;
+        roots.push(root);
+      }
+    }
+    if (!roots.length) return null;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+    const draw = (): Uint8Array => {
+      const out = new Uint8Array(width * height * 4);
+      this.renderer.render(this.scene, this.camera);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, out);
+      return out;
+    };
+    const each = (fn: (node: THREE.Object3D) => void) => roots.forEach((root) => root.traverse(fn));
+    for (const root of roots) root.position.set(x, root.position.y, y);
+    for (const root of roots) root.visible = false;
+    const ground = draw();
+    for (const root of roots) root.visible = true;
+    each((node) => {
+      if (node.name === 'contact') node.visible = false;
+      else if (node instanceof THREE.Mesh) node.castShadow = false;
+    });
+    const bare = draw();
+    each((node) => {
+      if (node.name === 'contact') node.visible = true;
+      else if (node instanceof THREE.Mesh) node.castShadow = true;
+    });
+    const full = draw();
+    if (held) release(held, held.root);
+    for (const root of roots) root.removeFromParent();
+    return contrastOf(ground, bare, full);
+  }
+
+  private tints(): ViewState['tints'] {
+    let coated = 0, glowing = 0, flashing = 0;
+    for (const figure of this.enemies.values()) {
+      const skin = figure.skins[0];
+      if (!skin) continue;
+      const base = skin.userData.base as THREE.Color;
+      if (skin.color.r < base.r * 0.99) coated++;
+      // Fire glows orange (almost no blue); a hit flashes near white. Both can show at once, so the red the flash's blue accounts for is taken off first.
+      if (skin.emissive.r - skin.emissive.b / 0.82 > 0.1) glowing++;
+      if (skin.emissive.b > 0.04) flashing++;
+    }
+    return { coated, glowing, flashing };
+  }
+
+  private stuckCount(): number {
+    let n = 0;
+    for (const arrow of this.stuck) if (arrow.host) n++;
+    return n;
+  }
+
   cast(): CastState {
-    return { machines: this.machines.counts(), fx: this.fx.counts() };
+    return { machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints(), stuck: this.stuckCount(), shakes: this.shakes, blockers: this.blockers.counts(), cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() } };
   }
 
   destroy(): void {
@@ -1314,8 +1487,14 @@ export class BoardView {
     for (const figure of this.enemies.values()) release(figure, figure.root);
     for (const figure of this.fallen) release(figure, figure.root);
     for (const spare of this.spare.values()) for (const figure of spare) release(figure, figure.root);
+    for (const arrow of this.stuck) {
+      this.unstick(arrow);
+      for (const material of arrow.materials) material.dispose();
+    }
     this.machines.destroy();
+    this.blockers.destroy();
     this.fx.destroy();
+    disposeContact();
     this.sun.shadow.map?.dispose();
     this.scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;

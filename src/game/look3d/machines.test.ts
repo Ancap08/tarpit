@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TICKS_PER_SECOND, TOWER_DEFS, TOWER_PATHS, type TowerType } from '../../sim';
 import { popScale } from './fx';
+import { clipSeconds } from './glb';
 import { kickAt, swingAt } from './machines';
-import { LOOK_AHEAD_TICKS, MACHINE_KINDS, SHOT_KINDS, TOWER_KINDS } from './tables';
+import { leadTicks, LOOK_AHEAD_TICKS, MACHINE_KINDS, SHOT_KINDS, TOWER_KINDS } from './tables';
 
 const TYPES = Object.keys(TOWER_DEFS) as TowerType[];
 
@@ -66,5 +68,23 @@ describe('a tower built, upgraded or sold', () => {
     expect(popScale('sell', 0)).toBeCloseTo(1);
     expect(popScale('sell', 14 / 3)).toBeCloseTo(1.15);
     expect(popScale('sell', 14)).toBeCloseTo(0);
+  });
+});
+
+describe('the gun crews (milestone 63)', () => {
+  const clips = clipSeconds(readFileSync(new URL('../../../assets/art-3d/crew.glb', import.meta.url)));
+
+  it('the Cannon and the Mortar have a gunner; his fire clip is played at the speed it was made and inside the firing interval', () => {
+    for (const type of ['cannon', 'mortar'] as const) {
+      const kind = MACHINE_KINDS[type]!, crew = kind.crew!;
+      expect(kind.nodes.crew, type).toBeTruthy();
+      expect(crew.fireTicks / (clips.get(crew.clips.fire)! * TICKS_PER_SECOND)).toBeCloseTo(1, 1);
+      expect(clips.has(crew.clips.idle)).toBe(true);
+      const fastest = Math.max(TOWER_DEFS[type].base.fireRate, TOWER_PATHS[type].A.fireRate, TOWER_PATHS[type].B.fireRate);
+      expect(crew.fireTicks).toBeLessThanOrEqual(TICKS_PER_SECOND / fastest);
+      // The view sees far enough ahead for him to lean in before the shot leaves.
+      expect(leadTicks(type)).toBe(crew.touchTick + kind.flightTicks);
+      expect(LOOK_AHEAD_TICKS).toBeGreaterThanOrEqual(leadTicks(type));
+    }
   });
 });

@@ -1,5 +1,12 @@
 # Milestone 61b, the figure study: stylised or realistic, and how large
 
+> **Decided (Kyle, 2026-12-06): stylised, bolder, at 1.4 for figures and
+> machines.** This study is kept as the record of what was compared. The
+> realistic archer, its script, the study script and the `figure=` and
+> `scale=` switches were removed after the decision; to reproduce anything
+> below, check out commit `289bb2a`, where they last existed. The links to
+> the switches no longer change anything on the current build.
+
 Branch `m61b-towers`, cut from `3b2bd07`. Measured on 2026-12-06 on this Mac
 (Apple M4), production build, headless Chromium on the GPU (ANGLE on Metal).
 Reproduce after `npm run build`:
