@@ -2902,3 +2902,26 @@ can change it; "Kyle" means Kyle decided.
   every Pass level in the 3D look, also 26 to 28 and 30 where it is shut,
   as in the blockout and in Classic: it is part of the mountain, and the
   shut levels show it is there. Open to Kyle.
+- **Decided (Kyle), 2026-12-07, milestone 70 and the Specials:** after
+  playing the Pass on his iPhone, the crest is to be pushed a little
+  higher ("looking good though"); the Barricade is to be made bigger and
+  easier to see with plain cracks, and the Guards' health bars tidied
+  further. The art direction stands: keep building on it. His first
+  iPhone reading on the Pass, with the Specials fired, ran on the light
+  setting chosen automatically (median 17 ms, 95th 23 ms); why the phone
+  stepped down from full is being checked.
+- **Decided (Kyle), 2026-12-07, the Specials:** after playing it on his
+  iPhone, the Barricade at 64 px tall (1a2534c on `m61b-towers`) is big
+  enough. The Guards' one squad bar stands.
+- **Decided (Kyle), 2026-12-07:** the wording of levels 21 to 30
+  (`docs/review/m66/words.md`) is approved as drafted.
+- **Decided (Kyle), 2026-12-07, milestone 65:** the 3D look becomes the
+  default, and the app added to the Home Screen opens in the 3D look.
+  Painted was the default since milestone 44a (Kyle); it stays a choice.
+- **Decided (Kyle), 2026-12-07:** the worktrees `tarpit-m66-verify` and
+  `tarpit-m63-verify` were removed. Their branches (`m66-verify`,
+  `m71-verify`, `m63-verify`, `m61b-verify`, `m70-verify`) are kept, with
+  the verifier reports.
+- **Decided (Kyle), 2026-12-07, milestone 65:** the new interface and
+  layout A become the default together with the 3D look. Scope written by
+  the coordinator in `docs/SCOPE-v5.md`, milestone 65.

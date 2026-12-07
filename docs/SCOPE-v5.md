@@ -1894,13 +1894,47 @@ report unchanged.
 Not decided (Kyle): whether the purse's 50 gold is the right size; whether
 finding the purse should stay unlocked across levels.
 
+## Milestone 65: the 3D look as the default (Kyle, 2026-12-07)
+
+Kyle's word, after playing the four boards in 3D on his iPhone: the 3D look
+becomes the default, with the new interface and layout A, and the app
+added to the Home Screen opens in it.
+
+- **The Look choice.** The title's Look choice gains 3D beside Classic and
+  Painted. 3D, the new interface and layout A (on a phone on its side) go
+  together: a player who picks 3D gets all three. Classic and Painted keep
+  the interface they have today, and their baselines stay unchanged.
+- **The default.** A player with no stored choice (`tarpit.look`) gets 3D.
+  A stored Classic or Painted choice is kept: only the title's choice
+  writes it, as before. `?test=1` stays Classic, so existing tests are
+  unchanged. `?look=classic|painted|3d` still applies for one visit.
+- **The Home Screen app** opens in the 3D look by the same default; its
+  start address does not change.
+- **Where 3D cannot be drawn,** the game falls back without a dead end: no
+  WebGL, or a 3D file that fails to load, gives Painted (and Painted's own
+  fallback to Classic still holds). A board with no 3D yet (the Old Keep)
+  plays in Painted with the old interface, and the choice stays 3D.
+- **Offline.** The 3D files stay on the on-demand cache. A Home Screen app
+  opened offline before the 3D files were ever fetched falls back as above.
+- **Review switches** (`&layout=`, `&ui=`, `&perf=1`, `&grade=0`, the
+  camera and `&was=` switches) keep working.
+- `src/sim` is not touched.
+
+### Evidence
+
+Browser tests: a fresh player gets 3D, the new interface and layout A; a
+stored Painted or Classic choice is kept; the title's choice switches and
+is stored; no WebGL and a failed 3D load give Painted; the Old Keep plays;
+the Home Screen start address opens 3D. Stills at 844 x 390, 390 x 844
+and 1280 x 800 of the title and a level as a fresh player sees them. One
+full browser run. Kyle plays the Home Screen app on his iPhone.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |
 |---|---|---|
 | 36 | Tabletop-art spike | One tower, one enemy and one patch of map in the stop-motion tabletop style, rendered off the Mac, for Kyle to judge before any full art pass |
 | 37 | Themed HUD | Replace the placeholder bar and panels |
-| 65 | The 3D look offered to players | A Look choice on the title once three boards are covered; then, on Kyle's word, the default |
 | later | The Old Keep in 3D | After Act Three's look is settled (milestone 59) |
 
 The game's theme is still loose (Kyle); milestones 31 to 34 do not depend
