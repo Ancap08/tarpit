@@ -11689,3 +11689,23 @@ capture had no scenery to spare below the board. The script now hides it
 with a style rule and holds the game in the middle of a large window by
 the page's own safe-area rule. It also reports when a crop would not cover
 the screen, which is how the second fault was caught.
+
+## 2026-12-07: milestone 63, layout A's controls after Kyle tried it
+
+- The first build of layout A kept the old header as a wide plate at the
+  top middle. On Safari with its tab bar the page is about 280 CSS px tall
+  and the far row is 17 px from the top, so the plate lay over build
+  sites. The stats are now a small plate in the top left corner, which is
+  scenery at every height, and the "Next" line is between the two bottom
+  plates.
+- The map box started below the old header. With the far row above it on
+  a short page, taps on the far rows reached no cell. `lens.test.ts`
+  caught it once 750 x 279 was added; the box now starts at the far row.
+- The touch test timed out three times and looked like a frozen page. It
+  was not: the test project draws in software at about one frame a second
+  at this size, and the test had grown past its two minutes. It has a
+  longer limit. Time was lost reading the Special menu's code for a loop
+  that is not there.
+- Tower prices were missing in the first capture: the price's centre left
+  less than a line of room under it, so the text fit hid it.
+

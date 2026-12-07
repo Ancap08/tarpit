@@ -60,8 +60,9 @@ export function cleanBossBarGeometry(layout: Layout, spawn: Point): BossBarGeome
     ? entrance.x < layout.width / 2 ? Math.min(layout.width - width - 5, entrance.x + 35) : Math.max(5, entrance.x - 35 - width)
     : (layout.width - width) / 2;
   return {
-    bar: { x, y: layout.map.y + (phone ? 40 : 38), width, height: phone ? 28 : 22 },
-    pill: { y: layout.map.y + 6, height: phone ? 34 : 32, padX: 9 },
+    // The floating layout (milestone 63) has no header: the boss's plate takes the top edge's middle.
+    bar: { x, y: (layout.frame ? 0 : layout.map.y) + (phone ? 40 : 38), width, height: phone ? 28 : 22 },
+    pill: { y: (layout.frame ? 0 : layout.map.y) + 6, height: phone ? 34 : 32, padX: 9 },
     nameSize: phone ? (interLoaded ? 21 : 25) : 15,
     hpSize: phone ? 24 : 14,
   };

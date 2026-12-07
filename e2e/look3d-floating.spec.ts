@@ -4,9 +4,10 @@ import { tap, tapCell } from './phone';
 
 // Milestone 63, the floating layout (?layout=a): a phone on its side in the
 // 3D look with the new interface. The scene is behind the whole page, the
-// board takes the canvas's width and the controls are plates over the
-// scenery. Two pages: an iPhone 14 with no browser bars (844 x 390, the
-// game kept inside its safe areas) and Safari with its bars (782 x 360).
+// board takes the canvas's width and the controls are plates in the four
+// corners. Three pages: an iPhone 14 with no browser bars (844 x 390, the
+// game kept inside its safe areas), Safari with its bars (782 x 360), and
+// Safari on its side with the tab bar showing (844 x 300, the shortest).
 // This file runs in the look3d project (one worker), so it sets the phone
 // itself, as look3d-boards-phone.spec.ts does.
 
@@ -14,6 +15,7 @@ interface Phone { name: string; viewport: { width: number; height: number }; saf
 const PHONES: Phone[] = [
   { name: '844 x 390', viewport: { width: 844, height: 390 }, safe: { left: 47, right: 47, bottom: 21 } },
   { name: '782 x 360', viewport: { width: 782, height: 360 }, safe: { left: 0, right: 0, bottom: 0 } },
+  { name: '844 x 300', viewport: { width: 844, height: 300 }, safe: { left: 47, right: 47, bottom: 21 } },
 ];
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -48,8 +50,18 @@ function measure(page: Page) {
       canvas: { x: box.left, y: box.top, width: box.width, height: box.height },
       drawn: { x: drawn.left, y: drawn.top, width: drawn.width, height: drawn.height },
       rects: api.uiRects() as Record<string, Rect>,
-      // The head of a figure 70 px tall on the far row, at the board's middle and its two far corners.
-      heads: [16, 480, 944].map((x) => layout.camera.project({ x, y: 16 }, 70).y),
+      // A figure 70 px tall on each cell of the far row: its cell's square, raised to its head.
+      figures: Array.from({ length: 30 }, (_, col) => {
+        const cell = layout.cellRect({ col, row: 0 }), head = layout.camera.project({ x: col * 32 + 16, y: 16 }, 70).y;
+        return { x: cell.x, y: head, width: cell.width, height: cell.y + cell.height - head };
+      }),
+      // What a tower card shows: its picture's size and its price.
+      cards: ((bar: { buttons: { labelObjects: { text: string; visible: boolean }[] }[]; portraits?: { displayWidth: number; displayHeight: number }[] }) =>
+        bar.buttons.map((button, i) => ({
+          price: button.labelObjects[0].visible ? button.labelObjects[0].text : '',
+          art: bar.portraits ? Math.max(bar.portraits[i].displayWidth, bar.portraits[i].displayHeight) : 0,
+        })))((scene as unknown as { hud: { bar: never } }).hud.bar),
+      css: box.width / api.game.scale.width,
     };
   });
 }
@@ -79,10 +91,11 @@ for (const phone of PHONES) {
       expect((right - left) / m.width).toBeGreaterThan(0.95);
       // Every cell is on the part of the canvas the board is played on, and no control is over one.
       const controls = Object.entries(m.rects);
-      expect(controls.map(([key]) => key)).toEqual(expect.arrayContaining(['gold', 'startWave', 'speed', 'special', 'mute', 'pause', 'bar:longbow', 'bar:firepot']));
+      expect(controls.map(([key]) => key)).toEqual(expect.arrayContaining(['gold', 'startWave', 'speed', 'special', 'mute', 'pause', 'bar:longbow', 'bar:firepot',
+        'plate:stats', 'plate:corner', 'plate:towers', 'plate:wave', 'plate:next']));
       for (const cell of m.cells) {
-        expect(cell.y).toBeGreaterThanOrEqual(m.map.y);
-        expect(cell.y + cell.height).toBeLessThanOrEqual(m.map.y + m.map.height + 0.5);
+        expect(cell.y).toBeGreaterThanOrEqual(0);
+        expect(cell.y + cell.height).toBeLessThanOrEqual(m.rects['plate:towers'].y + 0.5);
         for (const [key, rect] of controls) expect(overlap(cell, rect), `${key} over a cell`).toBe(false);
       }
       // Every control is on the canvas, so inside the safe areas.
@@ -96,12 +109,30 @@ for (const phone of PHONES) {
       expect(m.rects['bar:firepot'].x + m.rects['bar:firepot'].width).toBeLessThan(m.width / 2);
       expect(m.rects.special.x).toBeGreaterThan(m.width / 2);
       expect(m.rects.special.x - (m.rects['bar:firepot'].x + m.rects['bar:firepot'].width)).toBeGreaterThan(m.width * 0.25);
-      // A tall figure on the far row stands clear of the status plate.
-      for (const head of m.heads) expect(head).toBeGreaterThan(m.map.y);
+      // The stats are in the top left corner, mute and pause in the top right, and the "Next" tag between the two bottom plates.
+      expect(m.rects['plate:stats'].x + m.rects['plate:stats'].width).toBeLessThan(m.width * 0.17);
+      expect(m.rects.mute.x).toBeGreaterThan(m.width * 0.83);
+      expect(m.rects['plate:next'].x).toBeGreaterThan(m.rects['plate:towers'].x + m.rects['plate:towers'].width);
+      expect(m.rects['plate:next'].x + m.rects['plate:next'].width).toBeLessThan(m.rects['plate:wave'].x);
+      // A tall figure on the far row stands clear of the corner plates.
+      for (const figure of m.figures) for (const key of ['plate:stats', 'plate:corner']) expect(overlap(figure, m.rects[key]), `a far-row figure behind ${key}`).toBe(false);
+      // Everything tapped is at least 44 CSS px on its smaller side; Start Wave is the largest of the wave controls.
+      const side = (key: string) => Math.min(m.rects[key].width, m.rects[key].height) * m.css;
+      for (const key of ['mute', 'pause', 'special', 'startWave', 'speed', ...Object.keys(m.rects).filter((name) => name.startsWith('bar:'))]) expect(side(key), key).toBeGreaterThanOrEqual(44);
+      const area = (key: string) => m.rects[key].width * m.rects[key].height;
+      expect(area('startWave')).toBeGreaterThan(1.4 * area('special'));
+      expect(area('startWave')).toBeGreaterThan(1.4 * area('speed'));
+      // Each tower card shows its price, and a picture more than half the card's height.
+      for (const card of m.cards) {
+        expect(card.price).toMatch(/^\d+$/);
+        expect(card.art).toBeGreaterThan(0.5 * m.rects['bar:musketeer'].height);
+      }
     });
   }
 
   test(`${phone.name}: taps build on the far and near rows, and every panel opens on the canvas`, async ({ page }) => {
+    // The project draws in software, about a frame a second at this size, and every tap waits for a frame.
+    test.setTimeout(360_000);
     // The scenario with all six towers: it also has a Special to open.
     await open(page, phone, '&towers=all');
     const far = { col: 12, row: 0 }, near = { col: 14, row: 14 };
@@ -163,7 +194,10 @@ for (const phone of PHONES) {
     await page.waitForFunction(() => window.__tarpit!.uiRects()['boon:keenArrows'] !== undefined);
     const held = await rects();
     const boon = onCanvas(held, 'boon:')['boon:keenArrows'];
-    for (const key of ['gold', 'mute', 'pause']) expect(overlap(boon, held[key]), `the held reward over ${key}`).toBe(false);
+    for (const [key, rect] of Object.entries(held)) if (key !== 'boon:keenArrows') expect(overlap(boon, rect), `the held reward over ${key}`).toBe(false);
+    // It is over no cell either.
+    const cells = (await measure(page)).cells;
+    for (const cell of cells) expect(overlap(cell, boon), 'the held reward over a cell').toBe(false);
   });
 }
 

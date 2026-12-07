@@ -84,6 +84,7 @@ import { GateHud } from './ui/gateHud';
 import { PORTRAIT_STACK, portraitRow2, STACK_SIZE, stripAimText, type StackSize } from './ui/geometry';
 import {
   CLEAN_BUILD_H,
+  floatingControls,
   LANDSCAPE,
   PORTRAIT,
   PORTRAIT_GAP,
@@ -331,10 +332,8 @@ export interface HudMetrics {
   callFont: string;
   menu: { left: number; top: number; size: StackSize; font: string };
   barTop: number;
-  /** Milestone 63, the floating landscape-phone layout: the plates are translucent and the dock is two of them. */
-  floating?: boolean;
-  /** The plate under Special, Start Wave and the speed button in that layout. */
-  controls?: Rect;
+  /** Milestone 63, the floating landscape-phone layout (layout.ts floatingControls): translucent plates in the four corners. */
+  float?: ReturnType<typeof floatingControls>;
 }
 
 export const LANDSCAPE_HUD: HudMetrics = {
@@ -442,6 +441,10 @@ export class Hud {
   private readonly readyFit = new DeviceTextFit();
   private readonly featFit = new DeviceTextFit();
   private readonly featLine?: Phaser.GameObjects.Text;
+  /** Milestone 63, the floating layout: the plate behind the "Next" line and the tax line. */
+  private tagPlate?: Phaser.GameObjects.Graphics;
+  private tagKey = '';
+  private tagRect: Rect | null = null;
   /** Milestone 64 (new interface, not test mode): the Start Wave pulse, the smooth recharge fill and its flash. */
   private readonly feel: PressFeel;
   private readonly feelNow?: () => number;
@@ -470,18 +473,28 @@ export class Hud {
         continue;
       }
       if (modern) {
-        if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, 22, m.floating ? FLOAT_PLATE_ALPHA : 1);
+        if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, m.float ? 16 : 22, m.float ? FLOAT_PLATE_ALPHA : 1);
         else {
           const dock = controlPaint(scene, scene.add.graphics());
           const g = dock.begin(band);
           // The floating layout has no strip: scenery shows between and behind its two plates.
-          if (!m.floating) g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
-          rounded(g, m.portrait
-            ? { x: 4, y: m.barTop - 2, width: layout.width - 8, height: CLEAN_BUILD_H + 2 }
-            : { x: 12, y: m.barTop - 2, width: 595, height: 69 }, CLEAN.panel, CLEAN.edge, 16, m.floating ? FLOAT_PLATE_ALPHA : 1);
-          if (m.floating && m.controls) rounded(g, m.controls, CLEAN.panel, CLEAN.edge, 16, FLOAT_PLATE_ALPHA);
+          if (m.float) {
+            for (const plate of [m.float.cardsPlate, m.float.controlsPlate]) rounded(g, plate, CLEAN.panel, CLEAN.edge, 16, FLOAT_PLATE_ALPHA);
+          } else {
+            g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
+            rounded(g, m.portrait
+              ? { x: 4, y: m.barTop - 2, width: layout.width - 8, height: CLEAN_BUILD_H + 2 }
+              : { x: 12, y: m.barTop - 2, width: 595, height: 69 });
+          }
           dock.image.setName('clean-dock');
           dock.finish();
+          if (m.float) {
+            const corner = controlPaint(scene, scene.add.graphics());
+            rounded(corner.begin(m.float.topPlate), m.float.topPlate, CLEAN.panel, CLEAN.edge, 16, FLOAT_PLATE_ALPHA);
+            corner.image.setName('clean-corner');
+            corner.finish();
+            this.tagPlate = scene.add.graphics().setName('clean-tag').setVisible(false);
+          }
         }
         continue;
       }
@@ -532,7 +545,7 @@ export class Hud {
       this.wave.setX(waveX).setColor(CLEAN.ink);
       this.tag.setVisible(false);
       const size = m.portrait ? 25 : 14;
-      this.taxLine.setPosition(m.preview.x + (m.portrait ? 25 : 17), m.portrait ? m.preview.y - 30 : m.bands[0].y + 16)
+      this.taxLine.setPosition(m.preview.x + (m.float ? 24 : m.portrait ? 25 : 17), m.float ? m.float.middle.y + 5 : m.portrait ? m.preview.y - 30 : m.bands[0].y + 16)
         .setOrigin(0).setStyle({ fontSize: size, color: CLEAN.subdued, metrics: textMetrics(size), fontStyle: battleWeight(false) })
         .setFixedSize(0, 0).setWordWrapWidth(m.preview.width - (m.portrait ? 25 : 17));
       this.next.setPosition(m.preview.x, m.preview.y).setOrigin(0).setWordWrapWidth(m.preview.width)
@@ -561,7 +574,7 @@ export class Hud {
       this.readyState = sans(scene, sb.x + sb.width / 2 + 14, sb.y + sb.height * .72,
         PANEL_TEXT.ready, m.portrait ? 25 : 14, '#aaf1d9', true).setOrigin(.5).setVisible(false);
       this.taxGlyph = scene.add.graphics().setVisible(false);
-      glyph(this.taxGlyph, 'window', m.preview.x + 8, this.taxLine.y + (m.portrait ? 12 : 7), m.portrait ? 21 : 14, CLEAN.rose);
+      glyph(this.taxGlyph, 'window', m.preview.x + 8, this.taxLine.y + (m.portrait || m.float ? 12 : 7), m.portrait ? 21 : m.float ? 19 : 14, CLEAN.rose);
     }
     this.rechargeFill = scene.add.graphics();
     scene.children.moveBelow(this.rechargeFill, this.specialButton.labelObjects[0]);
@@ -609,13 +622,13 @@ export class Hud {
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
     if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens);
     this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined);
-    this.pauseButton = new Button(scene, m.pause, m.portrait ? '' : PAUSE_TEXT.button, handlers.onPause, {
+    this.pauseButton = new Button(scene, m.pause, m.portrait || m.float ? '' : PAUSE_TEXT.button, handlers.onPause, {
       bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null,
     });
     this.pauseIcon = scene.add.graphics().fillStyle(COLORS.buttonEdgePicked);
     const iconHeight = m.portrait ? 26 : 21;
     if (modern) uiBounds(this.pauseIcon, m.pause);
-    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait ? 0 : 4, m.portrait ? 29 : 20, 0xe2f5ee);
+    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait || m.float ? 0 : 4, m.float ? 34 : m.portrait ? 29 : 20, 0xe2f5ee);
     else for (const x of [-11, 4]) this.pauseIcon.fillRect(x, 0, 7, iconHeight);
     // Put the native accessibility target over the plaque. Phaser handles pointer input.
     this.pauseAction = document.createElement('button');
@@ -637,7 +650,7 @@ export class Hud {
         }
       }
       this.pauseIcon.setPosition(m.pause.x + m.pause.width / 2,
-        m.pause.y + (modern ? m.portrait ? PHONE_TOP_CONTROL_CENTER : 10 : m.portrait ? (m.pause.height - iconHeight) / 2 : 16));
+        m.pause.y + (m.float ? m.pause.height / 2 : modern ? m.portrait ? PHONE_TOP_CONTROL_CENTER : 10 : m.portrait ? (m.pause.height - iconHeight) / 2 : 16));
       Object.assign(this.pauseAction.style, {
         left: (b.x + m.pause.x / s.x) + 'px', top: (b.y + m.pause.y / s.y) + 'px',
         width: (m.pause.width / s.x) + 'px', height: (m.pause.height / s.y) + 'px',
@@ -896,18 +909,20 @@ export class Hud {
     this.specialMenu.update(special.menuOpen && ready ? availableSpecials(state) : [], !!state.level?.featherBarrels);
     this.bar.update(state, pick);
     this.bossBar.update(state);
+    this.fitTag();
     this.gate?.update(state, special.paused ?? false);
   }
 
   private fitTaxRow(taxed: boolean, cheated: boolean, rationed: boolean): void {
     const m = this.m;
     const head = m.bands[0];
-    const cheatBox = m.portrait ? head : { ...head, x: head.x - 8 + 636, width: 8 + head.width - 636, y: 64, height: head.y + head.height - 64 };
+    const cheatBox = m.float?.cheat ?? (m.portrait ? head : { ...head, x: 636, width: head.x + head.width - 636, y: 64, height: head.y + head.height - 64 });
     const showCheat = cheated && this.cheatFit.fit(parseInt(m.cheat.size), [textSlot(this.cheatMark, cheatBox)]);
     this.cheatMark.setVisible(showCheat);
     if (!taxed) return;
     const right = m.portrait && rationed ? permitSlot(m).x : m.preview.x + m.preview.width;
-    const area = { x: m.preview.x, y: head.y, width: right - m.preview.x, height: m.preview.y - head.y + (m.portrait ? textInset(this.taxLine) : 0) };
+    const area = m.float ? { ...m.float.middle, height: 32 }
+      : { x: m.preview.x, y: head.y, width: right - m.preview.x, height: m.preview.y - head.y + (m.portrait ? textInset(this.taxLine) : 0) };
     this.taxLine.setVisible(this.taxFit.fit(m.portrait ? 25 : 14, [textSlot(this.taxLine, area, true)]));
   }
 
@@ -936,8 +951,19 @@ export class Hud {
     const head = m.bands[0];
     const right = !this.featLine && m.portrait && cheated && this.cheatMark.visible
       ? this.cheatMark.x - this.cheatMark.width - 8 : x + width;
-    const area = { x: head.x, y: head.y, width: right - head.x,
+    const area = m.float?.middle ?? { x: head.x, y: head.y, width: right - head.x,
       height: this.featLine && m.portrait ? this.taxLine.y - head.y + textInset(this.next) : head.height };
+    if (m.float) {
+      // Under the tax line when there is one; otherwise in the middle of the dock's height. The line is
+      // moved only when its place changes: a text that moves every frame has the whole interface redrawn.
+      const taxed = this.taxLine.visible;
+      const slotY = y + (taxed ? 25 : 0);
+      const fits = this.previewFit.fit(14, [textSlot(this.next, area, true, slotY)]);
+      const top = taxed ? slotY : area.y + Math.max(4, Math.floor((area.height - this.next.height) / 2));
+      if (this.next.x !== x || this.next.y !== top) this.next.setPosition(x, top);
+      this.next.setVisible(fits);
+      return;
+    }
     this.next.setPosition(x, y);
     if (m.portrait) {
       const line = Math.max(24, minimumTextSize(this.next)) + 3;
@@ -948,6 +974,40 @@ export class Hud {
     const fits = this.previewFit.fit(m.portrait ? 24 : 14, [textSlot(this.next, area, true)]);
     this.next.setVisible(fits);
 
+  }
+
+  /** The floating layout's plates, keyed `plate:<name>`: nothing is tapped on them, but none may lie over a cell. */
+  private plates(): Record<string, Rect> {
+    const float = this.m.float;
+    if (!float) return {};
+    return {
+      'plate:stats': float.stats, 'plate:corner': float.topPlate, 'plate:towers': float.cardsPlate, 'plate:wave': float.controlsPlate,
+      ...(this.tagRect ? { 'plate:next': this.tagRect } : {}),
+    };
+  }
+
+  /**
+   * The floating layout: the tax line and the "Next" line under it sit on a
+   * tag as large as they are, in the clear middle of the bottom edge.
+   */
+  private fitTag(): void {
+    const g = this.tagPlate;
+    const middle = this.m.float?.middle;
+    if (!g || !middle) return;
+    const next = this.next.visible && !!this.next.text;
+    const tax = this.taxLine.visible && !!this.taxLine.text;
+    const width = Math.ceil(Math.max(next ? this.next.width + 20 : 0, tax ? this.taxLine.width + 44 : 0));
+    const lines = (tax ? this.taxLine.height + 2 : 0) + (next ? this.next.height : 0);
+    const top = tax ? middle.y + 4 : this.next.y;
+    const key = `${width}:${lines}:${top}`;
+    if (key === this.tagKey) return;
+    this.tagKey = key;
+    g.clear().setVisible(width > 0);
+    this.tagRect = null;
+    if (!width) return;
+    const plate = this.tagRect = { x: middle.x, y: top - 4, width, height: lines + 8 };
+    uiBounds(g, plate);
+    rounded(g, plate, CLEAN.panel, CLEAN.edge, 12, FLOAT_PLATE_ALPHA);
   }
 
   private cleanPreview(state: GameState): string {
@@ -1006,6 +1066,7 @@ export class Hud {
       ...(this.pauseIcon.visible ? { pause: this.pauseButton.rect } : {}),
       special: { ...this.specialButton.rect },
       ...this.bar.rects(),
+      ...this.plates(),
       ...this.specialMenu.rects(),
       ...this.siegeRects(),
     };
