@@ -350,8 +350,8 @@ test('the whole cast and all five Specials make no new shader in play', async ({
     };
     // Ticks after the first arrow sticks: the Specials then, so the Barricade does not hold the crowd out of the Longbow's range.
     const used: Record<string, boolean> = {}, plan: Record<number, Kind> = { 10: 'barricade', 150: 'fireArrows', 250: 'guards', 350: 'tarBarrel', 450: 'keg' };
-    // The test's own blows to the Barricade, so it shows both sets of cracks.
-    const blow: Record<number, number> = { 50: 0.6, 80: 0.3 };
+    // The test's own blows to the Barricade, so it shows all three sets of cracks.
+    const blow: Record<number, number> = { 50: 0.7, 65: 0.45, 80: 0.2 };
     let stuck = 0, cracked = 0, from = -1;
     for (let tick = 1; tick <= 2200 && api.state!().phase === 'wave' && (from < 0 || tick - from <= 560); tick++) {
       const since = from < 0 ? -1 : tick - from;
@@ -370,9 +370,9 @@ test('the whole cast and all five Specials make no new shader in play', async ({
   });
   expect(seen.built).toEqual([true, true, true, true, true, true]);
   expect(seen.used).toEqual({ barricade: true, fireArrows: true, guards: true, tarBarrel: true, keg: true });
-  // What was drawn: arrows stuck in enemies, the Barricade with both sets of cracks. (Its breaking comes only from
+  // What was drawn: arrows stuck in enemies, the Barricade with all three sets of cracks. (Its breaking comes only from
   // enemies' blows in the sim; the wreck and splinters are made ready at load with it, blockers.ts warm().)
   expect(seen.stuck, JSON.stringify(seen)).toBeGreaterThan(0);
-  expect(seen.cracked).toBe(2);
+  expect(seen.cracked).toBe(3);
   expect(seen.after).toBe(seen.before);
 });

@@ -175,6 +175,8 @@ export interface BarrierKind {
   scale: number;
   /** How much taller and deeper than its span's scale it is drawn, to stand beside figures drawn larger than life. */
   rise: number;
+  /** How much lighter than the model's own wood it is drawn (a multiplier), so it stands out from the road's brown. */
+  light: number;
   /** Ticks it shudders after a blow, and how far it leans at most, in radians. */
   shakeTicks: number;
   shake: number;
@@ -428,8 +430,15 @@ export const GUARD_KIND: GuardKind = {
   across: GUARD_FILE.across, along: GUARD_FILE.along,
 };
 
+/**
+ * The Barricade's height and depth over its span's scale. Its span (48 px) already crosses the road (40 px) without
+ * reaching far into a build cell; at the figures' size (1.4) it stood 36 px tall, less than a Goblin (42 px), and read as
+ * a speck on a phone. At 2.5 it stands 64 px, half again a Goblin, and 42 px deep.
+ */
+export const BARRIER_RISE = 2.5;
+
 export const BARRIER_KIND: BarrierKind = {
-  model: 'guard', node: 'Barricade', broken: 'BarricadeBroken', scale: UNIT, rise: FIGURE_SIZE, shakeTicks: 10, shake: 0.07, wreckTicks: 80,
+  model: 'guard', node: 'Barricade', broken: 'BarricadeBroken', scale: UNIT, rise: BARRIER_RISE, light: 1.3, shakeTicks: 10, shake: 0.07, wreckTicks: 80,
 };
 
 /** By map id. */

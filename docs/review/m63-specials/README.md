@@ -173,7 +173,8 @@ at the figures' size, and the road is 20 px to a side, so both files stood
 with a foot on the grass.
 
 **Now.** The four stand as a staggered file down the crown of the road:
-4 px left and right of the middle in turn, each facing up the road at his
+4 px left and right of the middle in turn (6 px, and further apart, since
+the fourth batch below), each facing up the road at his
 own point (`src/game/look3d/guardFile.ts`). The whole footprint is inside
 the road on all three boards, bends included. The health bars and the aim
 marks use the same places, so each bar is over its man. The sim and the
@@ -189,7 +190,7 @@ the road's second corner. Reproduce:
 
     PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63GuardsReview.ts
 
-**Weak point.** The four men overlap: the sim's 12 px between them is a
+**Weak point** (eased in the fourth batch below). The four men overlap: the sim's 12 px between them is a
 quarter of a figure's drawn size, and in single file they hide one another
 from the game camera. Their four bars stack above them. Spreading them
 further would stand them away from where the sim holds the enemy.
@@ -357,13 +358,80 @@ place in each look is tested in `src/game/draw/specials.test.ts`.
 the barrel and sack included. `release()` gives back the materials copied
 for a figure (`dispose.test.ts`). `size.test.ts` checks every enemy kind.
 
+## The fourth batch: the Barricade and the Guards on the phone
+
+Kyle played it on his iPhone: the Barricade was "a little hard to see", and
+the Guards "look good but need a little work". Looks only: nothing in
+`src/sim` changed, and the sim's places, blows and health are as before.
+
+**The Barricade.**
+
+- **Bigger.** It stands 64 px tall (it was 36), half again a Goblin's 42,
+  and 42 px deep along the road (it was 24): `BARRIER_RISE` in
+  `src/game/look3d/tables.ts`. Its span across the road is unchanged at
+  48 px: the road is 40 wide, and the span reaches 8 px into the build cell
+  on either side, as before. Doubling the span too would cover a third of
+  each neighbouring cell.
+- **Parts from the road.** The timber is drawn 1.3 times lighter than the
+  model's own, and a pale cap (`#f2d9a2`) runs along its top: from the
+  game's camera that cap is the edge that sets it off from the brown road.
+- **Cracks that read on a phone.** A set more at three quarters, a half and
+  a quarter of its health (three sets; there were two), near-black and
+  about twice as wide. They lie over the beam's two sides and across the
+  cap, the parts of the open trestles solid enough to carry them (before,
+  they floated on its bounding box). With each set the wood is drawn a
+  step darker, and at the last it sags toward the town, so a hurt barrier
+  shows from any side.
+- **Chips when it is hit.** Five pale chips fly off its top with a blow
+  (at most a burst every quarter second, since the sim strikes every
+  tick), out and down to the road in 0.37 s. Split wood, the chips and the
+  splinters left when it breaks, is now pale too.
+
+**The Guards.**
+
+- **Spaced a little.** Each man is 23 px from the next along the road (it
+  was 15) and 6 px either side of its middle (it was 4). The rearmost, who
+  meets the enemy first, keeps the sim's own place, so the enemy is still
+  held at him; the others stand 11 px a step further toward the town. The
+  file now follows the road itself (`guardSpot` with the map), so it bends
+  with it; every man's footprint is inside the road on all three boards.
+- **One squad bar.** One bar over the squad, in one level row at one
+  height, split into four segments, one per man, front man to rear. Each
+  segment is 12 px of health with a 2 px gap; a man who falls leaves his
+  segment empty, and the bar does not move. The choice: four bars of the
+  enemies' width (30 px) with gaps make a strip of about 130 px, wider than the
+  squad, over the road ahead of it; one bar about the width of the squad (56 px)
+  reads as the squad's health and still shows who is down. Its height is
+  above the highest of the four places.
+
+**Tests.** `blockers.test.ts` (the quarters, the chips' flight, the size
+against a Goblin and a build cell, every footprint on the road with the
+file following it), `e2e/look3d-blockers.spec.ts` (three sets of cracks,
+chips from blows, the squad bar's one level row above the men on all three
+boards) and `e2e/look3d-specials.spec.ts` (the shader check covers the
+third set of cracks).
+
+**Pictures.** 844 x 390 and 1280 x 800, by day and at night, and the
+Barricade's on the light setting too: `barricade-drop-`,
+`barricade-cracks-` (struck to 70%, 45% and 20%, broken, the splinters),
+`barricade-hit-` (chips from the first blows), `guards-march-` and
+`guards-salute-<sky>-<size>.jpg`. The whole phone screen with both on the
+road: `in-play-<sky>-844x390.jpg` (day, night, light; the Barricade at 45%
+on a stretch that runs down the screen, so it is seen face on). Reproduce
+as above.
+
 ## Weak points
 
 - **Later Kegs still cost a frame.** See "The first-use frame" above.
-- The Barricade is small beside the figures, so its cracks and splinters
-  are small too, and a crowd on the road hides the splinters.
-- A guard's bar is at his place from the first tick, while he marches to
-  it; and the men stand a third of a second after the sim has let them go.
+- On a stretch that runs across the screen the Barricade is seen end on:
+  its trestles and its cap show, its beam's cracks do not; the cap's
+  cracks, the darker wood and the sag do.
+- The enemies held at the Barricade stand in it, and a crowd hides the
+  splinters.
+- The Guards still overlap a little from the game's camera: more room
+  would stand them further from where the sim holds the enemy.
+- The squad bar is over the men's places from the first tick, while they
+  march to them; and the men stand a third of a second after the sim has let them go.
 - The reason for a refusal is drawn in the 3D board; if the interface
   shows the same words, they show twice.
 - The flames on the ground and the sparks are solid low-polygon shapes;

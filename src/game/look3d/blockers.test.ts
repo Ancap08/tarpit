@@ -5,7 +5,7 @@ import { guardsPlacement } from '../../sim/blockers';
 import { roadIds, roadPath } from '../../sim/roads';
 import { GUARD_ACROSS_OFFSET } from '../draw/guards';
 import { PATH_WIDTH } from '../draw/map';
-import { BARRIER_SHOW, GUARD_SHOW, barrierBeat, barrierCracks, barrierDrop, barrierLean, guardLeave, guardMarch, splinterPlace } from './blockers';
+import { BARRIER_CHIPS, BARRIER_SHOW, GUARD_SHOW, barrierBeat, barrierCracks, barrierDrop, barrierLean, chipPlace, guardLeave, guardMarch, splinterPlace } from './blockers';
 import { GUARD_FILE, GUARD_FOOT, guardSpot } from './guardFile';
 import { clipSeconds } from './glb';
 import { modelsFor } from './needs';
@@ -13,7 +13,7 @@ import { SPIKE_LEVEL } from './scenario';
 import { BARRIER_KIND, FIGURE_SIZE, GUARD_KIND } from './tables';
 
 describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
-  it('the Barricade drops in, lands with a beat, cracks at two thirds and one third, and leaves splinters', () => {
+  it('the Barricade drops in, lands with a beat, cracks a set more at each quarter of its health lost, and leaves splinters', () => {
     expect(barrierDrop(0)).toBe(BARRIER_SHOW.fall);
     for (let since = 1; since < BARRIER_SHOW.drop; since++) expect(barrierDrop(since)).toBeLessThan(barrierDrop(since - 1));
     expect(barrierDrop(BARRIER_SHOW.drop)).toBe(0);
@@ -21,7 +21,7 @@ describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
     expect(barrierBeat(BARRIER_SHOW.drop - 1)).toBe(1);
     expect(barrierBeat(BARRIER_SHOW.drop + 2)).toBeLessThan(1);
     expect(barrierBeat(BARRIER_SHOW.drop + BARRIER_SHOW.beat)).toBe(1);
-    expect([1, 0.67, 0.66, 0.34, 0.33, 0.01].map((share) => barrierCracks(share * 300, 300))).toEqual([0, 0, 1, 1, 2, 2]);
+    expect([1, 0.76, 0.75, 0.51, 0.5, 0.26, 0.25, 0.01].map((share) => barrierCracks(share * 300, 300))).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
     const piece = { x: 0, y: 0, z: 0, spin: 0, scale: 0 };
     for (let i = 0; i < BARRIER_SHOW.pieces; i++) {
       expect(splinterPlace(3.3, i, 0, piece).y).toBe(0);
@@ -33,6 +33,28 @@ describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
       expect(lying.scale).toBe(1);
       expect(splinterPlace(3.3, i, BARRIER_SHOW.splinters, piece).scale).toBe(0);
     }
+  });
+
+  it('a blow knocks a few chips off the barrier\'s top: up and out, down on the road, then gone', () => {
+    const piece = { x: 0, y: 0, z: 0, spin: 0, scale: 0 }, top = 64;
+    for (let i = 0; i < BARRIER_CHIPS.chips; i++) {
+      expect(chipPlace(1.7, i, 0, top, piece)).toMatchObject({ y: top, scale: 1 });
+      expect(chipPlace(1.7, i, BARRIER_CHIPS.flight / 4, top, piece).y).toBeGreaterThan(top);
+      const landing = chipPlace(1.7, i, BARRIER_CHIPS.flight - 0.001, top, piece);
+      expect(landing.y).toBeCloseTo(0, 1);
+      expect(Math.hypot(landing.x, landing.z)).toBeLessThanOrEqual(BARRIER_CHIPS.reach);
+      expect(chipPlace(1.7, i, BARRIER_CHIPS.flight, top, piece).scale).toBe(0);
+      expect(chipPlace(1.7, i, -1, top, piece).scale).toBe(0);
+    }
+  });
+
+  it('the Barricade stands half again a Goblin\'s height and parts from the road by a lighter wood', () => {
+    // The model's barrier is 0.8 units tall (1 for the Goblin, drawn at 30 x FIGURE_SIZE px).
+    expect(0.8 * BARRIER_KIND.scale * BARRIER_KIND.rise).toBeGreaterThan(1.5 * 30 * FIGURE_SIZE);
+    // Its span (1.5 units) crosses the road and reaches at most 8 px into a build cell on either side.
+    expect(1.5 * BARRIER_KIND.scale).toBeGreaterThan(PATH_WIDTH);
+    expect((1.5 * BARRIER_KIND.scale - 32) / 2).toBeLessThanOrEqual(8);
+    expect(BARRIER_KIND.light).toBeGreaterThan(1);
   });
 
   it('the Guards march in over a third of a second and hold the salute as they stand down', () => {
@@ -71,7 +93,7 @@ describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
           if (!placed.ok) continue;
           squads++;
           placed.points.forEach((point, slot) => {
-            const spot = guardSpot(point, slot, { x: 0, y: 0 });
+            const spot = guardSpot(point, slot, { x: 0, y: 0 }, map);
             worst = Math.max(worst, toRoad(path, spot.x, spot.y) + foot);
           });
         }
