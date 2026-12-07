@@ -2898,3 +2898,7 @@ can change it; "Kyle" means Kyle decided.
   reads as height and still hides no build cell from either camera (a flat
   slab could be at most about 13 px). The Pass alone gets a whiter snow
   tint; the other boards are unchanged. Proposed by the world implementer.
+- **Ruling (coordinator), milestone 70:** the goat track is painted on
+  every Pass level in the 3D look, also 26 to 28 and 30 where it is shut,
+  as in the blockout and in Classic: it is part of the mountain, and the
+  shut levels show it is there. Open to Kyle.
