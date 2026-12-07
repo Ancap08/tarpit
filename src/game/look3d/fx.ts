@@ -9,17 +9,17 @@
 // here makes a new object per frame: puffs are one instanced mesh, marks come
 // from a pool.
 import * as THREE from 'three';
-import { CELL, cellKey, isTarred, type GameEvent, type GameState, type SpecialType, type Zone } from '../../sim';
+import { CELL, cellKey, isTarred, type GameEvent, type GameState, type SpecialType } from '../../sim';
 import type { Look3dAssets } from './assets';
+import { DETAIL, KEG, Specials, softSpot, type Puffer } from './specials';
 import { UPGRADE_MARKS, type ShotKind } from './tables';
 
-const PUFFS = 384;
+const PUFFS = 1024;
+/** Numbers kept for each puff. */
+const ROW = 14;
 const MARKS = 40;
 /** Ticks: a tower built, upgraded or sold (the Painted look's 280, 320 and 240 ms). */
 const POP_TICKS = { build: 17, upgrade: 19, sell: 14 } as const;
-/** Ticks a zone takes to fade at its end (draw/specials.ts). */
-const ZONE_FADE_TICKS = 60;
-const SCORCH_TICKS = 120;
 const TAR = 0x2e2118, BURN = 0xff7a1a, GOLD = 0xf2c94c;
 const SPECIAL_COLOURS: Partial<Record<SpecialType, number>> = { keg: 0xffb347, tarBarrel: 0x4a3a2c, fireArrows: 0xff7a1a };
 
@@ -54,14 +54,8 @@ interface Mark {
   opacity: number;
   /** Share of its life it holds full opacity before fading. */
   hold: number;
-}
-
-interface ZoneView {
-  group: THREE.Group;
-  materials: THREE.MeshBasicMaterial[];
-  flames: THREE.Mesh[];
-  type: Zone['type'];
-  seen: number;
+  /** It grows quick then slowing, not evenly. */
+  ease: boolean;
 }
 
 interface TowerMarks {
@@ -88,17 +82,21 @@ export function popScale(kind: Pop, age: number): number {
   return u < 1 / 3 ? 1 + 0.45 * u : 1.15 * (1 - (u - 1 / 3) / (2 / 3));
 }
 
-export class BoardFx {
+export class BoardFx implements Puffer {
   private readonly puffs: THREE.InstancedMesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>;
-  // One row per puff: x, y, z, vx, vy, vz, born, life, size0, size1, gravity.
-  private readonly puff = new Float32Array(PUFFS * 11);
+  // One row per puff: x, y, z, vx, vy, vz, born, life, size0, size1, gravity, and the colour it ends as.
+  private readonly puff = new Float32Array(PUFFS * ROW);
   private readonly puffColour = new Float32Array(PUFFS * 3);
   private nextPuff = 0;
   private readonly marks: Mark[] = [];
   private readonly ringGeometry = new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2);
+  private readonly thinGeometry = new THREE.RingGeometry(0.95, 1, 72).rotateX(-Math.PI / 2);
   private readonly discGeometry = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
-  private readonly coneGeometry = new THREE.ConeGeometry(0.32, 1, 6).translate(0, 0.5, 0);
-  private readonly zones = new Map<number, ZoneView>();
+  private readonly softGeometry = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  private readonly soft = softSpot();
+  private readonly dark = softSpot(0.72);
+  private readonly stainGeometry = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  private readonly specials: Specials;
   private readonly towerMarks = new Map<number, TowerMarks>();
   private readonly pops = new Map<number, { kind: Pop; at: number }>();
   private readonly tarRings: THREE.InstancedMesh;
@@ -114,7 +112,8 @@ export class BoardFx {
   private frame = 0;
   private time = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets) {
+  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false) {
+    this.specials = new Specials(scene, this, night);
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ fog: false }), PUFFS);
     this.puffs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.puffs.frustumCulled = false;
@@ -156,16 +155,27 @@ export class BoardFx {
 
   /** One puff: it moves, falls by `gravity` px a tick each tick, and goes from `size0` to `size1` over `life` ticks. */
   puffAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, colour: number, size0: number, size1: number, life: number, gravity = 0): void {
+    this.emit(x, y, z, vx, vy, vz, colour, colour, 1, size0, size1, life, gravity, 0);
+  }
+
+  /**
+   * A puff that changes colour from `from` to `to` over its life, `gain`
+   * times as bright (over 1, the bloom takes it), let go `delay` ticks from
+   * now.
+   */
+  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, to: number, gain: number, size0: number, size1: number, life: number, gravity: number, delay: number): void {
     const i = this.nextPuff;
     this.nextPuff = (i + 1) % PUFFS;
-    const p = this.puff, o = i * 11;
+    const p = this.puff, o = i * ROW;
     p[o] = x; p[o + 1] = y; p[o + 2] = z;
     p[o + 3] = vx; p[o + 4] = vy; p[o + 5] = vz;
-    p[o + 6] = this.time; p[o + 7] = life; p[o + 8] = size0; p[o + 9] = size1; p[o + 10] = gravity;
-    this.colour.set(colour);
+    p[o + 6] = this.time + delay; p[o + 7] = life; p[o + 8] = size0; p[o + 9] = size1; p[o + 10] = gravity;
+    this.colour.set(from).multiplyScalar(gain);
     this.puffColour[i * 3] = this.colour.r;
     this.puffColour[i * 3 + 1] = this.colour.g;
     this.puffColour[i * 3 + 2] = this.colour.b;
+    this.colour.set(to).multiplyScalar(gain);
+    p[o + 11] = this.colour.r; p[o + 12] = this.colour.g; p[o + 13] = this.colour.b;
   }
 
   /** `count` puffs thrown out from a point, the same way every time for the same `seed`. */
@@ -195,7 +205,7 @@ export class BoardFx {
 
   // ---------------------------------------------------------------- marks on the ground
 
-  private mark(geometry: THREE.BufferGeometry, x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, grow = 1, hold = 0): Mark {
+  private mark(geometry: THREE.BufferGeometry, x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, grow = 1, hold = 0, additive = false): Mark {
     let mark = this.marks.find((m) => this.time - m.born >= m.life);
     if (!mark) {
       if (this.marks.length >= MARKS) mark = this.marks.reduce((a, b) => (a.born < b.born ? a : b));
@@ -203,14 +213,23 @@ export class BoardFx {
         const mesh = new THREE.Mesh(geometry, flatMaterial(colour, opacity));
         mesh.renderOrder = 2;
         this.scene.add(mesh);
-        mark = { mesh, born: 0, life: 0, from: 0, to: 0, grow: 1, opacity: 0, hold: 0 };
+        mark = { mesh, born: 0, life: 0, from: 0, to: 0, grow: 1, opacity: 0, hold: 0, ease: false };
         this.marks.push(mark);
       }
     }
     mark.mesh.geometry = geometry;
+    // A soft spot carries the spot's picture; the rest are plain colour.
+    const material = mark.mesh.material, map = geometry === this.softGeometry ? this.soft : geometry === this.stainGeometry ? this.dark : null;
+    const blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (material.map !== map || material.blending !== blending) {
+      material.map = map;
+      material.blending = blending;
+      material.needsUpdate = true;
+    }
     mark.mesh.material.color.set(colour);
     mark.mesh.position.set(x, 1.3, z);
     mark.mesh.visible = true;
+    mark.ease = false;
     mark.born = this.time; mark.life = life; mark.from = from; mark.to = to; mark.grow = grow; mark.opacity = opacity; mark.hold = hold;
     return mark;
   }
@@ -237,81 +256,29 @@ export class BoardFx {
     for (let i = 0; i < smoke; i++) this.puffAt(x + (i - 1) * 6, 6, z, 0, 0.22 + i * 0.04, 0, 0x6e6a66, 5, 10, 50);
   }
 
-  /** A special cast (draw/specials.ts): the Keg's flash, ring and scorch, the Tar Barrel's splash, the Fire Arrows' fall. */
+  /** A soft round spot on the ground: light thrown on it (additive) or a stain. It grows over the first sixth of its life. */
+  glow(x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, additive: boolean, hold: number): void {
+    this.mark(this.softGeometry, x, z, colour, from, to, life, opacity, 0.16, hold, additive);
+  }
+
+  /** A stain on the ground, solid over its middle. */
+  stain(x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, hold: number): void {
+    this.mark(this.stainGeometry, x, z, colour, from, to, life, opacity, 0.05, hold);
+  }
+
+  /** A thin ring along the ground that runs out to `to`, quick then slowing, and fades. */
+  ring(x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number): void {
+    this.mark(this.thinGeometry, x, z, colour, from, to, life, opacity, KEG.ring / life, 0.3).ease = true;
+  }
+
+  /** A special cast: the Keg's blast here; the Tar Barrel and the Fire Arrows are drawn from their zones (specials.ts). */
   private special(type: SpecialType, x: number, z: number, radius: number): void {
-    const seed = x * 0.41 + z * 0.17;
-    if (type === 'keg') {
-      this.mark(this.discGeometry, x, z, 0xfff3c4, radius * 0.4, radius * 0.8, 12, 0.8);
-      this.mark(this.ringGeometry, x, z, 0xffb347, radius * 0.2, radius, 24, 0.95);
-      this.mark(this.discGeometry, x, z, 0x1b1612, radius * 0.7, radius * 0.7, SCORCH_TICKS, 0.5, 1, 0.25);
-      this.burst(x, 4, z, 26, seed, 0xffa63a, 2.4, 2.2, 5, 26, 0.08);
-      this.burst(x, 4, z, 14, seed + 3, 0x5a5550, 1.2, 0.9, 7, 60, -0.004);
-      this.dust(x, z, 16);
-    } else if (type === 'tarBarrel') {
-      this.mark(this.ringGeometry, x, z, TAR, radius * 0.5, radius, 18, 0.95);
-      this.burst(x, 3, z, 18, seed, 0x1c1820, 1.6, 1.1, 3, 22, 0.07);
-    } else if (type === 'fireArrows') {
-      this.mark(this.ringGeometry, x, z, BURN, radius * 0.6, radius * 0.6, 24, 0.9);
-      this.mark(this.ringGeometry, x, z, BURN, radius * 0.3, radius * 0.3, 24, 0.9);
-      // Eight arrows of fire fall onto the two rings.
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2, r = radius * (i % 2 ? 0.6 : 0.3);
-        const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-        for (let k = 0; k < 4; k++) this.puffAt(px, 60 + k * 5, pz - 12 - k, 0, -2.5, 0.5, k ? 0xff8a2a : 0xffe9a0, 2.6 - k * 0.4, 1, 24);
-      }
-    }
+    if (type === 'keg') this.specials.keg(x, z, radius, this.time);
   }
 
-  // ---------------------------------------------------------------- zones
-
-  private zone(zone: Zone): ZoneView {
-    const group = new THREE.Group();
-    const materials: THREE.MeshBasicMaterial[] = [];
-    const flames: THREE.Mesh[] = [];
-    const add = (geometry: THREE.BufferGeometry, color: number, opacity: number, x: number, z: number, r: number) => {
-      const material = flatMaterial(color, opacity);
-      material.userData.opacity = opacity;
-      materials.push(material);
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, 0, z);
-      mesh.scale.setScalar(r);
-      // Above the painted ground (order 1): of two see-through things with one order, the nearer is drawn last, and the ground is one large patch.
-      mesh.renderOrder = 2;
-      group.add(mesh);
-      return mesh;
-    };
-    const r = zone.radius;
-    if (zone.type === 'tarBarrel') {
-      // A puddle of five blobs, shaped by the zone's id.
-      add(this.discGeometry, 0x1b1612, 0.72, 0, 0, r * 0.82);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + jitter(zone.id * 9 + i) * 0.8, d = r * (0.42 + 0.14 * jitter(zone.id * 5 + i));
-        add(this.discGeometry, 0x1b1612, 0.72, Math.cos(a) * d, Math.sin(a) * d, r * (0.5 + 0.12 * jitter(zone.id + i * 3)));
-      }
-      add(this.ringGeometry, 0x0e0b09, 0.6, 0, 0, r);
-      for (let i = 0; i < 2; i++) add(this.discGeometry, 0x8d8492, 0.5, (jitter(zone.id + i) - 0.5) * r * 0.8, (jitter(zone.id * 3 + i) - 0.5) * r * 0.8, r * 0.06).scale.z = r * 0.02;
-    } else {
-      add(this.discGeometry, 0xff5a1f, 0.3, 0, 0, r);
-      add(this.ringGeometry, BURN, 0.9, 0, 0, r);
-      const flame = new THREE.MeshBasicMaterial({ color: 0xffa02a, fog: false, transparent: true });
-      flame.userData.opacity = 1;
-      materials.push(flame);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2 + jitter(zone.id + i) * 0.5, d = r * (0.25 + 0.7 * jitter(zone.id * 7 + i));
-        const mesh = new THREE.Mesh(this.coneGeometry, flame);
-        mesh.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
-        flames.push(mesh);
-        group.add(mesh);
-      }
-    }
-    group.position.set(zone.x, 1.1, zone.y);
-    this.scene.add(group);
-    return { group, materials, flames, type: zone.type, seen: 0 };
-  }
-
-  private dropZone(view: ZoneView): void {
-    view.group.removeFromParent();
-    for (const material of view.materials) material.dispose();
+  /** The setting changed (view.ts): the specials are drawn with less on the light one. */
+  setDetail(quality: 'full' | 'light'): void {
+    this.specials.setDetail(DETAIL[quality]);
   }
 
   // ---------------------------------------------------------------- towers
@@ -376,24 +343,7 @@ export class BoardFx {
     this.time = t;
     const frame = ++this.frame;
 
-    // Zones: the Tar Barrel's puddle and the Fire Arrows' patch, fading over their last second.
-    for (const zone of state.zones) {
-      let view = this.zones.get(zone.id);
-      if (!view) this.zones.set(zone.id, view = this.zone(zone));
-      view.seen = frame;
-      const fade = Math.min(1, zone.ticksLeft / ZONE_FADE_TICKS);
-      for (const material of view.materials) material.opacity = (material.userData.opacity as number) * fade;
-      for (let i = 0; i < view.flames.length; i++) {
-        const flicker = 0.75 + 0.25 * Math.sin(t / 5.4 + i * 1.7);
-        view.flames[i].scale.set(9 * fade, 15 * flicker * fade, 9 * fade);
-      }
-    }
-    for (const [id, view] of this.zones) {
-      if (view.seen !== frame) {
-        this.dropZone(view);
-        this.zones.delete(id);
-      }
-    }
+    this.specials.pose(state, t, spot);
 
     // Enemies: a dark ring when tarred, an orange one when burning (outside the tar ring when both), and flames on the burning.
     let tar = 0, burn = 0;
@@ -460,7 +410,8 @@ export class BoardFx {
         if (u < 0) mark.life = 0;
         continue;
       }
-      const grown = mark.grow <= 0 ? 1 : Math.min(1, u / mark.grow);
+      let grown = mark.grow <= 0 ? 1 : Math.min(1, u / mark.grow);
+      if (mark.ease) grown = 1 - (1 - grown) ** 3;
       mark.mesh.scale.setScalar(mark.from + (mark.to - mark.from) * grown);
       mark.mesh.material.opacity = mark.opacity * (u < mark.hold ? 1 : 1 - (u - mark.hold) / (1 - mark.hold));
     }
@@ -469,16 +420,18 @@ export class BoardFx {
     const p = this.puff, colours = this.puffs.instanceColor!.array as Float32Array;
     let live = 0;
     for (let i = 0; i < PUFFS; i++) {
-      const o = i * 11, age = t - p[o + 6], life = p[o + 7];
+      const o = i * ROW, age = t - p[o + 6], life = p[o + 7];
       if (age < 0 || age >= life) continue;
-      const u = age / life, size = p[o + 8] + (p[o + 9] - p[o + 8]) * u;
+      const u = age / life;
+      // A puff that grows (smoke, dust) thins away over its last quarter, so it does not vanish at its largest.
+      const size = (p[o + 8] + (p[o + 9] - p[o + 8]) * u) * (p[o + 9] > p[o + 8] ? Math.min(1, (1 - u) * 4) : 1);
       this.matrix.compose(
         this.at.set(p[o] + p[o + 3] * age, Math.max(0.5, p[o + 1] + p[o + 4] * age - 0.5 * p[o + 10] * age * age), p[o + 2] + p[o + 5] * age),
         this.still, this.size.setScalar(Math.max(0.01, size)));
       this.puffs.setMatrixAt(live, this.matrix);
-      colours[live * 3] = this.puffColour[i * 3];
-      colours[live * 3 + 1] = this.puffColour[i * 3 + 1];
-      colours[live * 3 + 2] = this.puffColour[i * 3 + 2];
+      colours[live * 3] = this.puffColour[i * 3] + (p[o + 11] - this.puffColour[i * 3]) * u;
+      colours[live * 3 + 1] = this.puffColour[i * 3 + 1] + (p[o + 12] - this.puffColour[i * 3 + 1]) * u;
+      colours[live * 3 + 2] = this.puffColour[i * 3 + 2] + (p[o + 13] - this.puffColour[i * 3 + 2]) * u;
       live++;
     }
     this.puffs.count = live;
@@ -501,14 +454,20 @@ export class BoardFx {
   /** Test hook: what is showing. */
   counts(): { puffs: number; marks: number; zones: number; tarred: number; burning: number; upgradeMarks: number; badges: number; aiming: boolean } {
     return {
-      puffs: this.puffs.count, marks: this.marks.filter((mark) => mark.mesh.visible).length, zones: this.zones.size,
+      puffs: this.puffs.count, marks: this.marks.filter((mark) => mark.mesh.visible).length, zones: this.specials.counts().zones,
       tarred: this.tarRings.count, burning: this.burnRings.count, upgradeMarks: this.towerMarks.size,
       badges: [...this.towerMarks.values()].filter((marks) => marks.badge).length, aiming: this.aimGroup.visible,
     };
   }
 
+  /** Test hook: the specials' own pieces. */
+  specialCounts(): ReturnType<Specials['counts']> {
+    return this.specials.counts();
+  }
+
   destroy(): void {
-    for (const view of this.zones.values()) this.dropZone(view);
-    this.zones.clear();
+    this.specials.destroy();
+    this.soft.dispose();
+    this.dark.dispose();
   }
 }

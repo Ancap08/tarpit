@@ -217,6 +217,13 @@ export class Effects {
     private readonly mapBackground: string | number = COLORS.grass,
     private readonly settledCamera = false,
     private readonly hitNumber?: (point: Point, damage: number) => void,
+    /**
+     * Another renderer draws the board under this see-through canvas (the 3D
+     * look). The map shake gives its camera an opaque background, which
+     * would cover that board for the length of the shake, so there is none
+     * here: the 3D view shakes its own camera (look3d/shake.ts).
+     */
+    private readonly boardBelow = false,
   ) {
     this.clean = skinFor(scene) === 'battle';
     this.projectiles = new Array<Projectile | null>(CAPS.projectiles).fill(null);
@@ -530,7 +537,7 @@ export class Effects {
    * camera never shows the HUD.
    */
   private shake(s: { ms: number; px: number }, strength = 1): void {
-    if (this.reducedMotion || this.settledCamera) return;
+    if (this.reducedMotion || this.settledCamera || this.boardBelow) return;
     this.counts.shakes += 1;
     this.shakeAt = this.realMs;
     this.shakeMs = s.ms;

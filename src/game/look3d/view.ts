@@ -125,7 +125,10 @@ export interface ViewState {
 }
 
 /** Milestone 61b: the machines and effects alone, read without drawing a frame. */
-export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints' | 'stuck' | 'shakes' | 'blockers' | 'town' | 'cast'>;
+export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints' | 'stuck' | 'shakes' | 'blockers' | 'town' | 'cast'> & {
+  /** Milestone 63: the Specials' own pieces (specials.ts). */
+  specials: ReturnType<BoardFx['specialCounts']>;
+};
 
 export interface ViewOptions {
   sky: SkyName;
@@ -397,7 +400,7 @@ export class BoardView {
     this.scene.add(this.cellMark, this.selectMark);
     this.cellMark.visible = this.selectMark.visible = false;
 
-    this.fx = new BoardFx(this.scene, assets);
+    this.fx = new BoardFx(this.scene, assets, options.sky === 'night');
     this.blockers = new Blockers(this.scene, assets, this.fx);
     this.town = new Town(this.scene, assets, this.fx, map);
     this.machines = new Machines(this.scene, assets, this.fx, {
@@ -614,6 +617,7 @@ export class BoardView {
       item.mesh.castShadow = spec.sceneryShadows;
     }
     if (this.tufts) this.tufts.count = Math.ceil(TUFTS_LAID(this.tufts) * spec.trees);
+    this.fx.setDetail(this.quality);
     this.lastFit = '';
     this.fit();
     this.gauge.reset();
@@ -877,6 +881,8 @@ export class BoardView {
         this.shakenAt = state.tick;
         this.shakes++;
       }
+      // A boss arriving or going down jolts the camera too: the flat looks' map shake cannot run over this board (fx/effects.ts).
+      if ((event.kind === 'bossSpawn' || event.kind === 'bossDown') && !this.calm.matches) this.shakenAt = state.tick;
       if (event.kind !== 'hit' && event.kind !== 'kill' && event.kind !== 'exit') continue;
       const figure = this.enemies.get(event.enemyId);
       if (!figure) continue;
@@ -1508,7 +1514,7 @@ export class BoardView {
   }
 
   cast(): CastState {
-    return { machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints(), stuck: this.stuckCount(), shakes: this.shakes, blockers: this.blockers.counts(), town: this.town.counts(), cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() } };
+    return { specials: this.fx.specialCounts(), machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints(), stuck: this.stuckCount(), shakes: this.shakes, blockers: this.blockers.counts(), town: this.town.counts(), cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() } };
   }
 
   destroy(): void {

@@ -824,7 +824,7 @@ export class GameScene extends Phaser.Scene {
     this.hitNumbers = clean ? new HitNumbers(this, () => this.animationTime, this.layout, placeFieldLabel) : undefined;
     this.fx = this.autoTick ? new Effects(this, this.enemySprites, this.state.map, (flash, dx) => this.hud.livesFx(flash, dx), this.layout, this.clock,
       this.keep ? 'rgba(0,0,0,0)' : clean ? CLEAN.ground : undefined, this.siegeScreens && this.layout.turned,
-      this.hitNumbers ? (point, damage) => this.hitNumbers?.hit(point, damage) : undefined) : null;
+      this.hitNumbers ? (point, damage) => this.hitNumbers?.hit(point, damage) : undefined, !!this.look3d) : null;
     this.placeDust = clean && this.autoTick && !this.look3d && !this.keepModule ? new PlaceDust(this, this.layout, () => this.clock.nowMs) : undefined;
     this.denyMark = clean && this.autoTick && !this.keepModule ? new DenyMark(this, this.layout, () => this.clock.nowMs, pressFeel(this) === 'full') : undefined;
     if (this.showpieceType && this.paintedAssets) {
