@@ -7,8 +7,8 @@ import { ACT_THREE_IDS, KEEP_IDS, LAST_BEFORE_KEEP, countThrough, keepId, wonThr
 import { checkSpacing, onScreen } from './campaignScreens';
 import { waitForFirstScreen } from './title';
 
-// Milestone 66: with the switch on, Act Three is five ordinary levels (21 to
-// 25) and the Old Keep is Act Four (31 to 35). Desktop project, mouse; the
+// Milestones 66 and 68: with the switch on, Act Three is ten ordinary levels
+// (21 to 30) and the Old Keep is Act Four (31 to 35). Desktop project, mouse; the
 // first test also turns the page to a phone's portrait size.
 
 const SEEN = '["opening","secondAct","ending"]';
@@ -67,8 +67,8 @@ async function win(page: Page) {
 }
 
 for (const viewport of [{ width: 960, height: 580 }, { width: 390, height: 844 }]) {
-  test(`after level 20 the map opens on Act Three with five stops and each card names its rule at ${viewport.width}x${viewport.height}`, async ({ page }) => {
-    test.setTimeout(90_000);
+  test(`after level 20 the map opens on Act Three with ten stops and each card names its rule at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    test.setTimeout(150_000);
     const errors = watch(page);
     await page.setViewportSize(viewport);
     await open(page, through(LEVELS.length));
@@ -77,9 +77,9 @@ for (const viewport of [{ width: 960, height: 580 }, { width: 390, height: 844 }
     await checkSpacing(page);
     await press(page, 'title:continue');
     await onScreen(page, 'levelMap');
-    expect(ACT_THREE_IDS).toEqual([21, 22, 23, 24, 25]);
+    expect(ACT_THREE_IDS).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
     expect(await api(page, t => t.levelStops().map(({ id, open, next }) => [id, open, next])))
-      .toEqual([[21, true, true], ...[22, 23, 24, 25].map(id => [id, false, false])]);
+      .toEqual([[21, true, true], ...ACT_THREE_IDS.slice(1).map(id => [id, false, false])]);
     expect(await words(page)).toEqual(expect.arrayContaining([CAMPAIGN_TEXT.actThree, ...CAMPAIGN_TEXT.actTabs]));
     expect(await words(page)).not.toContain(CAMPAIGN_TEXT.actFour);
     await checkSpacing(page);
@@ -90,7 +90,8 @@ for (const viewport of [{ width: 960, height: 580 }, { width: 390, height: 844 }
         await press(page, `title:stop:${level.id}`);
         await onScreen(page, 'levelCard');
         const rules = levelRuleLines(level);
-        expect(rules.length, `level ${level.id} has a rule of its own`).toBeGreaterThan(0);
+        // The Climb, the Crest and the Summit are the Pass and its collectors; they add no rule row.
+        expect(rules.length > 0, `level ${level.id} rule rows`).toBe(![26, 27, 30].includes(level.id));
         const card = [levelNumberText(level.id), LEVEL_NAMES[level.id].name, LEVEL_STORY[level.id].notice, ...rules];
         let shown = await words(page);
         // A card too long for one side keeps its map notes on the reverse.
@@ -266,7 +267,7 @@ test('level 21 is an ordinary game without the Cannon or the Mortar, and level 2
   expect(errors).toEqual([]);
 });
 
-test('winning level 25 closes the act and leads through the fourth broadside to level 31', async ({ page }) => {
+test('winning level 30 closes the act and leads through the fourth broadside to level 31', async ({ page }) => {
   const errors = watch(page);
   const last = ACT_THREE_IDS.at(-1)!;
   await open(page, through(last - 1), ['thirdAct']);
@@ -275,7 +276,7 @@ test('winning level 25 closes the act and leads through the fourth broadside to 
   await win(page);
   const result = await api(page, t => t.campaignResult());
   expect(result).toMatchObject({ levelId: last, actClose: STORY_TEXT.thirdActClose, complete: '', nextId: KEEP_IDS[0] });
-  expect(KEEP_IDS[0]).toBe(31);
+  expect([last, KEEP_IDS[0]]).toEqual([30, 31]);
   expect(await visibleTexts(page)).toContain(STORY_TEXT.thirdActClose);
   await checkSpacing(page);
   await press(page, 'nextLevel');
@@ -308,7 +309,7 @@ test('an old Keep save without the marker loads its stars on 31 and 32, and the 
   await onScreen(page, 'levelMap');
   // Act Three is unplayed, so the map opens there and the Keep waits behind it.
   expect(await api(page, t => t.levelStops().map(({ id, open, stars, next }) => [id, open, stars, next])))
-    .toEqual([[21, true, 0, true], ...[22, 23, 24, 25].map(id => [id, false, 0, false])]);
+    .toEqual([[21, true, 0, true], ...ACT_THREE_IDS.slice(1).map(id => [id, false, 0, false])]);
   await press(page, 'title:act:4');
   expect(await api(page, t => t.ui())).toMatchObject({ lockedMessage: lockedLevelText(LAST_BEFORE_KEEP) });
   // Reading moves nothing on disk.

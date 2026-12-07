@@ -42,7 +42,7 @@ test('a save written with Act Three on loads and keeps everything with the switc
   test.setTimeout(120_000);
   const errors = watch(page);
   const written = {
-    'tarpit.campaign': wins(20, { 21: 3, 22: 2, 23: 1, 24: 3, 25: 3, [keepId(1)]: 2, [keepId(2)]: 3 }),
+    'tarpit.campaign': wins(20, { 21: 3, 22: 2, 23: 1, 24: 3, 25: 3, 26: 1, 27: 2, 28: 3, 29: 1, 30: 2, [keepId(1)]: 2, [keepId(2)]: 3 }),
     'tarpit.seenBroadsides': OLD_SEEN,
   };
   expect(JSON.parse(written['tarpit.campaign'])[KEEP_MARKER]).toBe(KEEP_IDS[0]);
@@ -84,8 +84,8 @@ test('a save written with Act Three on loads and keeps everything with the switc
   // Level 20 was replayed for a better result (0 to 3 stars); Act Three and the Keep are untouched.
   const rewritten = JSON.parse(after['tarpit.campaign']!);
   const stars = rewritten.stars;
-  expect(Object.keys(stars)).toHaveLength(27);
-  expect([21, 22, 23, 24, 25].map(id => stars[id])).toEqual([3, 2, 1, 3, 3]);
+  expect(Object.keys(stars)).toHaveLength(32);
+  expect([21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(id => stars[id])).toEqual([3, 2, 1, 3, 3, 1, 2, 3, 1, 2]);
   expect([keepId(1), keepId(2)].map(id => stars[id])).toEqual([2, 3]);
   expect(stars[20]).toBe(3);
   // The switch-off visit keeps the marker, so the Keep's stars are not moved a second time.
@@ -103,7 +103,7 @@ test('an old finished save meets the Act Three broadside once and stars for 21 p
   await onScreen(page, 'thirdAct');
   await press(page, 'title:continue');
   await onScreen(page, 'levelMap');
-  expect(await api(page, t => t.levelStops().map(s => s.id))).toEqual([21, 22, 23, 24, 25]);
+  expect(await api(page, t => t.levelStops().map(s => s.id))).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
   await press(page, 'title:stop:21');
   await onScreen(page, 'levelCard');
   await press(page, 'title:play');
