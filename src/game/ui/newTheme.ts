@@ -1,8 +1,10 @@
 import type Phaser from 'phaser';
+import { sound } from '../audio/engine';
 import type { Rect } from '../input';
 import { INTER } from '../palette';
 import { isTestMode } from '../testMode';
 import { hasFixedUiCamera, invalidateUi, uiBounds, uiDensity, useDevicePixels } from './devicePixels';
+import type { PressFeel } from './feel';
 
 const DEVICE_SANS = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
@@ -37,7 +39,7 @@ type Text = Phaser.GameObjects.Text;
 type Scene = Phaser.Scene;
 export type Skin = 'battle' | 'paper' | 'legacy';
 
-const skins = new WeakMap<Scene, { skin: Skin; now: () => number; motion: boolean }>();
+const skins = new WeakMap<Scene, { skin: Skin; now: () => number; motion: boolean; feel: PressFeel }>();
 
 export function newInterface(): boolean {
   return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ui') === 'new';
@@ -45,7 +47,9 @@ export function newInterface(): boolean {
 
 export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCamera?: string): void {
   const motion = !isTestMode() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  skins.set(scene, { skin, now, motion });
+  skins.set(scene, { skin, now, motion, feel: isTestMode() ? 'none' : motion ? 'full' : 'still' });
+  // Milestone 64: the new interface has its own click and placement thud.
+  sound.useFeelSounds();
   useDevicePixels(scene, skin === 'paper', inkCamera);
   const previous = document.body.style.backgroundColor;
   document.body.style.backgroundColor = skin === 'battle' ? '#0b1e20' : '#eee7d5';
@@ -57,6 +61,17 @@ export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCam
 
 export function skinFor(scene: Scene): Skin {
   return skins.get(scene)?.skin ?? 'legacy';
+}
+
+/** Milestone 64: how this scene's controls answer a press (feel.ts). Test mode and the old interface: as before. */
+export function pressFeel(scene: Scene): PressFeel {
+  return skins.get(scene)?.feel ?? 'none';
+}
+
+/** Milestone 64: the clock the feel work ages on, under reduced motion too; none in test mode and the old interface. */
+export function feelClock(scene: Scene): (() => number) | undefined {
+  const ui = skins.get(scene);
+  return ui && ui.feel !== 'none' ? ui.now : undefined;
 }
 
 export function motionClock(scene: Scene): (() => number) | undefined {

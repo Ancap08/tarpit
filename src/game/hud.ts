@@ -95,7 +95,8 @@ import {
 import { SpecialMenu } from './ui/specialMenu';
 import { uiBounds } from './ui/devicePixels';
 import { MuteButton } from './ui/muteButton';
-import { CLEAN, battleFont, battleWeight, controlPaint, glyph, roundPoints, rounded, sans, skinFor, textMetrics } from './ui/newTheme';
+import { CLEAN, battleFont, battleWeight, controlPaint, feelClock, glyph, pressFeel, roundPoints, rounded, sans, skinFor, textMetrics } from './ui/newTheme';
+import { CHARGE, PULSE, chargeFlash, chargePop, clipLeft, pulseRing, type PressFeel } from './ui/feel';
 import { DeviceTextFit, minimumTextSize, textInset, textSlot } from './ui/deviceText';
 import { CleanReadouts, PHONE_TOP_CONTROL_CENTER, cleanHudMetrics, permitSlot, statColumns } from './ui/cleanHud';
 
@@ -267,6 +268,8 @@ export interface HudSpecial {
   aiming: SpecialType | null;
   /** 32b follow-up: the aim banner's words while aiming; portrait shows them in the strip. */
   banner?: { main: string; hint: string } | null;
+  /** Milestone 64: nothing is picked and no panel, popup or screen is open, so Start Wave may pulse. */
+  calm?: boolean;
 }
 
 
@@ -285,6 +288,9 @@ export interface HudHandlers {
   /** A special was picked in the popup. */
   onSpecialPick: (type: SpecialType) => void;
 }
+
+/** Milestone 64: the Start Wave pulse's colour, brighter than the button: the ring, the button's breath and the reduced-motion outline. */
+const PULSE_BRIGHT = 0xf4fffb;
 
 /** The Lives readout's left edge. */
 const LIVES_X = 126;
@@ -429,9 +435,21 @@ export class Hud {
   private readonly readyFit = new DeviceTextFit();
   private readonly featFit = new DeviceTextFit();
   private readonly featLine?: Phaser.GameObjects.Text;
+  /** Milestone 64 (new interface, not test mode): the Start Wave pulse, the smooth recharge fill and its flash. */
+  private readonly feel: PressFeel;
+  private readonly feelNow?: () => number;
+  private readonly startPulse?: Phaser.GameObjects.Graphics;
+  /** Since when (real ms) Start Wave has been the next thing to do with no touch; null while it is not. */
+  private pulseSince: number | null = null;
+  private pulseKey = '';
+  private wasRecharging = false;
+  private chargedAt = -Infinity;
+  private goldTrue = 0;
 
   constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }) {
     const modern = skinFor(scene) === 'battle';
+    this.feel = modern ? pressFeel(scene) : 'none';
+    this.feelNow = modern ? feelClock(scene) : undefined;
     const m = modern ? cleanHudMetrics(layout, hudMetrics(layout), siegeScreens) : { ...hudMetrics(layout) };
     if (this.siegeScreens && m.portrait && !modern) m.statY = 20;
     this.m = m;
@@ -566,9 +584,19 @@ export class Hud {
           return label.advancedWordWrap(text, label.context, wrapWidth);
         });
     }
+    if (this.feel !== 'none') {
+      this.startPulse = scene.add.graphics().setName('start-pulse');
+      const reach = PULSE.growPx + PULSE.linePx;
+      uiBounds(this.startPulse, { x: m.start.x - reach, y: m.start.y - reach, width: m.start.width + 2 * reach, height: m.start.height + 2 * reach });
+      // Any touch stops the pulse; it may come back after the wait.
+      const touched = () => { if (this.pulseSince !== null) this.pulseSince = performance.now(); };
+      const downs = ['pointerdown', 'pointerdownoutside'];
+      for (const down of downs) scene.input.on(down, touched);
+      scene.events.once('shutdown', () => downs.forEach(down => scene.input.off(down, touched)));
+    }
     this.speedButton = new Button(scene, m.speed, '1x', handlers.onToggleSpeed, { onPress: handlers.onSpeedPress, semibold: true, fontSize: modern && m.portrait ? '26px' : modern || m.portrait ? m.startFont : undefined });
     this.specialMenu = new SpecialMenu(scene, m.menu.left, m.menu.top, handlers.onSpecialPick, layout.map.y, m.menu.size, m.menu.font);
-    this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined);
+    this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined, () => this.goldShort());
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
     if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens);
     this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined);
@@ -632,6 +660,50 @@ export class Hud {
     this.lives.setColor(flash > 0 ? TEXT.livesFlash : TEXT.hud).setX(this.livesX + dx);
   }
 
+  /** Milestone 64: a press landed on something greyed for want of gold. */
+  goldShort(): void {
+    this.clean?.short();
+  }
+
+  /** Milestone 64: whether the Start Wave pulse (or its still outline) is drawn now. */
+  get pulsing(): boolean {
+    return this.pulseKey !== '';
+  }
+
+  /**
+   * Milestone 64: a bright ring leaves Start Wave's edge, and the button
+   * breathes (a wash over its face, a band round its edge), when starting
+   * the wave is the next thing to do and nothing has been touched for
+   * PULSE.waitMs (feel.ts). Reduced motion: a steady bright outline and wash.
+   */
+  private drawPulse(due: boolean): void {
+    const g = this.startPulse;
+    if (!g) return;
+    const now = performance.now();
+    if (!due) this.pulseSince = null;
+    else this.pulseSince ??= now;
+    const idle = this.pulseSince === null ? -1 : now - this.pulseSince;
+    const ring = this.feel === 'full' ? pulseRing(idle) : null;
+    const still = this.feel === 'still' && idle >= PULSE.waitMs;
+    const key = ring ? `${ring.grow.toFixed(2)}:${ring.alpha.toFixed(3)}` : still ? 'still' : '';
+    if (key === this.pulseKey) return;
+    this.pulseKey = key;
+    g.clear();
+    const { x, y, width, height } = this.startButton.rect;
+    const shape = (grow: number) => roundPoints({ x: x - grow, y: y - grow, width: width + 2 * grow, height: height + 2 * grow }, 16 + grow);
+    const outline = (grow: number, line: number, alpha: number) => g.lineStyle(line, PULSE_BRIGHT, alpha).strokePoints(shape(grow), true);
+    const wash = (alpha: number) => g.fillStyle(PULSE_BRIGHT, alpha).fillPoints(shape(0), true);
+    if (ring) {
+      // The button's breath: a wash over its face and a band round its edge.
+      wash(PULSE.washAlpha * ring.breath);
+      outline(PULSE.bandPx / 2, PULSE.bandPx, PULSE.bandAlpha * ring.breath);
+      outline(ring.grow + PULSE.linePx / 2, PULSE.linePx, ring.alpha);
+    } else if (still) {
+      wash(PULSE.stillWash);
+      outline(PULSE.stillPx / 2, PULSE.stillPx, 1);
+    }
+  }
+
   /** `nowMs`: the clock in play, for the ready pip's pulse; left out in test mode (no pulse). */
   update(state: GameState, speed: 1 | 2 | 3, pick: TowerType | null, special: HudSpecial = { menuOpen: false, aiming: null }, nowMs?: number): void {
     const m = this.m;
@@ -639,7 +711,9 @@ export class Hud {
       if (t.text !== s) t.setText(s);
     };
     const count = (label: Phaser.GameObjects.Text, value: string) => this.clean ? this.clean.count(label, value) : set(label, value);
-    count(this.gold, this.clean ? String(state.gold) : `${HUD_STAT_LABELS[0]} ${state.gold}`);
+    this.goldTrue = state.gold;
+    if (this.clean) this.clean.gold(this.gold, state.gold);
+    else set(this.gold, `${HUD_STAT_LABELS[0]} ${state.gold}`);
     this.cheatMark.setVisible(state.cheated);
     // The sim lets lives go below 0 (the boss's exit costs 5); the HUD shows 0.
     count(this.lives, this.clean ? String(Math.max(0, state.lives)) : `${HUD_STAT_LABELS[1]} ${Math.max(0, state.lives)}`);
@@ -664,6 +738,7 @@ export class Hud {
     }
     if (this.clean) {
       this.clean.fitStats([this.gold, this.lives, this.wave]);
+      this.clean.goldShake(this.gold);
       if (this.featLine && state.level) this.fitSiegeRows(state, !!taxes);
       else this.fitTaxRow(!!taxes, state.cheated, state.level?.taxes?.rationing !== undefined);
     } else if (m.portrait) {
@@ -735,6 +810,7 @@ export class Hud {
       this.startButton.set(autoWaveText(Math.ceil(state.autoWaveTicks / TICKS_PER_SECOND)), canStartWave(state));
     else this.startButton.set(START_WAVE_TEXT, canStartWave(state));
     if (this.clean) this.startButton.setIcon(call.ok ? 'next' : 'play');
+    this.drawPulse(canStartWave(state) && state.towers.length > 0 && !!special.calm);
     const label = this.startButton.labelObjects[0];
     // A two-digit call bonus in the fallback face uses all but one pixel at either edge.
     const availableWidth = m.start.width - (this.layout === TAXED_PORTRAIT ? 2 : 4);
@@ -775,7 +851,15 @@ export class Hud {
     const sb = m.special;
     const fillWidth = recharge ? Math.round(sb.width * recharge.progress) : 0;
     const pulse = !this.clean && ready && nowMs !== undefined ? Math.round(4 * (1 + Math.sin(nowMs / 160))) : 0;
-    const key = `${ready}:${recharge ? fillWidth : -1}:${pulse}`;
+    // Milestone 64: the fill crosses the button smoothly in its own shape; when the charge comes back it flashes and the bolt pops.
+    const smooth = this.feelNow !== undefined;
+    const feelNow = this.feelNow?.() ?? 0;
+    if (smooth && this.wasRecharging && !recharge && ready) this.chargedAt = feelNow;
+    this.wasRecharging = !!recharge;
+    const flash = smooth && ready && this.feel === 'full' ? chargeFlash(feelNow - this.chargedAt) : 0;
+    if (smooth) this.specialButton.setIconScale(ready && this.feel === 'full' ? chargePop(feelNow - this.chargedAt) : 1);
+    const fillKey = !smooth ? recharge ? fillWidth : -1 : recharge ? Math.round(4 * sb.width * recharge.progress) : flash ? `f${flash.toFixed(3)}` : -1;
+    const key = `${ready}:${fillKey}:${pulse}`;
     if (this.pipKey !== key) {
       this.pipKey = key;
       const cx = sb.x + sb.width - (m.portrait ? 10 : PIP_INSET);
@@ -786,7 +870,11 @@ export class Hud {
         if (ready) this.pip.lineStyle(1.5, CLEAN.mint).strokePoints(roundPoints({
           x: sb.x + 2, y: sb.y + 2, width: sb.width - 4, height: sb.height - 4,
         }, 15), true);
-        if (recharge && fillWidth > 8) this.pip.fillStyle(CLEAN.mint, .7)
+        if (smooth) {
+          const shape = roundPoints(sb, 16);
+          if (recharge) this.rechargeFill.fillStyle(CLEAN.mint, CHARGE.fill).fillPoints(clipLeft(shape, sb.x + sb.width * recharge.progress), true);
+          else if (flash) this.rechargeFill.fillStyle(CLEAN.mint, flash).fillPoints(shape, true);
+        } else if (recharge && fillWidth > 8) this.pip.fillStyle(CLEAN.mint, .7)
           .fillRect(sb.x + 4, sb.y + sb.height - 6, Math.min(sb.width - 8, fillWidth - 8), 3);
       } else if (ready) {
         this.pip.fillStyle(COLORS.specialPip, 1).fillCircle(cx, cy, PIP_RADIUS);
@@ -881,7 +969,8 @@ export class Hud {
 
   strings(): HudStrings {
     return {
-      gold: this.clean ? `${HUD_STAT_LABELS[0]} ${this.gold.text}` : this.gold.text,
+      // The true figure, not the one the count is passing through.
+      gold: this.clean ? `${HUD_STAT_LABELS[0]} ${this.goldTrue}` : this.gold.text,
       lives: this.clean ? `${HUD_STAT_LABELS[1]} ${this.lives.text}` : this.lives.text,
       wave: this.clean ? `${HUD_STAT_LABELS[2]} ${this.wave.text}` : this.wave.text,
       next: this.next.text,

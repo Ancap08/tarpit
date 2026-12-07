@@ -1229,6 +1229,90 @@ depends on them (`npm run sim` is unchanged). The maths is in
   react at once. The reward, Act II, Grumblemaw's entrance and pack-call
   cues are available for frozen browser frames.
 
+### Interface feel (milestone 64, the new interface only)
+
+Drawing and sound only; no rule, number or outcome depends on it and no
+input waits for it. The timing is in `src/game/ui/feel.ts`.
+
+- **Press.** A control is fully down in the frame the pointer lands:
+  lighter fill (`0x3a6260`; a primary control darkens as before), every
+  edge 2 px in, its label and icon 2 px down. It stays down for at least
+  110 ms from the press, however short the tap, then eases back over
+  160 ms (ease-out cubic); the pressed colours go when it is half way
+  back. A control with its own picture (Mute, Pause) shows a soft plate
+  under it while down. The action runs on release, at once, as before. A
+  key that works a control shows the same short press. The click:
+  "Sound". Reduced motion: the colours and the hold, no movement. Test
+  mode: the raw pointer state, as before.
+- **Placement dust** (`ui/placeDust.ts`; Classic and Painted, not the
+  Old Keep, not the 3D look, which draws its own): from the tower's foot
+  (9 px below the cell's centre) a ring runs along the ground from 12 to
+  30 px radius, half as tall as wide, fading over 260 ms; seven puffs
+  roll out 10 to 28 px, grow from 5 to 10 px radius, rise 5 px and thin
+  to nothing over 420 ms (ease-out cubic). It ages on the pausable clock.
+  At most six at once. Reduced motion: one ring of 21 px that fades in
+  place over 200 ms. Test mode: none. The thud: "Sound".
+- **Refusal** ("can't build here"). A click or tap on a cell that cannot
+  take the picked tower, or a build the rules refuse, puts a rose square
+  with a cross on that cell (`ui/denyMark.ts`: 28 px, a 2 px rose line
+  over a darker one): it shakes sideways 4 px in three swings that die
+  out over 240 ms, then fades, and is gone at 400 ms. Not the Old Keep.
+  A press on a greyed control does not go down: its edge turns rose and
+  it shakes 2 px for 240 ms. If it is greyed for want of gold (a build
+  card, an upgrade), or a build fails for want of gold, the Gold number
+  turns rose and shakes 3 px for 240 ms. Each plays the refusal knock
+  ("Sound"). A finger's tap on a blocked cell still snaps to the nearest
+  free cell first (milestone 35), so it is refused only when none is
+  near. Reduced motion: the mark, the rose edge and the rose number, no
+  shake. Test mode: none of it.
+- **Gold count.** The Gold number counts in whole coins from the figure
+  it shows to the new one over 200 ms plus 2 ms a coin, 600 ms at most
+  (ease-out cubic): brighter gold (`#fff3c9`) while rising, rose
+  (`#ff8d8f`) while falling. Silent. Only the picture counts: every rule
+  and every greyed control follows the true figure at once, and
+  `hudStrings().gold` reports the true figure. Reduced motion: the
+  figure changes at once and keeps the colour for the same time. Test
+  mode: at once, no colour.
+- **Start Wave pulse.** When a wave can be started, at least one tower
+  stands, no tower is picked or being dragged, no tower panel, Special
+  menu, aim, pause or end screen is open, and nothing has been touched
+  for 1.2 s: a 4 px near-white ring (`0xf4fffb`) leaves the button's
+  edge, travels 18 px and fades from 95% to nothing over 900 ms, every
+  1.4 s. The button breathes with each ring: a 5 px band of the same
+  colour round its edge, up to 90%, and a wash over its face, up to 28%,
+  rise and fall over the ring's 900 ms. A touch anywhere stops it; it may
+  start again after another 1.2 s. The button does not move or change
+  size and the pulse makes no sound. Reduced motion: no ring and no
+  breath, a steady 4 px outline of the same colour and a steady 16% wash.
+  Test mode: none. (The first version, a 2 px mint ring that grew 8 px
+  from 60% every 1.8 s, could not be made out on an iPhone; Kyle asked
+  for this one.)
+- **Special recharge.** While the charge refills, a mint fill at 22%
+  crosses the Special button from the left, in the button's own rounded
+  shape, redrawn every quarter pixel (it takes the place of the 3 px bar
+  along the button's foot). When the charge comes back the whole button
+  flashes mint at 60% fading over 300 ms and the bolt grows to 1.25
+  times and back in 220 ms; a wave's fresh charge does neither. Reduced
+  motion: the fill moves (it is a gauge), no flash or pop. Test mode: the
+  3 px bar as before.
+- **Panels** (`ui/panelMotion.ts`): the tower panel, the Special menu,
+  the build confirm, the reward cards and the pause panel. In: 14 px
+  below its place and clear, rising and fading in over 180 ms (ease-out
+  cubic). Out: dropping 8 px and fading over 120 ms (ease-in cubic). The
+  veil behind the reward cards and the pause panel fades and does not
+  travel. A panel's controls take a tap from its first frame in; from
+  the first frame out its rects are gone, its controls take no input and
+  the game has already acted (the pause has ended, the tower is sold).
+  Real time, so the pause panel moves while the game is held. Silent.
+  Reduced motion: a 100 ms fade, no travel. Test mode and the old
+  interface: at once, as before.
+- **Build-site markers.** A marker fades out over 120 ms when a tower is
+  built on its cell and back when the tower is sold or moved away (the
+  3D look draws its towers under these Phaser pictures, so a marker used
+  to stay in view on top of the tower). Reduced motion: at once. Test
+  mode: at once in the 3D look; on the flat boards the markers are left
+  as they were, so no frozen frame of Classic or Painted changes.
+
 ## Map decoration
 
 Milestone 34. The Classic terrain is drawn in code; `npm run sim` is unchanged. The recipe is in
@@ -1554,10 +1638,22 @@ Sounds follow the renderer's events and change no rule, number or outcome
   pair (0.363 s). Act II starts with three brass notes (0.615 s).
   Grumblemaw's pack call is a two-part howl (0.510 s), his arrival a
   rising roar (1.298 s) and his fall a descending rumble (1.444 s).
+  Milestone 64, the new interface only (`?ui=new`): a control's click
+  (`press`, 0.035 s: a sine tock falling from 620 to 380 Hz with a 12 ms
+  grain of band-passed noise on its front; peak 0.39) and a tower's thud
+  (`place`, 0.164 s: a sine thump 120 to 52 Hz, a triangle body 260 to
+  130 Hz, a band-passed knock 700 to 260 Hz and a breath of low-passed
+  noise; peak 0.42). Stated limits (`FEEL_LIMITS`): the click at most
+  0.04 s and 0.45 peak, the thud at most 0.2 s and 0.6 peak. The refusal
+  knock (`deny`, 0.130 s: two dull knocks 70 ms apart, a triangle falling
+  from 180 to 165 Hz and then from 140 to 128 Hz, each held 18 ms, each
+  with a dry band-passed rap of noise at 680 and 560 Hz on its front;
+  peak 0.30; limit 0.13 s and 0.5 peak) is under half the length of the
+  two notes it stands in for.
 - **Small speakers.** Phones and tablets barely play below about 150 Hz,
   so every low sound (Cannon thump and boom, Mortar boom, Troll death,
-  exit warning, Powder Keg, Tar Barrel, both bosses' arrivals and falls:
-  `LOW_SOUNDS`) has a mid layer between 200 and 900 Hz: a triangle body an
+  exit warning, Powder Keg, Tar Barrel, both bosses' arrivals and falls,
+  and the new interface's placement thud, which keeps 0.58, and refusal knock, which keeps 0.52: `LOW_SOUNDS`) has a mid layer between 200 and 900 Hz: a triangle body an
   octave or two above the thump and a band-passed noise crack. Through the
   phone stand-in (a 200 Hz high-pass, 24 dB/octave) each keeps at least
   half its RMS (0.56 to 0.81; before the mid layers the Cannon boom kept
@@ -1572,7 +1668,7 @@ Sounds follow the renderer's events and change no rule, number or outcome
   | Tick | hit | 0.008 to 0.02 | 0.012 |
   | Shot | the six shots | 0.05 to 0.065 | 0.06 (Musketeer 0.055) |
   | Impact | the six impacts, the death pops | 0.068 to 0.11 | 0.09 (Musketeer 0.07, Fire Pot 0.08; deaths 0.08, 0.09, 0.10) |
-  | Action | build, both upgrades, sell, refused, tap, select, coin, reward offer and pick | 0.045 to 0.10 | 0.08 (tap 0.05, select 0.07) |
+  | Action | build, both upgrades, sell, refused, tap, select, coin, reward offer and pick; in the new interface the click, the thud and the knock | 0.045 to 0.10 | 0.08 (tap 0.05, select 0.07; click 0.05, thud 0.09, knock 0.07) |
   | Moment | exit, charge ready, wave clear, Call next, wave horn, Act II, pack call | 0.11 to 0.17 | 0.12, 0.12, 0.14, 0.14, 0.165, 0.158, 0.148 |
   | Big | specials, both bosses' arrivals and falls, win, lose | 0.17 to 0.26 | 0.17 to 0.23, with Grumblemaw arrival 0.241 and fall 0.243 |
 
@@ -1596,6 +1692,15 @@ Sounds follow the renderer's events and change no rule, number or outcome
   cell with a pick) and the charge becoming ready (the recharge reaching
   0; a wave start's fresh charge has the horn). Every button click taps,
   except Start Wave (the horn) and the mute button.
+  In the new interface (milestone 64, `engine.ts` `useFeelSounds`,
+  `FEEL_SOUNDS`) the click takes the place of the tap, the thud the
+  place of the build chime and the knock the place of the refusal
+  wherever those are asked for, in every look. A press on a greyed
+  control also knocks there (in the old interface it is silent).
+  The click sounds when the press lands, not on release: once for every
+  enabled control, Start Wave, Special, Pause and the reward cards
+  included; a control's own sound (the horn, an upgrade) still follows on
+  release. A key press that works a control clicks as it acts.
 - **Thinning** (`mixer.ts`, real time from `performance.now()`): the same
   sound started again within 50 ms is dropped; within 120 ms for the
   smallest sounds (hit tick, Musketeer tick, small death pop) and 400 ms

@@ -5,9 +5,11 @@ import { cleanBattlefield, type Layout } from '../layout';
 import { BOON_NAMES, REWARD_KEYS, boonDescription, rewardTitle } from '../names';
 import { COLORS, FONT, TEXT } from '../palette';
 import { ink, panel, THEME } from './theme';
+import { sound } from '../audio/engine';
 import { CANCEL_UI_PRESS } from './button';
 import { drawBoonIcon } from './boonIcons';
-import { CLEAN, battleFont, battleWeight, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, battleFont, battleWeight, pressFeel, rounded, skinFor, textMetrics } from './newTheme';
+import { PanelMotion } from './panelMotion';
 import { heldBoonLayout, rewardLayout } from './boonLayout';
 import { DeviceTextFit, textSlot } from './deviceText';
 
@@ -36,6 +38,8 @@ export class BoonReward {
   private readonly effectFit = new DeviceTextFit();
   private readonly keyFit = new DeviceTextFit();
   private readonly keys: { text: Phaser.GameObjects.Text; box: Rect }[] = [];
+  /** Milestone 64: the cards slide and fade in and out (new interface, not test mode). */
+  private readonly motion: PanelMotion;
 
   constructor(scene: Phaser.Scene, layout: Layout, onPick: (id: BoonId) => void, siege = false) {
     const clean = this.clean = skinFor(scene) === 'battle';
@@ -45,6 +49,11 @@ export class BoonReward {
     const veil = scene.add.rectangle(m.x, m.y, m.width, m.height, COLORS.endVeil, 0.8).setOrigin(0).setName('reward-veil');
     this.title = label(scene, 30, TEXT.hud, true).setOrigin(0.5).setPosition(this.geo.title.x, this.geo.title.y);
     this.view.add([veil, this.title]);
+    // The cards and title travel with the view; the veil stays where it is and only fades.
+    this.motion = new PanelMotion(scene, clean ? pressFeel(scene) : 'none', () => [], (offset, alpha) => {
+      this.view.setY(offset).setAlpha(alpha);
+      veil.setY(m.y - offset);
+    }, () => this.view.setVisible(false));
     const origin = layout.kind === 'portrait' ? 0 : 0.5;
     this.cards = this.geo.cards.map((r, i) => {
       const { icon: g, name: n, description: d } = this.geo;
@@ -92,6 +101,8 @@ export class BoonReward {
       card.on('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
         event.stopPropagation();
         pressed = true;
+        // Milestone 64: the new interface clicks as a card goes down.
+        if (clean) sound.play('tap');
         paint('press');
       });
       card.on('pointerup', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
@@ -116,11 +127,17 @@ export class BoonReward {
     const next = offer ?? null;
     if (next === this.offer) return;
     this.offer = next;
-    this.view.setVisible(next !== null);
+    // The cards take taps from the first frame in and none from the first frame out.
     this.cards.forEach(({ card }, i) => {
       if (card.input) card.input.enabled = next?.options[i] !== undefined;
     });
-    if (!next) return;
+    if (!next) {
+      this.motion.leave();
+      return;
+    }
+    if (this.motion.leaving) this.motion.cut();
+    this.view.setVisible(true);
+    this.motion.enter();
     this.title.setText(rewardTitle(next.wave));
     next.options.forEach((id, i) => {
       const { icon, name, effect } = this.cards[i];
@@ -207,6 +224,7 @@ export class HeldBoons {
       box.on('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
         event.stopPropagation();
         pressed = true;
+        if (this.clean && this.ids[i] !== undefined) sound.play('tap');
       });
       box.on('pointerup', (pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
         if (!pressed) return;

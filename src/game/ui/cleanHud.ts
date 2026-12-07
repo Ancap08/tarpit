@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import type { HudMetrics } from '../hud';
 import { CLEAN_ACTION_H, CLEAN_BUILD_H, CLEAN_DOCK_GAP, CLEAN_HEADER_INSET, cleanBattlefield, type Layout } from '../layout';
 import { HUD_STAT_LABELS } from '../names';
-import { CLEAN, glyph, interLoaded, line, motionClock, sans } from './newTheme';
+import { CLEAN, feelClock, glyph, interLoaded, line, motionClock, pressFeel, sans } from './newTheme';
+import { DENY, denyShown, goldCountMs, goldShown, shakeX, type PressFeel } from './feel';
 import { DeviceTextFit, textInset, textSlot } from './deviceText';
 import { uiBounds } from './devicePixels';
 
@@ -80,6 +81,10 @@ export function statColumns(m: HudMetrics): number[] {
   return [m.goldX, m.goldX + Math.floor(width * .30), m.goldX + Math.floor(width * .60)];
 }
 
+/** Milestone 64: the Gold number while it counts up, and while it counts down or was refused. */
+const GOLD_RISING = '#fff3c9';
+const GOLD_FALLING = '#ff8d8f';
+
 export class CleanReadouts {
   private readonly name: Phaser.GameObjects.Text;
   private readonly captions: Phaser.GameObjects.Text[];
@@ -91,9 +96,19 @@ export class CleanReadouts {
   private readonly rolls = new Map<Phaser.GameObjects.Text, number>();
   private current = -1;
   private total = -1;
+  /** Milestone 64: the Gold number counts to its figure and answers a refusal for want of gold. */
+  private readonly feel: PressFeel;
+  private readonly feelNow?: () => number;
+  private goldFrom = 0;
+  private goldTo: number | null = null;
+  private goldAt = -Infinity;
+  private goldX: number | null = null;
+  private shortAt = -Infinity;
 
   constructor(scene: Phaser.Scene, private readonly m: HudMetrics, paint: Phaser.GameObjects.Graphics) {
     this.clock = motionClock(scene);
+    this.feel = pressFeel(scene);
+    this.feelNow = feelClock(scene);
     const phone = m.portrait;
     const { y, x, width } = m.bands[0];
     const nameX = phone ? x + PHONE_PAD : m.goldX;
@@ -179,6 +194,52 @@ export class CleanReadouts {
     const t = Math.min(1, (now - started) / 145);
     label.setY(this.m.statY + (this.m.portrait ? 2 : 5) * (1 - t)).setAlpha(.55 + .45 * t);
     if (t === 1) this.rolls.delete(label);
+  }
+
+  /**
+   * Milestone 64: the Gold number counts in whole coins from the figure it
+   * shows to `value` (GOLD in feel.ts), brighter while rising and rose while
+   * falling. Only the picture counts: every rule and every greyed control
+   * follows the true figure at once. Reduced motion: the figure changes at
+   * once and keeps the colour for the same time. Test mode: as before.
+   */
+  gold(label: Phaser.GameObjects.Text, value: number): void {
+    const now = this.feelNow?.();
+    if (now === undefined) {
+      this.count(label, String(value));
+      return;
+    }
+    this.goldX ??= label.x;
+    if (this.goldTo === null) {
+      this.goldFrom = this.goldTo = value;
+      label.setText(String(value));
+    } else if (value !== this.goldTo) {
+      this.goldFrom = Number(label.text);
+      this.goldTo = value;
+      this.goldAt = now;
+      // Silent by Kyle's choice. A sound for a gain or a spend would be asked for here, once per change.
+    }
+    const age = now - this.goldAt;
+    const counting = age < goldCountMs(this.goldFrom, this.goldTo);
+    const figure = String(this.feel === 'full' ? goldShown(this.goldFrom, this.goldTo, age) : this.goldTo);
+    if (label.text !== figure) label.setText(figure);
+    const color = denyShown(now - this.shortAt) ? GOLD_FALLING
+      : counting ? this.goldTo > this.goldFrom ? GOLD_RISING : GOLD_FALLING : CLEAN.gold;
+    if (label.style.color !== color) label.setColor(color);
+    label.setX(this.goldX);
+  }
+
+  /** The Gold number's sideways shake, put on after the stats were fitted at their resting place. */
+  goldShake(label: Phaser.GameObjects.Text): void {
+    const now = this.feelNow?.();
+    if (now === undefined || this.goldX === null || this.feel !== 'full') return;
+    label.setX(this.goldX + shakeX(now - this.shortAt, DENY.goldPx));
+  }
+
+  /** A press landed on something greyed for want of gold: the Gold number turns rose and shakes. */
+  short(): void {
+    const now = this.feelNow?.();
+    if (now !== undefined) this.shortAt = now;
   }
 
   waves(current: number, total: number): void {

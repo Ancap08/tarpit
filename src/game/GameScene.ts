@@ -215,7 +215,7 @@ import { Button } from './ui/button';
 import { PANEL_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
 import { uiBounds, uiObject } from './ui/devicePixels';
-import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, roundPoints, rounded, skinFor, textMetrics, useInterface } from './ui/newTheme';
+import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, pressFeel, roundPoints, rounded, skinFor, textMetrics, useInterface } from './ui/newTheme';
 import { DeviceTextFit, textSlot } from './ui/deviceText';
 import { AIM_BANNER, aimBannerText, BARRICADE_AIM_REASONS, PAINTED_FALLBACK, REWARD_KEYS } from './names';
 import {
@@ -241,6 +241,10 @@ import { releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } fr
 import type { GameStartData as TitleStartData } from './TitleScene';
 import { GameClock, STEP_MS } from './loop';
 import { PausePanel } from './ui/pausePanel';
+import { PlaceDust } from './ui/placeDust';
+import { DenyMark } from './ui/denyMark';
+import { markerAlpha } from './ui/feel';
+import { PanelMotion } from './ui/panelMotion';
 import { BAR_TYPES, canPick } from './ui/buildBarModel';
 import { EndScreen } from './ui/endScreen';
 import { campaignResultText, endKind, type EndKind } from './ui/endText';
@@ -549,6 +553,16 @@ export class GameScene extends Phaser.Scene {
   private readonly autoTick = !isTestMode();
   /** Milestone 31: the play-mode effects; null in test mode. */
   private fx: Effects | null = null;
+  /** Milestone 64: the dust under a placed tower (new interface, flat boards, play only). */
+  private placeDust?: PlaceDust;
+  /** Milestone 64: the mark on a cell that refused a tower (new interface, play only, not the Old Keep). */
+  private denyMark?: DenyMark;
+  /** Milestone 64: the build-site markers, each hidden while a tower stands on its cell. */
+  private siteMarks: { cell: Cell; image: Phaser.GameObjects.Image; alpha: number }[] = [];
+  private siteMarksAt = 0;
+  /** Milestone 64: the build confirm slides and fades in and out. */
+  private confirmMotion?: PanelMotion;
+  private confirmShown = false;
   /** Milestone 34: the map's ground, growth and moving things. */
   private living: LivingMap | PaintedSkin | null = null;
   private paintedAssets?: PaintedAssets;
@@ -756,6 +770,7 @@ export class GameScene extends Phaser.Scene {
         this.view3d = undefined;
       });
     }
+    this.siteMarks = [];
     if (clean && !this.siegeScreens) {
       const plate = new BakedPaint(this, this.add.graphics());
       const square = { x: 0, y: 0, width: 24, height: 24 };
@@ -774,8 +789,9 @@ export class GameScene extends Phaser.Scene {
         const cell = cellFromKey(key);
         if ((cell.col + 2 * cell.row) % 19 !== 0) continue;
         const p = this.layout.cellCenter(cell);
-        this.add.image(p.x, p.y, plate.image.texture)
+        const image = this.add.image(p.x, p.y, plate.image.texture)
           .setDisplaySize(plate.image.displayWidth, plate.image.displayHeight).setName('clean-tower-spots');
+        this.siteMarks.push({ cell, image, alpha: 1 });
       }
     }
     this.overlay = world();
@@ -789,6 +805,8 @@ export class GameScene extends Phaser.Scene {
     this.fx = this.autoTick ? new Effects(this, this.enemySprites, this.state.map, (flash, dx) => this.hud.livesFx(flash, dx), this.layout, this.clock,
       this.keep ? 'rgba(0,0,0,0)' : clean ? CLEAN.ground : undefined, this.siegeScreens && this.layout.turned,
       this.hitNumbers ? (point, damage) => this.hitNumbers?.hit(point, damage) : undefined) : null;
+    this.placeDust = clean && this.autoTick && !this.look3d && !this.keepModule ? new PlaceDust(this, this.layout, () => this.clock.nowMs) : undefined;
+    this.denyMark = clean && this.autoTick && !this.keepModule ? new DenyMark(this, this.layout, () => this.clock.nowMs, pressFeel(this) === 'full') : undefined;
     if (this.showpieceType && this.paintedAssets) {
       // Put the entire town, including its sack and flag, under the pasture daylight.
       this.children.moveBelow(this.town.layer, this.ground);
@@ -891,6 +909,7 @@ export class GameScene extends Phaser.Scene {
       onTarget: (next) => {
         if (this.panel.cell !== null) this.setTargeting(this.panel.cell, next);
       },
+      onShort: () => this.hud.goldShort(),
     }, towerIcon);
     this.buildConfirm = clean ? new Button(this, { x: 0, y: 0, width: 170, height: 94 }, PANEL_TEXT.build,
       () => {
@@ -901,6 +920,9 @@ export class GameScene extends Phaser.Scene {
         this.build(cell, type);
       }, { fontSize: this.layout.turned ? '24px' : '16px', primary: true }) : undefined;
     this.buildConfirm?.setShown(false);
+    this.confirmShown = false;
+    this.confirmMotion = this.buildConfirm
+      ? new PanelMotion(this, pressFeel(this), () => [this.buildConfirm!], () => undefined, () => this.buildConfirm?.setShown(false)) : undefined;
     this.held = new HeldBoons(this, this.layout);
     this.reward = new BoonReward(this, this.layout, (id) => this.pickBoon(id), this.siegeScreens);
     this.endScreen = new EndScreen(
@@ -1124,7 +1146,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'blocked':
         if (!this.pick) this.panel.close();
-        else sound.play('refuse');
+        else this.refuseCell(target.cell);
         break;
       case 'outside':
         // The HUD: its buttons act on their own; the pick stays (the bar
@@ -1182,7 +1204,7 @@ export class GameScene extends Phaser.Scene {
         else {
           this.armed = null;
           this.tapCell = target.cell;
-          sound.play('refuse');
+          this.refuseCell(target.cell);
         }
         break;
       case 'outside':
@@ -1937,10 +1959,40 @@ export class GameScene extends Phaser.Scene {
   build(cell: Cell, type: TowerType): PlayAction<BuildResult> {
     if (this.paused) return PAUSED;
     const result = buildTower(this.state, cell, type);
-    if (!result.ok) sound.play('refuse');
+    if (!result.ok) {
+      this.refuseCell(cell);
+      if (result.reason === 'not-enough-gold') this.hud.goldShort();
+    } else this.placeDust?.puff(cell);
     this.takeEvents();
     this.redraw();
     return result;
+  }
+
+  /** A cell refused a tower: the refusal sound and, in the new interface, the mark on the cell (milestone 64). */
+  private refuseCell(cell: Cell): void {
+    sound.play('refuse');
+    this.denyMark?.show(cell);
+  }
+
+  /**
+   * Milestone 64: a build-site marker fades out while a tower stands on its
+   * cell (the 3D look draws its towers under these Phaser pictures, so the
+   * marker used to stay in view on top of the tower); at once without
+   * motion. Test mode on the flat boards leaves them as they were, so no
+   * frozen frame of Classic or Painted changes.
+   */
+  private drawSiteMarks(): void {
+    if (!this.siteMarks.length || (!this.autoTick && !this.look3d)) return;
+    const now = performance.now();
+    const delta = now - this.siteMarksAt;
+    this.siteMarksAt = now;
+    const fade = pressFeel(this) === 'full';
+    for (const mark of this.siteMarks) {
+      const target = towerAt(this.state, mark.cell) ? 0 : 1;
+      if (mark.alpha === target) continue;
+      mark.alpha = fade ? markerAlpha(mark.alpha, target, delta) : target;
+      mark.image.setAlpha(mark.alpha).setVisible(mark.alpha > 0);
+    }
   }
 
   upgrade(cell: Cell, path?: UpgradePath): PlayAction<UpgradeResult> {
@@ -2084,9 +2136,12 @@ export class GameScene extends Phaser.Scene {
     this.syncEndScreen();
     this.endScreen.animate(this.clock.nowMs);
     this.redrawUi();
+    this.drawSiteMarks();
     const banner = this.aimBanner();
     this.hud.update(this.state, this.speed, this.pick, {
       menuOpen: this.specialMenuOpen, aiming: this.aiming, banner, paused: this.paused,
+      calm: !this.paused && this.pick === null && this.panel.cell === null && !this.specialMenuOpen && this.aiming === null
+        && this.endScreen.kind === null && !this.press?.active,
     }, this.autoTick ? this.clock.nowMs : undefined);
     this.moments.draw(this.animationTime);
     const hasSiegeDrawer = this.clean && this.siegeScreens;
@@ -2343,7 +2398,15 @@ export class GameScene extends Phaser.Scene {
         const y = Math.max(map.y + 4, Math.min(map.y + map.height - height - 4, p.y - height - 23));
         this.buildConfirm.moveTo(x, y);
       }
-      this.buildConfirm.setShown(show);
+      if (show !== this.confirmShown) {
+        this.confirmShown = show;
+        if (!show) this.confirmMotion!.leave();
+        else {
+          if (this.confirmMotion!.leaving) this.confirmMotion!.cut();
+          this.buildConfirm.setShown(true);
+          this.confirmMotion!.enter();
+        }
+      }
     }
 
     const panelRect = this.panel.rect;

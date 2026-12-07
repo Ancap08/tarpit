@@ -60,8 +60,11 @@ export class BuildBar {
   private readonly nameFit = new DeviceTextFit();
   private readonly priceFit = new DeviceTextFit();
   private readonly tallyFit = new DeviceTextFit();
+  /** Milestone 64: the cards that are greyed only because the gold is short. */
+  private short: boolean[] = [];
+  private readonly shaken: number[] = BAR_TYPES.map(() => 0);
 
-  constructor(scene: Phaser.Scene, top: number, onClick: (type: TowerType) => void, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly permitBox?: Rect) {
+  constructor(scene: Phaser.Scene, top: number, onClick: (type: TowerType) => void, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly permitBox?: Rect, onShort?: () => void) {
     const portrait = layout.kind === 'portrait';
     this.clean = skinFor(scene) === 'battle';
     const gap = 4;
@@ -83,6 +86,8 @@ export class BuildBar {
         ? new Button(scene, rects[i], String(TOWER_DEFS[type].cost), () => onClick(type), {
           fontSize: portrait ? '25px' : '15px',
           labelY: portrait ? CLEAN_PRICE_Y : 53, grouped: true, semibold: true,
+          // Milestone 64: a press on a card greyed for want of gold shakes the Gold number too.
+          onDenied: () => { if (this.short[i]) onShort?.(); },
         })
         : portrait
         ? new Button(scene, rects[i], String(TOWER_DEFS[type].cost), () => onClick(type), { fontSize: `${priceSize}px`, labelY: COST_Y })
@@ -215,6 +220,7 @@ export class BuildBar {
       const b = this.buttons[i];
       const { enabled, locked } = flags[i];
       const cost = towerBuildCost(state, type);
+      this.short[i] = !enabled && !locked && cost > state.gold;
       b.set(String(cost), enabled);
       b.setPicked(pick === type);
       if (portrait) {
@@ -222,18 +228,25 @@ export class BuildBar {
         const priceColor = enabled ? CLEAN.gold : !locked && cost > state.gold ? '#ffb5a0' : CLEAN.subdued;
         if (price.style.color !== priceColor) price.setColor(priceColor);
       }
-      if (!redraw) continue;
       const label = this.names![i];
-      const color = enabled ? CLEAN.ink : CLEAN.subdued;
-      if (label.style.color !== color) label.setColor(color);
       const r = b.rect;
       const away = !this.permitBox && cap !== undefined && i < 2 ? (i === 0 ? -1 : 1) * 22 : 0;
       const x = r.x + r.width / 2 + away - (portrait && locked && !away ? 6 : 0);
+      const image = this.portraits?.[i];
+      // Milestone 64: the card's name and picture shake with a refused card.
+      const shake = b.denyState.shake;
+      if (shake !== this.shaken[i]) {
+        this.shaken[i] = shake;
+        label.setX(r.x + r.width / 2 + shake);
+        image?.setX(x + shake);
+      }
+      if (!redraw) continue;
+      const color = enabled ? CLEAN.ink : CLEAN.subdued;
+      if (label.style.color !== color) label.setColor(color);
       const y = r.y + (portrait ? CLEAN_ART_Y : 13);
       const g = paint!;
       const alpha = locked ? .38 : enabled ? 1 : .62;
-      const image = this.portraits?.[i];
-      if (image) image.setPosition(x, y).setAlpha(alpha);
+      if (image) image.setPosition(x + shake, y).setAlpha(alpha);
       else {
         const scale = portrait ? 1.18 : .68;
         g.save().translateCanvas(x, y).scaleCanvas(scale, scale);

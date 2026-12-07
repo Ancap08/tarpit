@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUDGET_PRIORITY } from './mixer';
-import { BLOCKER_HIT_THIN_MS, deathSound, EXIT_THIN_MS, GUARD_STRIKE_THIN_MS, LEVEL_TIERS, levelTier, LOW_SOUNDS, RECIPES, recipeLength, SMALL_THIN_MS, SOUND_NAMES, type SoundName } from './recipes';
+import { BLOCKER_HIT_THIN_MS, deathSound, EXIT_THIN_MS, FEEL_LIMITS, FEEL_SOUNDS, GUARD_STRIKE_THIN_MS, LEVEL_TIERS, levelTier, LOW_SOUNDS, RECIPES, recipeLength, SMALL_THIN_MS, SOUND_NAMES, type SoundName } from './recipes';
 
 /** The stated length limits (docs/DESIGN.md "Sound"): 0.6 s unless noted. */
 const LIMIT: Partial<Record<SoundName, number>> = {
@@ -74,6 +74,47 @@ describe('recipes', () => {
       );
       expect(mid, n).toBe(true);
     }
+  });
+
+  it('milestone 64: the click and the thud exist, are short, and cannot reach full scale', () => {
+    expect(FEEL_SOUNDS).toEqual({ tap: 'press', build: 'place', refuse: 'deny' });
+    for (const name of ['press', 'place'] as const) {
+      const r = RECIPES[name];
+      expect(r, name).toBeDefined();
+      expect(recipeLength(r), `${name} length`).toBeLessThanOrEqual(FEEL_LIMITS[name].length);
+      // Even if every layer peaked together the sound would stay under full scale; the measured peak is checked in e2e/feel.spec.ts.
+      expect(r.gain * r.layers.reduce((sum, l) => sum + l.gain, 0), `${name} worst case`).toBeLessThan(1);
+      expect(r.priority).toBe(RECIPES.tap.priority);
+      expect(levelTier(name)).toBe('action');
+      expect(r.thin).toBeUndefined();
+    }
+    // The click is as short as the tap it replaces; the thud is shorter than the chime it replaces.
+    expect(recipeLength(RECIPES.press)).toBeLessThanOrEqual(0.04);
+    expect(recipeLength(RECIPES.place)).toBeLessThan(recipeLength(RECIPES.build));
+    expect(FEEL_LIMITS.press.peak).toBeLessThanOrEqual(0.45);
+    expect(FEEL_LIMITS.place.peak).toBeLessThanOrEqual(0.6);
+    // The thud rests on low frequencies, so it is held to the small-speaker rule.
+    expect(LOW_SOUNDS).toContain('place');
+  });
+
+  it('milestone 64: the refusal knock is two short dry knocks, shorter than the two notes it stands in for', () => {
+    const r = RECIPES.deny;
+    expect(recipeLength(r)).toBeCloseTo(0.13, 6);
+    expect(recipeLength(r)).toBeLessThanOrEqual(FEEL_LIMITS.deny.length);
+    expect(recipeLength(r)).toBeLessThan(recipeLength(RECIPES.refuse) / 2);
+    expect(r.priority).toBe(RECIPES.refuse.priority);
+    expect(levelTier('deny')).toBe('action');
+    expect(r.thin).toBeUndefined();
+    // Two knocks 70 ms apart, the second lower; the first is over before the second starts.
+    const tones = r.layers.filter((l) => l.kind === 'tone');
+    expect(tones.map((l) => l.at ?? 0)).toEqual([0, 0.07]);
+    expect(tones[1].f0).toBeLessThan(tones[0].f0);
+    expect(tones[0].env.a + tones[0].env.d).toBeLessThanOrEqual(0.07);
+    // No note is held long enough to be a tune.
+    for (const l of r.layers) expect(l.env.h ?? 0).toBeLessThanOrEqual(0.02);
+    // Each knock alone stays under full scale even if its layers peaked together.
+    for (const at of [0, 0.07]) expect(r.gain * r.layers.filter((l) => (l.at ?? 0) === at).reduce((sum, l) => sum + l.gain, 0)).toBeLessThan(1);
+    expect(LOW_SOUNDS).toContain('deny');
   });
 
   it('death pops fall in pitch with size', () => {

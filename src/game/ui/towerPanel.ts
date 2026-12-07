@@ -17,7 +17,9 @@ import { placeBeside, type Rect } from '../input';
 import { cleanBattlefield, fontPx, type Layout } from '../layout';
 import { killsLabel, PANEL_TEXT, PATH_NAMES, TOWER_NAMES, targetingButtonText, towerPanelTitle } from '../names';
 import { FONT, TEXT } from '../palette';
-import { CLEAN, battleFont, battleWeight, interLoaded, motionClock, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, battleFont, battleWeight, interLoaded, motionClock, pressFeel, rounded, skinFor, textMetrics } from './newTheme';
+import { PANEL } from './feel';
+import { PanelMotion } from './panelMotion';
 import { uiObject } from './devicePixels';
 import { drawTowerShape } from '../draw/towers';
 import type { TowerIcon } from '../skin/painted';
@@ -33,6 +35,8 @@ export interface TowerPanelHandlers {
   onSell: () => void;
   onTarget: (next: TargetingMode) => void;
   onClose: () => void;
+  /** Milestone 64: a press landed on an upgrade that is greyed for want of gold. */
+  onShort?: () => void;
 }
 
 interface Row {
@@ -41,6 +45,7 @@ interface Row {
   path?: PathChoice;
 }
 
+/** The room kept under the panel beside the siege controls (the travel of the arrival before milestone 64; the rise is now PANEL.risePx in feel.ts). */
 const ARRIVAL_OFFSET = 17;
 
 /** Use the nearest position whose swept bounds clear every fixed control. */
@@ -75,6 +80,8 @@ function clearSiegeControls(preferred: Rect, field: Rect, controls: Rect[], trav
   return best && { ...best, width, height };
 }
 
+type Extra = Phaser.GameObjects.Text | Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
+
 export class TowerPanel {
   private readonly backing: Phaser.GameObjects.Rectangle;
   private readonly upgrade: Button;
@@ -100,6 +107,13 @@ export class TowerPanel {
   private readonly pathHeading?: Phaser.GameObjects.Text;
   private readonly clock?: () => number;
   private openedAt = -Infinity;
+  /** Milestone 64: the panel slides and fades in and out (new interface, not test mode). */
+  private readonly motion: PanelMotion;
+  /** What the panel draws besides its buttons, and where each stood when the panel began to leave. */
+  private leaveBase: { object: Extra; y: number }[] = [];
+  private leaveFrom = 0;
+  /** The upgrade choices that are greyed for want of gold (a press on one shakes the Gold number). */
+  private readonly shortPaths = new Set<UpgradePath>();
   private paintKey = '';
   private currentTitle: string | null = null;
   private readonly titleFit = new DeviceTextFit();
@@ -127,7 +141,7 @@ export class TowerPanel {
       this.illustration = scene.add.graphics().setVisible(false);
       if (towerIcon) this.portraits = new Map();
     }
-    this.upgrade = new Button(scene, rect, PANEL_TEXT.upgrade, () => handlers.onUpgrade(), { fontSize: f(16), right: '', primary: this.clean });
+    this.upgrade = new Button(scene, rect, PANEL_TEXT.upgrade, () => handlers.onUpgrade(), { fontSize: f(16), right: '', primary: this.clean, onDenied: () => handlers.onShort?.() });
     this.undo = new Button(scene, rect, PANEL_TEXT.undoUpgrade, handlers.onUndoUpgrade, { fontSize: f(14), right: '' });
     this.sell = new Button(scene, rect, PANEL_TEXT.sell, handlers.onSell, {
       fontSize: f(16), right: '', labelInset: 6, priceFallback: this.clean ? 'remove' : undefined,
@@ -149,6 +163,7 @@ export class TowerPanel {
       labelInset: this.clean ? (portrait ? 72 : 58) : undefined,
       labelY: this.pathTitleY,
       sound: null,
+      onDenied: () => { if (this.shortPaths.has(path)) handlers.onShort?.(); },
     });
     this.pathButtons = { A: pathButton('A'), B: pathButton('B') };
     this.allButtons = [this.upgrade, this.undo, this.sell, this.target, this.closeButton, this.pathButtons.A, this.pathButtons.B];
@@ -168,10 +183,25 @@ export class TowerPanel {
       reason: caption(portrait ? (this.clean ? '23px' : '20px') : '14px', this.clean ? CLEAN.gold : TEXT.buttonDisabled).setOrigin(0),
     });
     this.pathText = { A: pathCaption(), B: pathCaption() };
+    this.motion = new PanelMotion(scene, this.clean ? pressFeel(scene) : 'none',
+      () => this.allButtons, (offset, alpha) => this.placeMotion(offset, alpha), () => this.hideAll(), true);
   }
 
+  /** How far the rise has come, 0 to 1; 1 where nothing travels (reduced motion, test mode, the old interface). */
   get arrival(): number {
-    return this.clock ? Math.min(1, (this.clock() - this.openedAt) / 210) : 1;
+    return this.clock ? Math.min(1, (this.clock() - this.openedAt) / PANEL.inMs) : 1;
+  }
+
+  private extras(): Extra[] {
+    const texts = Object.values(this.pathText).flatMap(({ description, reason }) => [description, reason]);
+    return [this.paper, this.illustration, this.portrait, this.pathHeading, this.titleText, this.killsText, ...texts]
+      .filter(object => object !== undefined);
+  }
+
+  private placeMotion(offset: number, alpha: number): void {
+    for (const object of this.extras()) object.setAlpha(alpha);
+    // Coming in, update() places everything from the motion's offset. Going out, nothing else moves these.
+    if (this.motion.leaving) for (const { object, y } of this.leaveBase) object.setY(y + offset - this.leaveFrom);
   }
 
   get cell(): Cell | null {
@@ -183,17 +213,26 @@ export class TowerPanel {
   }
 
   open(cell: Cell, state: GameState): void {
+    this.motion.enter();
     this.at = cell;
     this.placed = null;
     this.openedAt = this.clock?.() ?? -Infinity;
     this.update(state);
   }
 
+  /** Closed at once for every rule and tap; in the new interface the picture drops and fades out behind it. */
   close(): void {
+    if (this.at === null) return;
     this.at = null;
     this.placed = null;
     this.activeRows = [];
     this.currentTitle = null;
+    this.leaveFrom = this.motion.pose.offset;
+    this.leaveBase = this.extras().map(object => ({ object, y: object.y }));
+    this.motion.leave();
+  }
+
+  private hideAll(): void {
     this.backing.setVisible(false);
     this.paper?.setVisible(false);
     this.illustration?.setVisible(false);
@@ -222,7 +261,9 @@ export class TowerPanel {
       rows.push({ key: 'upgrade', button: this.upgrade });
     }
     const paths = getPathChoices(tower, state);
+    this.shortPaths.clear();
     for (const path of paths) {
+      if (path.disabledReason !== null && path.price > state.gold) this.shortPaths.add(path.path);
       const button = this.pathButtons[path.path];
       button.set(path.name, path.disabledReason === null, String(path.price));
       rows.push({ key: `path:${path.path}`, button, path });
@@ -321,7 +362,7 @@ export class TowerPanel {
     }
     const { x, y } = this.placed;
     const left = x + pad;
-    const offset = this.clean ? travel * (1 - this.arrival) ** 3 : 0;
+    const offset = this.clean && travel ? this.motion.pose.offset : 0;
     if (this.paper) {
       const key = `${x}:${y}:${width}:${height}:${tower.type}:${level}`;
       if (this.paintKey !== key) {
@@ -409,6 +450,7 @@ export class TowerPanel {
       description.setVisible(choice !== undefined && showDescriptions);
       reason.setVisible(choice !== undefined && choice.disabledReason !== null && showReasons);
     }
+    this.motion.reapply();
   }
 
   rects(): Record<string, Rect> {
