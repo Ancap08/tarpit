@@ -1,5 +1,5 @@
 // The 3D look's models. Each is built by a script in scripts/art
-// (m61b_archer.py, m63_musketeer.py, m63_guard.py, m63_crew.py, m63_goblin.py, m63_wolf.py, m63_troll.py, m63_shieldbearer.py, m63_harpy.py, m63_grumblefoot.py, m63_grumblemaw.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
+// (m61b_archer.py, m63_musketeer.py, m63_guard.py, m63_crew.py, m63_goblin.py, m63_wolf.py, m63_troll.py, m63_shieldbearer.py, m63_harpy.py, m63_grumblefoot.py, m63_grumblemaw.py, m63_town.py, m63_stoker.py, m61b_guns.py, m61b_pots.py, m60_meadow_kit.py,
 // m62_riverbend_kit.py, m62_switchback_kit.py) and exported from Blender as binary glTF. They load
 // only with ?look=3d: of the boards' kits only the one being played, and of
 // the cast only what the level can show.
@@ -17,6 +17,8 @@ import guardUrl from '../../../assets/art-3d/guard.glb?url';
 import harpyUrl from '../../../assets/art-3d/harpy.glb?url';
 import musketeerUrl from '../../../assets/art-3d/musketeer.glb?url';
 import shieldbearerUrl from '../../../assets/art-3d/shieldbearer.glb?url';
+import stokerUrl from '../../../assets/art-3d/stoker.glb?url';
+import townUrl from '../../../assets/art-3d/town.glb?url';
 import trollUrl from '../../../assets/art-3d/troll.glb?url';
 import wolfUrl from '../../../assets/art-3d/wolf.glb?url';
 import gunsUrl from '../../../assets/art-3d/tower-guns.glb?url';
@@ -34,6 +36,8 @@ const URLS: Record<ModelName, string> = {
   harpy: harpyUrl,
   musketeer: musketeerUrl,
   shieldbearer: shieldbearerUrl,
+  stoker: stokerUrl,
+  town: townUrl,
   towerGuns: gunsUrl,
   towerPots: potsUrl,
   troll: trollUrl,

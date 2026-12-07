@@ -6,7 +6,9 @@ landscape camera). Reproduce after `npm run build`:
 
     PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63CastReview.ts
 
-The Musketeer has its own page: `docs/review/m63-musketeer/README.md`.
+The Musketeer has its own page: `docs/review/m63-musketeer/README.md`. The
+town, the coin sacks, the pot crews and the recoloured Wolf have theirs:
+`docs/review/m63-town/README.md`.
 
 ## What is new
 
@@ -61,15 +63,16 @@ gets through costs 5 or 10 of the 20 lives, so build well before wave 3.
 | Gunner | `scripts/art/m63_crew.py` | 2,816 | 19 | 194,876 bytes | Idle, Fire 30, Cheer 40 (not yet used) |
 | Guard, Barricade, its wreck | `scripts/art/m63_guard.py` | 3,260 + 372 + 352 | 20 | 314,196 bytes | Idle, Strike 14, Fall 28, Leave 36 |
 | Goblin (remade) | `scripts/art/m63_goblin.py` | 2,296 | 20 | 151,004 bytes | Walk 1.0 s, Hit 0.3 s, Fall 0.8 s |
-| Wolf | `scripts/art/m63_wolf.py` | 1,788 | 20 | 127,156 bytes | Walk 0.5 s, Hit 0.3 s, Fall 0.7 s |
+| Wolf (recoloured, see the town page) | `scripts/art/m63_wolf.py` | 1,860 | 20 | 129,720 bytes | Walk 0.5 s, Hit 0.3 s, Fall 0.7 s |
 | Shieldbearer | `scripts/art/m63_shieldbearer.py` | 1,798 | 19 | 133,240 bytes | Walk 1.1 s, Hit 0.3 s, Fall 0.9 s |
 | Harpy | `scripts/art/m63_harpy.py` | 1,866 | 18 | 130,568 bytes | Fly 0.6 s, Hit 0.3 s, Fall 1.0 s |
 | Troll | `scripts/art/m63_troll.py` | 2,558 | 19 | 164,756 bytes | Walk 1.4 s, Hit 0.3 s, Fall 1.2 s |
 | Grumblefoot | `scripts/art/m63_grumblefoot.py` | 3,120 | 19 | 202,768 bytes | Walk 1.6 s, Hit 0.3 s, Fall 1.8 s |
 | Grumblemaw | `scripts/art/m63_grumblemaw.py` | 3,659 | 20 | 220,216 bytes | Walk 2.0 s, Hit 0.3 s, Fall 1.8 s |
 
-Each builds to the same file twice over. The 3D look is 4,934,120 bytes of
-the 10 MB cap. A visit fetches a model only when its level can show it: the
+Each builds to the same file twice over. The 3D look is 5,411,034 bytes
+(5.16 MB) of the 10 MB cap, with the town's and the stoker's models; the
+scope's aim for this milestone was 5 MB. A visit fetches a model only when its level can show it: the
 crew with a Cannon or a Mortar, the Guard's file with the Guards or the
 Barricade, an enemy's with a wave that sends it.
 
@@ -87,12 +90,19 @@ and 22; the two bosses together 283,289 and 25; the Goblin 213,981 and 12.
 | Guard | | 47.2 | | 33.1 |
 | Barricade | | 30.0 | | 19.9 |
 | Goblin (remade) | 46.3 | 48.9 | 32.1 | 32.5 |
-| Wolf | 48.4 | 53.1 | 31.8 | 31.9 |
+| Wolf (recoloured) | 36.5 | 36.7 | 29.7 | 25.7 |
+| Tar Pit with its stoker | 42.3 | 41.8 | 28.0 | 26.4 |
+| Fire Pot with its stoker | 43.4 | 45.3 | 28.8 | 26.8 |
 | Shieldbearer | 46.2 | 47.8 | 30.2 | 30.7 |
 | Harpy | 54.8 | 59.0 | 39.0 | 42.3 |
 | Troll | 48.6 | 48.5 | 31.9 | 31.3 |
 | Grumblefoot | 55.8 | 52.4 | 36.8 | 33.2 |
 | Grumblemaw | 57.6 | 55.5 | 40.5 | 37.9 |
+
+The old dark Wolf measured higher (48.4, 53.1, 31.8, 31.9) and was harder
+to see: the measure is a mean over the whole figure, and the white coat is
+nearer the road's lightness while standing out to the eye by its edges and
+its scarlet rag.
 
 The Guards and the Barricade stand only on the road, so they are measured
 there. `e2e/look3d-contrast.spec.ts` holds every row.
@@ -145,9 +155,8 @@ failed in the full run at `b8b33b5` and passes now.
 
 ## Not done yet
 
-- Crews for the Tar Pit and the Fire Pot.
-- The town's condition as lives are lost, coin sacks and the living-map
-  details of part c.
+- The living-map details of part c other than the town (the flat looks'
+  small moving scenery).
 
 ## Not verified
 

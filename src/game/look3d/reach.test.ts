@@ -137,15 +137,15 @@ describe('the Longbow at every level and choice (verifier finding 2, milestone 6
 
 describe('the models a visit fetches (verifier finding 3, milestone 61a)', () => {
   it('the Longbow-only scenario fetches no machine', () => {
-    expect(modelsFor(SPIKE_LEVEL)).toEqual(['archer', 'goblin', 'towerPots']);
-    expect(modelsFor({ ...SPIKE_LEVEL, maxTowerLevel: 1 })).toEqual(['archer', 'goblin']);
+    expect(modelsFor(SPIKE_LEVEL)).toEqual(['archer', 'goblin', 'towerPots', 'town']);
+    expect(modelsFor({ ...SPIKE_LEVEL, maxTowerLevel: 1 })).toEqual(['archer', 'goblin', 'town']);
   });
 
   it('the six-tower scenario fetches every tower\'s model and its shot\'s', () => {
-    expect(modelsFor(CAST_LEVEL)).toEqual(['archer', 'crew', 'goblin', 'guard', 'musketeer', 'towerGuns', 'towerPots']);
+    expect(modelsFor(CAST_LEVEL)).toEqual(['archer', 'crew', 'goblin', 'guard', 'musketeer', 'stoker', 'towerGuns', 'towerPots', 'town']);
   });
 
   it('a level with only the Cannon fetches the guns and their gunner, and the pots only for the upgrade marks', () => {
-    expect(modelsFor({ ...CAST_LEVEL, allowedTowers: ['cannon'], maxTowerLevel: 1, allowedSpecials: [] })).toEqual(['crew', 'goblin', 'towerGuns']);
+    expect(modelsFor({ ...CAST_LEVEL, allowedTowers: ['cannon'], maxTowerLevel: 1, allowedSpecials: [] })).toEqual(['crew', 'goblin', 'towerGuns', 'town']);
   });
 });

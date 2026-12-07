@@ -9,16 +9,19 @@ Default output: assets/art-3d/wolf.glb
 
 The Wolf is the fast, weak pack enemy (twice the Goblin's speed). It follows
 the Goblin's contract (m60_goblin.py) and the bold figure style of the
-Longbow archer and the Musketeer: big, few masses, a dark body with light,
-saturated accents. A dark storm-grey coat with a darker saddle, a pale cream
-chest, muzzle and tail tip, amber eyes, a scarlet tongue and a torn scarlet
-neck rag. Big head and jaw, big paws, a jagged neck ruff and a bushy tail;
-from a high three-quarter camera the long low body, the pointed ears and the
-tail make the silhouette.
+Goblin and the Shieldbearer: big, few masses, strong colour marks. The game
+camera looks down on its back and it is small on a phone, so the back is the
+part that must read: a pale silver-white coat (lighter than the tan road and
+the grass, and still bright at night) with a charcoal stripe down the spine,
+a big white ruff and a broad scarlet rag knotted across the shoulders, dark
+ears and a big dark bushy tail with a cream tip, a cream muzzle, dark brows
+and big amber eyes, a scarlet tongue. A broad chest and head, big ears and
+big dark paws give a clear shape from above.
 
 Contract (Blender space): Z up, faces and runs toward +Y, paws on Z=0,
 centred on the origin, in the Goblin's units (the Goblin is 1.0 tall):
-0.72 tall at the shoulder, ears to 0.90, 1.33 from nose to tail tip.
+about 0.72 tall at the shoulder, ears to 0.93, 1.44 from nose to tail tip,
+0.52 wide across the ruff.
 Exported Y up (faces -Z). One armature "WolfRig", one skinned mesh "Wolf",
 one material "WolfMat" coloured by the vertex colour attribute "Col"
 (COLOR_0). 20 joints.
@@ -37,13 +40,16 @@ The paws, the four legs' end bones, stay flat on the ground while planted;
 the upper two bones of each leg are solved by two-bone IK.
 """
 
-import os
 import sys
-from math import cos, pi, radians, sin, sqrt
 
-import bpy
-import numpy as np
-from mathutils import Euler, Matrix, Quaternion, Vector
+sys.dont_write_bytecode = True
+
+import os  # noqa: E402
+from math import cos, pi, radians, sin, sqrt  # noqa: E402
+
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Euler, Matrix, Quaternion, Vector  # noqa: E402
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_OUT = os.path.join(ROOT_DIR, "assets", "art-3d", "wolf.glb")
@@ -67,16 +73,21 @@ def srgb_hex(code):
 
 
 # Palette. The ground is mid-green grass and a light tan road, lit warm by day
-# and dim blue by night, so the coat is dark and blue-leaning (never a tan or
-# a mid green) and the accents are light and saturated: cream chest, muzzle and
-# tail tip, amber eyes, scarlet tongue and rag. The legs are a step lighter
-# than the body so they read against it from above.
+# and dim blue by night, and the game camera looks down on the Wolf's back, so
+# the back must stand off both grounds by day and by night. A pale silver-white
+# coat does that (lighter than the road, far lighter than the grass, and still
+# bright under the blue night light); a charcoal stripe down the spine, dark
+# ears, a dark tail and a broad scarlet rag across the shoulders give it marks
+# that read against the white, and the white ruff makes the shoulders broad.
 PAL = {
-    "coat": srgb_hex("#323B4E"),     # storm grey-blue
-    "saddle": srgb_hex("#1E2433"),   # blue-black back, ears, tail brush
-    "leg": srgb_hex("#4A5670"),      # lower legs
-    "ruff": srgb_hex("#5A6886"),     # neck ruff, a step lighter so its jagged edge reads
-    "paw": srgb_hex("#262C3A"),
+    "coat": srgb_hex("#E8E4DA"),     # silver-white
+    "stripe": srgb_hex("#262A34"),   # charcoal stripe down the spine
+    "tail": srgb_hex("#3A3E4A"),     # dark tail brush (pale tip)
+    "ear": srgb_hex("#262A34"),      # ear backs
+    "leg": srgb_hex("#9A9AA4"),      # lower legs
+    "ruff": srgb_hex("#F8F5EE"),     # neck ruff, the brightest mass
+    "paw": srgb_hex("#262A34"),
+    "brow": srgb_hex("#262A34"),
     "cream": srgb_hex("#F4E4BC"),
     "inner": srgb_hex("#F2B9A0"),    # inner ear
     "eye": srgb_hex("#FFB81C"),      # amber
@@ -277,120 +288,122 @@ def torso_w(y):
 
 # Torso sections, back to front: centre (y, z), (half width, half height).
 TORSO = [
-    ((-0.410, 0.585), (0.060, 0.060)),
-    ((-0.370, 0.575), (0.110, 0.115)),
-    ((-0.270, 0.560), (0.135, 0.135)),
-    ((-0.140, 0.585), (0.118, 0.100)),
-    ((0.000, 0.565), (0.128, 0.135)),
-    ((0.150, 0.545), (0.142, 0.168)),
-    ((0.280, 0.555), (0.130, 0.150)),
-    ((0.370, 0.590), (0.085, 0.100)),
+    ((-0.410, 0.585), (0.075, 0.062)),
+    ((-0.370, 0.575), (0.140, 0.116)),
+    ((-0.270, 0.560), (0.168, 0.136)),
+    ((-0.140, 0.585), (0.150, 0.101)),
+    ((0.000, 0.565), (0.168, 0.136)),
+    ((0.150, 0.545), (0.200, 0.168)),
+    ((0.280, 0.555), (0.185, 0.150)),
+    ((0.370, 0.590), (0.110, 0.100)),
 ]
 
 
 def build_geometry():
     b = Builder()
 
-    # Torso: dark coat, blue-black saddle along the back, cream chest and brisket.
+    # Torso: broad pale body, cream chest and brisket.
     def torso_col(i, a):
         y = TORSO[i][0][0]
         down = sin(a)            # +1 underneath (v = t x u = -Z for t = +Y, u = +X)
         if y > 0.10 and down > 0.25:
             return "cream"
-        if down < -0.55:
-            return "saddle"
         return "coat"
 
     b.tube("torso", [(0, y, z) for (y, z), _ in TORSO], [r for _, r in TORSO], torso_col,
            [torso_w(y) for (y, _), _ in TORSO], sides=12)
 
-    # Neck and jagged ruff (dark above, cream bib below).
+    # Spine stripe: a flat charcoal band riding the top of the back, hips to shoulders.
+    spine = [sec for sec in TORSO if -0.38 <= sec[0][0] <= 0.30]
+    b.tube("stripe", [(0, y, z + hh - 0.006) for (y, z), (_, hh) in spine],
+           [(0.040, 0.016)] + [(0.062, 0.020)] * (len(spine) - 2) + [(0.050, 0.018)], "stripe",
+           [torso_w(y) for (y, _), _ in spine], sides=6, hint=X)
+
+    # Neck and jagged ruff: a big pale mane across the shoulders.
     nw = [{"chest": 1}, {"chest": 0.5, "neck": 0.5}, {"neck": 1}, {"neck": 0.6, "head": 0.4}]
     b.tube("neck", [(0, 0.26, 0.600), (0, 0.33, 0.650), (0, 0.40, 0.700), (0, 0.46, 0.730)],
-           [(0.105, 0.105), (0.100, 0.100), (0.088, 0.090), (0.080, 0.080)],
+           [(0.130, 0.110), (0.120, 0.104), (0.105, 0.094), (0.092, 0.084)],
            lambda i, a: "cream" if sin(a) > 0.3 else "coat", nw, sides=10, caps=(False, False))
-    spikes = [1.0, 0.68] * 6
-    b.tube("ruff", [(0, 0.240, 0.590), (0, 0.300, 0.630), (0, 0.370, 0.680), (0, 0.420, 0.712)],
-           [(0.112, 0.112), (0.190, 0.180), (0.165, 0.158), (0.090, 0.092)],
+    spikes = [1.0, 0.70] * 6
+    b.tube("ruff", [(0, 0.245, 0.590), (0, 0.300, 0.625), (0, 0.370, 0.672), (0, 0.425, 0.708)],
+           [(0.200, 0.160), (0.262, 0.178), (0.220, 0.160), (0.110, 0.094)],
            lambda i, a: "cream" if sin(a) > 0.2 else "ruff",
            [{"chest": 1}, {"chest": 0.7, "neck": 0.3}, {"neck": 1}, {"neck": 1}],
            sides=12, star=[None, spikes, spikes, None], caps=(False, False))
 
-    # Scarlet rag: a band round the shoulders just behind the ruff and one torn
-    # end lying back along the left shoulder (both seen from above).
-    b.tube("rag", [(0, 0.190, 0.550), (0, 0.235, 0.553)], [(0.150, 0.177), (0.146, 0.172)], "scarlet",
+    # Scarlet rag: a broad band round the shoulders just behind the ruff, a big
+    # knot on top of the right shoulder and two torn ends lying back along the
+    # back (all seen from above).
+    b.tube("rag", [(0, 0.125, 0.548), (0, 0.235, 0.552)], [(0.216, 0.186), (0.212, 0.180)], "scarlet",
            {"chest": 1}, sides=12, caps=(False, False))
-    knot = Vector((0.148, 0.205, 0.625))
-    b.ball("rag", knot, (0.030, 0.034, 0.034), "scarlet", {"chest": 1}, seg=6, rings=4)
-    for dz, ln in ((0.02, 0.15), (-0.03, 0.11)):
-        b.tube("rag", [knot, knot + Vector((0.018, -ln * 0.5, dz)), knot + Vector((0.010, -ln, dz * 2 - 0.03))],
-               [(0.026, 0.008), (0.024, 0.008), (0.006, 0.004)], "scarlet", {"chest": 1}, sides=4, hint=Z)
+    knot = Vector((0.110, 0.200, 0.722))
+    b.ball("rag", knot, (0.046, 0.044, 0.036), "scarlet", {"chest": 1}, seg=6, rings=4)
+    for dx, ln in ((0.035, 0.20), (-0.045, 0.15)):
+        b.tube("rag", [knot, knot + Vector((dx * 0.5, -ln * 0.5, -0.002)), knot + Vector((dx, -ln, -0.018))],
+               [(0.040, 0.009), (0.036, 0.009), (0.010, 0.005)], "scarlet", {"chest": 1}, sides=4, hint=X)
 
-    # Head: big skull, cream cheeks and muzzle, black nose, amber eyes.
+    # Head: big broad skull, cream cheeks, brows and muzzle, black nose, big amber eyes.
     hw = {"head": 1}
-    skull_c = Vector((0, 0.480, 0.745))
+    skull_c = Vector((0, 0.480, 0.748))
 
     def skull_col(d):
         if d.z < -0.35 or (d.y > 0.55 and d.z < 0.15):
             return "cream"
-        if d.z > 0.75:
-            return "saddle"
         return "coat"
 
-    b.ball("head", skull_c, (0.112, 0.118, 0.098), skull_col, hw, seg=12, rings=6)
+    b.ball("head", skull_c, (0.138, 0.128, 0.104), skull_col, hw, seg=12, rings=6)
     for s in (-1, 1):
         # Cheek tuft: a jagged cream point sweeping back and out.
-        root = Vector((s * 0.080, 0.49, 0.700))
-        tip = root + Vector((s * 0.090, -0.110, -0.030))
-        b.tube("cheek", [root, lerp(root, tip, 0.5), tip], [(0.044, 0.034), (0.030, 0.020), (0.004, 0.003)],
+        root = Vector((s * 0.100, 0.49, 0.705))
+        tip = root + Vector((s * 0.110, -0.120, -0.030))
+        b.tube("cheek", [root, lerp(root, tip, 0.5), tip], [(0.054, 0.040), (0.036, 0.024), (0.004, 0.003)],
                "cream", hw, sides=4, hint=Z)
-    b.tube("muzzle", [(0, 0.540, 0.735), (0, 0.610, 0.718), (0, 0.680, 0.700), (0, 0.715, 0.692)],
-           [(0.074, 0.064), (0.060, 0.050), (0.046, 0.040), (0.030, 0.028)],
-           lambda i, a: "coat" if (sin(a) < -0.7 and i < 2) else "cream", hw, sides=8)
-    b.ball("nose", (0, 0.715, 0.708), (0.036, 0.030, 0.028), "nose", hw, seg=6, rings=3)
+    b.tube("muzzle", [(0, 0.540, 0.738), (0, 0.610, 0.720), (0, 0.680, 0.702), (0, 0.718, 0.694)],
+           [(0.084, 0.068), (0.068, 0.054), (0.052, 0.042), (0.034, 0.030)], "cream", hw, sides=8)
+    b.ball("nose", (0, 0.718, 0.712), (0.040, 0.032, 0.030), "nose", hw, seg=6, rings=3)
     for s in (-1, 1):
-        b.ball("eye", (s * 0.066, 0.560, 0.775), (0.032, 0.024, 0.028), "eye", hw, seg=6, rings=4)
-        b.ball("pupil", (s * 0.078, 0.580, 0.778), (0.012, 0.008, 0.016), "ink", hw, seg=4, rings=3)
-        b.tube("brow", [(s * 0.025, 0.580, 0.808), (s * 0.110, 0.525, 0.800)],
-               [(0.020, 0.013), (0.014, 0.009)], "saddle", hw, sides=4, hint=Z)
+        b.ball("eye", (s * 0.078, 0.572, 0.786), (0.044, 0.030, 0.036), "eye", hw, seg=6, rings=4)
+        b.ball("pupil", (s * 0.094, 0.592, 0.790), (0.010, 0.008, 0.016), "ink", hw, seg=4, rings=3)
+        b.tube("brow", [(s * 0.030, 0.585, 0.830), (s * 0.130, 0.530, 0.818)],
+               [(0.026, 0.014), (0.018, 0.010)], "brow", hw, sides=4, hint=Z)
 
-    # Ears: tall points, dark outside, warm cream inside.
+    # Ears: big points, dark outside, warm cream inside.
     for s in (-1, 1):
-        base = Vector((s * 0.062, 0.450, 0.800))
-        tip = Vector((s * 0.112, 0.405, 0.925))
+        base = Vector((s * 0.078, 0.450, 0.812))
+        tip = Vector((s * 0.150, 0.400, 0.924))
         path = [base, lerp(base, tip, 0.45), tip]
         wide = Vector((1, 0.25 * s, 0))
-        b.tube("ear", path, [(0.060, 0.022), (0.042, 0.017), (0.004, 0.003)], "saddle", hw, sides=6, hint=wide,
+        b.tube("ear", path, [(0.078, 0.026), (0.054, 0.020), (0.004, 0.003)], "ear", hw, sides=6, hint=wide,
                caps=(False, True))
-        fwd = Vector((0, 0.020, 0))
+        fwd = Vector((0, 0.024, 0))
         b.tube("ear_inner", [base + fwd + Vector((0, 0, 0.012)), lerp(base, tip, 0.5) + fwd, lerp(base, tip, 0.85) + fwd],
-               [(0.036, 0.008), (0.026, 0.007), (0.004, 0.003)], "inner", hw, sides=4, hint=wide, caps=(False, True))
+               [(0.048, 0.009), (0.034, 0.008), (0.005, 0.003)], "inner", hw, sides=4, hint=wide, caps=(False, True))
 
     # Jaw: cream lower jaw, fangs and a scarlet tongue lolling out to the right.
     jw = {"jaw": 1}
     b.tube("jaw", [(0, 0.500, 0.672), (0, 0.590, 0.662), (0, 0.660, 0.652), (0, 0.690, 0.650)],
-           [(0.062, 0.030), (0.050, 0.026), (0.036, 0.020), (0.020, 0.012)], "cream", jw, sides=8, hint=X)
-    b.tube("mouth_in", [(0, 0.560, 0.684), (0, 0.660, 0.672)], [(0.038, 0.008), (0.024, 0.006)], "mouth", jw,
+           [(0.070, 0.032), (0.056, 0.028), (0.040, 0.021), (0.022, 0.012)], "cream", jw, sides=8, hint=X)
+    b.tube("mouth_in", [(0, 0.560, 0.684), (0, 0.660, 0.672)], [(0.042, 0.008), (0.026, 0.006)], "mouth", jw,
            sides=6)
     for s in (-1, 1):
-        f = Vector((s * 0.028, 0.660, 0.680))
-        b.tube("fang", [f, f + Vector((0, 0.004, 0.028))], [0.009, 0.002], "fang", jw, sides=4)
-    b.tube("tongue", [(0.010, 0.590, 0.678), (0.035, 0.650, 0.672), (0.060, 0.670, 0.640), (0.068, 0.660, 0.600)],
-           [(0.026, 0.008), (0.028, 0.008), (0.024, 0.008), (0.016, 0.006)], "scarlet", jw, sides=6,
+        f = Vector((s * 0.030, 0.660, 0.680))
+        b.tube("fang", [f, f + Vector((0, 0.004, 0.030))], [0.010, 0.002], "fang", jw, sides=4)
+    b.tube("tongue", [(0.010, 0.590, 0.678), (0.038, 0.650, 0.672), (0.066, 0.670, 0.640), (0.074, 0.660, 0.598)],
+           [(0.030, 0.009), (0.032, 0.009), (0.028, 0.009), (0.018, 0.007)], "scarlet", jw, sides=6,
            hint=[X, X, Vector((0.6, 0, 0.8)), Vector((0.2, 0, 1))])
 
-    # Tail: bushy, jagged, dark brush with a cream tip.
+    # Tail: big, bushy and jagged, dark with a large cream tip.
     tw = [{"hips": 1}, {"hips": 0.4, "tail1": 0.6}, {"tail1": 1}, {"tail1": 0.5, "tail2": 0.5}, {"tail2": 1},
           {"tail2": 1}, {"tail2": 1}]
-    tpts = [(0, -0.355, 0.618), (0, -0.410, 0.616), (0, -0.480, 0.612), (0, -0.545, 0.600), (0, -0.605, 0.582),
-            (0, -0.605, 0.582), (0, -0.665, 0.560)]
-    tspikes = [1.0, 0.72] * 5
-    b.tube("tail", tpts, [(0.036, 0.036), (0.060, 0.056), (0.082, 0.074), (0.088, 0.078), (0.074, 0.066),
-                          (0.074, 0.066), (0.012, 0.012)],
-           ["coat", "coat", "saddle", "saddle", "saddle", "cream", "cream"], tw, sides=10,
+    tpts = [(0, -0.355, 0.620), (0, -0.410, 0.620), (0, -0.480, 0.614), (0, -0.545, 0.600), (0, -0.585, 0.588),
+            (0, -0.585, 0.588), (0, -0.690, 0.552)]
+    tspikes = [1.0, 0.70] * 5
+    b.tube("tail", tpts, [(0.046, 0.044), (0.084, 0.076), (0.118, 0.100), (0.128, 0.106), (0.118, 0.098),
+                          (0.118, 0.098), (0.014, 0.014)],
+           ["tail", "tail", "tail", "tail", "tail", "cream", "cream"], tw, sides=10,
            star=[None, tspikes, tspikes, tspikes, tspikes, tspikes, None])
 
-    # Legs: muscled upper legs in the coat colour, lighter lower legs, big dark paws.
+    # Legs: muscled upper legs in the coat colour, grey lower legs, big dark paws.
     for side in ("L", "R"):
         s = side_x(side)
         for leg, owner in (("F", "chest"), ("H", "hips")):
@@ -399,16 +412,16 @@ def build_geometry():
             top = j0 + Vector((0, 0, 0.07))
             if leg == "F":
                 pts = [top, j0, lerp(j0, j1, 0.55), j1, lerp(j1, j2, 0.5), j2, lerp(j2, j3, 0.6)]
-                rad = [0.072, 0.076, 0.066, 0.050, 0.044, 0.040, 0.040]
+                rad = [0.082, 0.086, 0.074, 0.056, 0.050, 0.046, 0.046]
             else:
                 pts = [top, j0, lerp(j0, j1, 0.5), j1, lerp(j1, j2, 0.5), j2, lerp(j2, j3, 0.6)]
-                rad = [0.082, 0.090, 0.080, 0.052, 0.044, 0.038, 0.040]
+                rad = [0.094, 0.102, 0.090, 0.058, 0.050, 0.044, 0.046]
             col = ["coat", "coat", "coat", "leg", "leg", "leg", "leg"]
             wts = [{owner: 1}, {owner: 0.4, a: 0.6}, {a: 1}, {a: 0.5, bb: 0.5}, {bb: 1}, {bb: 0.5, c: 0.5}, {c: 1}]
             b.tube("leg", pts, [(r * 0.85, r) for r in rad], col, wts, sides=8, hint=X, caps=(False, False))
             # Paw: big, flat-soled on Z=0 at rest, toes forward.
-            pc = j3 + Vector((0, 0.018, 0))
-            b.ball("paw_" + leg + side, pc, (0.056, 0.072, PAD_H), "paw", {c: 1}, seg=8, rings=4)
+            pc = j3 + Vector((0, 0.022, 0))
+            b.ball("paw_" + leg + side, pc, (0.068, 0.088, PAD_H), "paw", {c: 1}, seg=8, rings=4)
     return b
 
 
