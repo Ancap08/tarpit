@@ -2922,3 +2922,6 @@ can change it; "Kyle" means Kyle decided.
   `tarpit-m63-verify` were removed. Their branches (`m66-verify`,
   `m71-verify`, `m63-verify`, `m61b-verify`, `m70-verify`) are kept, with
   the verifier reports.
+- **Decided (Kyle), 2026-12-07, milestone 65:** the new interface and
+  layout A become the default together with the 3D look. Scope written by
+  the coordinator in `docs/SCOPE-v5.md`, milestone 65.
