@@ -42,9 +42,12 @@ Branch `m63-world`. Each sheet shows all three boards at 1280 x 800,
 - Night: more light from the sky and the moon and a paler haze. Measured
   mean brightness of the picture is about 0.78 of day (it was under 0.7),
   and it is still plainly night. The existing test "night is the same board
-  under a darker light" had a limit of 0.7 of day; it is now 0.85. The
-  contrast floor for figures at night is the cast track's test; this light
-  has not been checked against it yet.
+  under a darker light" had a limit of 0.7 of day; it is now 0.85.
+- Night against the cast track's contrast floor (mean Delta E of 18,
+  `e2e/look3d-contrast.spec.ts`, run after merging `dcd4348`): every tower
+  and enemy passes on grass and on road. The lowest at night is the
+  Barricade on road at 27.1; the lowest tower is the Longbow and the Fire
+  Pot on road at 31.1; every enemy is 40 or more.
 
 ## 3. Ground
 
@@ -70,20 +73,28 @@ Branch `m63-world`. Each sheet shows all three boards at 1280 x 800,
 - Both run on the light setting too; their measured cost is within noise
   (see below).
 
-## 5. Bloom and colour grade (behind `&grade=1`, full setting only)
+## 5. Bloom and colour grade (on, full setting only; `&grade=0` turns it off)
 
 [grade-sheet.jpg](grade-sheet.jpg)
 
 From `three`'s own post-processing files: bloom on the brightest parts
 (fire, flashes, sunlit water and pale stone), then a small grade (a little
-more contrast and colour, warm lights, cool shadows, darker corners). Off
-by default; on the light setting it is never drawn.
+more contrast and colour, warm lights, cool shadows, darker corners). On
+the light setting it is never drawn.
+
+Kyle read his iPhone with and without it (median 16 to 17 ms on both,
+95th about 23 to 24 with jumps toward 30) and kept it. Because the 95th is
+close to the 33 ms limit, a device measured too slow **loses bloom and the
+grade first** and keeps the full setting; only if it is still too slow is
+it given the light setting. `world.test.ts` holds that order, and the
+slow-device browser test watches it happen: full with the grade, full
+without, light.
 
 Link pair for the iPhone (add `&board=riverbend` or `&board=switchback`,
 `&perf=1` for the frame readout; `localhost:4181` on the Mac):
 
-- Off: `http://192.168.1.178:4181/?look=3d&towers=all&scale=1.4`
-- On: `http://192.168.1.178:4181/?look=3d&towers=all&scale=1.4&grade=1`
+- On: `http://192.168.1.178:4181/?look=3d&towers=all`
+- Off: `http://192.168.1.178:4181/?look=3d&towers=all&grade=0`
 
 ## What a frame costs
 
@@ -116,19 +127,78 @@ finding about Riverbend.
   between neighbouring rows. They say nothing about the steps' relative
   cost. A quieter rerun at a small size could, if the number is wanted.
 
+## 6. Full-bleed study for a phone on its side (`&bleed=1`, not the default)
+
+[bleed-sheet.jpg](bleed-sheet.jpg) (old interface),
+[bleed-new-interface-sheet.jpg](bleed-new-interface-sheet.jpg)
+
+The 3D picture runs out to the page's left and right edges, so the bands
+beside the game show the wood and the ground instead of the page's cream
+(old interface) or dark (new). It is the same camera seen through a wider
+window: the board is the same size in the same place, taps and health bars
+are where they were (`lens.test.ts` holds the drawing camera to the tap
+camera for the widened picture in both interfaces), and the Phaser
+interface is not moved.
+
+Link pair (add `&ui=new` for the new interface, `&board=` for the others):
+
+- As it stands: `http://192.168.1.178:4181/?look=3d&towers=all`
+- Full-bleed: `http://192.168.1.178:4181/?look=3d&towers=all&bleed=1`
+
+**Safe areas.** The page already asks for the whole screen
+(`viewport-fit=cover`) and Phaser keeps the game's canvas inside the safe
+area, so the board and every control stay clear of the notch. Only the
+added scenery runs under the notch and the home bar's side. Not yet seen on
+the iPhone itself.
+
+**What it costs.** 31% more pixels on an 844 x 390 screen (1687 x 645
+drawn, was 1291 x 645). On this Mac's GPU with 40 enemies and 18 towers
+(`frames-bleed.json`), median / 95th percentile in ms:
+
+| Board | Full, as it stands | Full, full-bleed | Light, as it stands | Light, full-bleed |
+|---|---|---|---|---|
+| Meadow | 6.8 / 11.3 | 8.5 / 13.6 | 3.2 / 7.5 | 2.9 / 6.0 |
+| Riverbend | 7.0 / 10.6 | 8.6 / 12.7 | 3.2 / 6.4 | 3.0 / 5.9 |
+| Switchback | 7.4 / 10.8 | 8.4 / 12.7 | 3.5 / 7.5 | 4.2 / 7.7 |
+
+So 1 to 1.7 ms more a frame at the full setting, most of it bloom and the
+grade working on more pixels; nothing measurable on the light setting. On
+an iPhone whose 95th is already near 30 ms this is the risk: it could push
+some phones off the grade. The iPhone's `&perf=1` readout decides.
+
+**What would have to change to make it the default:**
+
+- Old interface: the bar at the bottom is as wide as the game's canvas, so
+  the page's cream still shows beside the bar (see the sheet). The bar
+  would need a backdrop across the page, or the choice is made for the new
+  interface only.
+- New interface: the header and the build dock sit on the dark page above
+  and below the picture; the picture now meets them edge to edge, which
+  works, but the interface track should look at the join.
+- Portrait: there are no side bands on a phone held upright, so nothing
+  changes there; on a tablet upright there are, and the same widening
+  works, untested.
+- Above and below: this study only widens. On a screen with bands above
+  and below the game (a Mac window, 1280 x 800) they stay as they are.
+- The title and the menus are Phaser pictures on the page's colour; a game
+  that fills the screen followed by a title that does not is a visible
+  change of frame. That is the interface track's.
+- Classic and Painted have no 3D picture to widen: the 3D look would be
+  the only look that fills the screen.
+- Tests: a browser test at 844 x 390 that the canvas spans the page and
+  taps still land (only the unit test covers the camera today).
+
 ## Review switches (stored nowhere)
 
 - `&was=lighting`, `&was=ground`, `&was=motion` (or several, with commas):
   the look before that step.
-- `&grade=1`: bloom and the grade.
+- `&grade=0`: without bloom and the grade.
+- `&bleed=1`: the full-bleed study below.
 - `&camera=was|a|c`: the camera study's other angles.
 
 ## Not verified
 
 - Nothing here has been on the iPhone: frame times, the grade's cost, the
   sway and the smoke on the phone.
-- The whole browser suite has not been run since these changes; the 3D
-  look's own project has (60 tests; four failed under load in the first
-  run, one a real limit since changed, and all four passed when rerun).
-- Night against the cast track's contrast floor.
+- The full-bleed study on the iPhone: the notch side, and the frame time.
 - Safari and Firefox.
