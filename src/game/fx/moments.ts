@@ -5,7 +5,7 @@ import type { Rect } from '../input';
 import { ACT_ONE_LAST_WAVE, SPECIAL_DEFS, specialAllowed, type GameState, type GameEvent, type MapDef } from '../../sim';
 import { sound } from '../audio/engine';
 import { CLEAN_SIEGE_PHONE_HEADER, fontPx, type Layout } from '../layout';
-import { ACT_TWO_TEXT, BARRICADE_UNLOCKED, BARRICADE_UNLOCK_HINT, BOON_NAMES, BOSS_BANNER_SUB, GRUMBLEMAW_SUB, GUARDS_UNLOCKED, GUARDS_UNLOCK_HINT, ENEMY_NAMES, PACK_CALL_TEXT, REWARD_PICKED_TEXT, waveStartBanner, waveClearBanner, bonusGoldText } from '../names';
+import { ACT_TWO_TEXT, BARRICADE_UNLOCKED, BARRICADE_UNLOCK_HINT, BOON_NAMES, BOSS_BANNER_SUB, GRUMBLEMAW_SUB, GUARDS_UNLOCKED, GUARDS_UNLOCK_HINT, ENEMY_NAMES, HELP_TEXT, PACK_CALL_TEXT, REWARD_PICKED_TEXT, waveStartBanner, waveClearBanner, bonusGoldText } from '../names';
 import { COLORS, FONT, TEXT } from '../palette';
 import { battleFont, battleWeight, rounded, skinFor, textMetrics } from '../ui/newTheme';
 import { DeviceTextFit, textSlot } from '../ui/deviceText';
@@ -97,6 +97,15 @@ export class Moments {
           this.packAt = now;
           this.banners.push({ text: PACK_CALL_TEXT, sub: '', big: false }, now);
           sound.play('packCall');
+          break;
+        // Milestone 71: the hidden helps say so in a short banner, with the coin and charge-ready sounds.
+        case 'purse':
+          this.banners.push({ ...HELP_TEXT.purse, big: false }, now);
+          sound.play('coin');
+          break;
+        case 'quickHandsHelp':
+          this.banners.push({ ...HELP_TEXT.quickHands, big: false }, now);
+          sound.play('chargeReady');
           break;
         case 'won':
         case 'lost':

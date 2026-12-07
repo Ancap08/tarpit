@@ -330,6 +330,8 @@ export function installGlobal(game: Phaser.Game): void {
     setSpeed: (speed) => scene().setSpeed(speed),
     speed: () => scene().speed,
     cheatGold: () => scene().cheatGold(),
+    findPurse: () => scene().findPurse(),
+    quickHandsHelp: () => scene().quickHandsHelp(),
     uiRects: () => {
       if (!game.scene.isActive('title')) scene(); // throws between scenes, as the other hooks do
       return uiRectsOf(game);

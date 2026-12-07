@@ -125,6 +125,9 @@ export interface TarpitTestApi {
   speed(): 1 | 2 | 3;
   /** The gold cheat through the scene, as five quick taps on Gold do (milestone 30). */
   cheatGold(): ReturnType<GameScene['cheatGold']>;
+  /** Milestone 71: the hidden helps through the scene's actions (no gestures; any mode). */
+  findPurse(): ReturnType<GameScene['findPurse']>;
+  quickHandsHelp(): ReturnType<GameScene['quickHandsHelp']>;
   /**
    * Canvas-space rectangles of everything clickable, by name: `startWave`,
    * `speed`, `bar:musketeer`, `bar:cannon`, `bar:tarpit`, `bar:longbow`,

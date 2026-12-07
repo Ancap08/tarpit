@@ -11625,3 +11625,35 @@ reach without `?act3=1` differs from `0bce563`.
   `src/game/ui/siege-verifier.test.ts` (10 tests). Full runs: lint,
   typecheck clean; `npm test` 3,004 passed in 143 files; e2e 1,385 passed,
   8 skipped, keep-cost 2 passed.
+
+## Milestone 71: two hidden helps (implementer, Claude Opus 5.5)
+
+Readings chosen where the scope was ambiguous or collided with the code:
+
+- **The coin is the old cheat's tap area.** Five presses on the Gold
+  readout within 2 s already give the milestone 30 gold cheat (+500, marks
+  the run, no stars). The scope's "gold coin in the header" is the same
+  readout, and the coin glyph is not drawn in every look (classic portrait
+  has none), so the gestures could not be told apart by place. Reading: in
+  a campaign level the first five presses find the purse; once it is
+  found, five more are the old cheat as before. Free play and the Keep
+  exhibition keep the cheat on the first five. Kyle may prefer the purse
+  to replace the cheat in campaign levels, or a different gesture.
+- **Test mode.** The helps answer gestures in test mode only with
+  `&helps=1`, so every existing gold cheat spec still gets the cheat. The
+  test hooks `findPurse()` and `quickHandsHelp()` call the sim directly.
+- **Quick hands only during a wave.** A feather-barrel wait shows its
+  countdown in setup too, but the Special cannot be used there; quick hands
+  is refused outside a wave (`not-in-wave`).
+- **"Not a penny style gold feats".** No feat counts gold: Not a penny is
+  no leaks. The five feats (Not a penny, Bare hands, Few hands, Not a nail,
+  Unbroken) are all judged from recorded events (leaks, casts, builds,
+  repairs, the gate), none of which the purse changes. Quick hands can
+  only follow a cast, so Bare hands is already missed when it is used;
+  `earnedFeat` also checks `quickHandsTick` so the rule is written down.
+- **The level result** is `campaignResultText(...).helps` (`{ purse,
+  quickHands }`), from `purseTick` and `quickHandsTick` on the state. It is
+  not saved to the campaign store: nothing reads it yet, and the save format
+  stays as it is.
+- **Feedback** is a moment banner (heading and line), with the existing
+  `coin` sound for the purse and `chargeReady` for quick hands.
