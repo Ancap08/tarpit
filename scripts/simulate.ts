@@ -222,7 +222,7 @@ try {
   const firstAct = checkCampaign(LEVELS.slice(0, 10), CAMPAIGN_CONTEXTS.slice(0, 10));
   const minutes = (ticks: number) => (ticks / TICKS_PER_SECOND / 60).toFixed(2);
   const score = (run?: Pick<Gate.LevelScore, 'stars' | 'lives'>) => run ? `${run.stars}/${run.lives}` : '—';
-  function printLevel(row: Gate.LevelCheck, index: number, level = LEVELS[index]): void {
+  function printLevel(row: Gate.LevelCheck, index: number, level: (typeof ACT_THREE_LEVELS)[number] = LEVELS[index]): void {
     console.log([level.id, level.waves.length, row.good?.spawned ?? '—', level.startGold, level.hpScale,
       score(row.good), score(row.person), score(row.beginner), score(row.feathers), row.feathers?.featherUse?.pathBTowers ?? '—',
       row.feathers?.featherUse?.barrelCasts ?? '—', row.feathers?.featherUse?.feathered ?? '—', score(row.noSpecials), row.openingCount, row.good ? minutes(row.good.tick) : '—', row.good?.peakAlive ?? '—',
@@ -256,20 +256,23 @@ try {
     console.log(`S1 Person mean ${previousMean.toFixed(2)} to ${secondMean.toFixed(2)}, handover ${handover}, largest drop ${largestDrop} lives.`);
   }
   console.log(`Twenty levels: ${minutes(campaign.totalTicks)} minutes. ${campaign.ok ? 'P1–P2, L1–L8, T1–T3, F1–F3, V1, S1 and R6 pass' : 'MISS ' + campaign.failed.join(', ')}`);
-  // Act Three (milestone 66): each level through the level gate, and the
-  // act's step for the person-like player against Act Two. L8 (Good's mean
-  // lives, first third against last) is not applied past level 20: see
-  // src/sim/actThree.test.ts.
+  // Act Three (milestones 66 and 68): the campaign rules over all thirty
+  // levels, and the act's step for the person-like player against Act Two.
+  // L8's mean drop covers levels 1 to 20 (GATE_LIMITS.meanLivesDropStops).
   const { ACT_THREE_LEVELS } = await server.ssrLoadModule('/src/sim/actThreeLevels.ts') as typeof ActThree;
   const { ACT_THREE_CONTEXTS } = await server.ssrLoadModule('/src/sim/campaignContexts.ts') as typeof Contexts;
-  const { checkLevel, GATE_LIMITS } = await server.ssrLoadModule('/src/sim/checkLevel.ts') as typeof Gate;
+  const { GATE_LIMITS } = await server.ssrLoadModule('/src/sim/checkLevel.ts') as typeof Gate;
   console.log('\nThird act (stars/lives)');
-  const actThree = ACT_THREE_LEVELS.map((level, index) => checkLevel(level, ACT_THREE_CONTEXTS[index]));
+  const threeActs = checkCampaign([...LEVELS, ...ACT_THREE_LEVELS], [...CAMPAIGN_CONTEXTS, ...ACT_THREE_CONTEXTS]);
+  const actThree = threeActs.levels.slice(LEVELS.length);
   actThree.forEach((row, index) => printLevel(row, index, ACT_THREE_LEVELS[index]));
   const personMean = (rows: readonly Gate.LevelCheck[]) => rows.reduce((sum, row) => sum + (row.person?.lives ?? 0), 0) / rows.length;
   const [actTwoMean, actThreeMean] = [personMean(campaign.levels.slice(10)), personMean(actThree)];
-  const actThreeOk = actThree.every(row => row.ok) && actTwoMean - actThreeMean >= GATE_LIMITS.actMeanDrop;
-  console.log(`Act Three: Person mean ${actTwoMean.toFixed(2)} in Act Two to ${actThreeMean.toFixed(2)}. ${actThreeOk ? 'every level passes its gate and the act is harder' : 'MISS'}`);
+  const actStep = actTwoMean - actThreeMean;
+  const actThreeOk = threeActs.ok && actStep >= GATE_LIMITS.actMeanDrop;
+  if (threeActs.stepUp) console.log(`S1 over levels 11 to 30: largest drop ${threeActs.stepUp.largestDrop} lives.`);
+  console.log(`Thirty levels: ${threeActs.ok ? 'every campaign rule passes' : 'MISS ' + threeActs.failed.join(', ')}. ` +
+    `Act Three: Person mean ${actTwoMean.toFixed(2)} in Act Two to ${actThreeMean.toFixed(2)}, a step of ${actStep.toFixed(2)} against ${GATE_LIMITS.actMeanDrop}. ${actThreeOk ? 'The act is harder' : 'MISS'}`);
   if (!actThreeOk) process.exitCode = 1;
   const { levelStars } = await server.ssrLoadModule('/src/sim/campaignProgress.ts') as typeof Progress;
   console.log('\nAct Two barrel controls (stars/lives, barrel casts/newly feathered)');

@@ -80,7 +80,7 @@ import { ACT_TWO_HP_GROWTH, DEFAULT_DIFFICULTY, DIFFICULTY_DEFS, campaignHpFacto
 import { ENEMY_STATS, isBoss } from './enemies';
 import { createGate, LAST_STAND_TICKS } from './gate';
 import { CAMPAIGN_START_LIVES, type GateDef, type LevelDef, type SiegeDef } from './levelTypes';
-import { pathLength, resolveMap, type LevelMapId } from './map';
+import { levelMap, pathLength, resolveMap, type LevelMapId } from './map';
 import { roadLength } from './roads';
 import { applyBurn, applySpecialSlow, enemyPosition } from './combat';
 import { SPECIAL_DEFS, ZONE_LINGER_TICKS, refillAtWaveStart, tarLingerTicks } from './specials';
@@ -118,7 +118,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   )) throw new RangeError(`Invalid reward waves in level ${level.id}`);
   const difficulty = level ? DEFAULT_DIFFICULTY : options.difficulty ?? DEFAULT_DIFFICULTY;
   const def = DIFFICULTY_DEFS[difficulty];
-  const map = resolveMap(level?.map ?? options.map, level?.keepRoads);
+  const map = level ? levelMap(level) : resolveMap(options.map);
   const { gate, windows, wallSiteTax } = level ?? options;
   return {
     map,

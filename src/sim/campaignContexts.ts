@@ -37,9 +37,6 @@ export const CAMPAIGN_CONTEXTS: readonly LevelContext[] = [
 
 /** Act Three brings in no tower, special, enemy or tax; each level bends ones already met. */
 export const ACT_THREE_CONTEXTS: readonly LevelContext[] = [
-  { band: 'late', introduces: null },
-  { band: 'late', introduces: null },
-  { band: 'late', introduces: null },
-  { band: 'late', introduces: null },
-  { band: 'late', introduces: null },
+  ...Array.from({ length: 9 }, (): LevelContext => ({ band: 'late', introduces: null })),
+  { band: 'finale', introduces: null },
 ];

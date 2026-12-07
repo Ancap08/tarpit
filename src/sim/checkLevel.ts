@@ -6,7 +6,7 @@ import { botBeginner, botFeathers, botGood, botGoodFeat, botPerson, botPersonFea
 import { ENEMY_STATS } from './enemies';
 import { createGame, spawnTick } from './game';
 import { CAMPAIGN_START_LIVES, TWO_STAR_LIVES, type LevelDef, type TaxKind } from './levelTypes';
-import { MAP_IDS, resolveMap } from './map';
+import { levelMap, MAP_IDS, resolveMap } from './map';
 import { commonRoadStart, roadIds, roadLength } from './roads';
 import { SPECIAL_DEFS, type SpecialType } from './specials';
 import { TICKS_PER_SECOND } from './time';
@@ -144,6 +144,14 @@ function validTaxesAndFeat(level: LevelDef): boolean {
     (feat.kind === 'maxTowers' && whole(feat.limit, 0));
 }
 
+/** Off the Keep a group may take the main road, or a named road its board has. */
+function namedRoadsExist(level: LevelDef): boolean {
+  const named = level.waves.flatMap(wave => wave.groups.flatMap(group => group.road ?? []));
+  if (!named.length) return true;
+  const roads = roadIds(levelMap(level));
+  return named.every(road => roads.includes(road));
+}
+
 function validLevel(level: LevelDef): boolean {
   const keep = level.map === 'keep';
   const map = keep && resolveMap(level.map, level.keepRoads);
@@ -153,7 +161,7 @@ function validLevel(level: LevelDef): boolean {
     whole(gate.yardLength, 1, Math.floor(roadLength(map))) && roadIds(map).every(road =>
       commonRoadStart(map, undefined, road) <= roadLength(map) - gate.yardLength) &&
     level.waves.every(wave => wave.groups.every(group => group.road !== undefined && roadIds(map).includes(group.road))) :
-    (level.map === 'pass' || MAP_IDS.some(id => id === level.map));
+    (level.map === 'pass' || MAP_IDS.some(id => id === level.map)) && namedRoadsExist(level);
   return whole(level.id, 1) && validMap && validTaxesAndFeat(level) &&
     whole(level.startGold, ...GATE_LIMITS.startGold) &&
     Number.isFinite(level.hpScale) && level.hpScale >= GATE_LIMITS.hpScale[0] && level.hpScale <= GATE_LIMITS.hpScale[1] &&

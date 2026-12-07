@@ -159,6 +159,28 @@ export const PASS: MapDef = {
   water: [PASS_TARN],
 };
 
+export const PASS_GOAT_ROAD = 'goat';
+
+/**
+ * The Pass with its goat track open: a second road in from the west edge,
+ * through the crags, that joins the main road where the crest begins and so
+ * skips the coil. It runs over crag cells only, so the build mask is the Pass's.
+ */
+export const PASS_GOAT_TRACK: MapDef = {
+  ...PASS,
+  otherRoads: [{
+    id: PASS_GOAT_ROAD,
+    approach: [{ x: 0, y: 160 }, { x: 160, y: 160 }, { x: 160, y: 96 }],
+    joinIndex: 6,
+  }],
+};
+
+/** The board a level is played on. A Pass level that sends a group by a named road opens the goat track. */
+export function levelMap(level: { map: LevelMapId; keepRoads?: KeepRoads; waves: readonly { groups: readonly { road?: string }[] }[] }): MapDef {
+  if (level.map === 'pass' && level.waves.some(wave => wave.groups.some(group => group.road !== undefined))) return PASS_GOAT_TRACK;
+  return resolveMap(level.map, level.keepRoads);
+}
+
 /** True for a registered map id (title selection, test hooks). */
 export function isMapId(value: unknown): value is MapId {
   return typeof value === 'string' && (MAP_IDS as readonly string[]).includes(value);
