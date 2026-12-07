@@ -2913,3 +2913,12 @@ can change it; "Kyle" means Kyle decided.
 - **Decided (Kyle), 2026-12-07, the Specials:** after playing it on his
   iPhone, the Barricade at 64 px tall (1a2534c on `m61b-towers`) is big
   enough. The Guards' one squad bar stands.
+- **Decided (Kyle), 2026-12-07:** the wording of levels 21 to 30
+  (`docs/review/m66/words.md`) is approved as drafted.
+- **Decided (Kyle), 2026-12-07, milestone 65:** the 3D look becomes the
+  default, and the app added to the Home Screen opens in the 3D look.
+  Painted was the default since milestone 44a (Kyle); it stays a choice.
+- **Decided (Kyle), 2026-12-07:** the worktrees `tarpit-m66-verify` and
+  `tarpit-m63-verify` were removed. Their branches (`m66-verify`,
+  `m71-verify`, `m63-verify`, `m61b-verify`, `m70-verify`) are kept, with
+  the verifier reports.
