@@ -1,9 +1,101 @@
-# Milestone 63: a phone on its side, two layouts to compare
+# Milestone 63: a phone on its side
 
 Branch `m63-world`. New interface (`ui=new`) and the 3D look only. Nothing
-here is a default, and no interface code was changed: options A and B are
-**mock-ups** composed from real captures of the game. The one real thing is
-`&bleed=2`, which runs the 3D scene behind the whole page.
+here is a default. This file has three parts: layout A as it is built
+(behind `&layout=a`), three styles for its controls (mock-ups, not built),
+and the study that led to A.
+
+## Layout A as built
+
+- Today: `http://192.168.1.178:4181/?look=3d&ui=new&towers=all`
+- Layout A: `http://192.168.1.178:4181/?look=3d&ui=new&towers=all&layout=a`
+
+Add `&board=riverbend` or `&board=switchback`, and `&perf=1` for the
+frame readout. Captures, before and after the controls were resized:
+[layout-a-controls-sheet.jpg](layout-a-controls-sheet.jpg) (844 x 390,
+782 x 360 and 844 x 300, all three boards, real captures).
+
+The scene is behind the whole page. The board takes the canvas's width;
+the canvas is the page inside the phone's safe areas, so every control is
+inside them. One canvas px is 0.56 CSS px.
+
+| Where | What | Size, CSS px |
+|---|---|---|
+| Top left | Gold, lives, the wave and its pips on one plate | 105 x 37 |
+| Top right | Mute, pause | 45 x 45 each |
+| Bottom left | Six tower cards: the tower's picture and its price | 48 x 45 each |
+| Bottom right | Special, Start Wave, speed | 63, 101 and 47 wide, 45 tall |
+| Bottom middle | The "Next" line on a tag, the tax line over it | as wide as its text |
+
+- An unaffordable card dims its picture and shows its price in rose; a
+  locked card is fainter with a padlock.
+- Held rewards sit in a row beside the stats plate while the far row is
+  below them. On a shorter page they go down the left edge under the stats
+  plate as far as that edge is clear of the board, and the rest under the
+  pause button.
+- The boss bar is at the middle of the top edge.
+- The level's name is not shown in this layout.
+- On a page too short for the board at full width, the board narrows so
+  its far row stays on the screen (under about 270 CSS px of height at
+  750 wide).
+
+**No cell under a control.** A unit test checks every one of the 450
+cells against the four plates and the bottom middle, on all three boards
+at 750 x 369, 782 x 360 and 750 x 279 (`lens.test.ts`). The browser test
+checks the same against everything the game reports as a control or a
+plate, and that a 70 px figure on the far row is not behind a top plate
+(`e2e/look3d-floating.spec.ts`).
+
+**Not verified, or known to be imperfect:**
+
+- Not tried on the iPhone since the controls moved.
+- 844 x 300 is a guess at Safari with its tab bar; the safe areas used
+  (47 px each side, 21 below) are the iPhone 14's published ones.
+- The boss bar and the win and lose screens have not been looked at in
+  this layout. At 844 x 300 the boss bar lies over the far row's middle
+  cells while the boss lives; taps pass through it.
+- The tax line, the cheat mark and held rewards on the shortest page were
+  placed by rule and not looked at in a capture.
+- Frame cost was not measured again. The scene's pixels are those of
+  `&bleed=2`, measured below.
+- A short desktop window (at most 480 CSS px tall, 1.5 times as wide) with
+  `&layout=a` also floats.
+
+## Three styles for the controls (mock-ups)
+
+[styles-844x390-sheet.jpg](styles-844x390-sheet.jpg). Pictures only. Each
+is the game's own scene at 844 x 390 with the controls redrawn in HTML at
+layout A's places (`scripts/art/m63Styles.ts`). Health bars and build-site
+markers are not shown.
+
+- **A, dark glass, tidied:** today's material with one radius, one type
+  scale, filled icons and a coin beside each price.
+- **B, materials from the world:** timber plates edged in brass, numbers
+  on parchment, iron buttons, a painted Start Wave banner. The cards show
+  the 3D towers; in the mock-up these are cut from the board, so some have
+  an enemy or a neighbour in the frame. A real build would render each
+  tower alone.
+- **C, minimal:** no plates; bare figures with a soft shadow, round tower
+  buttons, one pill for Start Wave.
+
+Byte cost of each, as estimates (nothing was built). The caps are 10 MB
+for the 3D look's files, now 5.19 MB, and 20 MB for the rest of `dist/`,
+now 17.05 MB (`npm run check:size`).
+
+| Style | New files | Estimate |
+|---|---|---|
+| A | None; shapes drawn in code | 2 to 4 KB of script |
+| B, drawn in code | None; grain, brass and parchment drawn in code, towers rendered once from the models already shipped | 6 to 10 KB of script; six more renders at start |
+| B, painted | Three tiling textures and six tower portraits as WebP | 60 to 120 KB, under 1% of the room left |
+| C | None | 1 to 3 KB of script; fewer plates to draw |
+
+Original art only in all three; no downloaded file and no new dependency.
+
+## The study that led to A
+
+Options A and B below are **mock-ups** composed from real captures of the
+game, made before A was built. `&bleed=2` is real: it runs the 3D scene
+behind the whole page.
 
 ## The short answer
 
