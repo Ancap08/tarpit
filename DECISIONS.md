@@ -2910,3 +2910,6 @@ can change it; "Kyle" means Kyle decided.
   iPhone reading on the Pass, with the Specials fired, ran on the light
   setting chosen automatically (median 17 ms, 95th 23 ms); why the phone
   stepped down from full is being checked.
+- **Decided (Kyle), 2026-12-07, the Specials:** after playing it on his
+  iPhone, the Barricade at 64 px tall (1a2534c on `m61b-towers`) is big
+  enough. The Guards' one squad bar stands.
