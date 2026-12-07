@@ -153,7 +153,7 @@ function validLevel(level: LevelDef): boolean {
     whole(gate.yardLength, 1, Math.floor(roadLength(map))) && roadIds(map).every(road =>
       commonRoadStart(map, undefined, road) <= roadLength(map) - gate.yardLength) &&
     level.waves.every(wave => wave.groups.every(group => group.road !== undefined && roadIds(map).includes(group.road))) :
-    MAP_IDS.some(id => id === level.map);
+    (level.map === 'pass' || MAP_IDS.some(id => id === level.map));
   return whole(level.id, 1) && validMap && validTaxesAndFeat(level) &&
     whole(level.startGold, ...GATE_LIMITS.startGold) &&
     Number.isFinite(level.hpScale) && level.hpScale >= GATE_LIMITS.hpScale[0] && level.hpScale <= GATE_LIMITS.hpScale[1] &&

@@ -1,4 +1,5 @@
 import keepSite from './keepSite.json' with { type: 'json' };
+import type { Cell } from './grid';
 import type { MapDef, Point, Rect, TrailPoint } from './types';
 import type { KeepRoads } from './levelTypes';
 
@@ -19,7 +20,10 @@ export function cottageFor(exit: Point): Rect {
 
 /** The maps players can pick (milestone 27). */
 export type MapId = 'meadow' | 'switchback' | 'riverbend';
-export type LevelMapId = MapId | 'keep';
+/** The boards played as an open field: the Free play maps and the campaign's Mountain Pass. */
+export type FieldMapId = MapId | 'pass';
+/** Boards a campaign level can name: the Free play maps, the Old Keep and the Mountain Pass. */
+export type LevelMapId = FieldMapId | 'keep';
 
 const { otherRoads, ...keepGround } = keepSite;
 const keepMap: MapDef = { id: 'keep', width: MAP_WIDTH, height: MAP_HEIGHT, ...keepSite };
@@ -90,6 +94,71 @@ export const MAPS: Readonly<Record<MapId, MapDef>> = {
   ),
 };
 
+// The Mountain Pass (milestone 67): a campaign board, not in MAP_IDS and so
+// not in Free play. The road coils three times up the western slope (lanes
+// 64 px apart, no cell between them), climbs to the crest, runs east along
+// it above the tarn, drops through the gorge and leaves to the east.
+// Length 2016 px. The crags are fenced off: a cell under one takes no tower.
+const PASS_CELL = 32;
+const cells = (col: number, row: number, cols: number, rows: number): Rect =>
+  ({ x: col * PASS_CELL, y: row * PASS_CELL, width: cols * PASS_CELL, height: rows * PASS_CELL });
+
+/** The tarn: x 416..640, y 192..480 (columns 13 to 19, rows 6 to 14). */
+export const PASS_TARN: Rect = { x: 416, y: 192, width: 224, height: 288 };
+
+/** The crags, each a block of whole cells. Together they leave the shelf, the crest and the gorge's west bank. */
+export const PASS_CRAGS: readonly Rect[] = [
+  cells(0, 0, 9, 6), // the north-west heights above the shelf
+  cells(9, 0, 17, 1), // the skyline behind the crest
+  cells(26, 0, 4, 8), // the north-east wall
+  cells(24, 4, 2, 4), // the gorge's east wall
+  cells(0, 8, 1, 4), // the outside of the coil's western bend
+  cells(0, 14, 11, 1), // the drop below the first lane
+  cells(11, 9, 2, 6), // the scree between the coil and the tarn
+  cells(24, 13, 6, 2), // the south-east corner
+];
+
+/** High ground: the ridge along the north side of the crest road. */
+export const PASS_HIGH_GROUND: readonly Cell[] = Array.from({ length: 11 }, (_, i) => ({ col: 11 + i, row: 1 }));
+
+const passPath: readonly Point[] = [
+  { x: 0, y: 416 },
+  { x: 320, y: 416 },
+  { x: 320, y: 352 },
+  { x: 64, y: 352 },
+  { x: 64, y: 288 },
+  { x: 320, y: 288 },
+  { x: 320, y: 96 },
+  { x: 736, y: 96 },
+  { x: 736, y: 320 },
+  { x: 960, y: 320 },
+];
+
+function inRect(col: number, row: number, r: Rect): boolean {
+  const x = col * PASS_CELL;
+  const y = row * PASS_CELL;
+  return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+
+const passSites: Cell[] = [];
+for (let row = 0; row < MAP_HEIGHT / PASS_CELL; row++) {
+  for (let col = 0; col < MAP_WIDTH / PASS_CELL; col++) {
+    if (!PASS_CRAGS.some(crag => inRect(col, row, crag))) passSites.push({ col, row });
+  }
+}
+
+/** The Mountain Pass. Every cell off the crags is a build site; the road, the tarn and the cottage still block theirs. */
+export const PASS: MapDef = {
+  id: 'pass',
+  width: MAP_WIDTH,
+  height: MAP_HEIGHT,
+  path: passPath,
+  buildSites: passSites,
+  highSites: PASS_HIGH_GROUND,
+  landmarks: [cottageFor(passPath[passPath.length - 1])],
+  water: [PASS_TARN],
+};
+
 /** True for a registered map id (title selection, test hooks). */
 export function isMapId(value: unknown): value is MapId {
   return typeof value === 'string' && (MAP_IDS as readonly string[]).includes(value);
@@ -99,6 +168,7 @@ export function isMapId(value: unknown): value is MapId {
 export function resolveMap(map: LevelMapId | MapDef | undefined, keepRoads?: KeepRoads): MapDef {
   if (map === undefined) return MAPS[DEFAULT_MAP];
   if (map === 'keep') return keepRoads === 'east' ? eastKeep : keepRoads === 'west' ? westKeep : keepMap;
+  if (map === 'pass') return PASS;
   return typeof map === 'string' ? MAPS[map] : map;
 }
 
