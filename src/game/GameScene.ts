@@ -66,11 +66,12 @@
 // (recordScore) for the rest of that game; Play again starts a clean one.
 //
 // Hidden helps (milestone 71, sim/helps.ts), in a campaign level only and,
-// in test mode, only with &helps=1: the first CHEAT_TAPS presses on the Gold
-// readout within CHEAT_WINDOW_MS find the coin purse instead of the cheat
-// (later ones are the cheat as before). Once the purse is found, a press on
-// the Special button held QUICK_HANDS_HOLD_MS while it recharges readies it;
-// the release after that hold does not also open the Special popup.
+// in test mode, only with &helps=1: CHEAT_TAPS presses on the Gold readout
+// within CHEAT_WINDOW_MS find the coin purse instead of the cheat, and later
+// ones do nothing; the gold cheat does not answer there (Kyle, goldTaps.ts).
+// Once the purse is found, a press on the Special button held
+// QUICK_HANDS_HOLD_MS while it recharges readies it; the release after that
+// hold does not also open the Special popup.
 //
 // Layouts (milestone 32b): the scene is built for the layout of the window
 // at create() (layoutSwitch.ts currentLayout): landscape, or portrait with
@@ -223,6 +224,7 @@ import { SiegeControls } from './ui/siegeControls';
 import { drawGateMarker, drawSiegeRoads, SiegeGateEffects, type GateHistory } from './draw/siege';
 import { SiegeActors } from './draw/siegeActors';
 import { callEarlyInfo, CHEAT_TAPS, CHEAT_WINDOW_MS, Hud, specialReady, specialRecharge } from './hud';
+import { goldTapsAnswer, helpsAnswerGestures } from './goldTaps';
 import { Button } from './ui/button';
 import { PANEL_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
@@ -1456,14 +1458,19 @@ export class GameScene extends Phaser.Scene {
     this.redraw();
   }
 
-  /** A press on the Gold readout (milestone 30): the CHEAT_TAPS-th within CHEAT_WINDOW_MS grants the cheat gold. */
+  /**
+   * A press on the Gold readout (milestones 30 and 71): the CHEAT_TAPS-th
+   * within CHEAT_WINDOW_MS finds the purse, grants the cheat gold or does
+   * nothing (goldTaps.ts goldTapsAnswer).
+   */
   private goldTap(): void {
     const now = this.time.now;
     this.goldTaps = [...this.goldTaps.filter((t) => now - t <= CHEAT_WINDOW_MS), now];
     if (this.goldTaps.length < CHEAT_TAPS) return;
     this.goldTaps = [];
-    if (this.helpsAllowed && this.state.purseTick === undefined) this.findPurse();
-    else this.cheatGold();
+    const answer = goldTapsAnswer(this.state, this.helpsAllowed);
+    if (answer === 'purse') this.findPurse();
+    else if (answer === 'cheat') this.cheatGold();
   }
 
   /**
@@ -1472,7 +1479,7 @@ export class GameScene extends Phaser.Scene {
    * when the page asks for them with &helps=1.
    */
   private get helpsAllowed(): boolean {
-    return !!this.state.level && (!isTestMode() || new URLSearchParams(window.location.search).get('helps') === '1');
+    return helpsAnswerGestures(this.state, isTestMode(), window.location.search);
   }
 
   /** Milestone 71: a press on the Special button now could become quick hands. */

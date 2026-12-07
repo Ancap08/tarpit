@@ -11634,11 +11634,25 @@ Readings chosen where the scope was ambiguous or collided with the code:
   readout within 2 s already give the milestone 30 gold cheat (+500, marks
   the run, no stars). The scope's "gold coin in the header" is the same
   readout, and the coin glyph is not drawn in every look (classic portrait
-  has none), so the gestures could not be told apart by place. Reading: in
-  a campaign level the first five presses find the purse; once it is
-  found, five more are the old cheat as before. Free play and the Keep
-  exhibition keep the cheat on the first five. Kyle may prefer the purse
-  to replace the cheat in campaign levels, or a different gesture.
+  has none), so the gestures could not be told apart by place. The first
+  reading was: in a campaign level the first five presses find the purse,
+  and five more are the old cheat. Kyle ruled instead (DECISIONS.md,
+  2026-12-07): in a campaign level five presses find only the purse and
+  the cheat does not answer there at all, before or after the purse, so
+  ten presses cannot cost a child the level's stars. Free play and the
+  Keep exhibition keep the cheat on five presses. The rule is
+  `src/game/goldTaps.ts` (`goldTapsAnswer`), with unit tests beside it.
+- **What the ruling leaves unreachable outside test mode.** A cheated
+  campaign run (`state.level` and `state.cheated` both set) now comes only
+  from the test hook `cheatGold()` or from test mode without `&helps=1`.
+  So in real play: the milestone 42 cheated campaign win (zero stars, the
+  next level opened, the "Gold cheat: next level open, no stars" and "Gold
+  cheat used: no stars saved" lines), the cheat's lifting of a level's
+  tower, upgrade and special limits (`allowedTowers`, `maxTowerLevel`,
+  `specialAllowed`, the painted kit's `unlockTowers` on a cheated
+  campaign state) and the campaign-only cheat-mark layouts (the taxed
+  portrait row) are no longer reached. The code is kept: it is still live
+  in test mode, browser specs use it, and lint does not flag it.
 - **Test mode.** The helps answer gestures in test mode only with
   `&helps=1`, so every existing gold cheat spec still gets the cheat. The
   test hooks `findPurse()` and `quickHandsHelp()` call the sim directly.
