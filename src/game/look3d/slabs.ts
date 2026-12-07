@@ -79,11 +79,11 @@ interface Row { share: number; out: number; kind: 'rim' | 'face' | 'ledge' | 'sc
 
 /**
  * A crag face's profile, top to foot, for a slab `h` px high: a lit rim, then
- * bands of rock (one for a low step, up to three on the crest), each stepping
+ * bands of rock (one for a low step, up to four on the crest), each stepping
  * out over a ledge, then the scree foot spilling out onto the ground.
  */
 function profile(h: number): Row[] {
-  const bands = h >= 30 ? 3 : h >= 18 ? 2 : 1, foot = 0.22;
+  const bands = h >= 45 ? 4 : h >= 30 ? 3 : h >= 15 ? 2 : 1, foot = 0.22;
   const rows: Row[] = [{ share: 1, out: 0, kind: 'rim' }, { share: 0.94, out: 0.8, kind: 'face' }];
   let out = 0.8;
   for (let b = 1; b < bands; b++) {

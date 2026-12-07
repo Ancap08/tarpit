@@ -344,6 +344,9 @@ export class BoardView {
   /** Scenery that stands between the camera and build cells (boards/sight.ts): each its own mesh, so it alone can fade. */
   private readonly hiders: { mesh: THREE.Mesh; material: THREE.Material; cells: Set<number>; opacity: number }[] = [];
   private readonly gauge: SpeedGauge;
+  /** Milestone 70: each automatic step down this visit, as the ?perf=1 readout shows it (what the gauge saw when it tripped). */
+  private readonly stepsDown: string[] = [];
+  private readonly bornAt = performance.now();
   private readonly readout: { root: HTMLDivElement; text: HTMLSpanElement; setting: HTMLButtonElement } | null;
   private quality: Quality;
   private pinned: boolean;
@@ -1377,6 +1380,8 @@ export class BoardView {
     if (this.gauge.frame(performance.now()) && !this.pinned && !this.options.steady && this.quality === 'full') {
       // Bloom and the grade go first; the light setting only if that was not enough (world.ts).
       const next = stepDown({ quality: this.quality, graded: this.graded });
+      this.stepsDown.push(`${next.quality === this.quality ? 'grade off' : 'light'} at ${((performance.now() - this.bornAt) / 1000).toFixed(0)} s: `
+        + `median ${this.gauge.median.toFixed(1)} 95th ${this.gauge.p95.toFixed(1)}, ${this.enemies.size} enemies ${this.towers.size} towers ${this.flights.length} shots`);
       this.options.world.tooSlowForGrade = true;
       if (next.quality === this.quality) this.gauge.reset();
       else {
@@ -1390,7 +1395,8 @@ export class BoardView {
       const info = this.renderer.info.render;
       this.readout.text.textContent = `3D ${this.quality}${this.pinned ? '' : ' (auto)'}  ${this.options.sky}  grade ${this.graded ? 'on' : 'off'}\n`
         + `median ${this.gauge.median.toFixed(1)} ms  95th ${this.gauge.p95.toFixed(1)} ms  (${this.gauge.samples} frames, display ${this.gauge.display.toFixed(1)} ms)\n`
-        + `${this.enemies.size} enemies  ${this.towers.size} towers  ${Math.round(info.triangles / 1000)}k triangles`;
+        + `${this.enemies.size} enemies  ${this.towers.size} towers  ${Math.round(info.triangles / 1000)}k triangles`
+        + this.stepsDown.map((step) => `\nstepped: ${step}`).join('');
     }
   }
 

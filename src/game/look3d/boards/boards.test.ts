@@ -159,8 +159,8 @@ const BEHIND_THE_COTTAGE: Record<string, string[]> = {
 };
 
 /**
- * Milestone 70: what the Pass's raised crest hides. Nothing: it stands 34 px
- * high and steps down at each end (11 and 22 px), so from the portrait
+ * Milestone 70: what the Pass's raised crest hides. Nothing: it stands 51 px
+ * high and steps down at each end (17 and 34 px), so from the portrait
  * camera, east of the board, its west end's shadow falls short of cell 10,1
  * (at a flat 22 px it covered the cell's east half). Listed boards only.
  */

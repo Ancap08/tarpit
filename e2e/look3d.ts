@@ -15,7 +15,7 @@ export const BOARD_CELLS = {
 };
 /**
  * Milestone 70: one of each kind of cell on the Pass a tap must reach, beyond its six. The raised crest
- * (row 1, cols 11 to 21, 34 px high) at its west end's lowest step (11 px), its second step (22 px), its
+ * (row 1, cols 11 to 21, 51 px high) at its west end's lowest step (17 px), its second step (34 px), its
  * middle and its east end's lowest step; the shelf west of the climb; beside the tarn on its west and
  * north shores; and the gorge's west bank beside the road down it.
  */

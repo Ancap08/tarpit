@@ -158,6 +158,17 @@ export class Layout3d extends Layout {
     return this.raised ? this.raised.hit(this.camera.spec.position, this.camera.ray(s)) : null;
   }
 
+  /**
+   * On the map box, or on a slab that stands up out of its top: on a short
+   * page (Safari with its tab bar) the floating layout's box starts just
+   * above the far row, and the Pass's crest (row 1, 51 px high) rises past it.
+   */
+  override onMap(x: number, y: number): boolean {
+    if (super.onMap(x, y)) return true;
+    const m = this.map;
+    return !!this.raised && y >= 0 && y < m.y && x >= m.x && x <= m.x + m.width && this.slabAt({ x, y }) !== null;
+  }
+
   override toScreen(p: Point): Point {
     return this.camera.project(p, this.heightAt(p));
   }

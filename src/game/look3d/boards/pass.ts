@@ -327,13 +327,16 @@ function paintRockBits(ctx: CanvasRenderingContext2D, area: Rect, count: number,
   }
 }
 
-/** Soft patches of snow: denser and larger the further north, in `area`. */
+/** Board y of the snow line: the crest's foot (row 1's south edge, PASS_HIGH_GROUND). Kyle: the snow starts at the crest. */
+const SNOW_LINE = 2 * CELL;
+
+/** Soft patches of snow: denser and larger the further north, in `area`, none south of SNOW_LINE. */
 function paintSnow(ctx: CanvasRenderingContext2D, area: Rect, count: number, rand: () => number): void {
   for (let i = 0; i < count; i++) {
     const x = area.x + rand() * area.width, y = area.y + rand() * area.height;
     const north = Math.max(0, Math.min(1, (area.y + area.height - y) / area.height));
-    // Off the rock, snow lies only in the highest places and in thin drifts.
-    if (rand() > (onCrag(x, y) || y < 0 ? 0.2 + north * 0.8 : north * north * 0.5)) continue;
+    // Off the rock, snow lies only in the highest places and in thin drifts; none below the crest's foot (the snow line).
+    if (rand() > (onCrag(x, y) || y < 0 ? 0.2 + north * 0.8 : north * north * 0.5) || y > SNOW_LINE) continue;
     const r = 3 + rand() * 10 * (0.4 + north);
     const patch = ctx.createRadialGradient(x, y, r * 0.3, x, y, r);
     patch.addColorStop(0, 'rgba(238, 245, 255, 0.8)');
@@ -550,6 +553,12 @@ function paintOver(ctx: CanvasRenderingContext2D, map: MapDef): void {
   paintGoat(ctx, map, (cut) => ctx.rect(PATCH.x, PATCH.y, cut - PATCH.x, PATCH.height));
   const climb = map.path[5], crest = map.path[6], fall = map.path[7], gorge = map.path[8];
   const riser = (x: number, y: number) => {
+    // The tread below the lip in its own shadow: the road reads darker where it climbs.
+    const tread = ctx.createLinearGradient(0, y, 0, y + 12);
+    tread.addColorStop(0, 'rgba(52, 54, 52, 0.42)');
+    tread.addColorStop(1, 'rgba(52, 54, 52, 0)');
+    ctx.fillStyle = tread;
+    ctx.fillRect(x - PATH_WIDTH / 2 + 3, y, PATH_WIDTH - 6, 12);
     for (const [dy, width, style] of [[2.2, 3, 'rgba(60, 60, 56, 0.4)'], [0, 1.8, 'rgba(238, 234, 220, 0.65)']] as const) {
       ctx.strokeStyle = style;
       ctx.lineWidth = width;
@@ -559,7 +568,7 @@ function paintOver(ctx: CanvasRenderingContext2D, map: MapDef): void {
       ctx.stroke();
     }
   };
-  for (const y of [256, 214, 172, 130]) if (y < climb.y && y > crest.y) riser(climb.x, y);
+  for (const y of [262, 234, 206, 178, 150, 122]) if (y < climb.y && y > crest.y) riser(climb.x, y);
   // Where the goat track meets the road: a threshold of flat stones laid across the track.
   const goat = goatLine(map), join = goat[goat.length - 1], before = goat[goat.length - 2];
   if (before.y === join.y) {
@@ -572,7 +581,7 @@ function paintOver(ctx: CanvasRenderingContext2D, map: MapDef): void {
       }
     }
   }
-  for (const y of [140, 186, 232, 276]) if (y > fall.y && y < gorge.y) riser(fall.x, y);
+  for (const y of [124, 158, 192, 226, 260, 294]) if (y > fall.y && y < gorge.y) riser(fall.x, y);
 }
 
 const GROUND: GroundKind = {
@@ -623,11 +632,11 @@ export const PASS_BOARD: BoardKind = {
   // Beside the road, on the shelf, the crest's ledge, the gorge's west bank and past the gorge.
   cells: [{ col: 4, row: 6 }, { col: 12, row: 4 }, { col: 15, row: 1 }, { col: 21, row: 6 }, { col: 20, row: 10 }, { col: 24, row: 11 }],
   scenery: passScenery,
-  // Milestone 70: the crest's high ground stands 34 sim px above the ground (rise.ts), its faces broken granite in strata (slabs.ts).
-  // Each end of the crest climbs to it in two steps, 11 and 22 px: from the portrait camera, east of the board, a step's
+  // Milestone 70: the crest's high ground stands 51 sim px above the ground (rise.ts; 34 until Kyle asked for it pushed further),
+  // its faces broken granite in strata (slabs.ts). Each end of the crest climbs to it in two steps, 17 and 34 px: from the portrait camera, east of the board, a step's
   // shadow then falls short of the cell west of it (cell 10,1, and each step's own lower neighbour), so the crest hides no
   // build cell from any camera (boards.test.ts). The landscape camera, south of the board, sees the climb from the road.
-  rise: { height: 34, rock: '#80858a', ends: [11, 22], crag: true },
+  rise: { height: 51, rock: '#80858a', ends: [17, 34], crag: true },
   // The day's key light is warm (sky.ts): snow cooled to meet it reads white, blue in the shade; the night's light is cool already.
   snow: { day: [0.94, 1.04, 1.36], night: [0.98, 1, 1.06] },
   // Milestone 70: paintGoat draws the goat track along this line (on the Pass with the track shut as well as open).

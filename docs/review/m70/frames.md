@@ -32,3 +32,36 @@ but about 45 % fewer triangles on full. The p95 on light is the noisiest figure 
 3.6 ms, another 4.9 ms). An earlier set of runs, taken while the unit tests ran on the same machine,
 put the Pass on light at 4.0 to 4.1 ms against Meadow's 2.8 to 3.7 ms; on the quiet machine above
 the two are level, so that gap was the machine, not the board.
+
+## Kyle's first iPhone reading (2026-12-07)
+
+Kyle's iPhone, the Pass in the 3D look, layout A, `?perf=1`, after he had placed many towers and fired
+the Specials. The readout, as he sent it:
+
+    3D light (auto)  day  grade off
+    median 17.0 ms  95th 23.0 ms  (110 frames, display 16.0 ms)
+    40 enemies  16 towers  693k triangles
+    Load: 40 enemies, 6 towers
+    Setting: light (auto)
+
+The phone started on full with the grade and stepped down twice by itself: grade off, then light.
+On light, with the Load's 40 enemies and 16 towers, it holds the target (median 17.0 against a
+16.0 ms display; 95th 23.0, limit 34).
+
+What can trip a step (`gauge.ts`, checked by feeding the gauge made-up frame gaps):
+
+- One step needs two slow windows in a row (a window is up to 120 frames or 2 s). A window is slow
+  when its median is over 19 ms or its 95th percentile over 34 ms, so 6 frames over 34 ms in a
+  window of 120 is enough.
+- A short burst that falls across the seam between two windows makes both of them slow. About 10
+  frames of 40 ms (0.4 s), or 8 of 50 ms, inside steady 60 fps trip one step. A single long hitch
+  (600 ms, the page or a shader stalling) does not: it is one frame.
+- So two bursts some seconds apart (a Special's volley and its effects, the Load button bringing in
+  40 enemies) can take a phone from full to light without the phone being too slow for full.
+- Sustained load trips it too, as it should: 30 ms frames for a few seconds.
+
+Not known from this one reading: whether full (with or without the grade) held the target with this
+load on the Pass, or whether it was the bursts. From this build the `?perf=1` readout adds a
+`stepped:` line for each step down this visit: when, the window's median and 95th, and the enemies,
+towers and shots on the board at that moment. A second reading (setting back to auto, the same play)
+answers it.
