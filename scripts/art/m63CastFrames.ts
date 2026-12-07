@@ -3,7 +3,8 @@
 // gunners and the Musketeer's crew among them), upgraded; the fourth wave,
 // which brings every small kind, Trolls and King Grumblemaw; the four Guards
 // on the road. Measured for five seconds on this Mac's GPU without the
-// display's 60 Hz limit, on the full and the light setting. The rig has the
+// display's 60 Hz limit, on the full and the light setting, without and then
+// with the other four Specials on the crowd (a Keg every 1.5 s). The rig has the
 // wave's groups come on close together, so every kind is on the road at once. Run after
 // `npm run build`:
 //
@@ -23,8 +24,10 @@ const origin = `http://127.0.0.1:${port}`;
 const output = process.env.PW_OUT ?? 'docs/review/m63-specials';
 const ARGS = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-gpu-vsync', '--disable-frame-rate-limit'];
 const ROWS = [
-  { name: 'full, bloom and grade', quality: 'full' },
-  { name: 'light', quality: 'light' },
+  { name: 'full, bloom and grade', quality: 'full', specials: false },
+  { name: 'light', quality: 'light', specials: false },
+  { name: 'full, bloom and grade, with the Specials', quality: 'full', specials: true },
+  { name: 'light, with the Specials', quality: 'light', specials: true },
 ] as const;
 /** The Meadow's build cells (e2e/look3d.ts SPIKE_CELLS) and a tower for each. */
 const CELLS = [{ col: 3, row: 5 }, { col: 6, row: 4 }, { col: 11, row: 5 }, { col: 14, row: 9 }, { col: 19, row: 10 }, { col: 22, row: 8 }];
@@ -43,7 +46,7 @@ try {
     await page.evaluate(() => window.__tarpit!.setMuted(true));
     await page.evaluate((quality) => window.__tarpit!.look3dQuality!(quality), row.quality);
     await page.mouse.move(2, 2);
-    const result = await page.evaluate(async ({ cells, towers }) => {
+    const result = await page.evaluate(async ({ cells, towers, withSpecials }) => {
       const api = window.__tarpit!;
       type Scene = {
         state: { level: { waves: { groups: { delay?: number }[] }[] }; wave: number; tick: number; specialCharges: number; specialRechargeTicks: number; lastSpecialTick?: number; enemies: { type: string; distance: number }[]; map: { path: { x: number; y: number }[] }; towers: unknown[] };
@@ -62,7 +65,7 @@ try {
       scene.state.wave = 3;
       scene.startWave();
       for (let i = 0; i < 6000 && !scene.state.enemies.some((enemy) => enemy.type === 'grumblemaw'); i++) scene.advance(1, false);
-      scene.advance(240, true);
+      scene.advance(60, true);
       // The four Guards on the road ahead of the crowd.
       const path = scene.state.map.path, lead = Math.max(...scene.state.enemies.map((enemy) => enemy.distance));
       const pointAt = (distance: number) => {
@@ -82,36 +85,66 @@ try {
         scene.state.specialRechargeTicks = 0;
         if ((guards = scene.useSpecialAt('guards', point.x, point.y).ok)) break;
       }
+      // And with the Specials: the Fire Arrows, the Tar Barrel and the Barricade on the crowd as the measuring starts, and a Keg every 1.5 s.
+      const middle = [...scene.state.enemies].map((enemy) => enemy.distance).sort((a, b) => a - b)[Math.floor(scene.state.enemies.length / 2)] ?? lead;
+      const cast = (type: string, distance: number) => {
+        const point = pointAt(distance);
+        scene.state.specialCharges = 1;
+        scene.state.lastSpecialTick = -1;
+        scene.state.specialRechargeTicks = 0;
+        return scene.useSpecialAt(type, point.x, point.y).ok;
+      };
+      const castNear = (type: string) => [0, 30, -30, 60, -60, 90, -90, 120].some((step) => cast(type, middle + step));
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      const times: number[] = [];
+      const used: Record<string, boolean> = {};
+      if (withSpecials) {
+        used.fireArrows = cast('fireArrows', middle);
+        used.tarBarrel = cast('tarBarrel', middle);
+        used.keg = cast('keg', middle);
+        used.barricade = castNear('barricade');
+      }
+      let kegs = 1;
+      // Who is on the board as the measuring starts (the towers thin the crowd over the five seconds).
+      const kinds = [...new Set(scene.state.enemies.map((enemy) => enemy.type))].sort(), enemies = scene.state.enemies.length;
+      const times: number[] = [], ends: number[] = [], programsBefore = api.look3d!()!.programs;
+      // The shaders held before (private fields, read only to name one made while measuring).
+      type Held = { view3d?: { renderer?: { info: { programs?: { cacheKey: string; name: string }[] } } } };
+      const held = () => ((scene as unknown as Held).view3d?.renderer?.info.programs ?? []).map((one) => `${one.name}|${one.cacheKey.slice(0, 160)}`);
+      const heldBefore = new Set(held());
       await new Promise<void>((resolve) => {
         let last = performance.now();
         const begin = last;
         const frame = (now: number) => {
           times.push(now - last);
+          ends.push(now - begin);
           last = now;
+          if (withSpecials && now - begin > kegs * 1500 && cast('keg', middle)) kegs++;
           if (now - begin < 5000) requestAnimationFrame(frame);
           else resolve();
         };
         requestAnimationFrame(frame);
       });
       times.shift();
-      const sorted = [...times].sort((a, b) => a - b), view = api.look3d!()!, cast = api.look3dCast!()!;
+      ends.shift();
+      const worstAt = Math.round(ends[times.indexOf(Math.max(...times))]);
+      const sorted = [...times].sort((a, b) => a - b), view = api.look3d!()!, drawn = api.look3dCast!()!;
       return {
-        built, guards, kinds: [...new Set(scene.state.enemies.map((enemy) => enemy.type))].sort(), enemies: scene.state.enemies.length,
+        built, guards, used, worstAt, programsBefore, programsAfter: api.look3d!()!.programs, madeWhileMeasured: held().filter((one) => !heldBefore.has(one)), kegs, kinds, enemies,
         median: sorted[Math.floor(sorted.length / 2)], p95: sorted[Math.floor(sorted.length * 0.95)], worst: sorted[sorted.length - 1], frames: sorted.length,
-        quality: view.quality, drawCalls: view.drawCalls, triangles: view.triangles, machines: cast.machines.machines, guardsDrawn: cast.blockers.at.length,
+        quality: view.quality, drawCalls: view.drawCalls, triangles: view.triangles, machines: drawn.machines.machines, guardsDrawn: drawn.blockers.at.length,
       };
-    }, { cells: CELLS, towers: TOWERS });
+    }, { cells: CELLS, towers: TOWERS, withSpecials: row.specials });
+    if (row.specials) assert.deepEqual(result.used, { fireArrows: true, tarBarrel: true, keg: true, barricade: true });
     assert.equal(result.quality, row.quality);
     assert.ok(result.built.every(Boolean), `A tower was not built and upgraded: ${JSON.stringify(result.built)}`);
     assert.ok(result.guards, 'The Guards were refused at every point tried.');
     assert.ok(result.kinds.includes('grumblemaw') && result.kinds.length >= 5, `Not a mixed wave: ${result.kinds.join(', ')}`);
     const round = (n: number) => Math.round(n * 100) / 100;
     rows.push({
-      setting: row.name, enemies: result.enemies, kinds: result.kinds.join(' '), towers: 6, machines: result.machines, guards: result.guardsDrawn,
-      median: round(result.median), p95: round(result.p95), worst: round(result.worst), frames: result.frames, drawCalls: result.drawCalls, triangles: result.triangles,
+      setting: row.name, specials: row.specials ? `all five, ${result.kegs} Kegs` : 'none', enemies: result.enemies, kinds: result.kinds.join(' '), towers: 6, machines: result.machines, guards: result.guardsDrawn,
+      median: round(result.median), p95: round(result.p95), worst: round(result.worst), 'worst at ms': result.worstAt, 'new shaders while measured': result.programsAfter - result.programsBefore, frames: result.frames, drawCalls: result.drawCalls, triangles: result.triangles,
     });
+    if (result.madeWhileMeasured.length) console.log(row.name, 'made while measured:', result.madeWhileMeasured);
     await context.close();
   }
   await writeFile(join(output, 'cast-frames.json'), JSON.stringify({ measured: new Date().toISOString().slice(0, 10), viewport: '844 x 390 at 3x', renderer: 'Mac GPU (Metal), no 60 Hz limit', board: 'meadow', rows }, null, 2) + '\n');

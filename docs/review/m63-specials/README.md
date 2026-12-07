@@ -119,14 +119,34 @@ shed, no shine on the tar and no strands.
 
 **The whole cast** (`cast-frames.json`, `scripts/art/m63CastFrames.ts`):
 the every-enemy scenario on the Meadow at 844 x 390 at 3x, all six towers
-upgraded with the four machines and their crews, the fourth wave with its
-groups brought on close together (18 enemies: Goblins, Shieldbearers,
-Harpies, Trolls and King Grumblemaw) and the Guards on the road.
+upgraded with the four machines and their crews, and the Guards on the
+road. The fourth wave's groups are brought on close together. Without the
+Specials, 27 enemies were on the board as measuring began: Goblins,
+Wolves, Shieldbearers, Harpies, Trolls and King Grumblemaw. With the
+Specials (the Fire Arrows, the Tar Barrel, the Barricade and a Keg every
+1.5 s, with the Guards), 10 enemies: no Wolves were left. One run each:
 
-| Setting | Median | 95th | Worst |
-| --- | --- | --- | --- |
-| Full, bloom and grade | 7.3 ms | 12.0 ms | 15.5 ms |
-| Light | 2.7 ms | 4.5 ms | 7.6 ms |
+| Setting | Specials | Median | 95th | Worst |
+| --- | --- | --- | --- | --- |
+| Full, bloom and grade | none | 5.8 ms | 8.9 ms | 129.1 ms |
+| Light | none | 2.2 ms | 4.9 ms | 56.1 ms |
+| Full, bloom and grade | all five | 5.7 ms | 11.2 ms | 179.6 ms |
+| Light | all five | 2.3 ms | 4.3 ms | 71.2 ms |
+
+What this record does not cover: Grumblefoot (he comes only in the third
+wave), and how long the Guards hold. In the rows without the Specials,
+Grumblemaw and the Trolls had struck down all four Guards by the end of
+measuring. An earlier run, measured later in the wave, had two left.
+
+**A hitch found here, not from the Specials.** A shader is made in play in
+every row: `ArrowMat`, the material of a Longbow arrow stuck in an enemy,
+made when the first arrow sticks. With the Specials on, one more program
+is counted, but the renderer's list names only `ArrowMat`. Without the
+Specials, the worst frame (56 to 129 ms) is at the start of measuring,
+where the shader is made. With them, it falls 4.4 to 4.7 s in (71 to
+180 ms) and is not traced. In play it happens once per game. The fix would be to
+make the stuck-arrow material ready at load like the Specials' (see "The
+first-use frame"); it is not made here.
 
 No model or picture was added. `npm run check:size`: the 3D look is
 5,479,664 bytes (5.23 MB) of the 10 MB cap; the rest of `dist/` is
@@ -246,11 +266,15 @@ Looks only, as before. Nothing makes a material or a light in play.
 - None of the drop, the march or the salute happens under reduce-motion.
 
 **The first-use frame.** In the first 0.3 s after the first cast, the
-slowest frame with bloom and grade was 38.6 ms before (40.0 ms at night)
-and 11.0 to 15.5 ms after in three runs (13.4 to 16.4 at night). What is
-left as the worst frame of a run (18 to 28 ms) falls on a later Keg, 3.0
-or 4.5 s in, when the measuring rig kills eight or more enemies on one
-tick; it was there before the warm-up and is not traced further.
+slowest frame with bloom and grade was 38.6 ms before the warm-up (40.0 ms
+at night). With the warm-up and three Specials (a0010bf) it was 11.0 to
+15.5 ms in three runs (13.4 to 16.4 at night). Measured again after the
+third batch with all five Specials, in one run (`frames.json`): 24.9 ms by
+day, 17.2 ms at night, 9.5 ms with no grade and 15.1 ms on light. So the
+first 0.3 s is not under 16.7 ms on the full setting. This run made no new
+shader, so the cause is not a shader compiled in play; it is not traced.
+The worst frame of a run (26 to 27 ms on full) falls on a later Keg, 3.6
+or 4.5 s in, when the measuring rig kills many enemies on one tick.
 
 **Tests.** `specials.test.ts` (blast light, tar on feet, tufts in the
 pool, the throw), `blockers.test.ts` (drop, beat, cracks, splinters,

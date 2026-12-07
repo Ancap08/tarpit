@@ -283,9 +283,11 @@ test('in play: choosing the Fire Arrows winds up without stopping the game, the 
   await page.waitForFunction(() => (window.__tarpit!.game.scene.getScene('game') as unknown as { hush: unknown }).hush === null, undefined, { timeout: 60_000 });
   const after = await read();
   expect(after).toMatchObject({ hush: false, zones: 1, arrows: 60 });
-  // The clock is back at its speed: over the next two seconds the game runs on.
+  // The slow moment is over (hush is null above) and the game runs on at its own speed. Software drawing gives a few
+  // ticks a second, so this asks that it keeps running, not for a share of real time.
   await wait(2000);
-  expect((await read()).tick).toBeGreaterThan(after.tick + 10);
+  expect((await read()).tick).toBeGreaterThan(after.tick + 3);
+  expect(await page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as unknown as { speed: number }).speed)).toBe(1);
 });
 
 test('under reduce-motion the Fire Arrows have no slow moment, no camera dip and no panic', async ({ page }) => {
