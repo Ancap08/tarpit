@@ -94,7 +94,7 @@ try {
             ffmpeg('-i', whole, '-q:v', '3', join(output, `play-${name}.jpg`));
           }
         }
-        ffmpeg(...shots.flatMap((shot) => ['-i', shot]), '-filter_complex', `hstack=inputs=${shots.length}`, join(output, `${name}.png`));
+        ffmpeg(...shots.flatMap((shot) => ['-i', shot]), '-filter_complex', `hstack=inputs=${shots.length}`, '-q:v', '3', join(output, `${name}.jpg`));
         await context.close();
         console.log(name);
       }
