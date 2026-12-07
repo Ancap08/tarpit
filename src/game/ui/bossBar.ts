@@ -13,7 +13,7 @@ import { panel, THEME } from './theme';
 import { ENEMY_NAMES, ENEMY_SHORT_NAMES } from '../names';
 import { CLEAN_SIEGE_PHONE_HEADER, LANDSCAPE, TAXED_PORTRAIT, type Layout } from '../layout';
 import type { Rect } from '../input';
-import { CLEAN, battleFont, battleWeight, interLoaded, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, battleFont, battleWeight, interLoaded, rounded, skinFor, textMetrics, woodFor } from './newTheme';
 import { DeviceTextFit, minimumTextSize, textInset, textSlot } from './deviceText';
 import { COLORS, FONT, HUD_FONT, TEXT } from '../palette';
 
@@ -198,7 +198,7 @@ export class BossBar {
         uiBounds(g, this.plate);
         rounded(g, this.plate, CLEAN.panel, CLEAN.edge, 12);
         const length = Math.max(12, width - (showHp ? this.hp.width : 0) - 25);
-        g.fillStyle(CLEAN.raised).fillRoundedRect(x + 9, y + height / 2 - 3, length, 6, 3);
+        g.fillStyle(woodFor(g.scene) ? 0x2a1c0c : CLEAN.raised).fillRoundedRect(x + 9, y + height / 2 - 3, length, 6, 3);
         if (fill > 0) g.fillStyle(CLEAN.rose).fillRoundedRect(x + 9, y + height / 2 - 3, Math.max(2, length * info.fraction), 6, 3);
       }
       this.g.setVisible(true);

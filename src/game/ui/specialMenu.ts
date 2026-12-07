@@ -10,7 +10,7 @@ import { SPECIAL_TYPES, type SpecialType } from '../../sim';
 import type { Rect } from '../input';
 import { SPECIAL_NAMES, TAR_BARREL_DESCRIPTION } from '../names';
 import { panel, THEME } from './theme';
-import { CLEAN, pressFeel, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, pressFeel, rounded, skinFor, textMetrics, woodFor } from './newTheme';
 import { PanelMotion } from './panelMotion';
 import { Button } from './button';
 import { STACK_SIZE, type StackSize } from './geometry';
@@ -60,7 +60,7 @@ export class SpecialMenu {
     this.buttons = { keg: make('keg'), tarBarrel: make('tarBarrel'), fireArrows: make('fireArrows'), barricade: make('barricade'), guards: make('guards') };
     this.barrelCaption = scene.add.text(0, 0, TAR_BARREL_DESCRIPTION, {
       fontFamily: this.buttons.tarBarrel.labelObjects[0].style.fontFamily, fontSize,
-      color: this.clean ? CLEAN.subdued : this.buttons.tarBarrel.labelObjects[0].style.color, align: 'center',
+      color: this.clean ? woodFor(scene) ? '#5a4a30' : CLEAN.subdued : this.buttons.tarBarrel.labelObjects[0].style.color, align: 'center',
     }).setOrigin(0.5, 0).setVisible(false);
     for (const b of Object.values(this.buttons)) b.setShown(false);
     this.motion = new PanelMotion(scene, this.clean ? pressFeel(scene) : 'none', () => Object.values(this.buttons),

@@ -6,6 +6,7 @@ import { CLEAN, feelClock, glyph, interLoaded, line, motionClock, pressFeel, san
 import { DENY, denyShown, goldCountMs, goldShown, shakeX, type PressFeel } from './feel';
 import { DeviceTextFit, textInset, textSlot } from './deviceText';
 import { uiBounds } from './devicePixels';
+import { parchment, WOOD } from './timber';
 
 const PHONE_PAD = 15;
 const PHONE_CAPTION = 21;
@@ -161,9 +162,13 @@ export class CleanReadouts {
     if (m.float) {
       // No level name and no captions: an icon and a number each, the wave on its own row with its pips.
       this.name.setVisible(false);
-      glyph(paint, 'coin', x + 19, y + FLOAT_ROW_1, 22, 0xffda92);
-      glyph(paint, 'heart', x + FLOAT_LIVES_X - 14, y + FLOAT_ROW_1, 22, CLEAN.rose);
-      glyph(paint, 'wave', x + 19, y + FLOAT_ROW_2, 22, CLEAN.mint);
+      // Each on its strip of parchment.
+      parchment(paint, { x: x + 6, y: y + 7, width: FLOAT_LIVES_X - 32, height: 26 });
+      parchment(paint, { x: x + FLOAT_LIVES_X - 24, y: y + 7, width: width - FLOAT_LIVES_X + 18, height: 26 });
+      parchment(paint, { x: x + 6, y: y + 35, width: width - 12, height: 25 });
+      glyph(paint, 'coin', x + 19, y + FLOAT_ROW_1, 20, WOOD.coin);
+      glyph(paint, 'heart', x + FLOAT_LIVES_X - 13, y + FLOAT_ROW_1, 20, WOOD.heart);
+      glyph(paint, 'wave', x + 19, y + FLOAT_ROW_2, 20, WOOD.flag);
       this.captions = [];
       return;
     }
@@ -290,8 +295,10 @@ export class CleanReadouts {
     const counting = age < goldCountMs(this.goldFrom, this.goldTo);
     const figure = String(this.feel === 'full' ? goldShown(this.goldFrom, this.goldTo, age) : this.goldTo);
     if (label.text !== figure) label.setText(figure);
-    const color = denyShown(now - this.shortAt) ? GOLD_FALLING
-      : counting ? this.goldTo > this.goldFrom ? GOLD_RISING : GOLD_FALLING : CLEAN.gold;
+    // On the floating layout's parchment: green while rising, red while falling, ink at rest.
+    const wood = !!this.m.float;
+    const color = denyShown(now - this.shortAt) ? wood ? WOOD.inkRed : GOLD_FALLING
+      : counting ? this.goldTo > this.goldFrom ? wood ? WOOD.inkGreen : GOLD_RISING : wood ? WOOD.inkRed : GOLD_FALLING : wood ? WOOD.ink : CLEAN.gold;
     if (label.style.color !== color) label.setColor(color);
     label.setX(this.goldX);
   }
@@ -320,7 +327,7 @@ export class CleanReadouts {
       const left = x + 108, room = x + width - 10 - left;
       const pitch = Math.min(8, room / total);
       for (let i = 0; i < total; i++) {
-        this.pips.fillStyle(i + 1 < current ? 0x64998d : i + 1 === current ? CLEAN.mint : 0x365653)
+        this.pips.fillStyle(i + 1 < current ? 0x8d7a52 : i + 1 === current ? WOOD.flag : 0xc9b98f)
           .fillRect(left + i * pitch, y + FLOAT_ROW_2 - 3, pitch - 2, 6);
       }
       return;

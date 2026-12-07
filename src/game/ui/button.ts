@@ -24,8 +24,9 @@ import type { Rect } from '../input';
 import { COLORS, FONT, HUD_FONT, TEXT } from '../palette';
 import { DeviceTextFit, textInset, textSlot } from './deviceText';
 import { DENY, PRESS, denyShown, pressDepth, pressLiftsAt, pressShown, shakeX, type PressFeel } from './feel';
-import { CLEAN, PRINT, battleFont, battleWeight, controlPaint, glyph, motionClock, pressFeel, rounded, skinFor, textMetrics, type ControlPaint, type Icon, type Skin } from './newTheme';
+import { CLEAN, PRINT, battleFont, battleWeight, controlPaint, glyph, motionClock, pressFeel, rounded, skinFor, textMetrics, woodFor, type ControlPaint, type Icon, type Skin } from './newTheme';
 import { fitPaperText, paperLabelRoom, paperPadding } from './paperText';
+import { drawMaterial, materialInk, WOOD, type Material } from './timber';
 
 /** Milestone 64: a pressed control in the new interface is lighter than a hovered or picked one, so the press reads on a picked card too. */
 const PRESSED_FILL = 0x3a6260;
@@ -53,6 +54,8 @@ export interface ButtonOptions {
   sound?: SoundName | null;
   /** A separately illustrated control supplies its own background. */
   bare?: boolean;
+  /** Milestone 63, the floating layout: the control is drawn in a world material (timber.ts), not the dark glass. */
+  material?: Material;
   skin?: Skin;
   primary?: boolean;
   icon?: Icon;
@@ -80,6 +83,7 @@ export class Button {
   private labelY?: number;
   private readonly labelInset: number;
   private readonly bare: boolean;
+  private readonly material?: Material;
   private readonly skin: Skin;
   private readonly primary: boolean;
   private readonly upgradeRow: boolean;
@@ -143,7 +147,9 @@ export class Button {
     this.paperGrow = options.paperGrow ?? 0;
     this.onHover = options.onHover;
     this.labelY = options.labelY;
-    this.bare = options.bare ?? false;
+    // In a scene drawn in the world's materials every plated control is: parchment, or red paint for a main action.
+    this.material = options.material ?? (this.skin === 'battle' && !options.bare && woodFor(scene) ? options.primary ? 'paint' : 'paper' : undefined);
+    this.bare = !this.material && (options.bare ?? false);
     this.labelInset = options.labelInset ?? 10;
     this.primary = options.primary ?? false;
     this.upgradeRow = options.upgradeRow ?? false;
@@ -160,9 +166,11 @@ export class Button {
       scene.scale.on('resize', resize);
       scene.events.once('shutdown', () => scene.scale.off('resize', resize));
     }
+    // The banner and the price strips are lettered in the game's own serif.
+    const lettered = this.material === 'banner' || this.material === 'card';
     const style = {
-      fontFamily: this.skin === 'paper' ? FONT : this.skin === 'battle' ? battleFont() : HUD_FONT,
-      fontSize: size, fontStyle: this.skin === 'battle' ? battleWeight(options.semibold ?? false, 'bold') : 'bold', color: TEXT.button,
+      fontFamily: this.skin === 'paper' || lettered ? FONT : this.skin === 'battle' ? battleFont() : HUD_FONT,
+      fontSize: size, fontStyle: this.skin === 'battle' && !lettered ? battleWeight(options.semibold ?? false, 'bold') : 'bold', color: TEXT.button,
       ...(this.skin === 'legacy' ? {} : { metrics: textMetrics(parseFloat(size)) }),
       ...(this.skin === 'paper' && options.paperWrapWidth ? { wordWrap: { width: options.paperWrapWidth } } : {}),
     };
@@ -645,7 +653,8 @@ export class Button {
       ? active ? (down ? 0x16372f : PRINT.green) : !available ? 0xf0eadd : this.picked || this.hover ? PRINT.inset : PRINT.sheet
       : !available ? CLEAN.panel : active ? (down ? 0x7bc7b1 : CLEAN.mint)
         : down && this.feel !== 'none' ? PRESSED_FILL : this.picked || this.hover || down ? 0x2b4949 : CLEAN.raised;
-    const color = paper ? active ? '#fff9eb' : available ? PRINT.ink : PRINT.muted
+    const color = this.material ? materialInk(this.material, available)
+      : paper ? active ? '#fff9eb' : available ? PRINT.ink : PRINT.muted
       : active ? CLEAN.mintDark : available ? CLEAN.ink : CLEAN.subdued;
     this.box.setFillStyle();
     // Milestone 64: a control with its own picture has no plate to press, so a soft one shows under it while it is down.
@@ -659,12 +668,15 @@ export class Button {
       const edge = denied ? paper ? DENIED_PAPER : CLEAN.rose
         : paper ? active || this.picked && available ? PRINT.green : PRINT.edge : this.picked ? CLEAN.mint : CLEAN.edge;
       if (plate) rounded(paint, { x: x + 1, y: y + offset + 1, width: width - 2, height: height - 2 }, PRESSED_FILL, CLEAN.edge, 14);
-      if (!this.bare || paper && (this.picked || this.hover || down)) rounded(paint, { x: x + compress, y: y + offset + compress, width: width - 2 * compress, height: height - 2 * compress }, fill, edge, paper ? 12 : 16);
+      if (this.material) {
+        drawMaterial(paint, this.material, { x: x + compress, y: y + offset + compress, width: width - 2 * compress, height: height - 2 * compress },
+          { available, down, lit: this.hover, picked: this.picked, refused: denied });
+      } else if (!this.bare || paper && (this.picked || this.hover || down)) rounded(paint, { x: x + compress, y: y + offset + compress, width: width - 2 * compress, height: height - 2 * compress }, fill, edge, paper ? 12 : 16);
       if (this.upgradeRow && this.icon && this.rightLabel) {
         const tile = this.labelInset - 20;
         const tileX = x + 9, tileY = y + offset + height / 2 - tile / 2;
-        rounded(paint, { x: tileX, y: tileY, width: tile, height: tile }, 0x274c47, 0x3f6861, 9);
-        glyph(paint, this.icon, tileX + tile / 2, tileY + tile / 2, tile * .56, CLEAN.mint);
+        rounded(paint, { x: tileX, y: tileY, width: tile, height: tile }, this.material ? WOOD.bannerDown : 0x274c47, this.material ? WOOD.trim : 0x3f6861, 9);
+        glyph(paint, this.icon, tileX + tile / 2, tileY + tile / 2, tile * .56, this.material ? WOOD.trim : CLEAN.mint);
         if (this.labelsFit) {
           this.coinLabelWidth = this.rightLabel.width;
           const coinX = x + width - 12 - this.rightLabel.width - 12;
@@ -684,7 +696,7 @@ export class Button {
     if (this.shown) this.chrome?.finish(this.offsetY);
     if (this.label.style.color !== color) this.label.setColor(color);
     this.label.setY(this.downwardY(this.label, this.label.y, compress));
-    const priceColor = !paper && available && !active ? CLEAN.gold : color;
+    const priceColor = !paper && !this.material && available && !active ? CLEAN.gold : color;
     if (this.rightLabel && this.rightLabel.style.color !== priceColor) this.rightLabel.setColor(priceColor);
     if (this.rightLabel) this.rightLabel.setY(this.downwardY(this.rightLabel, this.rightLabel.y, compress));
   }

@@ -15,6 +15,27 @@ frame readout. Captures, before and after the controls were resized:
 [layout-a-controls-sheet.jpg](layout-a-controls-sheet.jpg) (844 x 390,
 782 x 360 and 844 x 300, all three boards, real captures).
 
+**Materials (Kyle's pick: style B with C's whole-tower pictures).**
+[layout-a-materials-sheet.jpg](layout-a-materials-sheet.jpg) shows before
+and after at the three sizes on all three boards, close-ups of the card
+states, and the panels. Drawn in code in `src/game/ui/timber.ts`; no file
+was added.
+
+- Stats, the tower cards' plate and every panel over the board: timber
+  edged in brass. Numbers, prices and the "Next" line: parchment.
+- Tower cards: the existing whole-tower picture on a plain dark window,
+  the price on a parchment strip. Picked: a bright brass edge and a lit
+  window. Unaffordable: the picture dims, the strip greys and the price
+  turns red. Refused: a red edge and the shake, as before.
+- Mute, pause and speed: iron discs ringed in brass. Special: an iron
+  plaque, with the same recharge fill and ready outline as before.
+- Start Wave: a red painted banner; the pulse is unchanged.
+- Tower panel, Special menu, build confirm, reward cards and the boss bar:
+  timber plates with parchment buttons and a red painted main button.
+- Pause and the win and lose screens are the printed paper pages they
+  already were; they were not changed.
+- Size: `dist/` grew by 4.4 KB of script; no texture. 3D look 5.19 of 10 MB; the rest 17.06 of 20 MB.
+
 The scene is behind the whole page. The board takes the canvas's width;
 the canvas is the page inside the phone's safe areas, so every control is
 inside them. One canvas px is 0.56 CSS px.

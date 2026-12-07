@@ -8,7 +8,7 @@ import { ink, panel, THEME } from './theme';
 import { sound } from '../audio/engine';
 import { CANCEL_UI_PRESS } from './button';
 import { drawBoonIcon } from './boonIcons';
-import { CLEAN, battleFont, battleWeight, pressFeel, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, battleFont, battleWeight, pressFeel, rounded, skinFor, textMetrics, woodFor } from './newTheme';
 import { PanelMotion } from './panelMotion';
 import { heldBoonLayout, rewardLayout } from './boonLayout';
 import { DeviceTextFit, textSlot } from './deviceText';
@@ -64,7 +64,7 @@ export class BoonReward {
       const print = scene.add.graphics();
       const paint = (state: 'normal' | 'hover' | 'press' = 'normal') => {
         print.clear();
-        if (clean) rounded(print, r, state === 'press' ? 0x2b5051 : state === 'hover' ? CLEAN.raised : CLEAN.panel);
+        if (clean) rounded(print, r, state === 'press' ? woodFor(scene) ? CLEAN.raised : 0x2b5051 : state === 'hover' ? CLEAN.raised : CLEAN.panel);
         else panel(print, r, state === 'press' ? COLORS.rewardPressed : state === 'hover' ? COLORS.rewardHover : THEME.paper);
       };
       if (clean) card.setFillStyle(0, 0).setStrokeStyle();

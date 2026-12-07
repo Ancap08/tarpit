@@ -79,6 +79,7 @@ import {
 import { COLORS, FONT, HUD_FONT, TEXT } from './palette';
 import { BossBar } from './ui/bossBar';
 import { BuildBar } from './ui/buildBar';
+import { parchment, timberPlate, WOOD } from './ui/timber';
 import { Button } from './ui/button';
 import { GateHud } from './ui/gateHud';
 import { PORTRAIT_STACK, portraitRow2, STACK_SIZE, stripAimText, type StackSize } from './ui/geometry';
@@ -304,9 +305,6 @@ const GOLD_LABEL_X = 24;
  * the cheat mark at its right end, the preview on up to two lines under
  * them) and the controls under the map (layout.ts).
  */
-/** How solid the floating layout's plates are over the scenery. */
-export const FLOAT_PLATE_ALPHA = 0.8;
-
 export interface HudMetrics {
   portrait: boolean;
   /** HUD backgrounds and their edge lines. */
@@ -473,14 +471,15 @@ export class Hud {
         continue;
       }
       if (modern) {
-        if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, m.float ? 16 : 22, m.float ? FLOAT_PLATE_ALPHA : 1);
+        if (i === 0 && m.float) timberPlate(counter, band);
+        else if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, 22);
         else {
           const dock = controlPaint(scene, scene.add.graphics());
           const g = dock.begin(band);
           // The floating layout has no strip: scenery shows between and behind its two plates.
-          if (m.float) {
-            for (const plate of [m.float.cardsPlate, m.float.controlsPlate]) rounded(g, plate, CLEAN.panel, CLEAN.edge, 16, FLOAT_PLATE_ALPHA);
-          } else {
+          // Its tower cards are on a timber plate; the wave controls stand on their own.
+          if (m.float) timberPlate(g, m.float.cardsPlate);
+          else {
             g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
             rounded(g, m.portrait
               ? { x: 4, y: m.barTop - 2, width: layout.width - 8, height: CLEAN_BUILD_H + 2 }
@@ -488,13 +487,7 @@ export class Hud {
           }
           dock.image.setName('clean-dock');
           dock.finish();
-          if (m.float) {
-            const corner = controlPaint(scene, scene.add.graphics());
-            rounded(corner.begin(m.float.topPlate), m.float.topPlate, CLEAN.panel, CLEAN.edge, 16, FLOAT_PLATE_ALPHA);
-            corner.image.setName('clean-corner');
-            corner.finish();
-            this.tagPlate = scene.add.graphics().setName('clean-tag').setVisible(false);
-          }
+          if (m.float) this.tagPlate = scene.add.graphics().setName('clean-tag').setVisible(false);
         }
         continue;
       }
@@ -540,9 +533,9 @@ export class Hud {
     this.next.setName('wave-preview');
     if (modern) {
       const [, livesX, waveX] = statColumns(m);
-      this.gold.setColor(CLEAN.gold);
-      this.lives.setX(livesX).setColor(CLEAN.ink);
-      this.wave.setX(waveX).setColor(CLEAN.ink);
+      this.gold.setColor(m.float ? WOOD.ink : CLEAN.gold);
+      this.lives.setX(livesX).setColor(m.float ? WOOD.ink : CLEAN.ink);
+      this.wave.setX(waveX).setColor(m.float ? WOOD.ink : CLEAN.ink);
       this.tag.setVisible(false);
       const size = m.portrait ? 25 : 14;
       this.taxLine.setPosition(m.preview.x + (m.float ? 24 : m.portrait ? 25 : 17), m.float ? m.float.middle.y + 5 : m.portrait ? m.preview.y - 30 : m.bands[0].y + 16)
@@ -550,6 +543,8 @@ export class Hud {
         .setFixedSize(0, 0).setWordWrapWidth(m.preview.width - (m.portrait ? 25 : 17));
       this.next.setPosition(m.preview.x, m.preview.y).setOrigin(0).setWordWrapWidth(m.preview.width)
         .setStyle({ fontSize: m.portrait ? 24 : 14, metrics: textMetrics(m.portrait ? 24 : 14), color: CLEAN.subdued, fontStyle: battleWeight(false) });
+      // The floating layout: both lines are written on parchment.
+      if (m.float) for (const label of [this.next, this.taxLine]) label.setColor(WOOD.ink).setFontStyle(battleWeight(true));
       if (siegeScreens) {
         // Preview above the rules on a phone. The desktop puts the rules alongside the crest and stats.
         this.taxLine.setPosition(m.preview.x + (m.portrait ? 28 : 18), m.portrait ? 137 : 10);
@@ -567,6 +562,7 @@ export class Hud {
       labelInset: m.portrait ? 4 : undefined,
       right: modern ? undefined : '',
       icon: modern ? 'bolt' : undefined,
+      material: m.float ? 'iron' : undefined,
     });
     // The recharge fill sits over the button's box and under its label.
     const sb = m.special;
@@ -574,7 +570,7 @@ export class Hud {
       this.readyState = sans(scene, sb.x + sb.width / 2 + 14, sb.y + sb.height * .72,
         PANEL_TEXT.ready, m.portrait ? 25 : 14, '#aaf1d9', true).setOrigin(.5).setVisible(false);
       this.taxGlyph = scene.add.graphics().setVisible(false);
-      glyph(this.taxGlyph, 'window', m.preview.x + 8, this.taxLine.y + (m.portrait || m.float ? 12 : 7), m.portrait ? 21 : m.float ? 19 : 14, CLEAN.rose);
+      glyph(this.taxGlyph, 'window', m.preview.x + 8, this.taxLine.y + (m.portrait || m.float ? 12 : 7), m.portrait ? 21 : m.float ? 19 : 14, m.float ? WOOD.heart : CLEAN.rose);
     }
     this.rechargeFill = scene.add.graphics();
     scene.children.moveBelow(this.rechargeFill, this.specialButton.labelObjects[0]);
@@ -593,7 +589,7 @@ export class Hud {
     }
     // Milestone 33: Start Wave's own sound is the horn (or Call next's), so its click plays no tap.
     this.startButton = new Button(scene, m.start, START_WAVE_TEXT, handlers.onStartWave,
-      modern ? { fontSize: m.startFont, primary: true, icon: 'play', sound: null }
+      modern ? { fontSize: m.startFont, primary: true, icon: 'play', sound: null, material: m.float ? 'banner' : undefined }
         : m.portrait ? { fontSize: m.startFont, sound: null } : { sound: null });
     if (m.portrait) {
       // Stack the boss warning by word and give the taxed last-wave notice the same room.
@@ -616,19 +612,19 @@ export class Hud {
       for (const down of downs) scene.input.on(down, touched);
       scene.events.once('shutdown', () => downs.forEach(down => scene.input.off(down, touched)));
     }
-    this.speedButton = new Button(scene, m.speed, '1x', handlers.onToggleSpeed, { onPress: handlers.onSpeedPress, semibold: true, fontSize: modern && m.portrait ? '26px' : modern || m.portrait ? m.startFont : undefined });
+    this.speedButton = new Button(scene, m.speed, '1x', handlers.onToggleSpeed, { onPress: handlers.onSpeedPress, semibold: true, material: m.float ? 'iron' : undefined, fontSize: modern && m.portrait ? '26px' : modern || m.portrait ? m.startFont : undefined });
     this.specialMenu = new SpecialMenu(scene, m.menu.left, m.menu.top, handlers.onSpecialPick, layout.map.y, m.menu.size, m.menu.font);
     this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined, () => this.goldShort());
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
     if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens);
-    this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined);
+    this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined, m.float ? 'iron' : undefined);
     this.pauseButton = new Button(scene, m.pause, m.portrait || m.float ? '' : PAUSE_TEXT.button, handlers.onPause, {
-      bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null,
+      bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null, material: m.float ? 'iron' : undefined,
     });
     this.pauseIcon = scene.add.graphics().fillStyle(COLORS.buttonEdgePicked);
     const iconHeight = m.portrait ? 26 : 21;
     if (modern) uiBounds(this.pauseIcon, m.pause);
-    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait || m.float ? 0 : 4, m.float ? 34 : m.portrait ? 29 : 20, 0xe2f5ee);
+    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait || m.float ? 0 : 4, m.float ? 34 : m.portrait ? 29 : 20, m.float ? 0xf0dfb4 : 0xe2f5ee);
     else for (const x of [-11, 4]) this.pauseIcon.fillRect(x, 0, 7, iconHeight);
     // Put the native accessibility target over the plaque. Phaser handles pointer input.
     this.pauseAction = document.createElement('button');
@@ -1007,7 +1003,7 @@ export class Hud {
     if (!width) return;
     const plate = this.tagRect = { x: middle.x, y: top - 4, width, height: lines + 8 };
     uiBounds(g, plate);
-    rounded(g, plate, CLEAN.panel, CLEAN.edge, 12, FLOAT_PLATE_ALPHA);
+    parchment(g, plate, 5);
   }
 
   private cleanPreview(state: GameState): string {

@@ -13,6 +13,7 @@ import { portraitBarRects } from './geometry';
 import { TOWER_NAMES, towerCountText } from '../names';
 import { HUD_FONT, TEXT } from '../palette';
 import { makeLock } from './lock';
+import { CARD_STRIP, WOOD } from './timber';
 import { BAR_TYPES, canPick } from './buildBarModel';
 import { Button } from './button';
 import { DeviceTextFit, minimumTextSize, textSlot } from './deviceText';
@@ -38,9 +39,9 @@ const CLEAN_ART_Y = 26;
 const CLEAN_NAME_Y = 62;
 const CLEAN_PRICE_Y = 91;
 /** Milestone 63, the floating layout's cards (80 px tall): the tower fills the card and its price is under it. */
-const FLOAT_ART_Y = 27;
-const FLOAT_PRICE_Y = 64;
-const FLOAT_ART = { width: 78, height: 46 };
+const FLOAT_ART_Y = 28;
+const FLOAT_PRICE_Y = (CARD_STRIP.top + CARD_STRIP.bottom) / 2;
+const FLOAT_ART = { width: 72, height: 42 };
 
 /** The bar's button rectangles for `layout`, in BAR_TYPES order. */
 export function barRects(layout: Layout, top: number): Rect[] {
@@ -94,6 +95,7 @@ export class BuildBar {
         ? new Button(scene, rects[i], String(TOWER_DEFS[type].cost), () => onClick(type), {
           fontSize: portrait ? '25px' : float ? '20px' : '15px',
           labelY: portrait ? CLEAN_PRICE_Y : float ? FLOAT_PRICE_Y : 53, grouped: true, semibold: true,
+          material: float ? 'card' : undefined,
           // Milestone 64: a press on a card greyed for want of gold shakes the Gold number too.
           onDenied: () => { if (this.short[i]) onShort?.(); },
         })
@@ -234,7 +236,8 @@ export class BuildBar {
       b.setPicked(pick === type);
       if (portrait || this.floating) {
         const price = b.labelObjects[0];
-        const priceColor = enabled ? CLEAN.gold : !locked && cost > state.gold ? '#ffb5a0' : CLEAN.subdued;
+        const priceColor = this.floating ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRed : WOOD.inkDim
+          : enabled ? CLEAN.gold : !locked && cost > state.gold ? '#ffb5a0' : CLEAN.subdued;
         if (price.style.color !== priceColor) price.setColor(priceColor);
       }
       const label = this.names![i];

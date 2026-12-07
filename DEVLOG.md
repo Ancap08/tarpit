@@ -11709,3 +11709,12 @@ the screen, which is how the second fault was caught.
 - Tower prices were missing in the first capture: the price's centre left
   less than a line of room under it, so the text fit hid it.
 
+
+## 2026-12-07: milestone 63, the materials for layout A
+
+- The slow-device test in `look3d-floating.spec.ts` timed out once while
+  the unit tests were running beside it on the same Mac. It was rerun
+  alone. Nothing else is run beside a browser run now.
+- The mock-up's 3D tower portraits were dropped at Kyle's word: cut from
+  the board, some had an enemy in the frame. The cards use the existing
+  whole-tower pictures.

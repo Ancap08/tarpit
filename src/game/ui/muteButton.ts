@@ -9,6 +9,7 @@ import { sound } from '../audio/engine';
 import type { Rect } from '../input';
 import { Button } from './button';
 import { skinFor } from './newTheme';
+import type { Material } from './timber';
 
 /** The speaker's colour: the button text's cream (TEXT.button). */
 const ICON = 0xfff4dc;
@@ -18,8 +19,8 @@ export class MuteButton {
   private readonly button: Button;
   private readonly icon: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene, rect: Rect, iconY?: number) {
-    this.button = new Button(scene, rect, '', () => sound.toggleMute(), { sound: null, bare: skinFor(scene) !== 'legacy', iconY });
+  constructor(scene: Phaser.Scene, rect: Rect, iconY?: number, material?: Material) {
+    this.button = new Button(scene, rect, '', () => sound.toggleMute(), { sound: null, bare: skinFor(scene) !== 'legacy', iconY, material });
     this.icon = scene.add.graphics();
     const off = sound.onChange(() => this.draw());
     scene.events.once('shutdown', off);

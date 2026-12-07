@@ -700,7 +700,7 @@ export class GameScene extends Phaser.Scene {
     setFieldArtDensity(this, this.paintedAssets?.sharp ? this.keepModule ? 3 : 2 : undefined);
     if (clean) {
       useInterface(this, 'battle', () => this.clock.nowMs,
-        this.siegeScreens && this.layout.turned ? SIEGE_HUD_CAMERA : undefined);
+        this.siegeScreens && this.layout.turned ? SIEGE_HUD_CAMERA : undefined, !!flat.frame);
       if (this.layout.turned && !this.siegeScreens) {
         const { y } = this.layout.map;
         const matte = uiObject(this.add.graphics()).fillStyle(CLEAN.ground);

@@ -1,3 +1,4 @@
+import { woodPlate } from './timber';
 import type Phaser from 'phaser';
 import { sound } from '../audio/engine';
 import type { Rect } from '../input';
@@ -39,15 +40,16 @@ type Text = Phaser.GameObjects.Text;
 type Scene = Phaser.Scene;
 export type Skin = 'battle' | 'paper' | 'legacy';
 
-const skins = new WeakMap<Scene, { skin: Skin; now: () => number; motion: boolean; feel: PressFeel }>();
+const skins = new WeakMap<Scene, { skin: Skin; now: () => number; motion: boolean; feel: PressFeel; wood: boolean }>();
 
 export function newInterface(): boolean {
   return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ui') === 'new';
 }
 
-export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCamera?: string): void {
+/** `wood` (milestone 63, the floating layout): plates and controls are drawn in the world's materials (timber.ts). */
+export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCamera?: string, wood = false): void {
   const motion = !isTestMode() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  skins.set(scene, { skin, now, motion, feel: isTestMode() ? 'none' : motion ? 'full' : 'still' });
+  skins.set(scene, { skin, now, motion, feel: isTestMode() ? 'none' : motion ? 'full' : 'still', wood });
   // Milestone 64: the new interface has its own click and placement thud.
   sound.useFeelSounds();
   useDevicePixels(scene, skin === 'paper', inkCamera);
@@ -57,6 +59,10 @@ export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCam
     skins.delete(scene);
     document.body.style.backgroundColor = previous;
   });
+}
+
+export function woodFor(scene: Scene): boolean {
+  return skins.get(scene)?.wood ?? false;
 }
 
 export function skinFor(scene: Scene): Skin {
@@ -103,6 +109,8 @@ export function roundPoints(r: Rect, radius: number): { x: number; y: number }[]
 
 export function rounded(g: Graphics, r: Rect, fill: number = CLEAN.panel, edge: number = CLEAN.edge, radius = 16, alpha = 1): void {
   if (r.width <= 0 || r.height <= 0) return;
+  // The floating layout's panels are timber, and the tiles on them a darker wood.
+  if (alpha === 1 && radius > 1 && woodFor(g.scene) && woodPlate(g, r, fill, radius)) return;
   if (radius <= 1) {
     g.fillStyle(fill, alpha).fillRect(r.x, r.y, r.width, r.height);
     return;
