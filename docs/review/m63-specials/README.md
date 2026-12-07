@@ -117,6 +117,36 @@ No model or picture was added. The 3D look is 5,454,413 bytes (5.20 MB) of
 the 10 MB cap; the rise from 5,411,034 is code, from this work and from the
 world branch.
 
+## The Guards stand on the road
+
+**What was wrong.** The sim puts a squad on the road's centre line, 12 px
+apart (`src/sim/blockers.ts`). The 3D look drew the men 10 px to either
+side of it, as the flat looks do. A guard's footprint is 13.4 px in radius
+at the figures' size, and the road is 20 px to a side, so both files stood
+with a foot on the grass.
+
+**Now.** The four stand as a staggered file down the crown of the road:
+4 px left and right of the middle in turn, each facing up the road at his
+own point (`src/game/look3d/guardFile.ts`). The whole footprint is inside
+the road on all three boards, bends included. The health bars and the aim
+marks use the same places, so each bar is over its man. The sim and the
+flat looks are unchanged.
+
+**Tests.** `src/game/look3d/blockers.test.ts` places a squad at every 6 px
+of every road on all three boards and holds every footprint inside the
+road. `e2e/look3d-blockers.spec.ts` places a squad at a bend on each board
+and holds the drawn men on the road and each bar within 0.75 px of its man.
+
+**Pictures.** `guards-on-the-road-<board>.jpg`, by day, the squad placed at
+the road's second corner. Reproduce:
+
+    PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63GuardsReview.ts
+
+**Weak point.** The four men overlap: the sim's 12 px between them is a
+quarter of a figure's drawn size, and in single file they hide one another
+from the game camera. Their four bars stack above them. Spreading them
+further would stand them away from where the sim holds the enemy.
+
 ## Weak points
 
 - **One slow frame.** The worst frame with bloom was 39.9 ms, once in five
@@ -135,7 +165,7 @@ world branch.
   wherever the special is used.
 - An enemy's tar boots and strands are drawn only inside the pool; outside
   it a slowed enemy keeps the dark ring and tint it had before.
-- The Barricade and the Guards are unchanged.
+- The Barricade is unchanged.
 
 ## Not verified
 

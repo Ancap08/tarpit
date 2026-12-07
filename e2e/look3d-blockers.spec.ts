@@ -63,3 +63,40 @@ test('the Barricade lies across the road, and its wreck shows a moment when it b
   expect(seen.ticks).toBeLessThan(6000);
   expect(seen).toMatchObject({ wreck: true, gone: false, wreckAfter: false });
 });
+
+for (const board of ['meadow', 'riverbend', 'switchback']) {
+  test(`${board}: the Guards stand in a file on the road, at a bend too, and each bar is over its man`, async ({ page }) => {
+    await openLook3d(page, `test=1&towers=all&board=${board}`);
+    const seen = await page.evaluate(() => {
+      const api = window.__tarpit!;
+      const scene = api.game.scene.getScene('game') as unknown as Quiet & { boardLayout: { toScreen(p: { x: number; y: number }): { x: number; y: number } } };
+      api.startWave!();
+      scene.advance(30, false);
+      // Aimed at the road's second corner: the squad stands round the bend.
+      const path = api.state!().map.path, corner = path[2];
+      const placed = api.useSpecialAt!('guards', corner.x, corner.y).ok;
+      api.step!(1);
+      const toRoad = (x: number, y: number) => Math.min(...path.slice(1).map((b, i) => {
+        const a = path[i], length = Math.hypot(b.x - a.x, b.y - a.y);
+        const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (length * length)));
+        return Math.hypot(x - (a.x + (b.x - a.x) * t), y - (a.y + (b.y - a.y) * t));
+      }));
+      const drawn = api.look3dCast!()!.blockers.at, bars = api.ui!().special.guards;
+      return {
+        placed,
+        men: drawn.map((man) => {
+          const bar = bars.find((one) => one.id === man.id), under = scene.boardLayout.toScreen(man);
+          return { fromMiddle: toRoad(man.x, man.y), barOff: bar ? Math.hypot(bar.point.x - under.x, bar.point.y - under.y) : -1 };
+        }),
+      };
+    });
+    expect(seen.placed).toBe(true);
+    expect(seen.men).toHaveLength(4);
+    for (const man of seen.men) {
+      // A footprint of 13.4 px (0.3 of the figure's 44.8) inside the road's half-width of 20.
+      expect(man.fromMiddle + 13.44).toBeLessThanOrEqual(20);
+      expect(man.barOff).toBeGreaterThanOrEqual(0);
+      expect(man.barOff).toBeLessThan(0.75);
+    }
+  });
+}

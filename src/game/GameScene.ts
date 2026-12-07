@@ -231,6 +231,7 @@ import {
 } from './input';
 import { DetailGovernor } from './showpiece/governor';
 import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
+import { guardSpot } from './look3d/guardFile';
 import { floatingRequested } from './look3d/switch';
 import { COLORS, FONT, TEXT } from './palette';
 import { currentLayout } from './layoutSwitch';
@@ -449,6 +450,8 @@ type GameStartData = TitleStartData & { level?: GameState['level'] };
 
 /** ?perf=1 in the 3D look: the scope's measure is 40 enemies and 6 towers. */
 const PERF_HORDE_3D = 40;
+/** Where the 3D look stands a guard (look3d/guardFile.ts), for the bar over him. */
+const guardSpot3d = (p: Point & { angle: number }, id: number): Point => guardSpot(p, id, { x: 0, y: 0 });
 
 export class GameScene extends Phaser.Scene {
   state: GameState = createGame();
@@ -1355,7 +1358,7 @@ export class GameScene extends Phaser.Scene {
     if (this.aiming !== 'guards' || centre === null) return null;
     const pointer = this.layout.toWorld(centre);
     const placement = guardsPlacement(this.state.map, pointer);
-    const marks = placement.ok ? placement.points.map((p, i) => guardFoot(p, this.state.nextGuardId + i)) : [];
+    const marks = placement.ok ? placement.points.map((p, i) => this.guardFx.foot(p, this.state.nextGuardId + i)) : [];
     return { pointer, placement, marks };
   }
 
@@ -2133,6 +2136,8 @@ export class GameScene extends Phaser.Scene {
     this.specialFx.draw(this.shotFx);
     // Milestone 63: the 3D look draws the Barricade and the Guards as models; their bars stay here.
     const drawn3d = this.view3d?.blockersDrawn;
+    // The 3D look stands the Guards down the road's crown: their bars and aim marks follow.
+    this.guardFx.foot = drawn3d?.guards ? guardSpot3d : guardFoot;
     if (!drawn3d?.barricade) {
       this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
       this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);

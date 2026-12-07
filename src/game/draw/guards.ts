@@ -111,6 +111,8 @@ export class GuardEffects {
   private readonly departing = new Map<number, { guard: GuardSpot; pose: 'fall' | 'leave'; start: number }>();
   private readonly bodies = new Map<number, Graphics | Image>();
   private drawn: DrawnGuard[] = [];
+  /** Where a guard stands for his point on the road. The 3D look, which draws the men itself, gives its own (look3d/guardFile.ts) so the bars sit over them. */
+  foot: (p: Point & { angle: number }, id: number) => Point = guardFoot;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -174,7 +176,7 @@ export class GuardEffects {
 
   /** A live guard's health bar over where his model stands. */
   private drawBar(bars: Graphics, guard: Guard): void {
-    const p = this.layout.toScreen(guardFoot(guard, guard.id));
+    const p = this.layout.toScreen(this.foot(guard, guard.id));
     const width = BAR_WIDTH + 2;
     const bar = {
       x: Math.round(p.x - width / 2), y: Math.round(p.y - Math.ceil(28 * CLASSIC_SCALE) - BAR_HEIGHT - 12),

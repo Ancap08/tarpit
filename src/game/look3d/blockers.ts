@@ -10,29 +10,15 @@ import type { Look3dAssets } from './assets';
 import { contactPatch } from './contact';
 import { clipsFor, release, scrub, shadows, yawTo, type Clips } from './figures';
 import type { BoardFx } from './fx';
+import { GUARD_FOOT, guardSpot } from './guardFile';
 import { BARRIER_KIND, GUARD_KIND } from './tables';
 
 const NEVER = -1e9;
-/** Guards in a squad (sim/blockers.ts GUARD_COUNT): a guard's place in it is his id's remainder. */
-const SQUAD = 4;
-/** Radius of the dark patch under a guard, as a part of his drawn scale. */
-const GUARD_CONTACT = 0.3;
+const GUARD_CONTACT = GUARD_FOOT;
 
 type Spot = { x: number; y: number; angle: number };
 
-/**
- * Where guard `id` of a squad stands for his point on the road: two files,
- * staggered along it, as the other looks place them (draw/guards.ts guardFoot).
- */
-export function guardSpot(p: Spot, id: number, out: { x: number; y: number }): { x: number; y: number } {
-  const slot = id % SQUAD;
-  const across = (slot % 2 === 0 ? -1 : 1) * GUARD_KIND.across;
-  const along = GUARD_KIND.along * (1 - (2 * slot) / (SQUAD - 1));
-  const dx = Math.cos(p.angle), dy = Math.sin(p.angle);
-  out.x = p.x + dx * along - dy * across;
-  out.y = p.y + dy * along + dx * across;
-  return out;
-}
+export { guardSpot };
 
 /** How far a struck barrier leans, `since` ticks after the blow: a quick shudder that dies away. */
 export function barrierLean(since: number): number {
@@ -244,10 +230,12 @@ export class Blockers {
   }
 
   /** Test hook. */
-  counts(): { guards: number; striking: number; going: number; barricade: boolean; wreck: boolean } {
+  counts(): { guards: number; striking: number; going: number; barricade: boolean; wreck: boolean; at: { id: number; x: number; y: number }[] } {
     let striking = 0;
     for (const figure of this.guards.values()) if (this.now - figure.struckAt < GUARD_KIND.strikeTicks) striking++;
-    return { guards: this.guards.size, striking, going: this.going.length, barricade: !!this.barrier?.visible, wreck: !!this.wreck?.visible };
+    // Where each standing guard is drawn, in the sim's own units.
+    const at = [...this.guards.values()].map((figure) => ({ id: figure.id, x: figure.root.position.x, y: figure.root.position.z }));
+    return { guards: this.guards.size, striking, going: this.going.length, barricade: !!this.barrier?.visible, wreck: !!this.wreck?.visible, at };
   }
 
   destroy(): void {

@@ -10,6 +10,7 @@ import { RIVERBEND } from './boards/riverbend';
 import { SWITCHBACK } from './boards/switchback';
 import type { CameraSpec } from './camera';
 import type { GroundKind } from './ground';
+import { GUARD_FILE } from './guardFile';
 
 /** A figure's, machine's or shot's model. One to a line: the cast track adds here. */
 export type ModelName =
@@ -424,7 +425,7 @@ export const GUARD_KIND: GuardKind = {
   model: 'guard', rig: 'GuardRig', scale: UNIT * FIGURE_SIZE,
   clips: { idle: 'Idle', strike: 'Strike', fall: 'Fall', leave: 'Leave' },
   strikeTicks: 14, fallTicks: 28, leaveTicks: 36, lieTicks: 50, goTicks: 14,
-  across: 10, along: 5,
+  across: GUARD_FILE.across, along: GUARD_FILE.along,
 };
 
 export const BARRIER_KIND: BarrierKind = {

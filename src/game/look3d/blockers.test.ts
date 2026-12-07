@@ -1,24 +1,57 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TICKS_PER_SECOND } from '../../sim';
-import { GUARD_COUNT } from '../../sim/blockers';
-import { GUARD_ACROSS_OFFSET, GUARD_ALONG_OFFSET, guardFoot } from '../draw/guards';
-import { barrierLean, guardSpot } from './blockers';
+import { MAP_IDS, MAPS, TICKS_PER_SECOND } from '../../sim';
+import { guardsPlacement } from '../../sim/blockers';
+import { roadIds, roadPath } from '../../sim/roads';
+import { GUARD_ACROSS_OFFSET } from '../draw/guards';
+import { PATH_WIDTH } from '../draw/map';
+import { barrierLean } from './blockers';
+import { GUARD_FILE, GUARD_FOOT, guardSpot } from './guardFile';
 import { clipSeconds } from './glb';
 import { modelsFor } from './needs';
 import { SPIKE_LEVEL } from './scenario';
 import { BARRIER_KIND, FIGURE_SIZE, GUARD_KIND } from './tables';
 
 describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
-  it('a guard stands where the other looks stand him', () => {
-    expect([GUARD_KIND.across, GUARD_KIND.along]).toEqual([GUARD_ACROSS_OFFSET, GUARD_ALONG_OFFSET]);
-    for (let id = 0; id < GUARD_COUNT * 2; id++) {
-      for (const angle of [0, Math.PI / 2, -2.1]) {
-        const p = { x: 200, y: 120, angle }, flat = guardFoot(p, id), spot = guardSpot(p, id, { x: 0, y: 0 });
-        expect(spot.x).toBeCloseTo(flat.x);
-        expect(spot.y).toBeCloseTo(flat.y);
+  // The road as drawn is PATH_WIDTH wide about its centre line.
+  const toRoad = (path: readonly { x: number; y: number }[], x: number, y: number) => Math.min(...path.slice(1).map((b, i) => {
+    const a = path[i], length = Math.hypot(b.x - a.x, b.y - a.y);
+    const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (length * length)));
+    return Math.hypot(x - (a.x + (b.x - a.x) * t), y - (a.y + (b.y - a.y) * t));
+  }));
+
+  it.each(MAP_IDS)('on %s every guard\'s whole footprint is on the road, wherever the squad is placed, bends included', (id) => {
+    const map = MAPS[id], foot = GUARD_KIND.scale * GUARD_FOOT;
+    let squads = 0, worst = 0;
+    for (const road of roadIds(map)) {
+      const path = roadPath(map, road).path;
+      // Aim at every 6 px of the road: the sim snaps the squad to it.
+      for (let s = 1; s < path.length; s++) {
+        const a = path[s - 1], b = path[s], steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6);
+        for (let k = 0; k <= steps; k++) {
+          const placed = guardsPlacement(map, { x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps });
+          if (!placed.ok) continue;
+          squads++;
+          placed.points.forEach((point, slot) => {
+            const spot = guardSpot(point, slot, { x: 0, y: 0 });
+            worst = Math.max(worst, toRoad(path, spot.x, spot.y) + foot);
+          });
+        }
       }
     }
+    expect(squads).toBeGreaterThan(50);
+    expect(worst).toBeLessThanOrEqual(PATH_WIDTH / 2);
+  });
+
+  it('the four stand as a staggered file: alternately left and right of the middle, one behind another', () => {
+    const p = { x: 200, y: 120, angle: 0 };
+    const spots = [0, 1, 2, 3].map((id) => guardSpot(p, id, { x: 0, y: 0 }));
+    expect(spots.map((spot) => Math.sign(spot.y - p.y))).toEqual([-1, 1, -1, 1]);
+    for (let i = 1; i < 4; i++) expect(spots[i].x).toBeLessThan(spots[i - 1].x);
+    expect([GUARD_KIND.across, GUARD_KIND.along]).toEqual([GUARD_FILE.across, GUARD_FILE.along]);
+    // The flat looks' two files (10 px a side) would put a figure of this size off the road.
+    expect(GUARD_ACROSS_OFFSET + GUARD_KIND.scale * GUARD_FOOT).toBeGreaterThan(PATH_WIDTH / 2);
+    expect(guardSpot(p, 5, { x: 0, y: 0 })).toEqual(spots[1]);
   });
 
   it('a guard is a figure at the figures\' size; the barrier keeps the road\'s', () => {
