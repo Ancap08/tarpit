@@ -63,12 +63,12 @@ is already at work.
   two seconds, a ring along the ground that runs out to the true radius in
   a quarter of a second, and a scorch that fades over seven seconds. The
   camera jolts (not under reduce-motion).
-- **Fire Arrows.** 24 arrows come over the board's west side trailing
-  flame, loosed over the first 0.8 s, each in the air 0.4 s, and land
-  spread over nine tenths of the true radius. Each strikes with a flash and
-  sparks, stays stuck in the ground and leaves a flame. The ground chars
-  and glows, embers and smoke rise, and a thin ring marks the true edge.
-  All of it lasts the zone's time and goes down over its last second.
+- **Fire Arrows.** See "The Fire Arrows as a showpiece" below: archers on
+  the town side, a volley of 60, the word in flames, then the burning
+  ground. Each arrow strikes with a flash and sparks, stays stuck in the
+  ground and leaves a flame. The ground chars and glows, embers and smoke
+  rise, and a thin ring marks the true edge. All of it lasts the zone's
+  time and goes down over its last second.
 - **Tar Barrel.** A barrel is thrown in from the near side (0.27 s), bursts
   in a splash with a ring to the true edge, and the pool spreads to the
   full radius in 0.6 s. The pool has an uneven edge (never past the
@@ -82,7 +82,7 @@ is already at work.
 | File | What it shows |
 | --- | --- |
 | `keg-<sky>-<size>.jpg` | Six moments: 2, 7, 14, 30, 70 and 200 ticks after the Keg (60 ticks are a second). |
-| `fireArrows-<sky>-<size>.jpg` | 12, 32, 60, 120, 400 and 635 ticks: the volley, the burning ground, the end. |
+| `fireArrows-<sky>-<size>.jpg` | 12, 32, 60, 120, 400 and 635 ticks: the volley, the word, the burning ground, the end. |
 | `tarBarrel-<sky>-<size>.jpg` | 9, 19, 32, 70, 400 and 620 ticks: the throw, the splash, the pool, the pool drying. |
 | `play-<special>-<sky>-<size>.jpg` | The whole screen at the third moment. |
 | `<special>-day-844x390-light.jpg` | The same on the light setting. |
@@ -147,6 +147,59 @@ quarter of a figure's drawn size, and in single file they hide one another
 from the game camera. Their four bars stack above them. Spreading them
 further would stand them away from where the sim holds the enemy.
 
+## The Fire Arrows as a showpiece
+
+Looks only: the sim still burns from the tap, for its own time, over its
+own radius. The numbers are in `src/game/look3d/volley.ts`.
+
+- **While it is aimed.** Sixteen archers (twelve on the light setting)
+  stand on the town side, either side of the road's end, and raise flaming
+  arrows over 0.4 s. A low horn sounds. On the full setting the sky, the
+  sun and the fog go a quarter dimmer. Aiming does not stop the game, so
+  the wind-up costs no game time. A cancelled aim lowers the arrows and
+  brings the sky back.
+- **On the tap.** "LOOSE!" shows over the archers for half a second and 60
+  arrows (24 on the light setting) leave their bows over 0.1 s. Each is in
+  the air a third of a second, so all are down 0.43 s after the tap.
+- **As they land.** The 3D camera dips as it does for the Keg, and in play
+  the game's clock runs slow for 0.3 s (down to 0.35 of its speed and back,
+  eased). The clock still gives the sim whole ticks, so the slow moment
+  changes when ticks run and nothing they do; the speed (1x, 2x) multiplies
+  whole steps as before. Neither happens under reduce-motion or on the
+  light setting.
+- **Half a second to two and a half.** Enemies in the circle turn about and
+  hop (drawn on their sim places; not under reduce-motion). The flames
+  stand as the word FIRE inside the true radius for 1.5 s, then go to their
+  arrows and burn as before. The sky is back by 1.5 s.
+- **No more than it does.** One volley, inside nine tenths of the true
+  radius; the thin ring marks the true edge for the zone's whole time.
+
+**Tests.** `src/game/look3d/volley.test.ts`: the numbers above, the
+archers on all three boards, the word inside the radius, the clock at 1x
+and 2x through a slow moment, and the sim reaching the same state whether
+or not the clock ran slow. `e2e/look3d-specials.spec.ts`: the volley, the
+wind-up and cancel in test mode and in play, and reduce-motion.
+
+**Pictures.** `fireArrows-windup-<sky>-<size>.jpg` (0, 6, 12, 18, 24 and
+40 ticks after the special is chosen, then 8, 16 and 30 after the aim is
+cancelled), `fireArrows-volley-<sky>-<size>.jpg` (twelve moments from the
+tap to the zone's end) and `fireArrows-close-<sky>-<size>.jpg` (six of
+them at the screen's own pixels). Reproduce:
+
+    PW_PORT=4173 node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/art/m63VolleyReview.ts
+
+**Weak points.**
+
+- **The word is hard to read on a phone.** The true radius is 90 px, so
+  each letter is about 12 px wide at 844 x 390, and enemies on the road
+  stand over its upper rows. It reads as rows of bright flames more than
+  as a word.
+- The dimmed sky is a quarter, as asked; by day it is easy to miss.
+- The archers stand at the board's east edge; on the Meadow some of the
+  line is behind the town's buildings or under the interface's bar.
+- The slow moment, the camera dip and the panic were checked by test, not
+  watched on a phone.
+
 ## Weak points
 
 - **One slow frame.** The worst frame with bloom was 39.9 ms, once in five
@@ -161,8 +214,8 @@ further would stand them away from where the sim holds the enemy.
 - The scorch and the pool are flat marks on the ground. Grass tufts stand
   up through them, and a crowd standing on the road hides the scorch's
   far half.
-- The arrows always come from the west and the barrel from the near side,
-  wherever the special is used.
+- The barrel always comes from the near side, wherever the special is
+  used.
 - An enemy's tar boots and strands are drawn only inside the pool; outside
   it a slowed enemy keeps the dark ring and tint it had before.
 - The Barricade is unchanged.

@@ -232,6 +232,7 @@ import {
 import { DetailGovernor } from './showpiece/governor';
 import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
 import { guardSpot } from './look3d/guardFile';
+import { HUSH, VOLLEY, hushFactor } from './look3d/volley';
 import { floatingRequested } from './look3d/switch';
 import { COLORS, FONT, TEXT } from './palette';
 import { currentLayout } from './layoutSwitch';
@@ -539,6 +540,8 @@ export class GameScene extends Phaser.Scene {
   private speedHoldLost = false;
   /** The special being aimed (milestone 25b), or null. */
   private aiming: SpecialType | null = null;
+  /** The clock's slow moment: the tick it starts on, and the real time it started (-1 before). */
+  private hush: { tick: number; sinceMs: number } | null = null;
   /** The special popup is open. */
   private specialMenuOpen = false;
   /** On touch: the lifted aim circle's centre during a hold, or null. */
@@ -731,6 +734,7 @@ export class GameScene extends Phaser.Scene {
     // A resumed game's current events were already handed out before the relayout.
     if (resume) this.eventCursor.take(this.state);
     this.aiming = null;
+    this.hush = null;
     this.specialMenuOpen = false;
     this.touchAim = null;
     this.aimPress = null;
@@ -1397,6 +1401,8 @@ export class GameScene extends Phaser.Scene {
     if (this.paused || this.endScreen.kind || !specialReady(this.state)) return;
     this.clearPickAndPanel();
     this.specialMenuOpen = false;
+    // Milestone 63: the archers' horn as they raise their arrows (3D look).
+    if (type === 'fireArrows' && this.aiming !== type && this.view3d) sound.play('special.horn');
     this.aiming = type;
     this.touchAim = null;
     this.aimPress = null;
@@ -1758,7 +1764,7 @@ export class GameScene extends Phaser.Scene {
     this.checkAimHold();
     if (this.autoTick) {
       // Ticks beyond the cap are dropped (see loop.ts for why).
-      const ticks = this.clock.frame(delta, this.speed, this.game.loop.rawDelta);
+      const ticks = this.clock.frame(delta * this.hushNow(), this.speed, this.game.loop.rawDelta);
       this.showpiece?.frame();
       delta = this.clock.deltaMs;
       this.fx?.advanceClock(delta, this.speed);
@@ -2063,6 +2069,21 @@ export class GameScene extends Phaser.Scene {
     return result;
   }
 
+  /**
+   * The share of real time the clock takes this frame: under 1 for 0.3 s as
+   * the Fire Arrows land. The sim counts ticks, so a slower clock changes
+   * when they run and nothing they do; the speed (1x, 2x) multiplies whole
+   * steps as before (loop.ts).
+   */
+  private hushNow(): number {
+    const hush = this.hush;
+    if (!hush || this.state.tick < hush.tick) return 1;
+    if (hush.sinceMs < 0) hush.sinceMs = this.clock.nowMs;
+    const ms = this.clock.nowMs - hush.sinceMs;
+    if (ms >= HUSH.ms) this.hush = null;
+    return hushFactor(ms);
+  }
+
   /** Use a special aimed at (x, y) through the sim (milestone 25b); a success starts its effects (30: and the keg shakes the camera). */
   useSpecialAt(type: SpecialType, x: number, y: number): PlayAction<SpecialResult> {
     if (this.paused) return PAUSED;
@@ -2074,6 +2095,8 @@ export class GameScene extends Phaser.Scene {
       if (landed?.kind === 'special') this.specialFx.add(landed);
       // Milestone 31: the map-only shake (fx/effects.ts), off under reduced motion; none in test mode.
       if (type === 'keg') this.fx?.shakeKeg();
+      // Milestone 63: as the Fire Arrows land in the 3D look the clock runs slow for a moment (look3d/volley.ts). Play only.
+      if (type === 'fireArrows' && this.autoTick && this.view3d?.showpiece) this.hush = { tick: this.state.tick + VOLLEY.land, sinceMs: -1 };
     }
     this.takeEvents();
     this.redraw();
@@ -2219,6 +2242,8 @@ export class GameScene extends Phaser.Scene {
         this.aim3d.radius = specialRadius(this.aiming, this.state.boons);
         marks.aim = this.aim3d;
       } else marks.aim = null;
+      // Milestone 63: the special chosen, aimed anywhere yet or not (on touch the circle shows only on a hold).
+      marks.aiming = this.aiming;
       this.veilAround();
       this.view3d.frame(marks);
     }

@@ -23,10 +23,10 @@ async function cast(page: Page, special: Special, ticks: number, light = false) 
     for (let i = 1; i <= 2; i++) far += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
     for (let i = 0; i < 6000 && !api.state!().enemies.some((enemy) => enemy.distance >= far + 25); i++) scene.advance(1, false);
     api.step!(1);
-    const before = api.look3dCast!()!;
+    const before = api.look3dCast!()!, brightness = api.look3d!()!.brightness;
     const used = api.useSpecialAt!(special, at.x, at.y);
     for (let i = 0; i < ticks; i++) api.step!(1);
-    return { ok: used.ok, before, zone: api.state!().zones[0] ?? null };
+    return { ok: used.ok, before, zone: api.state!().zones[0] ?? null, brightness };
   }, { special, ticks, light });
 }
 
@@ -36,7 +36,7 @@ const look = (page: Page, ticks = 0, drawn = 1) => page.evaluate(({ ticks, drawn
   const scene = api.game.scene.getScene('game') as unknown as { advance(n: number, redraw: boolean): void };
   if (ticks > drawn) scene.advance(ticks - drawn, false);
   for (let i = 0; i < Math.min(ticks, drawn); i++) api.step!(1);
-  return { ...api.look3dCast!()!, zones: api.state!().zones.length, phase: api.state!().phase };
+  return { ...api.look3dCast!()!, zones: api.state!().zones.length, phase: api.state!().phase, brightness: api.look3d!()!.brightness };
 }, { ticks, drawn });
 
 /** Play on, drawing nothing, until no zone is left; then one drawn step. */
@@ -68,25 +68,55 @@ test('the Powder Keg: a flash, a ring, a scorch, fire, smoke and flung pieces, a
   expect(after.specials.debris).toBe(0);
 });
 
-test('the Fire Arrows: a volley over the first second, flames for the zone\'s whole time, nothing after', async ({ page }) => {
+test('the Fire Arrows: archers loose a wall of arrows from the town side, the word burns, then the ground for the zone\'s whole time', async ({ page }) => {
   await open(page);
-  const seen = await cast(page, 'fireArrows', 6);
+  const seen = await cast(page, 'fireArrows', 5);
   expect(seen.ok).toBe(true);
   expect(seen.zone).toMatchObject({ type: 'fireArrows', radius: 90 });
+  expect(seen.before.specials).toMatchObject({ archers: 0, dusk: 0, loose: false });
+  // The archers stand with bows up, the cue shows, the sky is a quarter dimmer, and arrows are in the air.
   const early = await look(page);
-  // Arrows are in the air; none has landed.
+  expect(early.specials).toMatchObject({ archers: 16, loose: true, word: false });
+  expect(early.specials.dusk).toBeCloseTo(0.25, 5);
   expect(early.specials.arrows).toBeGreaterThan(0);
-  expect(early.specials.arrows).toBeLessThan(24);
-  const landed = await look(page, 80);
-  expect(landed.specials).toMatchObject({ zones: 1, arrows: 24, flames: 24 });
-  expect(landed.fx.burning).toBeGreaterThan(0);
-  // Embers and smoke rise while it burns.
-  const burning = await look(page, 200, 14);
-  expect(burning.specials.flames).toBe(24);
+  expect(early.brightness).toBeLessThan(seen.brightness * 0.9);
+  // Half a second on every arrow is down, the word burns and those in the circle panic.
+  const word = await look(page, 40, 3);
+  expect(word.specials).toMatchObject({ zones: 1, arrows: 60, flames: 60, word: true, loose: false });
+  expect(word.specials.panicking).toBe(1);
+  expect(word.fx.burning).toBeGreaterThan(0);
+  // By two and a half seconds the sky is back, the archers are gone and the ground burns as before.
+  const burning = await look(page, 130, 14);
+  expect(burning.specials).toMatchObject({ archers: 0, dusk: 0, word: false, flames: 60, panicking: 0 });
   expect(burning.fx.puffs).toBeGreaterThan(2);
+  expect(burning.brightness).toBeGreaterThan(seen.brightness * 0.9);
   const after = await toZonesEnd(page);
   expect(after.zones).toBe(0);
-  expect(after.specials).toMatchObject({ zones: 0, arrows: 0, flames: 0 });
+  expect(after.specials).toMatchObject({ zones: 0, arrows: 0, flames: 0, archers: 0 });
+});
+
+test('aiming the Fire Arrows: the archers raise their arrows and the sky dims; a cancelled aim lowers them', async ({ page }) => {
+  await open(page);
+  const seen = await page.evaluate(() => {
+    const api = window.__tarpit!;
+    const scene = api.game.scene.getScene('game') as unknown as { selectSpecial(type: string): void; cancelSpecial(): void; redraw(): void };
+    const now = () => api.look3dCast!()!.specials;
+    api.startWave!();
+    api.step!(1);
+    const before = now();
+    scene.selectSpecial('fireArrows');
+    for (let i = 0; i < 40; i++) api.step!(1);
+    const raised = now(), ticks = api.state!().tick;
+    scene.cancelSpecial();
+    for (let i = 0; i < 40; i++) api.step!(1);
+    return { before, raised, lowered: now(), ticks, zones: api.state!().zones.length, charges: api.state!().specialCharges };
+  });
+  expect(seen.before).toMatchObject({ archers: 0, raise: 0, dusk: 0 });
+  expect(seen.raised).toMatchObject({ archers: 16, raise: 1 });
+  expect(seen.raised.dusk).toBeCloseTo(0.25, 5);
+  expect(seen.lowered).toMatchObject({ archers: 0, raise: 0, dusk: 0 });
+  // Nothing was used: the charge is still there.
+  expect(seen).toMatchObject({ zones: 0, charges: 1 });
 });
 
 test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on those wading, nothing after', async ({ page }) => {
@@ -113,8 +143,9 @@ test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on t
 
 test('the light setting draws the Specials with less', async ({ page }) => {
   await open(page);
-  await cast(page, 'fireArrows', 90, true);
-  expect((await look(page)).specials).toMatchObject({ arrows: 14, flames: 14 });
+  await cast(page, 'fireArrows', 60, true);
+  // The archers and a smaller volley from the town side; no word, no dimmed sky, no panic.
+  expect((await look(page)).specials).toMatchObject({ arrows: 24, flames: 24, archers: 12, word: false, dusk: 0, panicking: 0 });
 });
 
 for (const query of ['look=3d&ui=new&towers=all&layout=a', 'look=3d&towers=all']) {
@@ -157,3 +188,77 @@ for (const query of ['look=3d&ui=new&towers=all&layout=a', 'look=3d&towers=all']
     expect(seen).toMatchObject({ opaque: 0, split: 0, shakes: 0 });
   });
 }
+
+test('in play: choosing the Fire Arrows winds up without stopping the game, the tap looses, and the clock slows for a moment and recovers', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/?look=3d&ui=new&towers=all&layout=a');
+  await page.waitForFunction(() => window.__tarpit?.game.scene.isActive('game') && document.querySelectorAll('canvas').length > 1, undefined, { timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  type Play = {
+    startWave(): unknown; selectSpecial(type: string): void; cancelSpecial(): void;
+    useSpecialAt(type: string, x: number, y: number): { ok: boolean };
+    look3dCast(): { specials: { archers: number; raise: number; dusk: number; arrows: number }; shakes: number };
+    state: { tick: number; specialCharges: number; zones: unknown[]; map: { path: { x: number; y: number }[] } };
+    hush: { tick: number; sinceMs: number } | null; speed: number;
+  };
+  const wait = (ms: number) => page.waitForTimeout(ms);
+  const read = () => page.evaluate(() => {
+    const scene = window.__tarpit!.game.scene.getScene('game') as unknown as Play;
+    return { ...scene.look3dCast().specials, tick: scene.state.tick, hush: scene.hush !== null, zones: scene.state.zones.length, charges: scene.state.specialCharges };
+  });
+  await page.evaluate(() => {
+    const scene = window.__tarpit!.game.scene.getScene('game') as unknown as Play;
+    scene.startWave();
+    scene.selectSpecial('fireArrows');
+  });
+  const chosen = await read();
+  // This project's software drawing gives a few frames a second: time enough for several.
+  await wait(2500);
+  const raised = await read();
+  expect(raised.archers).toBe(16);
+  expect(raised.raise).toBe(1);
+  expect(raised.dusk).toBeCloseTo(0.25, 5);
+  // The wind-up cost no game time: the game ran on under it, and nothing was spent.
+  expect(raised.tick).toBeGreaterThan(chosen.tick + 10);
+  expect(raised).toMatchObject({ zones: 0, charges: 1 });
+
+  // Cancelled: they lower, the sky returns.
+  await page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as unknown as Play).cancelSpecial());
+  await wait(2500);
+  expect(await read()).toMatchObject({ archers: 0, raise: 0, dusk: 0, zones: 0, charges: 1 });
+
+  // Chosen again and used: the volley, and a slow moment that ends.
+  const used = await page.evaluate(() => {
+    const scene = window.__tarpit!.game.scene.getScene('game') as unknown as Play;
+    scene.selectSpecial('fireArrows');
+    const at = scene.state.map.path[1];
+    const ok = scene.useSpecialAt('fireArrows', at.x, at.y).ok;
+    return { ok, hush: scene.hush !== null, speed: scene.speed };
+  });
+  expect(used).toEqual({ ok: true, hush: true, speed: 1 });
+  // Software drawing gives this project a tick a frame, so the 26 ticks to the landing and the slow moment take a while.
+  await page.waitForFunction(() => (window.__tarpit!.game.scene.getScene('game') as unknown as { hush: unknown }).hush === null, undefined, { timeout: 60_000 });
+  const after = await read();
+  expect(after).toMatchObject({ hush: false, zones: 1, arrows: 60 });
+  // The clock is back at its speed: over the next two seconds the game runs on.
+  await wait(2000);
+  expect((await read()).tick).toBeGreaterThan(after.tick + 10);
+});
+
+test('under reduce-motion the Fire Arrows have no slow moment, no camera dip and no panic', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/?look=3d&towers=all');
+  await page.waitForFunction(() => window.__tarpit?.game.scene.isActive('game') && document.querySelectorAll('canvas').length > 1, undefined, { timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  const used = await page.evaluate(() => {
+    const scene = window.__tarpit!.game.scene.getScene('game') as unknown as {
+      startWave(): unknown; useSpecialAt(type: string, x: number, y: number): { ok: boolean }; hush: unknown; view3d: { showpiece: boolean };
+      state: { map: { path: { x: number; y: number }[] } };
+    };
+    scene.startWave();
+    const at = scene.state.map.path[1];
+    return { ok: scene.useSpecialAt('fireArrows', at.x, at.y).ok, hush: scene.hush !== null, showpiece: scene.view3d.showpiece };
+  });
+  expect(used).toEqual({ ok: true, hush: false, showpiece: false });
+});

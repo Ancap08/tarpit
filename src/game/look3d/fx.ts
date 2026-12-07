@@ -111,9 +111,10 @@ export class BoardFx implements Puffer {
   private readonly colour = new THREE.Color();
   private frame = 0;
   private time = 0;
+  private shows = true;
 
-  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false) {
-    this.specials = new Specials(scene, this, night);
+  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false, town?: { x: number; y: number; height: number }) {
+    this.specials = new Specials(scene, this, night, town);
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ fog: false }), PUFFS);
     this.puffs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.puffs.frustumCulled = false;
@@ -279,6 +280,7 @@ export class BoardFx implements Puffer {
   /** The setting changed (view.ts): the specials are drawn with less on the light one. */
   setDetail(quality: 'full' | 'light'): void {
     this.specials.setDetail(DETAIL[quality]);
+    this.shows = DETAIL[quality].show;
   }
 
   // ---------------------------------------------------------------- towers
@@ -440,7 +442,9 @@ export class BoardFx implements Puffer {
   }
 
   /** The circle of a special being aimed (Keg, Tar Barrel, Fire Arrows), or none. */
-  aim(mark: AimMark | null): void {
+  aim(mark: AimMark | null, nowMs = this.time * (1000 / 60), chosen: SpecialType | null = mark?.type ?? null): void {
+    // The Fire Arrows' archers raise their arrows while it is chosen, and lower them when it is not.
+    this.specials.aiming(chosen === 'fireArrows', mark ? mark.x : null, mark ? mark.y : null, nowMs);
     const colour = mark ? SPECIAL_COLOURS[mark.type] : undefined;
     this.aimGroup.visible = !!mark && colour !== undefined && mark.radius > 0;
     if (!mark || colour === undefined) return;
@@ -458,6 +462,21 @@ export class BoardFx implements Puffer {
       tarred: this.tarRings.count, burning: this.burnRings.count, upgradeMarks: this.towerMarks.size,
       badges: [...this.towerMarks.values()].filter((marks) => marks.badge).length, aiming: this.aimGroup.visible,
     };
+  }
+
+  /** How much of the sky's light the specials hold back now (0 to 0.25). */
+  get dusk(): number {
+    return this.specials.dusk;
+  }
+
+  /** How hard an enemy at (x, y) panics now (0 to 1). */
+  panic(x: number, y: number): number {
+    return this.specials.panic(x, y);
+  }
+
+  /** The Fire Arrows' showpiece is played on this setting. */
+  get showpiece(): boolean {
+    return this.shows;
   }
 
   /** Test hook: the specials' own pieces. */

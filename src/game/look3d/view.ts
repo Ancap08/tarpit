@@ -22,6 +22,7 @@ import { QUALITIES, SpeedGauge, type Quality } from './gauge';
 import { boardPatch, grassTile, mulberry, PATCH, waterShapes } from './ground';
 import { clipsFor, ownSkins, paint, release, scrub, shadows, yawTo, type Clips } from './figures';
 import { kegShake } from './shake';
+import { VOLLEY } from './volley';
 import { stickSlot, stuckOpacity } from './stick';
 import { contactPatch, disposeContact, ENEMY_CONTACT, TOWER_CONTACT } from './contact';
 import { contrastOf, type Contrast } from './contrast';
@@ -66,6 +67,8 @@ export interface UiMarks {
   rings: readonly { cell: Cell; range: number; inner?: boolean }[];
   /** The special being aimed and where, or null. */
   aim?: AimMark | null;
+  /** The special chosen and not yet used, whether or not it has a point yet (on touch the circle shows only on a hold). */
+  aiming?: import('../../sim').SpecialType | null;
 }
 
 /** Test hook: what the view holds and whether it has drawn. */
@@ -315,6 +318,10 @@ export class BoardView {
   private ghostCell = -1;
   private ghostTarget = false;
   private readonly sun = new THREE.DirectionalLight();
+  private above!: THREE.HemisphereLight;
+  /** The lights and the sky at full strength; the Fire Arrows dim them for a moment (dusk()). */
+  private bright = { key: 1, above: 1, haze: new THREE.Color() };
+  private dusked = 0;
   private water: Water | null = null;
   private tufts: THREE.InstancedMesh | null = null;
   private smoke: Smoke | null = null;
@@ -400,7 +407,8 @@ export class BoardView {
     this.scene.add(this.cellMark, this.selectMark);
     this.cellMark.visible = this.selectMark.visible = false;
 
-    this.fx = new BoardFx(this.scene, assets, options.sky === 'night');
+    const exit = map.path[map.path.length - 1];
+    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', { x: MAP_WIDTH, y: exit.y, height: MAP_HEIGHT });
     this.blockers = new Blockers(this.scene, assets, this.fx);
     this.town = new Town(this.scene, assets, this.fx, map);
     this.machines = new Machines(this.scene, assets, this.fx, {
@@ -423,7 +431,9 @@ export class BoardView {
 
   private light(): void {
     const sky = skyLight(this.options.sky, this.options.world.lighting);
-    this.scene.add(new THREE.HemisphereLight(sky.above, sky.below, sky.ambient));
+    this.above = new THREE.HemisphereLight(sky.above, sky.below, sky.ambient);
+    this.scene.add(this.above);
+    this.bright = { key: sky.keyPower, above: sky.ambient, haze: new THREE.Color(sky.haze) };
     const sun = this.sun;
     sun.color.set(sky.key);
     sun.intensity = sky.keyPower;
@@ -867,6 +877,11 @@ export class BoardView {
   }
 
   /** Which of the Guards and the Barricade this view draws itself, so the scene does not draw them flat over it. */
+  /** The Fire Arrows' showpiece is played: the full setting, and not under reduce-motion. */
+  get showpiece(): boolean {
+    return this.fx.showpiece && !this.calm.matches;
+  }
+
   get blockersDrawn(): { guards: boolean; barricade: boolean } {
     return this.blockers.drawn;
   }
@@ -883,6 +898,8 @@ export class BoardView {
       }
       // A boss arriving or going down jolts the camera too: the flat looks' map shake cannot run over this board (fx/effects.ts).
       if ((event.kind === 'bossSpawn' || event.kind === 'bossDown') && !this.calm.matches) this.shakenAt = state.tick;
+      // The Fire Arrows' volley lands a moment after the tap: the camera dips then (the full setting's showpiece).
+      if (event.kind === 'special' && event.type === 'fireArrows' && this.showpiece) this.shakenAt = state.tick + VOLLEY.land;
       if (event.kind !== 'hit' && event.kind !== 'kill' && event.kind !== 'exit') continue;
       const figure = this.enemies.get(event.enemyId);
       if (!figure) continue;
@@ -1018,7 +1035,12 @@ export class BoardView {
       const heading = yawTo(Math.cos(this.spot.angle), Math.sin(this.spot.angle));
       figure.yaw = figure.fresh ? heading : turnToward(figure.yaw, heading, kind.turn * dt);
       figure.fresh = false;
-      figure.root.rotation.y = figure.yaw;
+      // Caught in the Fire Arrows' circle it panics for a moment: it looks about and hops, where the sim has it.
+      const panic = this.calm.matches ? 0 : this.fx.panic(figure.x, figure.y);
+      if (panic > 0) {
+        figure.root.rotation.y = figure.yaw + Math.sin(t * 0.55 + figure.id * 2.1) * 0.9 * panic;
+        figure.root.position.y = kind.altitude + Math.abs(Math.sin(t * 0.42 + figure.id * 1.3)) * 5 * panic;
+      } else figure.root.rotation.y = figure.yaw;
       const flinch = (t - figure.hitAt) / kind.hitTicks;
       const hit = flinch >= 0 && flinch < 1 ? Math.sin(Math.PI * flinch) * 0.85 : 0;
       const step = (distance + figure.id * 7.3) / (kind.stride * kind.scale);
@@ -1207,7 +1229,8 @@ export class BoardView {
     const hover = marks.hover;
     const kind = marks.ghost ? this.figureKind(marks.ghost) : undefined;
     this.machines.mark(marks.ghost, hover, marks.ok, this.dt);
-    this.fx.aim(marks.aim ?? null);
+    // Real time in play, so the archers raise their arrows at one speed whatever the game's; tick time in a stepped game.
+    this.fx.aim(marks.aim ?? null, this.options.steady ? this.time * (1000 / 60) : performance.now(), marks.aiming);
     const hx = hover ? hover.col * CELL + CELL / 2 : 0, hy = hover ? hover.row * CELL + CELL / 2 : 0;
     this.cellMark.visible = !!hover && !!marks.ghost;
     if (hover) {
@@ -1264,6 +1287,7 @@ export class BoardView {
     this.mark(marks);
     this.fade(marks);
     // The Keg's shake: the camera is moved for this picture only (not in test mode, where frames are stepped by hand).
+    this.dusk(this.fx.dusk);
     const jolt = kegShake(this.options.steady ? -1 : this.time - this.shakenAt, this.jolt);
     this.camera.position.x += jolt.x;
     this.camera.position.y += jolt.y;
@@ -1346,6 +1370,17 @@ export class BoardView {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.grade?.fit(w, h, ratio);
+  }
+
+  /** Hold back `share` of the sky's light (0 for none): the lights' own strengths and the haze, nothing added. */
+  private dusk(share: number): void {
+    if (share === this.dusked) return;
+    this.dusked = share;
+    const keep = 1 - share;
+    this.sun.intensity = this.bright.key * keep;
+    this.above.intensity = this.bright.above * keep;
+    (this.scene.background as THREE.Color).copy(this.bright.haze).multiplyScalar(keep);
+    this.scene.fog?.color.copy(this.bright.haze).multiplyScalar(keep);
   }
 
   /** Bloom and the grade are drawn: on the full setting, unless turned off (?grade=0) or this device was measured too slow with them. */
