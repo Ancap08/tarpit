@@ -100,5 +100,6 @@ What the tests hold:
 - The goat track (a second road, level 29) is not in the map. The
   north-west heights were cut so that a track along y 160 and x 160 to the
   crest would cross only crag and road cells, which keeps the build mask
-  the same with and without it; that is a plan for milestone 68, not a
-  tested fact.
+  the same with and without it. A scratch run confirmed the mask is
+  identical and the track would be 1248 px against the road's 2016; no
+  committed test holds it yet (milestone 68).
