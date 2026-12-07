@@ -94,10 +94,11 @@ describe('the floating layout for a phone on its side', () => {
   it.each(floating)('gives the board the canvas\'s width, clear of the plates in the four corners: %s', (_name, layout) => {
     const nearLeft = layout.toScreen({ x: 0, y: 480 }), nearRight = layout.toScreen({ x: 960, y: 480 });
     const farLeft = layout.toScreen({ x: 0, y: 0 });
-    // The near edge spans the canvas (camera B leaves about 1% each side).
+    // The near edge spans the canvas but for the room left at the top (the board is drawn at 0.95 of the
+    // canvas's width, and camera B leaves about 1% each side of that).
     expect(nearLeft.x).toBeGreaterThanOrEqual(0);
     expect(nearRight.x).toBeLessThanOrEqual(layout.width);
-    expect((nearRight.x - nearLeft.x) / layout.width).toBeGreaterThan(0.97);
+    expect((nearRight.x - nearLeft.x) / layout.width).toBeGreaterThan(0.92);
     // Every cell is on the canvas, above the dock, and no cell's square is under a plate or a control.
     const float = floatingControls(layout);
     expect(farLeft.y).toBeGreaterThan(16);

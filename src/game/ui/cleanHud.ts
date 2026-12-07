@@ -2,11 +2,11 @@ import type Phaser from 'phaser';
 import type { HudMetrics } from '../hud';
 import { CLEAN_ACTION_H, CLEAN_BUILD_H, CLEAN_DOCK_GAP, CLEAN_HEADER_INSET, cleanBattlefield, floatingControls, type Layout } from '../layout';
 import { HUD_STAT_LABELS } from '../names';
-import { CLEAN, feelClock, glyph, interLoaded, line, motionClock, pressFeel, sans } from './newTheme';
+import { CLEAN, feelClock, glyph, interLoaded, line, motionClock, pressFeel, roundPoints, sans } from './newTheme';
 import { DENY, denyShown, goldCountMs, goldShown, shakeX, type PressFeel } from './feel';
 import { DeviceTextFit, textInset, textSlot } from './deviceText';
 import { uiBounds } from './devicePixels';
-import { parchment, WOOD } from './timber';
+import { coin, heart, parchment, pennant, stud, WOOD } from './timber';
 
 const PHONE_PAD = 15;
 const PHONE_CAPTION = 21;
@@ -14,10 +14,16 @@ const PHONE_TITLE = 23;
 export const PHONE_TOP_CONTROL_CENTER = 27;
 
 /** The floating layout's stats plate: the Lives number's place from the plate's left edge, and the two rows' centres from its top. */
-const FLOAT_LIVES_X = 136;
-const FLOAT_ROW_1 = 20;
-const FLOAT_ROW_2 = 47;
-const FLOAT_STAT = 24;
+const FLOAT_GOLD_X = 44;
+const FLOAT_LIVES_X = 164;
+const FLOAT_WAVE_X = 36;
+const FLOAT_ROW_1 = 25;
+const FLOAT_ROW_2 = 58;
+/** Gold is the hero number; lives and the wave are smaller. */
+const FLOAT_GOLD = 30;
+const FLOAT_STAT = 22;
+/** Where the wave's studs begin, from the plate's left edge. */
+const FLOAT_PIPS_X = 104;
 
 /**
  * Milestone 63, the floating layout (layout.ts floatingControls): a small
@@ -33,8 +39,8 @@ function floatingHudMetrics(layout: Layout, base: HudMetrics): HudMetrics {
     lines: [],
     statY: stats.y + FLOAT_ROW_1,
     statSize: `${FLOAT_STAT}px`,
-    goldX: stats.x + 32,
-    gold: { x: stats.x, y: stats.y, width: FLOAT_LIVES_X - 26, height: 38 },
+    goldX: stats.x + FLOAT_GOLD_X,
+    gold: { x: stats.x, y: stats.y, width: FLOAT_LIVES_X - 32, height: 46 },
     preview: { x: middle.x + 10, y: middle.y + 4, width: middle.width - 20, originY: 0 },
     cheat: { x: cheat.x + cheat.width - 6, y: cheat.y + cheat.height / 2, size: '14px', originX: 1 },
     mute: float.mute,
@@ -116,7 +122,7 @@ export function permitSlot(m: HudMetrics): HudMetrics['bands'][number] {
 }
 
 export function statColumns(m: HudMetrics): number[] {
-  if (m.float) return [m.goldX, m.float.stats.x + FLOAT_LIVES_X, m.goldX];
+  if (m.float) return [m.goldX, m.float.stats.x + FLOAT_LIVES_X, m.float.stats.x + FLOAT_WAVE_X];
   if (m.portrait) return phoneColumns(m.bands[0]).map(column => column.valueX);
   const width = 355;
   return [m.goldX, m.goldX + Math.floor(width * .30), m.goldX + Math.floor(width * .60)];
@@ -132,6 +138,7 @@ export class CleanReadouts {
   private readonly nameFit = new DeviceTextFit();
   private readonly captionFit = new DeviceTextFit();
   private readonly valueFit = new DeviceTextFit();
+  private readonly heroFit = new DeviceTextFit();
   private readonly pips: Phaser.GameObjects.Graphics;
   private readonly clock?: () => number;
   private readonly rolls = new Map<Phaser.GameObjects.Text, number>();
@@ -163,11 +170,20 @@ export class CleanReadouts {
       // No level name and no captions: an icon and a number each, the wave on its own row with its pips.
       this.name.setVisible(false);
       // Each on its strip of parchment.
-      parchment(paint, { x: x + 6, y: y + 7, width: FLOAT_LIVES_X - 32, height: 26 });
-      parchment(paint, { x: x + FLOAT_LIVES_X - 24, y: y + 7, width: width - FLOAT_LIVES_X + 18, height: 26 });
-      parchment(paint, { x: x + 6, y: y + 35, width: width - 12, height: 25 });
-      glyph(paint, 'coin', x + 19, y + FLOAT_ROW_1, 20, WOOD.coin);
-      glyph(paint, 'heart', x + FLOAT_LIVES_X - 13, y + FLOAT_ROW_1, 20, WOOD.heart);
+      // Gold, the hero: a wide strip with a brass edge and a coin set on its end.
+      const goldStrip = { x: x + 16, y: y + 9, width: FLOAT_LIVES_X - 50, height: 32 };
+      paint.fillStyle(WOOD.shadow).fillPoints(roundPoints({ ...goldStrip, x: goldStrip.x - 1.5, y: goldStrip.y - 1.5, width: goldStrip.width + 3, height: goldStrip.height + 4 }, 7), true);
+      paint.fillStyle(WOOD.brass).fillPoints(roundPoints({ ...goldStrip, x: goldStrip.x - 0.5, y: goldStrip.y - 0.5, width: goldStrip.width + 1, height: goldStrip.height + 1 }, 6), true);
+      parchment(paint, { x: goldStrip.x + 1, y: goldStrip.y + 1, width: goldStrip.width - 2, height: goldStrip.height - 2 }, 5);
+      coin(paint, x + 23, y + FLOAT_ROW_1, 15);
+      // Lives: a smaller strip, a heart on its end.
+      parchment(paint, { x: x + FLOAT_LIVES_X - 22, y: y + 12, width: width - FLOAT_LIVES_X + 14, height: 27 }, 5);
+      heart(paint, x + FLOAT_LIVES_X - 16, y + FLOAT_ROW_1 + 1, 10);
+      // The wave: a pennant, the count on a ribbon, a row of studs for the waves.
+      paint.lineStyle(1, WOOD.shadow, 0.5).lineBetween(x + 10, y + 44.5, x + width - 10, y + 44.5);
+      paint.lineStyle(1, WOOD.timberLight, 0.5).lineBetween(x + 10, y + 45.5, x + width - 10, y + 45.5);
+      parchment(paint, { x: x + 28, y: y + FLOAT_ROW_2 - 12, width: FLOAT_PIPS_X - 36, height: 24 }, 5);
+      pennant(paint, x + 14, y + FLOAT_ROW_2, 22);
       glyph(paint, 'wave', x + 19, y + FLOAT_ROW_2, 20, WOOD.flag);
       this.captions = [];
       return;
@@ -211,16 +227,18 @@ export class CleanReadouts {
     if (m.float) {
       const rows = [head.y + FLOAT_ROW_1, head.y + FLOAT_ROW_1, head.y + FLOAT_ROW_2];
       const boxes = [
-        { x: head.x + 28, y: head.y, width: FLOAT_LIVES_X - 54, height: 40 },
-        { x: head.x + FLOAT_LIVES_X - 4, y: head.y, width: head.width - FLOAT_LIVES_X + 4, height: 40 },
-        { x: head.x + 28, y: head.y + 28, width: head.width - 28, height: head.height - 28 },
+        { x: head.x + FLOAT_GOLD_X - 4, y: head.y + 2, width: FLOAT_LIVES_X - FLOAT_GOLD_X - 28, height: 46 },
+        { x: head.x + FLOAT_LIVES_X - 4, y: head.y + 4, width: head.width - FLOAT_LIVES_X - 2, height: 42 },
+        { x: head.x + FLOAT_WAVE_X - 4, y: head.y + 38, width: FLOAT_PIPS_X - FLOAT_WAVE_X - 2, height: head.height - 38 },
       ];
       values.forEach((label, i) => {
         this.rest.set(label, rows[i]);
         if (!this.rolls.has(label)) label.setY(rows[i]);
       });
-      const show = this.valueFit.fit(FLOAT_STAT, values.map((label, i) => textSlot(label, boxes[i], false, rows[i])));
-      for (const label of values) label.setVisible(show);
+      const slots = values.map((label, i) => textSlot(label, boxes[i], false, rows[i]));
+      values[0].setVisible(this.heroFit.fit(FLOAT_GOLD, slots.slice(0, 1)));
+      const show = this.valueFit.fit(FLOAT_STAT, slots.slice(1));
+      for (const label of values.slice(1)) label.setVisible(show);
       return;
     }
     if (m.portrait) {
@@ -324,11 +342,16 @@ export class CleanReadouts {
     if (!total) return;
     const { x, y, width } = this.m.bands[0];
     if (this.m.float) {
-      const left = x + 108, room = x + width - 10 - left;
-      const pitch = Math.min(8, room / total);
+      // A stud for each wave: brass once fought, a green one for this wave, an empty hole for those to come.
+      const left = x + FLOAT_PIPS_X, room = x + width - 8 - left;
+      const pitch = Math.min(11, room / total), radius = Math.max(1.5, Math.min(3.4, pitch * 0.36));
       for (let i = 0; i < total; i++) {
-        this.pips.fillStyle(i + 1 < current ? 0x8d7a52 : i + 1 === current ? WOOD.flag : 0xc9b98f)
-          .fillRect(left + i * pitch, y + FLOAT_ROW_2 - 3, pitch - 2, 6);
+        const cx = left + (i + .5) * pitch, cy = y + FLOAT_ROW_2;
+        if (i + 1 < current) stud(this.pips, cx, cy, radius);
+        else if (i + 1 === current) {
+          this.pips.fillStyle(WOOD.shadow).fillCircle(cx, cy, radius + 2.2).fillStyle(WOOD.brassBright).fillCircle(cx, cy, radius + 1.2)
+            .fillStyle(WOOD.flagLit).fillCircle(cx, cy, radius);
+        } else this.pips.fillStyle(WOOD.shadow, 0.75).fillCircle(cx, cy, radius).fillStyle(WOOD.timberDark).fillCircle(cx, cy + 0.6, radius - 0.9);
       }
       return;
     }

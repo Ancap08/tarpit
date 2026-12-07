@@ -36,13 +36,42 @@ was added.
   already were; they were not changed.
 - Size: `dist/` grew by 4.4 KB of script; no texture. 3D look 5.19 of 10 MB; the rest 17.06 of 20 MB.
 
-The scene is behind the whole page. The board takes the canvas's width;
+**Polish pass (after Kyle tried the materials on his iPhone).**
+[layout-a-polish-sheet.jpg](layout-a-polish-sheet.jpg) shows before
+(commit 55e177f) and after. Same materials, no new style, still drawn in
+code with no file added.
+
+- Stats plate: larger (122 x 44 CSS px). Gold is the big number, on a
+  brass-edged strip with a struck coin on its end; lives have a filled
+  heart; the wave has a pennant, its count on a ribbon and a stud for each
+  wave (brass once fought, green for this one, an empty hole to come).
+- Tower cards: a bevelled frame with two studs, a sunk window lit from the
+  middle, and a clipped price tag with a coin. Picked: a thick bright
+  edge, a lighter frame and window. Unaffordable: dark window, grey tag
+  and coin, red price.
+- Start Wave: folds near the ends, a row of stitches inside each gold
+  line, a soft highlight and a stud at each end. Mute, pause and speed are
+  true discs with a fine brass inner line, as on the Special plaque.
+- Special: a forged plaque with four rivets and a jewel in a brass socket.
+  Spent, the jewel is dull. While the charge comes back the jewel fills
+  with light from the bottom and a bright ring goes round the socket; the
+  label counts down as before. Ready, it glows with a bolt in it and the
+  label reads "Ready". The moment it comes back, a ring and rays leave the
+  jewel and the bolt pops (full motion only; reduced motion shows the
+  ready jewel at once). The timing is the approved recharge's.
+- Room at the top: the board is drawn at 0.95 of the canvas's width and
+  its frame is slid down by 1.6% of its height, onto the strip of ground
+  under the near row. The far row is 16 CSS px lower at 844 x 390.
+- Nothing here is redrawn each frame: the plates and controls are baked
+  once per state; the jewel redraws only as the recharge moves.
+
+The scene is behind the whole page. The board takes 0.95 of the canvas's width;
 the canvas is the page inside the phone's safe areas, so every control is
 inside them. One canvas px is 0.56 CSS px.
 
 | Where | What | Size, CSS px |
 |---|---|---|
-| Top left | Gold, lives, the wave and its pips on one plate | 105 x 37 |
+| Top left | Gold, lives, the wave and its studs on one plate | 122 x 44 |
 | Top right | Mute, pause | 45 x 45 each |
 | Bottom left | Six tower cards: the tower's picture and its price | 48 x 45 each |
 | Bottom right | Special, Start Wave, speed | 63, 101 and 47 wide, 45 tall |

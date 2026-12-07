@@ -11718,3 +11718,16 @@ the screen, which is how the second fault was caught.
 - The mock-up's 3D tower portraits were dropped at Kyle's word: cut from
   the board, some had an enemy in the frame. The cards use the existing
   whole-tower pictures.
+
+
+## 2026-12-07: milestone 63, the polish pass on layout A's controls
+
+- Lives, the wave count and the Special label were missing in the first
+  capture. Each had been moved to a row with less than a line of room
+  between it and its plate's edge, so the text fit hid it; the same mistake
+  as the tower prices a round earlier. The rows were moved.
+- The round iron buttons showed flat sides at 3x: a rounded box whose
+  corner is half its side is drawn with few points. They are circles now.
+- Sliding the board down by 2% of its frame put the near-left cell under
+  the tower cards' plate at 782 x 360; the lens test caught it. 1.6% is
+  clear at all three sizes.

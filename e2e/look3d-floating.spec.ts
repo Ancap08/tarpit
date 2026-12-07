@@ -88,7 +88,7 @@ for (const phone of PHONES) {
       const left = Math.min(...m.cells.map((c) => c.x)), right = Math.max(...m.cells.map((c) => c.x + c.width));
       expect(left).toBeGreaterThanOrEqual(0);
       expect(right).toBeLessThanOrEqual(m.width);
-      expect((right - left) / m.width).toBeGreaterThan(0.95);
+      expect((right - left) / m.width).toBeGreaterThan(0.9); // the board is drawn at 0.95 of the width, for room at the top
       // Every cell is on the part of the canvas the board is played on, and no control is over one.
       const controls = Object.entries(m.rects);
       expect(controls.map(([key]) => key)).toEqual(expect.arrayContaining(['gold', 'startWave', 'speed', 'special', 'mute', 'pause', 'bar:longbow', 'bar:firepot',

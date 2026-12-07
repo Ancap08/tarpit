@@ -226,7 +226,7 @@ export const CLEAN_SIEGE_LANDSCAPE = new Layout(
 /**
  * Milestone 63, a phone on its side in the 3D look with the new interface
  * (behind ?layout=a until Kyle decides): the scene fills the page, the
- * board takes the canvas's whole width and the controls float over the
+ * board takes nearly the canvas's whole width and the controls float over the
  * scenery as plates in the four corners. The canvas has the shape of its
  * parent (the page inside the phone's safe areas), so FIT leaves no bars
  * and every corner control is inside the safe areas.
@@ -254,6 +254,12 @@ const FLOAT_FAR_ROW = 213 / 480;
 const FLOAT_NEAR_ROW = 468 / 480;
 const FLOAT_FAR_WIDTH = 0.66;
 const FLOAT_FAR_ROOM = 24;
+/**
+ * Room at the top (Kyle, on his iPhone: the far rows sat too close to the top plates): the board is drawn
+ * a little narrower than the canvas and its frame is slid down by the strip of ground under the near row.
+ */
+const FLOAT_BOARD = 0.95;
+const FLOAT_SLIDE = 0.016;
 const FLOAT_CARD_W = 86;
 const FLOAT_START_W = 180;
 const FLOAT_SPECIAL_W = 112;
@@ -272,8 +278,8 @@ export function floatingLandscape(parent: { width: number; height: number }): La
   const bottom = height - FLOAT_DOCK_PAD - FLOAT_DOCK_H - FLOAT_GAP;
   // The camera frames the board in a 2:1 box, its foot on the dock's plates. The box is as wide
   // as the canvas unless the page is so short that the far row would then leave the top.
-  const across = Math.min(width, Math.floor(2 * (bottom - FLOAT_FAR_ROOM) / (1 - FLOAT_FAR_ROW)));
-  const frame = { x: (width - across) / 2, y: bottom - across / 2, width: across, height: across / 2 };
+  const across = Math.min(Math.floor(width * FLOAT_BOARD), Math.floor(2 * (bottom - FLOAT_FAR_ROOM) / (1 - FLOAT_FAR_ROW - FLOAT_SLIDE)));
+  const frame = { x: (width - across) / 2, y: bottom + Math.floor(FLOAT_SLIDE * across / 2) - across / 2, width: across, height: across / 2 };
   // The map box is where taps are taken for the board and where panels are laid out: from the far row on a short page.
   const top = Math.max(0, Math.min(FLOAT_HEAD_H, Math.floor(frame.y + FLOAT_FAR_ROW * frame.height) - 4));
   return new Layout('landscape', { width, height }, { x: 0, y: top, width, height: bottom - top }, frame);
@@ -292,7 +298,7 @@ export function floatingControls(layout: { width: number; height: number; frame?
   const cardsW = 6 * FLOAT_CARD_W + 5 * FLOAT_GAP;
   const controlsW = FLOAT_SPECIAL_W + FLOAT_START_W + FLOAT_SPEED_W + 2 * FLOAT_GAP;
   const controlsX = width - cardsX - controlsW;
-  const stats: Rect = { x: 6, y: 4, width: 188, height: 66 };
+  const stats: Rect = { x: 6, y: 4, width: 218, height: 78 };
   const mute: Rect = { x: width - 6 - 2 * FLOAT_TARGET, y: 4, width: FLOAT_TARGET, height: FLOAT_TARGET };
   const pause: Rect = { ...mute, x: mute.x + FLOAT_TARGET };
   return {

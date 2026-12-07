@@ -79,7 +79,7 @@ import {
 import { COLORS, FONT, HUD_FONT, TEXT } from './palette';
 import { BossBar } from './ui/bossBar';
 import { BuildBar } from './ui/buildBar';
-import { parchment, timberPlate, WOOD } from './ui/timber';
+import { GEM, parchment, timberPlate, WOOD } from './ui/timber';
 import { Button } from './ui/button';
 import { GateHud } from './ui/gateHud';
 import { PORTRAIT_STACK, portraitRow2, STACK_SIZE, stripAimText, type StackSize } from './ui/geometry';
@@ -243,6 +243,68 @@ export const CALL_LABEL_SIZE = '14px';
 export function callEarlyInfo(state: GameState): { available: boolean; bonus: number } {
   const status = callEarlyStatus(state);
   return status.ok ? { available: true, bonus: status.bonus } : { available: false, bonus: 0 };
+}
+
+/** The floating layout: the Special button's label sits under its jewel. */
+const FLOAT_SPECIAL_LABEL_Y = 62;
+
+const BOLT = [2, -11, -7, 2, -1, 2, -4, 11, 7, -3, 1, -3, 5, -11];
+
+/**
+ * The floating layout's Special button: a jewel in a brass socket. Spent, it
+ * is dull; while the charge comes back it fills with light from the bottom
+ * and a bright ring goes round the socket; ready, it glows with a bolt in it.
+ * `flash` (1 falling to 0) is the moment the charge comes back: a ring and
+ * rays leave the jewel. Redrawn only when one of these changes.
+ */
+function specialJewel(g: Phaser.GameObjects.Graphics, box: Rect, s: { ready: boolean; progress: number | null; flash: number; pop: number; clock: boolean }): void {
+  const cx = box.x + GEM.x, cy = box.y + GEM.y, r = GEM.r;
+  const circle = (radius: number, from = 0, to = 1) => Array.from({ length: 33 }, (_, i) => {
+    const a = -Math.PI / 2 + 2 * Math.PI * (from + (to - from) * i / 32);
+    return { x: cx + radius * Math.cos(a), y: cy + radius * Math.sin(a) };
+  });
+  if (s.ready) {
+    // A soft glow over the collar, then the lit jewel.
+    g.fillStyle(WOOD.gem, 0.22).fillCircle(cx, cy, GEM.socket + 3);
+    g.fillStyle(WOOD.gemDeep).fillCircle(cx, cy, r);
+    g.fillStyle(WOOD.gem).fillCircle(cx, cy, r - 2);
+    g.fillStyle(WOOD.gemLit, 0.55).fillEllipse(cx - 3, cy - 5, r * 1.15, r * 0.8);
+  } else {
+    g.fillStyle(s.progress === null ? WOOD.gemOff : WOOD.gemWell).fillCircle(cx, cy, r);
+    if (s.progress !== null) {
+      // The light rises in the jewel as the charge comes back.
+      const level = cy + r - 2 * r * s.progress;
+      const lit = circle(r).filter(p => p.y >= level);
+      const half = Math.sqrt(Math.max(0, r * r - (level - cy) ** 2));
+      if (lit.length > 1) g.fillStyle(WOOD.gemDeep, 0.95).fillPoints([{ x: cx + half, y: level }, ...lit, { x: cx - half, y: level }], true);
+      g.lineStyle(1.5, WOOD.gem, 0.9).lineBetween(cx - half, level, cx + half, level);
+      // And a bright ring goes round the socket.
+      g.lineStyle(3, WOOD.gem, 0.95).strokePoints(circle(GEM.socket - 1.5, 0, s.progress));
+    }
+  }
+  // Facets: a few fine lines from the rim.
+  g.lineStyle(1, s.ready ? WOOD.gemLit : 0x4d6a6c, s.ready ? 0.6 : 0.45);
+  for (const a of [-2.5, -1.2, 0.4, 2.2]) g.lineBetween(cx + r * Math.cos(a), cy + r * Math.sin(a), cx + r * 0.45 * Math.cos(a + 0.5), cy + r * 0.45 * Math.sin(a + 0.5));
+  g.lineStyle(1.5, 0xffffff, s.ready ? 0.75 : 0.25).strokePoints(circle(r - 3, 0.80, 0.94));
+  if (s.clock) glyph(g, 'clock', cx, cy, 22, WOOD.bolt, 0.85);
+  else {
+    const k = 1.25 * s.pop;
+    const bolt = (grow: number, color: number, alpha = 1) => g.fillStyle(color, alpha).fillPoints(
+      Array.from({ length: BOLT.length / 2 }, (_, i) => ({ x: cx + BOLT[2 * i] * k * grow, y: cy + BOLT[2 * i + 1] * k * grow })), true);
+    if (s.ready) bolt(1.28, WOOD.gemDeep, 0.9);
+    bolt(1, s.ready ? WOOD.bolt : WOOD.boltOff, s.ready ? 1 : s.progress === null ? 0.55 : 0.8);
+  }
+  if (s.flash > 0) {
+    // The charge is back: a ring and eight rays leave the jewel and fade.
+    const out = 1 - s.flash, reach = Math.min(GEM.y - 2, GEM.socket + 2 + 8 * out);
+    g.lineStyle(2.5, WOOD.gemLit, s.flash).strokePoints(circle(reach), true);
+    g.lineStyle(2, WOOD.bolt, s.flash);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + Math.PI / 8, from = r + 2 + 4 * out, to = Math.min(GEM.y - 2, from + 6);
+      g.lineBetween(cx + from * Math.cos(a), cy + from * Math.sin(a), cx + to * Math.cos(a), cy + to * Math.sin(a));
+    }
+    g.fillStyle(0xffffff, 0.5 * s.flash).fillCircle(cx, cy, r);
+  }
 }
 
 /** A special can be used now: a wave is running and its charge is ready (milestone 25b; 30: it recharges). */
@@ -561,8 +623,10 @@ export class Hud {
       fontSize: m.specialFont,
       labelInset: m.portrait ? 4 : undefined,
       right: modern ? undefined : '',
-      icon: modern ? 'bolt' : undefined,
-      material: m.float ? 'iron' : undefined,
+      // The floating layout: a forged plaque with a jewel over its label (drawn below, with the recharge).
+      icon: modern && !m.float ? 'bolt' : undefined,
+      material: m.float ? 'forge' : undefined,
+      labelY: m.float ? FLOAT_SPECIAL_LABEL_Y : undefined,
     });
     // The recharge fill sits over the button's box and under its label.
     const sb = m.special;
@@ -849,8 +913,8 @@ export class Hud {
     const ready = specialReady(state);
     const recharge = specialRecharge(state);
     // Milestone 30 follow-up: while the charge refills the label is the countdown ("Wait 15s").
-    this.specialButton.set(recharge ? rechargeText(state.specialRechargeTicks, TICKS_PER_SECOND, m.portrait) : SPECIAL_BUTTON_TEXT, ready);
-    if (this.clean) this.specialButton.setIcon(recharge && state.barrelRecharge ? 'clock' : 'bolt');
+    this.specialButton.set(recharge ? rechargeText(state.specialRechargeTicks, TICKS_PER_SECOND, m.portrait) : ready && m.float ? PANEL_TEXT.ready : SPECIAL_BUTTON_TEXT, ready);
+    if (this.clean && !m.float) this.specialButton.setIcon(recharge && state.barrelRecharge ? 'clock' : 'bolt');
     if (m.portrait && !this.clean) {
       const specialLabel = this.specialButton.labelObjects[0];
       // On the taxed plaque the label can use the space up to the status dot.
@@ -858,7 +922,7 @@ export class Hud {
       const fit = Math.min(1, (m.special.width - (recharge ? 7 : reserved)) / specialLabel.width);
       specialLabel.setScale(fit, this.layout === TAXED_PORTRAIT ? fit : 1);
     }
-    if (this.readyState) {
+    if (this.readyState && !m.float) {
       const { x, y, width, height } = m.special;
       this.readyState.setVisible(ready && this.readyFit.fit(m.portrait ? 25 : 14,
         [textSlot(this.readyState, { x, y: y + height * .5, width, height: height * .5 })]));
@@ -875,16 +939,19 @@ export class Hud {
     if (smooth && this.wasRecharging && !recharge && ready) this.chargedAt = feelNow;
     this.wasRecharging = !!recharge;
     const flash = smooth && ready && this.feel === 'full' ? chargeFlash(feelNow - this.chargedAt) : 0;
-    if (smooth) this.specialButton.setIconScale(ready && this.feel === 'full' ? chargePop(feelNow - this.chargedAt) : 1);
+    const pop = smooth && ready && this.feel === 'full' ? chargePop(feelNow - this.chargedAt) : 1;
+    if (smooth) this.specialButton.setIconScale(pop);
     const fillKey = !smooth ? recharge ? fillWidth : -1 : recharge ? Math.round(4 * sb.width * recharge.progress) : flash ? `f${flash.toFixed(3)}` : -1;
-    const key = `${ready}:${fillKey}:${pulse}`;
+    const key = m.float ? `${ready}:${fillKey}:${pop.toFixed(2)}:${!!recharge && !!state.barrelRecharge}` : `${ready}:${fillKey}:${pulse}`;
     if (this.pipKey !== key) {
       this.pipKey = key;
       const cx = sb.x + sb.width - (m.portrait ? 10 : PIP_INSET);
       const cy = sb.y + sb.height / 2;
       this.pip.clear();
       this.rechargeFill.clear();
-      if (this.clean) {
+      if (m.float) {
+        specialJewel(this.rechargeFill, sb, { ready, progress: recharge ? recharge.progress : null, flash, pop, clock: !!recharge && !!state.barrelRecharge });
+      } else if (this.clean) {
         if (ready) this.pip.lineStyle(1.5, CLEAN.mint).strokePoints(roundPoints({
           x: sb.x + 2, y: sb.y + 2, width: sb.width - 4, height: sb.height - 4,
         }, 15), true);
