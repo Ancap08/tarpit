@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
+  ENEMY_STATS,
   CELL, cellKey, isTarred, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
   type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TowerType,
 } from '../../sim';
@@ -28,6 +29,7 @@ import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { Machines } from './machines';
 import { Blockers } from './blockers';
+import { Town } from './town';
 import { SKIES, type SkyName } from './sky';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { enemyTint, NO_TINT, type Tint } from './tint';
@@ -107,12 +109,13 @@ export interface ViewState {
   shakes: number;
   /** Milestone 63: the Guards and the Barricade on the road. */
   blockers: ReturnType<Blockers['counts']>;
+  town: ReturnType<Town['counts']>;
   /** Milestone 63: the enemy kinds drawn walking (or flying) and drawn falling since the view was made. */
   cast: { walked: EnemyType[]; fell: EnemyType[] };
 }
 
 /** Milestone 61b: the machines and effects alone, read without drawing a frame. */
-export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints' | 'stuck' | 'shakes' | 'blockers' | 'cast'>;
+export type CastState = Pick<ViewState, 'machines' | 'fx' | 'tints' | 'stuck' | 'shakes' | 'blockers' | 'town' | 'cast'>;
 
 export interface ViewOptions {
   sky: SkyName;
@@ -272,6 +275,7 @@ export class BoardView {
   private readonly fx: BoardFx;
   private readonly machines: Machines;
   private readonly blockers: Blockers;
+  private readonly town: Town;
   private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0 };
   /** Where enemy `id` is drawn this frame, for what the effects hang on it. */
   private readonly spotOf = (id: number): EnemySpot | null => {
@@ -336,6 +340,7 @@ export class BoardView {
 
     this.fx = new BoardFx(this.scene, assets);
     this.blockers = new Blockers(this.scene, assets, this.fx);
+    this.town = new Town(this.scene, assets, this.fx, map);
     this.machines = new Machines(this.scene, assets, this.fx, {
       nearest: (x, y, range) => this.nearest(x, y, range),
       strike: (id, toX, toY, ground, out) => this.strike(id, toX, toY, ground, out),
@@ -770,7 +775,10 @@ export class BoardView {
           this.fell.add(figure.type);
           figure.diedAt = state.tick;
           this.fallen.push(figure);
-        } else this.retire(figure);
+        } else {
+          this.town.sack(ENEMY_STATS[figure.type].livesCost, state.tick);
+          this.retire(figure);
+        }
       }
     }
   }
@@ -873,6 +881,7 @@ export class BoardView {
     }
     this.machines.pose(state, t, dt);
     this.blockers.pose(state, t);
+    this.town.pose(state, t, this.calm.matches);
 
     // Enemies: walk by distance covered, so a slowed enemy's legs slow with it.
     for (const enemy of state.enemies) {
@@ -1230,6 +1239,7 @@ export class BoardView {
       stuck: this.stuckCount(),
       shakes: this.shakes,
       blockers: this.blockers.counts(),
+      town: this.town.counts(),
       cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() },
     };
   }
@@ -1324,7 +1334,7 @@ export class BoardView {
   }
 
   cast(): CastState {
-    return { machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints(), stuck: this.stuckCount(), shakes: this.shakes, blockers: this.blockers.counts(), cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() } };
+    return { machines: this.machines.counts(), fx: this.fx.counts(), tints: this.tints(), stuck: this.stuckCount(), shakes: this.shakes, blockers: this.blockers.counts(), town: this.town.counts(), cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() } };
   }
 
   destroy(): void {
@@ -1344,6 +1354,7 @@ export class BoardView {
     }
     this.machines.destroy();
     this.blockers.destroy();
+    this.town.destroy();
     this.fx.destroy();
     disposeContact();
     this.sun.shadow.map?.dispose();

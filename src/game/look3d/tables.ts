@@ -22,6 +22,8 @@ export type ModelName =
   | 'harpy'
   | 'musketeer'
   | 'shieldbearer'
+  | 'stoker'
+  | 'town'
   | 'towerGuns'
   | 'troll'
   | 'wolf'
@@ -289,6 +291,8 @@ export const TOWER_KINDS: Partial<Record<TowerType, TowerKind>> = {
 
 /** The gunner of the Cannon and the Mortar. */
 const GUNNER: CrewKind = { model: 'crew', turn: 0, clips: { idle: 'Idle', fire: 'Fire' }, fireTicks: 30, touchTick: 10 };
+/** The pots' crew: one heave of the pole, done before the Tar Pit's next shot (every 30 ticks). */
+const STOKER: CrewKind = { model: 'stoker', turn: 0, clips: { idle: 'Idle', fire: 'Fire' }, fireTicks: 24, touchTick: 8 };
 
 /** Arcs and flight times follow the Painted look's (fx/fxMath.ts), in ticks; the Mortar's is longer, to be seen. */
 export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
@@ -306,7 +310,7 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
     nodes: { turn: 'TarPitTurn', muzzle: 'TarPitMuzzle', crew: 'TarPitCrewSpot' }, muzzleAt: { height: 0.9, ahead: 0.2 },
     moves: [{ node: 'TarPitArm', how: 'turn', axis: 'x', by: -1.2, when: 'swing' }],
     lively: { nodes: ['TarBubble1', 'TarBubble2', 'TarBubble3'], how: 'bubble' },
-    shot: 'glob', windTicks: 7, settleTicks: 14, flightTicks: 14, lateFlightTicks: 5, arc: { share: 0.2, min: 6, max: 24 }, turn: 0.25, flash: 0, smoke: 0,
+    shot: 'glob', windTicks: 7, settleTicks: 14, flightTicks: 14, lateFlightTicks: 5, arc: { share: 0.2, min: 6, max: 24 }, turn: 0.25, flash: 0, smoke: 0, crew: STOKER,
   },
   mortar: {
     model: 'towerGuns', root: 'Mortar', scale: UNIT * FIGURE_SIZE,
@@ -322,7 +326,7 @@ export const MACHINE_KINDS: Partial<Record<TowerType, MachineKind>> = {
     nodes: { turn: 'FirePotTurn', muzzle: 'FirePotMuzzle', crew: 'FirePotCrewSpot' }, muzzleAt: { height: 0.9, ahead: 0.3 },
     moves: [{ node: 'FirePotSpout', how: 'turn', axis: 'x', by: 0.85, when: 'swing' }],
     lively: { nodes: ['Flame1', 'Flame2', 'Flame3'], how: 'flame' },
-    shot: 'flame', windTicks: 8, settleTicks: 16, flightTicks: 9, lateFlightTicks: 4, arc: { share: 0.06, min: 2, max: 8 }, turn: 0.25, flash: 0, smoke: 0,
+    shot: 'flame', windTicks: 8, settleTicks: 16, flightTicks: 9, lateFlightTicks: 4, arc: { share: 0.06, min: 2, max: 8 }, turn: 0.25, flash: 0, smoke: 0, crew: STOKER,
   },
 };
 
@@ -380,6 +384,39 @@ export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
     model: 'grumblemaw', scale: ENEMY_UNIT, stride: 0.49, chest: 1.45, top: 2.91, altitude: 0, spread: 0, contact: 1,
     clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 170, turn: 0.1,
   },
+};
+
+/**
+ * The town at the road's end (town.ts). Places are sim px from where the road
+ * leaves the board's east edge (x east, y south); heights on the pole are in
+ * the model's units. Every piece stands on the board's last cells, beside the
+ * cottage and on the road's verges, where nothing can be built: the portrait
+ * camera shows little past the board's end.
+ */
+export const TOWN_KIND = {
+  // A villager is 0.95 units tall: drawn smaller than a soldier, beside a cottage 62 px tall. The pole and the damage have their own scales.
+  model: 'town' as ModelName, scale: 58, poleScale: 37, debrisScale: 30,
+  pole: 'FlagPole', flag: 'TownFlag', banner: 'KingsBanner', sack: 'Sack', debris: 'Debris', rig: 'TownsfolkRig',
+  clips: { idle: 'Idle', cheer: 'Cheer', cower: 'Cower' },
+  poleAt: { x: -10, y: -32, turn: 0 },
+  /** The flag's hoist at the top of the pole, at half-mast and at the foot (where the King's banner starts), and how fast it slides (units a tick). */
+  flagTop: 2.45, flagHalf: 1.5, flagFoot: 0.6, flagSpeed: 0.02, hoistTicks: 45,
+  /** The flag's hoist edge lies this far from the pole's middle. */
+  flagOut: 0.09,
+  /** The flag leans back from upright (radians), as cloth in a wind does: its face shows to a camera overhead as well as to one in front. */
+  flagLean: 0.85,
+  folkAt: [{ x: -62, y: -26, turn: -2.2 }, { x: -22, y: 27, turn: -1 }, { x: -84, y: 27, turn: -0.6 }],
+  /** Damage laid in order as the town is worn down. */
+  debrisAt: [{ x: -53, y: 29, turn: 0.4 }, { x: -96, y: -27, turn: -0.7 }],
+  /** Where smoke rises, in order: the cottage's chimney first, then fires in the damage. */
+  smokeAt: [
+    { x: -34, y: -42, height: 60, fire: false },
+    { x: -53, y: 29, height: 12, fire: true },
+    { x: -96, y: -27, height: 12, fire: true },
+  ],
+  smokeEvery: 9,
+  /** A sack leaves from this far before the road's end, runs this far east and rises this high, in this many ticks. */
+  sackFrom: -34, sackRun: 70, sackRise: 46, sackTicks: 46,
 };
 
 /** A guard is a figure, drawn as large as the towers' (FIGURE_SIZE); the barrier keeps the size of the road it lies across. */

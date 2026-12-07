@@ -1,13 +1,14 @@
 // Which cast models a visit fetches: the towers the level
 // offers with their shots, the enemies its waves send, the Guards and the
 // Barricade when it allows them, and the upgrade marks
-// when it allows an upgrade. The board's scenery kit is fetched beside them
+// when it allows an upgrade, and the town's pieces always. The board's scenery kit is fetched beside them
 // (assets.ts); nothing else is downloaded.
 import type { LevelDef } from '../../sim';
-import { BARRIER_KIND, ENEMY_KINDS, GUARD_KIND, MACHINE_KINDS, SHOT_KINDS, TOWER_KINDS, UPGRADE_MARKS, type ModelName } from './tables';
+import { BARRIER_KIND, ENEMY_KINDS, GUARD_KIND, MACHINE_KINDS, SHOT_KINDS, TOWER_KINDS, TOWN_KIND, UPGRADE_MARKS, type ModelName } from './tables';
 
 export function modelsFor(level: Pick<LevelDef, 'allowedTowers' | 'maxTowerLevel' | 'waves'> & Partial<Pick<LevelDef, 'allowedSpecials'>>): ModelName[] {
-  const names = new Set<ModelName>();
+  // Every board ends at the town: its flag, its people and its sacks.
+  const names = new Set<ModelName>([TOWN_KIND.model]);
   for (const type of level.allowedTowers) {
     const figure = TOWER_KINDS[type], machine = MACHINE_KINDS[type];
     if (figure) names.add(figure.model);

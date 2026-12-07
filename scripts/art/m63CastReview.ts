@@ -87,6 +87,8 @@ async function stills(browser: Browser, dir: string): Promise<void> {
         await page.screenshot({ path: join(dir, `guards-${sky}-${name(size)}.png`), clip: await around(page, guards, half) });
         await page.screenshot({ path: join(dir, `cannon-${sky}-${name(size)}.png`), clip: await around(page, centre(CELLS[0]), half) });
         await page.screenshot({ path: join(dir, `mortar-${sky}-${name(size)}.png`), clip: await around(page, centre(CELLS[1]), half) });
+        await page.screenshot({ path: join(dir, `tarpit-${sky}-${name(size)}.png`), clip: await around(page, centre(CELLS[4]), half) });
+        await page.screenshot({ path: join(dir, `firepot-${sky}-${name(size)}.png`), clip: await around(page, centre(CELLS[5]), half) });
       });
       await withPage(browser, size, async (page) => {
         const wall = await staged(page, sky, 1000, 'barricade');
@@ -198,6 +200,8 @@ try {
         ffmpeg('-i', join(dir, `play-${sky}-${n}.png`), '-q:v', '3', join(output, `play-${sky}-${n}.jpg`));
         ffmpeg(...['cannon', 'mortar', 'guards', 'barricade'].flatMap((what) => ['-i', join(dir, `${what}-${sky}-${n}.png`)]),
           '-filter_complex', 'hstack=inputs=4', join(output, `close-${sky}-${n}-cannon-mortar-guards-barricade.png`));
+        ffmpeg(...['tarpit', 'firepot'].flatMap((what) => ['-i', join(dir, `${what}-${sky}-${n}.png`)]),
+          '-filter_complex', 'hstack=inputs=2', join(output, `close-${sky}-${n}-tarpit-firepot.png`));
       }
     }
     await enemies(browser, dir);
