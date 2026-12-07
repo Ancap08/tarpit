@@ -14,7 +14,7 @@ import { roadPath } from '../../sim/roads';
  * file stands along it (each man after the rearmost moved that much more toward the town). The rearmost, who meets the
  * enemy first, keeps the sim's own place, so the enemy is held at him.
  */
-export const GUARD_FILE = { across: 6, along: 11 } as const;
+export const GUARD_FILE = { across: 6, along: 16 } as const;
 /** Guards in a squad (sim/blockers.ts GUARD_COUNT): a guard's place in it is his id's remainder. */
 const SQUAD = 4;
 /** Radius of a guard's footprint (the dark patch under him), as a part of his drawn scale. */

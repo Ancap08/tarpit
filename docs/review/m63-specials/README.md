@@ -389,10 +389,12 @@ the Guards "look good but need a little work". Looks only: nothing in
 
 **The Guards.**
 
-- **Spaced a little.** Each man is 23 px from the next along the road (it
-  was 15) and 6 px either side of its middle (it was 4). The rearmost, who
-  meets the enemy first, keeps the sim's own place, so the enemy is still
-  held at him; the others stand 11 px a step further toward the town. The
+- **Spaced a little.** Each man is 28 px from the next along the road (it
+  was 15; 23 in the first try of this batch, which still read as a bunch in
+  `in-play-day-844x390.jpg`) and 6 px either side of its middle (it was 4).
+  The rearmost, who meets the enemy first, keeps the sim's own place, so the
+  enemy is still held at him; the others stand 16 px a step further toward
+  the town. The
   file now follows the road itself (`guardSpot` with the map), so it bends
   with it; every man's footprint is inside the road on all three boards.
 - **One squad bar.** One bar over the squad, in one level row at one
@@ -428,8 +430,10 @@ as above.
   cracks, the darker wood and the sag do.
 - The enemies held at the Barricade stand in it, and a crowd hides the
   splinters.
-- The Guards still overlap a little from the game's camera: more room
-  would stand them further from where the sim holds the enemy.
+- The Guards still touch at the shields from the game's camera, though
+  each man now reads apart (28 px a step). More room would put the front
+  man round the next bend on short straights; the rear man stays where the
+  sim holds the enemy.
 - The squad bar is over the men's places from the first tick, while they
   march to them; and the men stand a third of a second after the sim has let them go.
 - The reason for a refusal is drawn in the 3D board; if the interface

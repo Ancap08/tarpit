@@ -64,6 +64,11 @@ export function barrierWear(cracks: number): { shade: number; sag: number } {
 }
 
 /** Chip `i` of a burst `since` ticks after the blow, from the barrier's top (`top` above the road): knocked up and out, down on the road at the end; `scale` 0 once gone. */
+/** A blow at `tick` knocks off a new burst of chips only when the last burst (at `lastAt`) is BARRIER_CHIPS.every ticks old. */
+export function chipBurstDue(tick: number, lastAt: number): boolean {
+  return tick - lastAt >= BARRIER_CHIPS.every;
+}
+
 export function chipPlace(seed: number, i: number, since: number, top: number, out: { x: number; y: number; z: number; spin: number; scale: number }): typeof out {
   const a = jot(seed + i * 4.1) * Math.PI * 2, far = BARRIER_CHIPS.reach * (0.5 + 0.5 * jot(seed + i * 6.7));
   const u = since / BARRIER_CHIPS.flight, v = Math.min(1, Math.max(0, u)), out_ = 1 - (1 - v) * (1 - v);
@@ -367,7 +372,7 @@ export class Blockers {
       } else if (event.kind === 'blockerHit' && event.guardId === undefined) {
         this.hitAt = state.tick;
         // A few chips fly from the blow, a burst at most every BARRIER_CHIPS.every ticks.
-        if (state.tick - this.chipAt >= BARRIER_CHIPS.every) {
+        if (chipBurstDue(state.tick, this.chipAt)) {
           this.chipAt = state.tick;
           const burst = this.bursts.reduce((old, one) => (one.at < old.at ? one : old));
           burst.x = event.x;
