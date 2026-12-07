@@ -387,4 +387,17 @@ describe('campaign acceptance gate', () => {
       expect(checkCampaign(levels, levels.map(() => late)).failed.includes('L8')).toBe(last > 16);
     }
   });
+
+  it('L8 covers the first twenty stops only; later stops do not move its drop', () => {
+    for (const [lateLives, laterLives] of [[16, 20], [17, 2]] as const) {
+      const twenty = Array.from({ length: 20 }, (_, i) => fresh(100 + i));
+      const later = [900, 901, 902, 903, 904, 905].map(fresh);
+      stubBots(level => level.id >= 900 ? laterLives : level.id >= 114 ? lateLives : 19);
+      const alone = checkCampaign(twenty, twenty.map(() => late));
+      const longer = checkCampaign([...twenty, ...later], [...twenty, ...later].map(() => late));
+      expect(longer.meanLivesDrop).toBe(alone.meanLivesDrop);
+      expect(longer.meanLivesDrop).toBe(19 - lateLives);
+      expect(longer.failed.includes('L8')).toBe(lateLives > 16);
+    }
+  });
 });
