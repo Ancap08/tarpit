@@ -179,10 +179,13 @@ export function drawPaperTitle(scene: Scene, portrait: boolean, first: boolean, 
   const navWidth = first ? choose.owner ? 121 : 0 : 111;
   const navRoom = navWidth ? navWidth + 8 : 0;
   // Milestone 65: three looks. Upright, "3D" takes a narrower slot so Classic and Painted keep their room.
+  // Beside the owner link the row is tight: "3D" may narrow to 48 CSS px (still over the 44 px tap
+  // minimum) so "Painted" keeps its clearance where the font draws wider (Linux Chromium).
   const lookGap = portrait ? 2 : settingsGap;
   const lookRoom = p.width - navRoom - p.tap - 2 * settingsGap - (LOOKS.length - 1) * lookGap;
-  const wideSlot = Math.min(140, (lookRoom - p.tap) / 2);
-  const slots = LOOKS.map(look => !portrait ? optionW : look === '3d' ? Math.min(wideSlot, Math.max(p.tap, lookRoom - 2 * wideSlot)) : wideSlot);
+  const narrowSlot = Math.min(p.tap, Math.ceil(48 * scene.scale.displayScale.x));
+  const wideSlot = Math.min(140, (lookRoom - narrowSlot) / 2);
+  const slots = LOOKS.map(look => !portrait ? optionW : look === '3d' ? Math.min(wideSlot, Math.max(narrowSlot, lookRoom - 2 * wideSlot)) : wideSlot);
   const rowWidth = slots.reduce((sum, slot) => sum + slot, 0) + (LOOKS.length - 1) * lookGap;
   const mute = new MuteButton(scene, { x: p.x + p.width - p.tap, y: settingsY, width: p.tap, height: p.tap });
   const lookX = p.x + p.width - p.tap - settingsGap - rowWidth;
