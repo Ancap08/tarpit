@@ -9,10 +9,11 @@
 // When a game number changes, rerun `npm run sim` (its last table is this
 // matrix) and update EXPECTED_MATRIX with a DECISIONS.md entry.
 
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { archetypeScript, balanceRun, matrixCell, MATRIX_ARCHETYPES, runsOn, type MatrixArchetype } from './balanceRuns';
 import { boonBalancePicks, boonBalanceRun, TARGETS } from './balanceTargets';
-import type { Difficulty } from './difficulty';
+import { DIFFICULTIES, type Difficulty } from './difficulty';
 import type { MapId } from './map';
 import { playScripted } from './headless';
 
@@ -218,6 +219,17 @@ const LEVELS: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 
 
 /** The matrix and the targets for one map; the rules over the tables go with Meadow. */
+/**
+ * C4 (from featherParity.test.ts): the sha256 of every matrix run on a map, in
+ * full (logs and end state, no field left out), captured on main at dca7edf.
+ * It runs here so the matrix above and this hash share one set of runs.
+ */
+const MATRIX_DIGESTS: Partial<Record<MapId, string>> = {
+  meadow: 'fde898bc398539297a3daba58b9190c8520f406514b71b61d37ed3df4bdaa366',
+  switchback: 'cdb3538e39e8486b0fe817e3b80de9c3d5814b36ddbbb4a1262ee22fd1c4d042',
+  riverbend: 'f19343b5d2cd388c788d34a44868e189097d38fffadec2f6be1b8c2973ad948c',
+};
+
 export function describeBalance(map: MapId): void {
   describe(`balance matrix on ${map} (exact results)`, () => {
     for (const name of MATRIX_ARCHETYPES) {
@@ -238,6 +250,14 @@ export function describeBalance(map: MapId): void {
       }
     }
   });
+
+  it(`C4: Free play on ${map} keeps the complete balance matrix on each difficulty`, () => {
+    const runs = DIFFICULTIES.flatMap(difficulty => MATRIX_ARCHETYPES.filter(name => runsOn(name, map))
+      .map(name => balanceRun(name, map, difficulty)));
+    const hash = createHash('sha256');
+    for (const run of runs) hash.update(JSON.stringify(run));
+    expect(hash.digest('hex')).toBe(MATRIX_DIGESTS[map]);
+  }, 240_000);
 
   if (map === 'meadow') {
     it('records and replays named boon picks through an ordinary purchasing archetype', () => {

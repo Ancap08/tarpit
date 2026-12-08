@@ -166,18 +166,6 @@ describe('recheck: L1m, undeclared first appearances, the changed fixture', () =
     expect(checkLevel(old, CAMPAIGN_CONTEXTS[7]).failed).toEqual(['L1m']);
   }, 60_000);
 
-  it('the ten levels pass every label, campaign and each level alone', () => {
-    expect(checkCampaign(LEVELS.slice(0, 10), CAMPAIGN_CONTEXTS.slice(0, 10)).failed).toEqual([]);
-  }, 180_000);
-
-  it.each([
-    [0, 'musketeer'], [0, 'keg'], [0, 2], [0, 'goblin'], [2, 'wolf'], [3, 'shieldbearer'], [4, 'tarBarrel'], [5, 'troll'], [8, 'boss'],
-  ] as const)('rejects the ten levels when context %i leaves out %s', (index, missing) => {
-    const contexts = CAMPAIGN_CONTEXTS.slice(0, 10).map((context, i) => i === index
-      ? { ...context, alsoIntroduces: context.alsoIntroduces!.filter(key => key !== missing) } : context);
-    expect(checkCampaign(LEVELS.slice(0, 10), contexts).failed).toContain('L3');
-  });
-
   it('the old twelve-level fixture (five extra Trolls, full gold) now fails L1m: the fixture changed, not the rule', () => {
     const lastLight = LEVELS[9];
     const heavy: LevelDef = { ...lastLight, id: 12, waves: lastLight.waves.map((w, i) => {

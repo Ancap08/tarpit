@@ -1,10 +1,11 @@
-// Act Three, levels 21 to 30 (milestones 66 and 68): the level gate on each
-// new level, the campaign-order rules across all thirty, and the act's step.
+// Act Three, levels 21 to 30 (milestones 66 and 68): each level's idea and
+// the act's step. The level gate on each level and the campaign rules across
+// all thirty are in shippedCampaign.test.ts.
 import { describe, expect, it } from 'vitest';
 import { ACT_THREE_LEVELS } from './actThreeLevels';
 import { botGood, botPerson, runBot } from './bots';
-import { ACT_THREE_CONTEXTS, CAMPAIGN_CONTEXTS } from './campaignContexts';
-import { GATE_LIMITS, checkCampaign, checkLevel } from './checkLevel';
+import { ACT_THREE_CONTEXTS } from './campaignContexts';
+import { GATE_LIMITS } from './checkLevel';
 import { createGame } from './game';
 import { KEEP_LEVELS } from './keepLevels';
 import { PASS_GOAT_ROAD } from './map';
@@ -69,12 +70,6 @@ describe('Act Three levels 21 to 30', () => {
     }
   });
 
-  it.each(ACT_THREE_LEVELS.map((level, i) => ({ level, context: ACT_THREE_CONTEXTS[i], id: level.id })))(
-    'level $id passes the level gate', ({ level, context }) => {
-      expect(checkLevel(level, context).failed).toEqual([]);
-    }, 120_000,
-  );
-
   it.each(ACT_THREE_LEVELS)('level $id plays the same twice for Good and Person', level => {
     for (const bot of [botGood, botPerson]) {
       const first = runBot(createGame({ level }), bot);
@@ -84,15 +79,6 @@ describe('Act Three levels 21 to 30', () => {
       expect(JSON.stringify(second)).toBe(JSON.stringify(first));
     }
   }, 60_000);
-
-  it('passes every campaign rule across levels 1 to 30', () => {
-    const result = checkCampaign([...LEVELS, ...ACT_THREE_LEVELS], [...CAMPAIGN_CONTEXTS, ...ACT_THREE_CONTEXTS]);
-    expect(result.failed).toEqual([]);
-    expect(result.ok).toBe(true);
-    // L8's mean drop is a rule for levels 1 to 20; the act's own measure is the Person step below.
-    expect(result.meanLivesDrop).toBe(checkCampaign(LEVELS, CAMPAIGN_CONTEXTS).meanLivesDrop);
-    expect(result.stepUp!.largestDrop).toBeLessThanOrEqual(GATE_LIMITS.maxPersonCliff);
-  }, 900_000);
 
   it('is harder for the person-like player than Act Two', () => {
     const lives = (levels: readonly LevelDef[]) =>
