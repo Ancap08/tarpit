@@ -26,6 +26,13 @@ describe('end screen text', () => {
     });
   });
 
+  it('a won level with no story line (a review scenario) shows none, and does not throw', () => {
+    const s = createGame({ level: { ...LEVELS[0], id: 61 } });
+    s.phase = 'won';
+    expect(LEVEL_STORY[61]).toBeUndefined();
+    expect(campaignResultText(s, {})?.story).toBe('');
+  });
+
   it('lose: the wave reached', () => {
     const s = playAllWavesNoTowers();
     expect(endKind(s)).toBe('lost');
@@ -62,6 +69,19 @@ describe('campaign result', () => {
       buttons: ['Next level', 'Play again', 'Level map'],
     });
     expect(result?.details).toContain(`Lives left: ${lives}`);
+  });
+
+  it('records the hidden helps used (milestone 71) and shows nothing for them', () => {
+    const state = createGame({ level: LEVELS[0] });
+    state.phase = 'won';
+    state.lives = 20;
+    const plain = campaignResultText(state, {})!;
+    expect(plain.helps).toEqual({ purse: false, quickHands: false });
+    state.purseTick = 5;
+    state.quickHandsTick = 900;
+    const helped = campaignResultText(state, {})!;
+    expect(helped.helps).toEqual({ purse: true, quickHands: true });
+    expect({ ...helped, helps: plain.helps }).toEqual(plain);
   });
 
   it('keeps the town reply and closes Act One on a win at stop ten', () => {

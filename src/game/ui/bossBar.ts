@@ -13,7 +13,7 @@ import { panel, THEME } from './theme';
 import { ENEMY_NAMES, ENEMY_SHORT_NAMES } from '../names';
 import { CLEAN_SIEGE_PHONE_HEADER, LANDSCAPE, TAXED_PORTRAIT, type Layout } from '../layout';
 import type { Rect } from '../input';
-import { CLEAN, battleFont, battleWeight, interLoaded, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, battleFont, battleWeight, interLoaded, rounded, skinFor, textMetrics, woodFor } from './newTheme';
 import { DeviceTextFit, minimumTextSize, textInset, textSlot } from './deviceText';
 import { COLORS, FONT, HUD_FONT, TEXT } from '../palette';
 
@@ -60,8 +60,9 @@ export function cleanBossBarGeometry(layout: Layout, spawn: Point): BossBarGeome
     ? entrance.x < layout.width / 2 ? Math.min(layout.width - width - 5, entrance.x + 35) : Math.max(5, entrance.x - 35 - width)
     : (layout.width - width) / 2;
   return {
-    bar: { x, y: layout.map.y + (phone ? 40 : 38), width, height: phone ? 28 : 22 },
-    pill: { y: layout.map.y + 6, height: phone ? 34 : 32, padX: 9 },
+    // The floating layout (milestone 63) has no header: the boss's plate takes the top edge's middle.
+    bar: { x, y: (layout.frame ? 0 : layout.map.y) + (phone ? 40 : 38), width, height: phone ? 28 : 22 },
+    pill: { y: (layout.frame ? 0 : layout.map.y) + 6, height: phone ? 34 : 32, padX: 9 },
     nameSize: phone ? (interLoaded ? 21 : 25) : 15,
     hpSize: phone ? 24 : 14,
   };
@@ -197,7 +198,7 @@ export class BossBar {
         uiBounds(g, this.plate);
         rounded(g, this.plate, CLEAN.panel, CLEAN.edge, 12);
         const length = Math.max(12, width - (showHp ? this.hp.width : 0) - 25);
-        g.fillStyle(CLEAN.raised).fillRoundedRect(x + 9, y + height / 2 - 3, length, 6, 3);
+        g.fillStyle(woodFor(g.scene) ? 0x2a1c0c : CLEAN.raised).fillRoundedRect(x + 9, y + height / 2 - 3, length, 6, 3);
         if (fill > 0) g.fillStyle(CLEAN.rose).fillRoundedRect(x + 9, y + height / 2 - 3, Math.max(2, length * info.fraction), 6, 3);
       }
       this.g.setVisible(true);

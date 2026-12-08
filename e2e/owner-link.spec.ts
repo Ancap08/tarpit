@@ -2,20 +2,26 @@ import { expect, test, type Page } from '@playwright/test';
 import { CAMPAIGN_TEXT, LEVEL_STORY, OWNER_TEXT, STORY_TEXT, featResultText, levelTips, lockedLevelText, tipsHeading } from '../src/game/names';
 import { OWNER_MODE_KEY } from '../src/game/ownerMode';
 import type { TarpitTestApi } from '../src/game/testGlobal';
-import { KEEP_LEVELS } from '../src/sim/keepLevels';
+import { actLevels, CAMPAIGN_ACTS } from '../src/game/ui/campaignMap';
+import { KEEP_MARKER } from '../src/sim';
+import { KEEP_FIRST_LEVEL, KEEP_LEVELS } from '../src/sim/keepLevels';
 import { api, press } from './campaign';
+import { ACT_THREE_IDS, CAMPAIGN_IDS, KEEP_IDS, LAST_BEFORE_KEEP, keepId } from './campaignOrder';
 import { platformWideFactor, useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { onScreen } from './campaignScreens';
-import { waitForFirstScreen } from './title';
+import { keepLook, waitForFirstScreen } from './title';
 import { newInterfaceChecks, NEW_PHONE_VIEWPORTS } from './newInterface';
 
 const campaignKey = 'tarpit.campaign';
 const seen = {
   'tarpit.seenBroadsides': '["opening","secondAct","ending"]',
-  'tarpit.seenSiegeBroadsides': '["thirdAct","siegeEnding"]',
+  'tarpit.seenSiegeBroadsides': '["thirdAct","fourthAct","siegeEnding"]',
   'tarpit.seenTips': '[16]',
-  'tarpit.seenSiegeTips': '[22]',
+  'tarpit.seenActThreeTips': JSON.stringify([ACT_THREE_IDS[1]]),
+  'tarpit.seenSiegeTips': JSON.stringify([keepId(2)]),
 };
+/** An owner win in the Keep is saved with the marker for the Keep's numbers. */
+const keepMarked = { [KEEP_MARKER]: KEEP_FIRST_LEVEL };
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const level16 = Object.fromEntries(ids(1, 15).map(id => [id, 3]));
 const rawSave = (page: Page) => page.evaluate(key => localStorage.getItem(key), campaignKey);
@@ -74,6 +80,7 @@ const stories = [
   ['opening', 'opening', [STORY_TEXT.openingNotice, STORY_TEXT.openingReply], 'continue'],
   ['secondAct', 'secondAct', [STORY_TEXT.secondActNotice, STORY_TEXT.secondActReply], 'continue'],
   ['thirdAct', 'thirdAct', [STORY_TEXT.thirdActNotice, STORY_TEXT.thirdActReply], 'continue'],
+  ['fourthAct', 'fourthAct', [STORY_TEXT.fourthActNotice, STORY_TEXT.fourthActReply], 'continue'],
   ['firstClose', 'ownerClose', [LEVEL_STORY[10].reply, STORY_TEXT.firstActClose], 'back'],
   ['ending', 'ending', [STORY_TEXT.ending], 'continue'],
   ['secondClose', 'ownerClose', [LEVEL_STORY[20].reply, STORY_TEXT.secondActClose], 'back'],
@@ -92,13 +99,15 @@ function ownerSuite(paper: boolean) {
     expect(await labels(page)).toContain(OWNER_TEXT.mark);
     await capture(page, 'title');
     await openMap(page, touch);
-    for (const [n, first, last] of [[1, 1, 10], [2, 11, 20], [3, 21, 25]]) {
+    expect(CAMPAIGN_ACTS.flatMap(n => actLevels(n).map(level => level.id))).toEqual(CAMPAIGN_IDS);
+    for (const n of CAMPAIGN_ACTS) {
+      const stops = actLevels(n).map(level => level.id);
       await test.step(`Act ${n}`, async () => {
         await act(page, n, touch);
         expect(await api(page, t => t.levelStops().map(({ id, open }) => [id, open])))
-          .toEqual(ids(first, last).map(id => [id, true]));
+          .toEqual(stops.map(id => [id, true]));
         await capture(page, `act-${n}`);
-        for (const id of ids(first, last)) {
+        for (const id of stops) {
           await openCard(page, id, touch);
           await press(page, 'title:back', touch);
           await onScreen(page, 'levelMap');
@@ -111,22 +120,24 @@ function ownerSuite(paper: boolean) {
   test('owner wins keep stars and feats without qualifying as normal passes, even when the gap closes', async ({ page }, info) => {
     test.setTimeout(60_000);
     const touch = info.project.name !== 'chromium';
-    await seed(page, level16, { ...seen, 'tarpit.seenTips': '[16,17,18,19,20]', 'tarpit.seenSiegeTips': '[21,22]' });
+    const second = keepId(2);
+    await seed(page, level16, { ...seen, 'tarpit.seenTips': '[16,17,18,19,20]',
+      'tarpit.seenActThreeTips': JSON.stringify(ACT_THREE_IDS), 'tarpit.seenSiegeTips': JSON.stringify([keepId(1), second]) });
     await title(page);
     await openMap(page, touch);
-    await act(page, 3, touch);
-    await openCard(page, 22, touch);
+    await act(page, 4, touch);
+    await openCard(page, second, touch);
     await press(page, 'title:play', touch);
     await onScreen(page, 'game');
     await finish(page);
-    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 22, stars: 3, nextId: 23,
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: second, stars: 3, nextId: keepId(3),
       feat: featResultText(KEEP_LEVELS[1].feat!, true) });
-    expect(JSON.parse((await rawSave(page))!)).toEqual({ v: 2, stars: level16, ownerStars: { 22: 3 } });
+    expect(JSON.parse((await rawSave(page))!)).toEqual({ v: 2, stars: level16, ...keepMarked, ownerStars: { [second]: 3 } });
 
     await title(page, '');
     await openMap(page, touch);
-    await act(page, 3, touch);
-    expect(await api(page, t => t.levelStops().find(stop => stop.id === 22))).toMatchObject({ stars: 3, open: true });
+    await act(page, 4, touch);
+    expect(await api(page, t => t.levelStops())).toContainEqual(expect.objectContaining({ id: second, stars: 3, open: true }));
     await title(page, '&owner=0');
     expect(await uiKeys(page)).not.toContain('title:owner');
     expect(await labels(page)).not.toContain(OWNER_TEXT.mark);
@@ -134,35 +145,39 @@ function ownerSuite(paper: boolean) {
     await openMap(page, touch);
     expect(await api(page, t => t.levelStops().filter(stop => stop.open).map(stop => stop.id))).toEqual(ids(11, 16));
     expect((await uiKeys(page)).filter(key => key.startsWith('title:act'))).toEqual(['title:act']);
-    expect(JSON.parse((await rawSave(page))!)).toEqual({ v: 2, stars: level16, ownerStars: { 22: 3 } });
+    expect(JSON.parse((await rawSave(page))!)).toEqual({ v: 2, stars: level16, ...keepMarked, ownerStars: { [second]: 3 } });
 
     await title(page, '&act3=1');
     expect(await uiKeys(page)).not.toContain('title:owner');
     await openMap(page, touch);
     await press(page, 'title:act:3', touch);
     expect(await api(page, t => t.ui())).toMatchObject({ lockedMessage: lockedLevelText(20) });
-    for (const id of ids(16, 21)) {
-      if (id === 21) await act(page, 3, touch);
+    await press(page, 'title:act:4', touch);
+    expect(await api(page, t => t.ui())).toMatchObject({ lockedMessage: lockedLevelText(LAST_BEFORE_KEEP) });
+    const route = CAMPAIGN_IDS.slice(CAMPAIGN_IDS.indexOf(16), CAMPAIGN_IDS.indexOf(second));
+    for (const id of route) {
+      if (id === ACT_THREE_IDS[0]) await act(page, 3, touch);
+      if (id === KEEP_IDS[0]) await act(page, 4, touch);
       await openCard(page, id, touch);
       await press(page, 'title:play', touch);
       await onScreen(page, 'game');
       await finish(page);
-      expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: id, nextId: id + 1 });
+      expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: id, nextId: CAMPAIGN_IDS[CAMPAIGN_IDS.indexOf(id) + 1] });
       await press(page, 'menu', touch);
       await onScreen(page, 'levelMap');
     }
     expect(await api(page, t => t.levelStops().filter(stop => stop.open).map(stop => [stop.id, stop.stars, stop.next])))
-      .toEqual([[21, 3, false], [22, 0, true]]);
-    await openCard(page, 22, touch);
+      .toEqual([[keepId(1), 3, false], [second, 0, true]]);
+    await openCard(page, second, touch);
     await press(page, 'title:play', touch);
     await onScreen(page, 'game');
     await finish(page, 1);
-    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 22, stars: 1, nextId: 23 });
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: second, stars: 1, nextId: keepId(3) });
     await press(page, 'menu', touch);
     await onScreen(page, 'levelMap');
     expect(await api(page, t => t.levelStops().filter(stop => stop.open).map(stop => [stop.id, stop.stars, stop.next])))
-      .toEqual([[21, 3, false], [22, 3, false], [23, 0, true]]);
-    expect(JSON.parse((await rawSave(page))!)).toMatchObject({ stars: { 22: 1 }, ownerStars: { 22: 3 } });
+      .toEqual([[keepId(1), 3, false], [second, 3, false], [keepId(3), 0, true]]);
+    expect(JSON.parse((await rawSave(page))!)).toMatchObject({ stars: { [second]: 1 }, ownerStars: { [second]: 3 } });
   });
 
   test('owner wins on the next regular level leave that level as the next one to win', async ({ page }, info) => {
@@ -182,6 +197,7 @@ function ownerSuite(paper: boolean) {
   });
 
   if (!paper) test('owner follows the manifest start URL through reload, a fresh offline launch and switch-off', async ({ page, context }) => {
+    await keepLook(page);
     await page.goto('/?owner=1&renderer=canvas');
     await waitForFirstScreen(page, { showTips: true, showStory: true });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -205,7 +221,8 @@ function ownerSuite(paper: boolean) {
     expect(await reopened.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     const touch = test.info().project.name !== 'chromium';
     await press(reopened, 'title:owner', touch);
-    await reopened.waitForFunction(() => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()['title:owner:tips:25']);
+    await reopened.waitForFunction(key => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()[key],
+      `title:owner:tips:${CAMPAIGN_IDS.at(-1)}`);
     await reopened.goto(manifest.start + '?owner=0');
     await waitForFirstScreen(reopened, { showTips: true, showStory: true });
     expect(await uiKeys(reopened)).not.toContain('title:owner');
@@ -214,7 +231,7 @@ function ownerSuite(paper: boolean) {
     expect(await uiKeys(reopened)).not.toContain('title:owner');
   });
 
-  test('all seven story previews and all 25 tips buttons return to the owner page without altering records', async ({ page }, info) => {
+  test('every story preview and every tips button returns to the owner page without altering records', async ({ page }, info) => {
     test.setTimeout(60_000);
     const touch = info.project.name !== 'chromium';
     // Preview both already-seen and unseen content so either kind of write is caught.
@@ -234,7 +251,7 @@ function ownerSuite(paper: boolean) {
         await onScreen(page, 'owner');
       });
     }
-    for (const id of ids(1, 25)) {
+    for (const id of CAMPAIGN_IDS) {
       await test.step(`tips ${id}`, async () => {
         await press(page, `title:owner:tips:${id}`, touch);
         await onScreen(page, 'levelTips');
@@ -282,18 +299,20 @@ function ownerSuite(paper: boolean) {
     expect(await uiKeys(page)).toContain('title:tips');
     await press(page, 'title:back', touch);
     await onScreen(page, 'levelMap');
-    await press(page, 'title:act:3', touch);
-    await onScreen(page, 'thirdAct');
-    await press(page, 'title:continue', touch);
-    await onScreen(page, 'levelMap');
-    await openCard(page, 22, touch);
-    await press(page, 'title:play', touch);
-    await onScreen(page, 'levelTips');
-    await press(page, 'title:back', touch);
-    await onScreen(page, 'levelCard');
-    await press(page, 'title:back', touch);
-    await onScreen(page, 'levelMap');
-    await openCard(page, 21, touch);
+    for (const [n, story, seenTip] of [[3, 'thirdAct', ACT_THREE_IDS[1]], [4, 'fourthAct', keepId(2)]] as const) {
+      await press(page, `title:act:${n}`, touch);
+      await onScreen(page, story);
+      await press(page, 'title:continue', touch);
+      await onScreen(page, 'levelMap');
+      await openCard(page, seenTip, touch);
+      await press(page, 'title:play', touch);
+      await onScreen(page, 'levelTips');
+      await press(page, 'title:back', touch);
+      await onScreen(page, 'levelCard');
+      await press(page, 'title:back', touch);
+      await onScreen(page, 'levelMap');
+    }
+    await openCard(page, keepId(1), touch);
     await press(page, 'title:play', touch);
     await onScreen(page, 'levelTips');
     await press(page, 'title:gotIt', touch);
@@ -326,7 +345,7 @@ function ownerSuite(paper: boolean) {
           if (!geometryOnly) expect(await labels(page)).toContain(OWNER_TEXT.title);
           await checkFit(page, {
             ...Object.fromEntries(stories.map(([key]) => [`title:owner:${key}`, OWNER_TEXT[key]])),
-            ...Object.fromEntries(ids(1, 25).map(id => [`title:owner:tips:${id}`, String(id)])),
+            ...Object.fromEntries(CAMPAIGN_IDS.map(id => [`title:owner:tips:${id}`, String(id)])),
             'title:owner:reset': OWNER_TEXT.reset,
             'title:back': OWNER_TEXT.back,
           }, geometryOnly);

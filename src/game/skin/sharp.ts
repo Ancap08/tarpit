@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { KEEP_FIRST_LEVEL } from '../../sim/keepLevels';
 import { allowedTowers, specialAllowed, WAVES, type GameState, type LevelDef, type TowerType } from '../../sim';
 import { enemyArt, towerArt } from './frames';
 import type { PaintedAssets, PaintedName } from './loading';
@@ -173,7 +174,7 @@ export async function loadSharpArt(
   let complete = 0;
   const mark = () => onProgress(++complete / total);
   const [sheets, previews] = await Promise.all([
-    loadSheets(textures, catalogue, entries, hits, loadImage, signal, registered, mark, moonlit, level?.id === 21),
+    loadSheets(textures, catalogue, entries, hits, loadImage, signal, registered, mark, moonlit, level?.id === KEEP_FIRST_LEVEL),
     loadSheets(textures, catalogue, icons, new Set(), loadImage, signal, registered, mark),
   ]);
   return {

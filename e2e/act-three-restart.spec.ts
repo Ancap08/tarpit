@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
 import { enemyArt, towerArt } from '../src/game/skin/frames';
+import { levelAct } from '../src/game/ui/campaignMap';
+import { serializeProgress } from '../src/sim';
 import { api, press } from './campaign';
+import { CAMPAIGN_IDS, KEEP_IDS, keepId, wonThrough } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 import { paintedBar, settle } from './painted';
 import { waitForFirstScreen } from './title';
@@ -11,14 +14,15 @@ type Look = 'painted' | 'classic' | 'showpiece';
 type Restart = 'loss' | 'win' | 'pause';
 
 async function open(page: Page, touch: boolean, look: Look, link = '', actThree = true, endingSeen = true) {
-  await page.addInitScript(endingSeen => {
-    const stars = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [i + 1, 3]));
-    localStorage.setItem('tarpit.campaign', JSON.stringify({ v: 2, stars }));
+  // Every level of the campaign is won, written as the game writes it.
+  await page.addInitScript(({ save, endingSeen }) => {
+    localStorage.setItem('tarpit.campaign', save);
     localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
-    localStorage.setItem('tarpit.seenSiegeBroadsides', JSON.stringify(endingSeen ? ['thirdAct', 'siegeEnding'] : ['thirdAct']));
-  }, endingSeen);
+    localStorage.setItem('tarpit.seenSiegeBroadsides', JSON.stringify(
+      endingSeen ? ['thirdAct', 'fourthAct', 'siegeEnding'] : ['thirdAct', 'fourthAct']));
+  }, { save: serializeProgress(wonThrough(CAMPAIGN_IDS.length, () => 3 as const)), endingSeen });
   await page.goto(`/?test=1&look=${look}${actThree ? '&act3=1' : ''}${link}`);
-  if (link) await readyGame(page, 21);
+  if (link) await readyGame(page, keepId(1));
   else {
     await waitForFirstScreen(page, { showStory: true });
     await press(page, 'title:campaign', touch);
@@ -37,12 +41,12 @@ async function readyGame(page: Page, level: number) {
 async function enter(page: Page, touch: boolean, level: number) {
   const key = `title:stop:${level}`;
   if (!(key in await api(page, t => t.uiRects()))) {
-    await press(page, `title:act:${level === 1 ? 1 : 3}`, touch);
+    await press(page, `title:act:${levelAct(level)}`, touch);
     await onScreen(page, 'levelMap');
   }
   await press(page, key, touch);
   await onScreen(page, 'levelCard');
-  if (level >= 21) expect(await api(page, t => t.game.textures.exists('siege:thumbnails'))).toBe(true);
+  if (KEEP_IDS.includes(level)) expect(await api(page, t => t.game.textures.exists('siege:thumbnails'))).toBe(true);
   await press(page, 'title:play', touch);
   await readyGame(page, level);
   expect(await api(page, t => t.game.textures.exists('siege:thumbnails'))).toBe(false);
@@ -174,12 +178,13 @@ const decodedBytes = (page: Page) => page.evaluate(() => {
 });
 
 async function field(page: Page, actThree = true, look: Look = 'painted') {
-  const { keep, painted, showpiece, actors, keys, rentOverdue } = await api(page, t => ({
+  const { keep, painted, showpiece, actors, keys, levelId } = await api(page, t => ({
     keep: t.state().map.id === 'keep', painted: t.painted().active,
     showpiece: !!t.showpiece?.(), actors: !!(t.state().windows || t.state().wallSiteTax),
     keys: t.game.textures.getTextureKeys(),
-    rentOverdue: t.state().level?.id === 21,
+    levelId: t.state().level?.id,
   }));
+  const rentOverdue = levelId === keepId(1);
   expect(painted).toBe(keep || look !== 'classic');
   expect(showpiece).toBe(!keep && look === 'showpiece');
   expect(keys.some(key => key.startsWith('showpiece:pasture:'))).toBe(!keep && look === 'showpiece');
@@ -240,9 +245,9 @@ test.afterEach(({ page }) => expect(browserErrors.get(page)).toEqual([]));
 for (const route of ['loss', 'win', 'pause'] as const) {
   test(`painted siege: restart from ${route} preserves the setup and combat frames`, async ({ page, hasTouch }) => {
     await open(page, hasTouch, 'painted');
-    await enter(page, hasTouch, 21);
+    await enter(page, hasTouch, keepId(1));
     const fresh = await field(page);
-    await restart(page, hasTouch, 21, route);
+    await restart(page, hasTouch, keepId(1), route);
     expect(await field(page)).toEqual(fresh);
   });
 }
@@ -250,18 +255,18 @@ for (const route of ['loss', 'win', 'pause'] as const) {
 for (const look of ['classic', 'showpiece'] as const) {
   test(`${look} switch: siege replay keeps the keep's combat art`, async ({ page, hasTouch }) => {
     await open(page, hasTouch, look);
-    await enter(page, hasTouch, 23);
+    await enter(page, hasTouch, keepId(3));
     const fresh = await field(page, true, look);
-    await restart(page, hasTouch, 23, 'pause');
+    await restart(page, hasTouch, keepId(3), 'pause');
     expect(await field(page, true, look)).toEqual(fresh);
   });
 }
 
 for (const actThree of [true, false]) {
   test(`direct keep link ${actThree ? 'with' : 'without'} the Act Three switch survives restart`, async ({ page, hasTouch }) => {
-    await open(page, hasTouch, 'painted', '&keep=21', actThree);
+    await open(page, hasTouch, 'painted', `&keep=${keepId(1)}`, actThree);
     const fresh = await field(page, actThree);
-    await restart(page, hasTouch, 21, 'loss');
+    await restart(page, hasTouch, keepId(1), 'loss');
     expect(await field(page, actThree)).toEqual(fresh);
   });
 }
@@ -269,7 +274,7 @@ for (const actThree of [true, false]) {
 test('map revisits and five restarts keep the right sky and a stable decoded footprint', async ({ page, hasTouch, context }, info) => {
   test.setTimeout(90_000);
   const fresh = new Map<number, Awaited<ReturnType<typeof field>>>();
-  for (const level of [1, 23, 25]) {
+  for (const level of [1, keepId(3), keepId(5)]) {
     const reference = await context.newPage();
     await open(reference, hasTouch, 'painted');
     await enter(reference, hasTouch, level);
@@ -278,15 +283,15 @@ test('map revisits and five restarts keep the right sky and a stable decoded foo
   }
 
   await open(page, hasTouch, 'painted');
-  await enter(page, hasTouch, 21);
+  await enter(page, hasTouch, keepId(1));
   const dusk = await field(page);
-  fresh.set(21, dusk);
+  fresh.set(keepId(1), dusk);
   for (const route of ['loss', 'pause', 'win', 'pause', 'loss'] as const) {
-    await restart(page, hasTouch, 21, route);
+    await restart(page, hasTouch, keepId(1), route);
     expect(await field(page)).toEqual(dusk);
   }
   await leave(page, hasTouch);
-  for (const level of [21, 23, 25, 1, 21]) {
+  for (const level of [keepId(1), keepId(3), keepId(5), 1, keepId(1)]) {
     await enter(page, hasTouch, level);
     const revisit = await field(page);
     expect(revisit, `revisited level ${level}`).toEqual(fresh.get(level));
@@ -294,7 +299,7 @@ test('map revisits and five restarts keep the right sky and a stable decoded foo
   }
   if (info.project.name === 'phone') {
     const measured = [...fresh].map(([level, { setupBytes, battleBytes }]) => ({ level, setupBytes, battleBytes }));
-    for (const { level, setupBytes, battleBytes } of measured.filter(entry => entry.level >= 21)) {
+    for (const { level, setupBytes, battleBytes } of measured.filter(entry => KEEP_IDS.includes(entry.level))) {
       expect(setupBytes, `level ${level} setup`).toBeLessThan(60_000_000);
       expect(battleBytes, `level ${level} combat`).toBeLessThan(60_000_000);
     }
@@ -304,8 +309,8 @@ test('map revisits and five restarts keep the right sky and a stable decoded foo
 
 test('the Lifted Keep finale fits the phone art budget with the siege interface and magnifier', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Measures retained art at 390 × 844, DPR 3.');
-  await page.goto('/?test=1&keep=25&act3=1&ui=new');
-  await readyGame(page, 25);
+  await page.goto(`/?test=1&keep=${keepId(5)}&act3=1&ui=new`);
+  await readyGame(page, keepId(5));
   const setup = await decodedBytes(page);
   await combat(page);
   await checkTextures(page);
@@ -334,7 +339,7 @@ test('Showpiece pasture is released on siege entry and comes back on the ordinar
   await enter(page, hasTouch, 1);
   const meadow = await field(page, true, 'showpiece');
   await leave(page, hasTouch);
-  await enter(page, hasTouch, 23);
+  await enter(page, hasTouch, keepId(3));
   await field(page, true, 'showpiece');
   await leave(page, hasTouch);
   await enter(page, hasTouch, 1);
@@ -343,7 +348,7 @@ test('Showpiece pasture is released on siege entry and comes back on the ordinar
 
 test('the first finale win takes Play again through the ending and reloads the fight', async ({ page, hasTouch }) => {
   await open(page, hasTouch, 'painted', '', true, false);
-  await enter(page, hasTouch, 25);
+  await enter(page, hasTouch, keepId(5));
   const fresh = await field(page);
   await finish(page, true);
   await press(page, 'playAgain', hasTouch);
@@ -354,7 +359,7 @@ test('the first finale win takes Play again through the ending and reloads the f
   const portrait = await api(page, t => t.layout() === 'portrait');
   expect(keys.includes('siege:ending-portrait')).toBe(portrait);
   await press(page, 'title:continue', hasTouch);
-  await readyGame(page, 25);
+  await readyGame(page, keepId(5));
   expect(await api(page, t => t.game.textures.exists('siege:ending-portrait'))).toBe(false);
   expect(await field(page)).toEqual(fresh);
 });

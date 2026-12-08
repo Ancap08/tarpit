@@ -1,0 +1,151 @@
+{
+  "measured": "2026-12-06",
+  "frames": [
+    {
+      "figure": "stylised",
+      "scale": 1,
+      "viewport": "1280 x 800 at 2x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 1780,
+      "medianMs": 6.6,
+      "p95Ms": 10.1,
+      "maxMs": 26.7,
+      "ticks": 721,
+      "drawCalls": 240,
+      "triangles": 1179686,
+      "drawn": "2560 x 1279"
+    },
+    {
+      "figure": "realistic",
+      "scale": 1,
+      "viewport": "1280 x 800 at 2x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 1730,
+      "medianMs": 7,
+      "p95Ms": 10.2,
+      "maxMs": 26.9,
+      "ticks": 721,
+      "drawCalls": 238,
+      "triangles": 1353054,
+      "drawn": "2560 x 1279"
+    },
+    {
+      "figure": "stylised",
+      "scale": 1.4,
+      "viewport": "1280 x 800 at 2x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 1885,
+      "medianMs": 6.2,
+      "p95Ms": 9.8,
+      "maxMs": 21.3,
+      "ticks": 722,
+      "drawCalls": 240,
+      "triangles": 1179686,
+      "drawn": "2560 x 1279"
+    },
+    {
+      "figure": "realistic",
+      "scale": 1.4,
+      "viewport": "1280 x 800 at 2x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 1708,
+      "medianMs": 7.4,
+      "p95Ms": 9.6,
+      "maxMs": 17,
+      "ticks": 722,
+      "drawCalls": 240,
+      "triangles": 1358102,
+      "drawn": "2560 x 1279"
+    },
+    {
+      "figure": "stylised",
+      "scale": 1,
+      "viewport": "390 x 844 at 3x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 2593,
+      "medianMs": 4,
+      "p95Ms": 7.7,
+      "maxMs": 13,
+      "ticks": 721,
+      "drawCalls": 238,
+      "triangles": 1203474,
+      "drawn": "678 x 1357"
+    },
+    {
+      "figure": "realistic",
+      "scale": 1,
+      "viewport": "390 x 844 at 3x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 2807,
+      "medianMs": 3.6,
+      "p95Ms": 7.5,
+      "maxMs": 15.6,
+      "ticks": 720,
+      "drawCalls": 248,
+      "triangles": 1407130,
+      "drawn": "678 x 1357"
+    },
+    {
+      "figure": "stylised",
+      "scale": 1.4,
+      "viewport": "390 x 844 at 3x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 2875,
+      "medianMs": 3.7,
+      "p95Ms": 7.2,
+      "maxMs": 14.9,
+      "ticks": 721,
+      "drawCalls": 236,
+      "triangles": 1198426,
+      "drawn": "678 x 1357"
+    },
+    {
+      "figure": "realistic",
+      "scale": 1.4,
+      "viewport": "390 x 844 at 3x",
+      "enemies": 40,
+      "towers": 18,
+      "frames": 2527,
+      "medianMs": 4.1,
+      "p95Ms": 8.1,
+      "maxMs": 14.8,
+      "ticks": 720,
+      "drawCalls": 232,
+      "triangles": 1376186,
+      "drawn": "678 x 1357"
+    }
+  ],
+  "bytes": {
+    "look3d": 2104273,
+    "look3dBudget": 10485760,
+    "look3dFiles": [
+      {
+        "path": "assets/look3d/goblin-DJpSJ-MV.glb",
+        "bytes": 161824
+      },
+      {
+        "path": "assets/look3d/longbow-archer-BBNO2ZxK.glb",
+        "bytes": 246868
+      },
+      {
+        "path": "assets/look3d/longbow-archer-realistic-BF4CaIhd.glb",
+        "bytes": 568496
+      },
+      {
+        "path": "assets/look3d/look3d-BkKAQZ_U.js",
+        "bytes": 666305
+      },
+      {
+        "path": "assets/look3d/meadow-kit-D3Wm5xWy.glb",
+        "bytes": 460780
+      }
+    ]
+  }
+}

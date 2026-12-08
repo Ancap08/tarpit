@@ -86,6 +86,8 @@ export class SpecialEffects {
     private readonly layout: Layout = LANDSCAPE,
     private readonly painted = false,
     private readonly placeLabel?: (label: Phaser.GameObjects.Text) => void,
+    /** The 3D look: its blast stands up from the ground, so a special's result goes above the blast, not on its middle. */
+    private readonly aboveBlast = false,
   ) {}
 
   /** A special landed: its `special` event. */
@@ -93,11 +95,13 @@ export class SpecialEffects {
     if (e.type === 'barricade' || e.type === 'guards') return;
     this.blasts.push({ type: e.type, x: e.x, y: e.y, radius: e.radius, ageMs: 0 });
     if (e.type === 'keg') this.scorches.push({ x: e.x, y: e.y, radius: e.radius * 0.7, ageMs: 0 });
-    this.addLabel(e, specialResultText(e.hits), e.hits > 0);
+    // Half the circle's width on the screen: clear of the blast's middle, and still by the circle (a whole width put it over the trees).
+    const lift = this.aboveBlast ? Math.abs(this.layout.toScreen({ x: e.x + e.radius, y: e.y }).x - this.layout.toScreen(e).x) * 0.5 : 0;
+    this.addLabel(e, specialResultText(e.hits), e.hits > 0, lift);
   }
 
   /** A result stays upright and inside the map, including refusals near its edges. */
-  addLabel(world: { x: number; y: number }, message: string, good: boolean): void {
+  addLabel(world: { x: number; y: number }, message: string, good: boolean, lift = 0): void {
     const p = this.layout.toScreen(world);
     const map = this.layout.map;
     const text = this.scene.add
@@ -113,7 +117,7 @@ export class SpecialEffects {
       .setDepth(5);
     this.placeLabel?.(text);
     const half = text.width / 2 + 6;
-    const y0 = Math.max(map.y + text.height + 24, p.y - 6);
+    const y0 = Math.max(map.y + text.height + 24, p.y - 6 - lift);
     text.setPosition(Math.max(map.x + half, Math.min(map.x + map.width - half, p.x)), y0);
     this.labels.push({ text, y0, ageMs: 0 });
   }

@@ -2812,3 +2812,147 @@ can change it; "Kyle" means Kyle decided.
   Three may move later, or be finished first if that is the shorter road.
 - **Not decided (Kyle):** whether bloom stays; whether and when the new
   interface becomes the default; full-screen 3D on phones.
+
+- **Decided (Kyle), 2026-12-06:** all three of more levels, a new board
+  and the castle, with the castle last. Act Three becomes ten new levels,
+  21 to 25 on the three boards and 26 to 30 on a Mountain Pass; the Old
+  Keep becomes Act Four, 31 to 35, the finale. Testers' Keep stars move to
+  the new numbers. The Pass is campaign only for now. The goat track on
+  level 29 goes ahead. Levels 21 to 30 open once he has played them. The
+  pass layout in `docs/SCOPE-v5.md` is approved. A marsh causeway is kept
+  for later.
+- **Decided (Kyle):** the Keep is not built further until he picks from
+  concept pictures; three are in `docs/review/finale-options/` (an Opus
+  agent's blockouts, not checked in the game). He wants the last level to
+  be a castle defence, bold, without becoming a different game.
+- **Decided (Kyle):** the commit co-author line may stay. Pull requests,
+  the README opening and the repository description are written as his
+  project.
+- **Scoped (Fable):** milestones 66 to 70 from an Opus planning agent's
+  proposal. Its code references were not rechecked by the coordinator;
+  the implementer checks them as it goes.
+- **Decided (Kyle), 2026-12-06, the castle:** the finale is a tiered
+  citadel that joins concepts B and C: three walls stepping up a cliff,
+  falling back a tier as each gate breaks. One tier per Keep level now;
+  the whole climb in one level later. The wow moments are live camera
+  moves on the game model, with pre-rendered stills only on cards and the
+  win screen. The concept needs a second pass for scale before anything
+  is built. He liked the game-weight pictures and the dusk gate shot most.
+  Concepts are in `docs/review/finale-citadel/` on the coordinator's
+  machine, not committed.
+- **Decided (Kyle), the 3D look:** camera B; bloom and the grade stay (his
+  iPhone read a median of 16 to 17 ms and a 95th of 23 to 30 with it on);
+  the Musketeer is "ok for now"; the enemies, crews, Guards and Barricade
+  are approved, and the specials keep being improved. A phone on its side
+  gets layout A (the board at the safe width, controls floating in the
+  corners), built behind `&layout=a` for him to try. The Start Wave pulse
+  was too faint and was made stronger; he then called it clear. The knock
+  is approved.
+- **Merged:** pull request 74 (milestones 60 and 61a) and 75 (the README
+  opening) to `main`; 73 closed. The repository description was reworded.
+- **Ruling (coordinator), milestone 66:** rule L8 (Good's lives falling by
+  three across the campaign's thirds) cannot hold over levels 1 to 25
+  with the scope's feats, because "Not a penny" pins Good at 20 lives on
+  two levels. Act Three is judged as the Old Keep is, by the Person
+  step, and L8 is applied to levels 1 to 20 only. The checker for 1 to 20
+  is unchanged. Level 21 passes only inside a three-gold window and is to
+  be reshaped; levels 22 and 24 are to be given more margin.
+- **Not decided (Kyle):** whether layout A becomes the default; when the
+  new interface and the 3D look become defaults; the wording of the new
+  levels' notices, which are the implementer's drafts.
+
+- **Decided (Kyle), 2026-12-07:** a phone on its side keeps layout A with
+  the controls in timber, brass and parchment and whole-tower pictures on
+  the cards; he called the polished version "much better". The redrawn
+  Specials are good and are to be pushed further: the Fire Arrows as an
+  over-the-top showpiece (concept B: archers by the town, a horn, a wall
+  of arrows, a camera dip and a brief slow moment), the Guards drawn on
+  the road, the Tar Barrel as "tar and feather" in its looks, and the
+  improvement list for the Keg, Barricade and Guards. He played levels 21
+  to 30 in Classic, liked them and their difficulty, and asked for the
+  Mountain Pass's graphics; the 3D look is built first (milestone 70).
+  The level tips stay as drafted for now; he may rewrite them all later
+  in a sarcastic voice. Model use: Sonnet for mechanical work, Opus for
+  subagents, Fable spent with care.
+- **Decided (Kyle), 2026-12-07, milestone 71:** two hidden helps, the coin
+  purse first and a Special help that only works once the purse is
+  found. The sizes, the gestures and the rule that stars are still earned
+  are the coordinator's reading (scope, milestone 71) and are his to
+  change after he tries it.
+- **Ruling (coordinator):** level 21's gold band of minus 7% to plus 10%
+  is accepted; the full band breaks S1 and the act step. The Act Three
+  broadside is not carried over for old Keep saves.
+- **Decided (Kyle), 2026-12-07, milestone 71:** in a campaign level, five
+  presses on the Gold readout find only the purse; the milestone 30 gold
+  cheat no longer answers there, so ten presses cannot cost a child the
+  level's stars. Free play and the Keep exhibition keep the cheat. Raised
+  by the coordinator after the implementer had both on the same gesture.
+- **Ruling (coordinator), milestones 66 to 68 verification:** the Keep
+  star move can repeat if one address loads a new save in an old build and
+  then the new build again (the old build drops the marker). Only a
+  rollback on the same address does this; it gets a tester note, not a
+  code change. Found by the Sonnet verifier (`docs/review/m66/` on
+  `m66-verify`).
+- **Ruling (coordinator), milestone 70:** the Pass crest's high cells stand
+  34 px up in the middle, stepping down to 22 and 11 px at each end, so it
+  reads as height and still hides no build cell from either camera (a flat
+  slab could be at most about 13 px). The Pass alone gets a whiter snow
+  tint; the other boards are unchanged. Proposed by the world implementer.
+- **Ruling (coordinator), milestone 70:** the goat track is painted on
+  every Pass level in the 3D look, also 26 to 28 and 30 where it is shut,
+  as in the blockout and in Classic: it is part of the mountain, and the
+  shut levels show it is there. Open to Kyle.
+- **Decided (Kyle), 2026-12-07, milestone 70 and the Specials:** after
+  playing the Pass on his iPhone, the crest is to be pushed a little
+  higher ("looking good though"); the Barricade is to be made bigger and
+  easier to see with plain cracks, and the Guards' health bars tidied
+  further. The art direction stands: keep building on it. His first
+  iPhone reading on the Pass, with the Specials fired, ran on the light
+  setting chosen automatically (median 17 ms, 95th 23 ms); why the phone
+  stepped down from full is being checked.
+- **Decided (Kyle), 2026-12-07, the Specials:** after playing it on his
+  iPhone, the Barricade at 64 px tall (1a2534c on `m61b-towers`) is big
+  enough. The Guards' one squad bar stands.
+- **Decided (Kyle), 2026-12-07:** the wording of levels 21 to 30
+  (`docs/review/m66/words.md`) is approved as drafted.
+- **Decided (Kyle), 2026-12-07, milestone 65:** the 3D look becomes the
+  default, and the app added to the Home Screen opens in the 3D look.
+  Painted was the default since milestone 44a (Kyle); it stays a choice.
+- **Decided (Kyle), 2026-12-07:** the worktrees `tarpit-m66-verify` and
+  `tarpit-m63-verify` were removed. Their branches (`m66-verify`,
+  `m71-verify`, `m63-verify`, `m61b-verify`, `m70-verify`) are kept, with
+  the verifier reports.
+- **Decided (Kyle), 2026-12-07, milestone 65:** the new interface and
+  layout A become the default together with the 3D look. Scope written by
+  the coordinator in `docs/SCOPE-v5.md`, milestone 65.
+- **Ruling (coordinator), milestone 65, amending the scope:** `?look=3d`
+  on its own still opens the review scenario (look3d tests and review
+  scripts depend on it); the stored choice and the default give the
+  normal title and campaign. In the campaign, a 3D player's Old Keep level
+  plays in Painted under the new interface (the existing `ui=new` Keep
+  path, which records progress), not the old interface, which would need
+  a page reload; the direct `?keep=` link stays Painted with the old
+  interface. The title's third Look button changes the Classic and
+  Painted title baselines; they are regenerated on CI by
+  `update-snapshots.yml` when the branch is pushed, as before. Raised by
+  the world implementer.
+- **Decided (Kyle), 2026-12-07, test and check speed:** both batches of
+  the Opus audit (`docs/review/test-audit/audit-2026-12-07.md` on branch
+  `test-audit`) are approved. Batch 1, local: the two 3D tests that pass
+  only on a slow machine are replaced, local 3D tests run on the Mac's
+  GPU, the 3D project starts first, and every e2e run builds first.
+  Batch 2, CI: parallel e2e jobs, sweeps and studies moved to a nightly
+  or on-demand workflow, repeated level checks removed from the unit
+  tests, `npm run sim` and the long leak test run, retries reviewed,
+  Safari run on CI. Kyle's measure: tests and checks taking longer than
+  the build is a sign something is wrong. Nothing is pushed without his
+  approval.
+- **Decided (Kyle), 2026-12-08, offline 3D (milestone 65):** option 3 of
+  the proposal in `docs/review/test-audit/changes-2026-12-07.md` (branch
+  `test-speed`), with all boards: after the title shows, a 3D player's
+  game quietly fetches the 3D chunk and every board's 3D files into the
+  offline cache, skipped with save-data and for Classic or Painted
+  players. Rejected: leave as is (installed-before-playing players get
+  Classic offline), and precaching for every visitor (install download
+  from about 1.8 to 8.6 MB, Classic players included). Scope amended in
+  `docs/SCOPE-v5.md`, milestone 65, "Offline".

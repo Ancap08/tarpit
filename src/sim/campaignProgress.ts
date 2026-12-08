@@ -1,3 +1,4 @@
+import { KEEP_FIRST_LEVEL, KEEP_LEVELS } from './keepLevels';
 import { THREE_STAR_LIVES, TWO_STAR_LIVES, type LevelFeat } from './levelTypes';
 import { LEVELS } from './levels';
 import type { GameState } from './types';
@@ -7,8 +8,28 @@ export type Stars = 0 | 1 | 2 | 3;
 export type CampaignProgress = Partial<Record<number, Stars>>;
 
 const PROGRESS_VERSION = 2;
+/**
+ * Marks a save whose Old Keep stars are stored from KEEP_FIRST_LEVEL. A save
+ * without it that holds stars under the Keep's old numbers was written
+ * before Act Three took them, and those stars move once. The version stays 2
+ * because earlier builds discard a save of a version they do not know.
+ */
+export const KEEP_MARKER = 'keepFrom';
+const OLD_KEEP_FIRST_LEVEL = LEVELS.length + 1;
 
-type LevelResult = Pick<GameState, 'level' | 'lives' | 'phase' | 'cheated' | 'towersBuilt' | 'leaks' | 'lastSpecialTick' | 'gate' | 'boughtRepair'>;
+/** Move stars saved under the Keep's old numbers to its present ones, keeping the better of two. */
+export function moveKeepStars(progress: CampaignProgress): CampaignProgress {
+  const moved: CampaignProgress = {};
+  for (const [key, stars] of Object.entries(progress)) {
+    const id = Number(key);
+    const old = id >= OLD_KEEP_FIRST_LEVEL && id < OLD_KEEP_FIRST_LEVEL + KEEP_LEVELS.length;
+    const to = old ? id - OLD_KEEP_FIRST_LEVEL + KEEP_FIRST_LEVEL : id;
+    if (stars !== undefined && stars > (moved[to] ?? -1)) moved[to] = stars;
+  }
+  return moved;
+}
+
+type LevelResult = Pick<GameState, 'level' | 'lives' | 'phase' | 'cheated' | 'towersBuilt' | 'leaks' | 'lastSpecialTick' | 'gate' | 'boughtRepair'> & Partial<Pick<GameState, 'quickHandsTick'>>;
 
 export function levelStars(state: LevelResult): Stars {
   if (!state.level || state.cheated || state.phase !== 'won' || state.lives <= 0) return 0;
@@ -21,7 +42,8 @@ export function levelStars(state: LevelResult): Stars {
 export function earnedFeat(state: LevelResult, feat: LevelFeat): boolean {
   switch (feat.kind) {
     case 'noLeaks': return state.leaks === 0;
-    case 'noSpecials': return state.lastSpecialTick === undefined;
+    // Milestone 71: a quick-hands special counts as a special used.
+    case 'noSpecials': return state.lastSpecialTick === undefined && state.quickHandsTick === undefined;
     case 'noRepairs': return !state.boughtRepair;
     case 'unbroken': return !!state.gate && state.gate.hp > 0 && !state.gate.fallen;
     case 'maxTowers': return state.towersBuilt !== undefined && state.towersBuilt <= feat.limit;
@@ -67,9 +89,15 @@ export function parseProgress(raw: string | null | undefined): CampaignProgress 
     const id = Number(key);
     if (String(id) === key && isLevelId(id) && isStars(stars) && (data.v !== 1 || stars > 0)) progress[id] = stars;
   }
-  return progress;
+  return data[KEEP_MARKER] === KEEP_FIRST_LEVEL ? progress : moveKeepStars(progress);
 }
 
-export function serializeProgress(progress: CampaignProgress): string {
-  return JSON.stringify({ v: PROGRESS_VERSION, stars: progress });
+/** A save that holds only levels 1 to 20 is written exactly as before the marker existed. */
+export function serializeProgress(progress: CampaignProgress, ownerStars: CampaignProgress = {}): string {
+  const marked = [progress, ownerStars].some(table => Object.keys(table).some(id => Number(id) >= OLD_KEEP_FIRST_LEVEL));
+  return JSON.stringify({
+    v: PROGRESS_VERSION, stars: progress,
+    ...(marked ? { [KEEP_MARKER]: KEEP_FIRST_LEVEL } : {}),
+    ...(Object.keys(ownerStars).length ? { ownerStars } : {}),
+  });
 }

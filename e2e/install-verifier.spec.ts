@@ -10,7 +10,10 @@ import type { TarpitTestApi } from '../src/game/testGlobal';
 import { GRID_COLS, GRID_ROWS, isBuildableTerrain, MAPS } from '../src/sim';
 import { swManifest } from '../scripts/sw-build';
 import { cacheName } from '../src/sw/rules';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ context }) => keepLook(context));
 
 // Milestone 32a verifier probes (independent of install.spec.ts): update path
 // with a real second build, bad deploys, install failure, hanging network,

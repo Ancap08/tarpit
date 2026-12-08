@@ -4,10 +4,11 @@ import type { TarpitTestApi } from '../src/game/testGlobal';
 import type { GameScene } from '../src/game/GameScene';
 import { distanceOnRoad, isFlying, trailPointAt } from '../src/sim';
 import { mapPress, press } from './campaign';
+import { keepId } from './campaignOrder';
 import { measureGateSockets, measureRentBattle } from './rent-battle-measure';
 
 export async function openRentOverdue(page: Page, ui: string) {
-  await page.goto(`/?test=1&owner=1&keep=21&ui=${ui}`);
+  await page.goto(`/?test=1&owner=1&keep=${keepId(1)}&ui=${ui}`);
   await page.waitForFunction(() => !!window.__tarpit?.keep?.());
 }
 
@@ -134,7 +135,7 @@ async function measureField(page: Page) {
 
 export function rentOverdueSuite(width: number, height: number, touch: boolean) {
   for (const ui of ['new', 'old']) {
-    test.describe(`Level 21 at ${width}×${height}, ${ui} interface`, () => {
+    test.describe(`Level ${keepId(1)} at ${width}×${height}, ${ui} interface`, () => {
       test.use({ viewport: { width, height } });
       for (const wave of [1, 2, 3]) {
         test(`wave ${wave} leaves the full-health gate door readable`, async ({ page }) => {

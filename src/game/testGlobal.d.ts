@@ -125,6 +125,9 @@ export interface TarpitTestApi {
   speed(): 1 | 2 | 3;
   /** The gold cheat through the scene, as five quick taps on Gold do (milestone 30). */
   cheatGold(): ReturnType<GameScene['cheatGold']>;
+  /** Milestone 71: the hidden helps through the scene's actions (no gestures; any mode). */
+  findPurse(): ReturnType<GameScene['findPurse']>;
+  quickHandsHelp(): ReturnType<GameScene['quickHandsHelp']>;
   /**
    * Canvas-space rectangles of everything clickable, by name: `startWave`,
    * `speed`, `bar:musketeer`, `bar:cannon`, `bar:tarpit`, `bar:longbow`,
@@ -228,8 +231,16 @@ export interface TarpitTestApi {
   look3d?: () => import('./look3d/index').ViewState | null;
   /** Milestone 61a: pin the 3D look's setting, or hand it back to the measured speed. */
   look3dQuality?: (choice: 'full' | 'light' | 'auto') => void;
+  /** The 3D look's speed gauge sees every drawn frame as `ms` long; null for the real clock. Only with ?test=1 or ?perf=1; live play only steps down. */
+  look3dFrameGap?: (ms: number | null) => void;
   /** Milestone 61a: where the 3D look hangs an enemy's health bar, in canvas px. */
   look3dBar?: (id: number) => { x: number; y: number } | null;
+  /** Milestone 61b: the range rings the 3D look draws this frame (`inner`: a least range). */
+  look3dRings?: () => { range: number; inner?: boolean }[];
+  /** Milestone 61b: the 3D look's machines and effects, posed for this tick. Unlike `look3d` it draws nothing, so it is cheap to call every tick. */
+  look3dCast?: () => import('./look3d/index').CastState | null;
+  /** Milestone 63: how well a tower or an enemy stands out from the ground at a sim point (look3d/contrast.ts). It draws three frames. */
+  look3dContrast?: (what: { tower?: import('../sim').TowerType; enemy?: import('../sim').EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number) => import('./look3d/index').Contrast | null;
 }
 
 export type TarpitGlobal = Pick<TarpitTestApi, 'paused' | 'pause' | 'resume' | 'game' | 'uiRects' | 'canvasToPage' | 'layout' | 'cellToPage' | 'worldToPage' | 'animState' | 'titleReady' | 'fx' | 'decor' | 'towerAngle' | 'pageLock' | 'audio' | 'setMuted' | 'audioLab'> &

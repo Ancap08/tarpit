@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { FxState } from '../src/game/fx/effects';
 import { BOSS_NAME, waveStartBanner } from '../src/game/names';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ page }) => keepLook(page));
 
 // Milestone 31 (effects), in play (not ?test=1): ?perf=1 runs the live loop
 // and lets spawnHorde add Goblins. The scene's own actions (build,

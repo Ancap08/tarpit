@@ -8,7 +8,7 @@ import { ENEMY_NAMES, ENEMY_SHORT_NAMES, GATE_TEXT } from './names';
 it('W16 warns about the first repair only on the Not a nail levels', () => {
   for (const level of KEEP_LEVELS) {
     expect(GATE_TEXT.repairWarning(level.feat, undefined)).toBe(
-      [22, 24].includes(level.id) ? 'Costs the third star' : '',
+      [32, 34].includes(level.id) ? 'Costs the third star' : '',
     );
     expect(GATE_TEXT.repairWarning(level.feat, true)).toBe('');
   }

@@ -4,7 +4,7 @@ import { BOSS_NAME } from '../src/game/names';
 import { lastSpawnTick } from '../src/sim';
 import { api, buttonCentre, clearToOffer, mapPress, press, visibleTexts } from './campaign';
 import { cellPage, fingerFor, rectPageSize, touchDrag, touchHold } from './phone';
-import { waitForFirstScreen, waitForTitle } from './title';
+import { keepLook, waitForFirstScreen, waitForTitle } from './title';
 
 export async function setPageHidden(page: Page, hidden: boolean) {
   await page.evaluate(hidden => {
@@ -181,6 +181,7 @@ export function pauseSuite(touch: boolean) {
 
   test('boss entrance, animation, effects, audio and recharge freeze together until resume', async ({ page }) => {
     test.setTimeout(120_000);
+    await keepLook(page);
     await page.goto('/?renderer=canvas');
     await waitForTitle(page);
     await press(page, 'title:play', touch);

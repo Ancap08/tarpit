@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { KEEP_FIRST_LEVEL } from '../../sim/keepLevels';
 import { uiBounds } from './devicePixels';
 import { nextWavePreview, roadIds, roadPath, type EnemyType, type GameState, type Point, type Rect } from '../../sim';
 import type { Layout } from '../layout';
@@ -28,7 +29,7 @@ export class RoadBanners {
 
   constructor(private readonly scene: Phaser.Scene, private readonly layout: Layout, state: GameState) {
     const clean = this.clean = skinFor(scene) === 'battle';
-    this.rentOverdueWide = state.level?.id === 21 && !layout.turned;
+    this.rentOverdueWide = state.level?.id === KEEP_FIRST_LEVEL && !layout.turned;
     const text = (name: string, size: number, bold = false) => (clean
       ? sans(scene, 0, 0, '', size, bold ? CLEAN.ink : CLEAN.subdued, bold)
       : scene.add.text(0, 0, '', {

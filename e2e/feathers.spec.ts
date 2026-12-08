@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { count, onScene, startPlay } from './sound';
 import { press } from './campaign';
-import { waitForFirstScreen } from './title';
+import { keepLook, waitForFirstScreen } from './title';
 import { cleanFeatherBarrelLabels, featherBarrelLabels, featherLabels, featherLooks } from './feathers';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ context }) => keepLook(context));
 
 for (const look of ['classic', 'painted', 'showpiece']) featherLooks(look, false);
 featherLabels(false);

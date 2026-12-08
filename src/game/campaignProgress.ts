@@ -1,4 +1,4 @@
-import { mergeProgress, parseProgress, serializeProgress, type CampaignProgress } from '../sim';
+import { KEEP_MARKER, mergeProgress, parseProgress, serializeProgress, type CampaignProgress } from '../sim';
 import type { StorageLike } from './highScore';
 
 export const CAMPAIGN_PROGRESS_KEY = 'tarpit.campaign';
@@ -24,7 +24,7 @@ export class CampaignProgressStore {
       raw = this.getStorage()?.getItem(CAMPAIGN_PROGRESS_KEY);
       const data = JSON.parse(raw ?? 'null');
       if (data?.v === 2 && data.ownerStars !== undefined) {
-        ownerStars = parseProgress(JSON.stringify({ v: data.v, stars: data.ownerStars }));
+        ownerStars = parseProgress(JSON.stringify({ v: data.v, stars: data.ownerStars, [KEEP_MARKER]: data[KEEP_MARKER] }));
       }
     } catch {
       // Storage may be unreadable or disabled for this browser session.
@@ -59,9 +59,7 @@ export class CampaignProgressStore {
     this.memory = progress;
     this.ownerMemory = ownerStars;
     try {
-      const regular = serializeProgress(progress);
-      const saved = Object.keys(ownerStars).length ? JSON.stringify({ ...JSON.parse(regular), ownerStars }) : regular;
-      this.getStorage()?.setItem(CAMPAIGN_PROGRESS_KEY, saved);
+      this.getStorage()?.setItem(CAMPAIGN_PROGRESS_KEY, serializeProgress(progress, ownerStars));
     } catch {
       // Keep the best stars for this page session when storage is unavailable.
     }

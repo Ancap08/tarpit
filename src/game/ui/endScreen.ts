@@ -82,7 +82,7 @@ export class EndScreen {
     const buttonFont = board === TAXED_PORTRAIT ? '23px' : '22px';
 
     this.veil = scene.add
-      .rectangle(MAP_AREA.x, MAP_AREA.y, MAP_AREA.width, MAP_AREA.height, this.printed ? 0xc8b99a : COLORS.endVeil, this.printed ? (salute ? .975 : 1) : .38)
+      .rectangle(board.frame ? 0 : MAP_AREA.x, board.frame ? 0 : MAP_AREA.y, board.frame ? board.width : MAP_AREA.width, board.frame ? board.height : MAP_AREA.height, this.printed ? 0xc8b99a : COLORS.endVeil, this.printed ? (salute ? .975 : 1) : .38)
       .setOrigin(0, 0).setName('result-veil');
     if (salute) {
       // The evening salute shines through the open field around the paper.
@@ -228,6 +228,11 @@ export class EndScreen {
   }
 
   /** `playAgain` and `menu` while shown, and `keepGoing` on the win screen; else nothing. */
+  /** The veil's colour and how far it dims the board now (alpha 0 when closed). */
+  get veilShown(): { color: number; alpha: number } {
+    return { color: this.veil.fillColor, alpha: this.veil.visible ? this.veil.fillAlpha * this.veil.alpha : 0 };
+  }
+
   rects(): Record<string, Rect> {
     if (this.shown === null) return {};
     const out: Record<string, Rect> = { playAgain: this.button.rect, menu: this.menu.rect };

@@ -38,11 +38,21 @@ export class Layout {
    */
   readonly up: Point;
 
+  /**
+   * Milestone 63, the floating landscape-phone layout (3D look only): the
+   * box the board camera's picture is framed in, when that is not the map
+   * box. `map` is then the part of the canvas the board is played on, and
+   * the scene is drawn behind the whole page.
+   */
+  readonly frame?: Rect;
+
   constructor(
     readonly kind: LayoutKind,
     size: { width: number; height: number },
     map: Rect,
+    frame?: Rect,
   ) {
+    this.frame = frame;
     this.width = size.width;
     this.height = size.height;
     this.map = map;
@@ -212,3 +222,104 @@ export const CLEAN_LANDSCAPE = new Layout(
 export const CLEAN_SIEGE_LANDSCAPE = new Layout(
   'landscape', { width: 960, height: 696 }, { ...LANDSCAPE.map, y: 116 },
 );
+
+/**
+ * Milestone 63, a phone on its side in the 3D look with the new interface
+ * (behind ?layout=a until Kyle decides): the scene fills the page, the
+ * board takes nearly the canvas's whole width and the controls float over the
+ * scenery as plates in the four corners. The canvas has the shape of its
+ * parent (the page inside the phone's safe areas), so FIT leaves no bars
+ * and every corner control is inside the safe areas.
+ *
+ * FLOAT_CSS_PER_PX is how large the interface is drawn: 0.56 CSS px for
+ * each canvas px, a little over what the letterboxed layout gives on the
+ * same phone (0.53 to 0.55). FLOAT_TARGET is the smallest side of anything
+ * tapped: 80 canvas px is 44.8 CSS px.
+ *
+ * Top left: gold, lives and the wave on a small plate. Top right: mute
+ * and pause. Bottom left: the tower cards. Bottom right: Special, Start
+ * Wave (the largest) and the speed button. Between the two bottom plates:
+ * the "Next" line. The board's far edge is 0.66 of its near edge, so the
+ * top corners are over scenery, and the dock sits below its near edge.
+ */
+export const FLOAT_CSS_PER_PX = 0.56;
+export const FLOAT_TARGET = 80;
+/** The top of the part of the canvas panels and banners are laid out in, where the far row leaves that much room. */
+export const FLOAT_HEAD_H = 64;
+export const FLOAT_DOCK_H = FLOAT_TARGET;
+/** From the dock's controls to the canvas's bottom edge; its plates reach 4 px further out. */
+export const FLOAT_DOCK_PAD = 8;
+/** The far row's place in the camera's frame, from its top (camera B, camera.ts), and the least room above it. */
+const FLOAT_FAR_ROW = 213 / 480;
+const FLOAT_NEAR_ROW = 468 / 480;
+const FLOAT_FAR_WIDTH = 0.66;
+const FLOAT_FAR_ROOM = 24;
+/**
+ * Room at the top (Kyle, on his iPhone: the far rows sat too close to the top plates): the board is drawn
+ * a little narrower than the canvas and its frame is slid down by the strip of ground under the near row.
+ */
+const FLOAT_BOARD = 0.95;
+const FLOAT_SLIDE = 0.016;
+const FLOAT_CARD_W = 86;
+const FLOAT_START_W = 180;
+const FLOAT_SPECIAL_W = 112;
+const FLOAT_SPEED_W = 84;
+const FLOAT_GAP = 4;
+
+/** True for a page a phone on its side gives: short, and much wider than it is tall. */
+export function landscapePhone(parent: { width: number; height: number }): boolean {
+  return parent.height > 0 && parent.height <= 480 && parent.width >= 1.5 * parent.height;
+}
+
+/** The floating layout for a parent of this size. */
+export function floatingLandscape(parent: { width: number; height: number }): Layout {
+  const width = Math.max(MAP_WIDTH, Math.round(parent.width / FLOAT_CSS_PER_PX));
+  const height = Math.round(width * parent.height / Math.max(1, parent.width));
+  const bottom = height - FLOAT_DOCK_PAD - FLOAT_DOCK_H - FLOAT_GAP;
+  // The camera frames the board in a 2:1 box, its foot on the dock's plates. The box is as wide
+  // as the canvas unless the page is so short that the far row would then leave the top.
+  const across = Math.min(Math.floor(width * FLOAT_BOARD), Math.floor(2 * (bottom - FLOAT_FAR_ROOM) / (1 - FLOAT_FAR_ROW - FLOAT_SLIDE)));
+  const frame = { x: (width - across) / 2, y: bottom + Math.floor(FLOAT_SLIDE * across / 2) - across / 2, width: across, height: across / 2 };
+  // The map box is where taps are taken for the board and where panels are laid out: from the far row on a short page.
+  const top = Math.max(0, Math.min(FLOAT_HEAD_H, Math.floor(frame.y + FLOAT_FAR_ROW * frame.height) - 4));
+  return new Layout('landscape', { width, height }, { x: 0, y: top, width, height: bottom - top }, frame);
+}
+
+/** Where the floating layout's controls and plates go, for a canvas of this size. */
+export function floatingControls(layout: { width: number; height: number; frame?: Rect }) {
+  const { width, height } = layout;
+  const frame = layout.frame ?? { x: 0, y: 0, width, height: width / 2 };
+  const farRow = frame.y + FLOAT_FAR_ROW * frame.height;
+  const nearRow = frame.y + FLOAT_NEAR_ROW * frame.height;
+  const top = height - FLOAT_DOCK_PAD - FLOAT_DOCK_H;
+  const row = (x: number, w: number): Rect => ({ x, y: top, width: w, height: FLOAT_DOCK_H });
+  const plate = (x: number, w: number): Rect => ({ x: x - FLOAT_GAP, y: top - FLOAT_GAP, width: w + 2 * FLOAT_GAP, height: FLOAT_DOCK_H + 2 * FLOAT_GAP });
+  const cardsX = FLOAT_DOCK_PAD + 2;
+  const cardsW = 6 * FLOAT_CARD_W + 5 * FLOAT_GAP;
+  const controlsW = FLOAT_SPECIAL_W + FLOAT_START_W + FLOAT_SPEED_W + 2 * FLOAT_GAP;
+  const controlsX = width - cardsX - controlsW;
+  const stats: Rect = { x: 6, y: 4, width: 218, height: 78 };
+  const mute: Rect = { x: width - 6 - 2 * FLOAT_TARGET, y: 4, width: FLOAT_TARGET, height: FLOAT_TARGET };
+  const pause: Rect = { ...mute, x: mute.x + FLOAT_TARGET };
+  return {
+    cards: Array.from({ length: 6 }, (_, i) => row(cardsX + i * (FLOAT_CARD_W + FLOAT_GAP), FLOAT_CARD_W)),
+    cardsPlate: plate(cardsX, cardsW),
+    special: row(controlsX, FLOAT_SPECIAL_W),
+    start: row(controlsX + FLOAT_SPECIAL_W + FLOAT_GAP, FLOAT_START_W),
+    speed: row(controlsX + controlsW - FLOAT_SPEED_W, FLOAT_SPEED_W),
+    controlsPlate: plate(controlsX, controlsW),
+    /** The clear middle of the bottom edge, between the two plates. */
+    middle: row(cardsX + cardsW + 2 * FLOAT_GAP + 4, controlsX - cardsX - cardsW - 4 * FLOAT_GAP - 8),
+    stats,
+    mute,
+    pause,
+    topPlate: { x: mute.x - 2, y: 2, width: 2 * FLOAT_TARGET + 4, height: FLOAT_TARGET + 4 } as Rect,
+    /** The cheat mark, beside the mute button. */
+    cheat: { x: mute.x - 150, y: 4, width: 142, height: 32 } as Rect,
+    /** The top of the board's far row on the canvas. */
+    farRow,
+    /** How far in from either side edge the scenery reaches at canvas height `y`, clear of the board: everything above the far row. */
+    edgeRoom: (y: number): number => y <= farRow ? width
+      : frame.x + (1 - FLOAT_FAR_WIDTH) / 2 * frame.width * Math.max(0, (nearRow - y) / (nearRow - farRow)),
+  };
+}

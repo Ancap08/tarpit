@@ -45,7 +45,7 @@ import type { TarpitTestApi } from './testGlobal';
 import type { TitleScene } from './TitleScene';
 import { actThreeEnabled, keepSelection } from './keep/switch';
 import { ownerMode } from './ownerMode';
-import { look3dRequested } from './look3d/switch';
+import { look3dRequested, playsIn3d } from './look3d/switch';
 
 export function isTestMode(): boolean {
   return new URLSearchParams(window.location.search).get('test') === '1';
@@ -179,10 +179,15 @@ export function installGlobal(game: Phaser.Game): void {
   const reframed = showpieceVisit || actThreeEnabled(location.search, ownerMode) || cleanSiege;
   const displayed = (p: { x: number; y: number }) => reframed ? activeGame()?.displayedMapPoint(p) ?? p : p;
   const always = {
-    ...(look3dRequested(location.search) ? {
+    ...(look3dRequested(location.search) || playsIn3d() ? {
       look3d: () => activeGame()?.look3dState() ?? null,
       look3dQuality: (choice: 'full' | 'light' | 'auto') => activeGame()?.look3dQuality(choice),
+      // Test-only, like spawnHorde: frame gaps for the speed gauge, with ?test=1 or ?perf=1 only.
+      ...(isTestMode() || isPerfMode() ? { look3dFrameGap: (ms: number | null) => activeGame()?.look3dFrameGap(ms) } : {}),
       look3dBar: (id: number) => activeGame()?.look3dBar(id) ?? null,
+      look3dRings: () => activeGame()?.look3dRings() ?? [],
+      look3dCast: () => activeGame()?.look3dCast() ?? null,
+      look3dContrast: (what: { tower?: import('../sim').TowerType; enemy?: import('../sim').EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number) => activeGame()?.look3dContrast(what, x, y) ?? null,
     } : {}),
     ...(selection ? { keep: () => activeGame()?.keepState() ?? null } : {}),
     ...(showpieceVisit ? { showpiece: () => game.scene.isActive('game') ? (game.scene.getScene('game') as GameScene).showpieceState() : null } : {}),
@@ -330,6 +335,8 @@ export function installGlobal(game: Phaser.Game): void {
     setSpeed: (speed) => scene().setSpeed(speed),
     speed: () => scene().speed,
     cheatGold: () => scene().cheatGold(),
+    findPurse: () => scene().findPurse(),
+    quickHandsHelp: () => scene().quickHandsHelp(),
     uiRects: () => {
       if (!game.scene.isActive('title')) scene(); // throws between scenes, as the other hooks do
       return uiRectsOf(game);
@@ -342,7 +349,7 @@ export function installGlobal(game: Phaser.Game): void {
     runScript: (name, untilWave, boons) => {
       const gameScene = scene();
       if (gameScene.paused) return gameScene.state.phase;
-      if (gameScene.mapId === 'keep') throw new Error('Free play scripts require a Free play map');
+      if (gameScene.mapId === 'keep' || gameScene.mapId === 'pass') throw new Error('Free play scripts require a Free play map');
       const script = SCRIPTS[name](gameScene.state.difficulty, gameScene.mapId, boons);
       return runScript(gameScene, script, untilWave);
     },

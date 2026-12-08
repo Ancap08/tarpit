@@ -74,3 +74,47 @@ export function shouldRegister(prod: boolean, search: string): boolean {
   const q = new URLSearchParams(search);
   return q.get('test') !== '1' && q.get('perf') !== '1';
 }
+
+/** The page's message asking the worker to fetch the 3D files into the on-demand cache (milestone 65, "Offline"). */
+export const PREFETCH_3D = 'tarpit:prefetch-3d';
+
+/**
+ * Milestone 65 (Kyle, 2026-12-08): the 3D files the worker fetches in the
+ * background for a 3D player, from the build's own file list (`files`,
+ * relative to the site root): everything under LOOK3D_ASSET_DIR, the chunk
+ * first (a game start needs it before any model), then the models by name.
+ */
+export function look3dPrefetchList(files: readonly string[]): string[] {
+  const look3d = files.filter((f) => f.startsWith(LOOK3D_ASSET_DIR) && !f.endsWith('.DS_Store'));
+  const chunk = (f: string) => (f.endsWith('.js') ? 0 : 1);
+  return [...look3d].sort((a, b) => chunk(a) - chunk(b) || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
+ * Whether the page asks for the 3D prefetch: only for a visit that plays in
+ * 3D, with WebGL 2, a worker controlling the page, and no request to save data.
+ */
+export function shouldPrefetch3d(page: { plays3d: boolean; webgl2: boolean; controlled: boolean; saveData: boolean }): boolean {
+  return page.plays3d && page.webgl2 && page.controlled && !page.saveData;
+}
+
+/** The built sharp Painted layout (`assets/painted/layout-<hash>.json`), if the build has one. */
+export function sharpLayoutFile(files: readonly string[]): string | undefined {
+  return files.find((f) => new RegExp(`^${PAINTED_ASSET_DIR}layout-[\\w-]{8}\\.json$`).test(f));
+}
+
+/**
+ * Milestone 65, "Offline" (coordinator's ruling, 2026-12-08): the Painted
+ * files a 3D game with the new interface draws, the tower pictures of the
+ * tower bar (skin/sharp.ts loadSharpIcons): the sharp layout
+ * (`assets/painted/layout-<hash>.json`) and each atlas its `-icon` entries
+ * name. `layout` is that file's parsed contents, from the build output.
+ */
+export function look3dPaintedList(files: readonly string[], layout: Record<string, { atlas: string }>): string[] {
+  const layoutFile = sharpLayoutFile(files);
+  if (!layoutFile) return [];
+  const atlases = new Set(Object.entries(layout).filter(([id]) => id.endsWith('-icon')).map(([, entry]) => entry.atlas));
+  const sheets = files.filter((f) => [...atlases].some((atlas) => new RegExp(`^${PAINTED_ASSET_DIR}${atlas}-[\\w-]{8}\\.webp$`).test(f)));
+  return [layoutFile, ...sheets.sort()];
+}
+

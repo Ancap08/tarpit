@@ -65,6 +65,14 @@
 // CHEAT_WINDOW_MS call grantCheatGold. A cheated game records no best score
 // (recordScore) for the rest of that game; Play again starts a clean one.
 //
+// Hidden helps (milestone 71, sim/helps.ts), in a campaign level only and,
+// in test mode, only with &helps=1: CHEAT_TAPS presses on the Gold readout
+// within CHEAT_WINDOW_MS find the coin purse instead of the cheat, and later
+// ones do nothing; the gold cheat does not answer there (Kyle, goldTaps.ts).
+// Once the purse is found, a press on the Special button held
+// QUICK_HANDS_HOLD_MS while it recharges readies it; the release after that
+// hold does not also open the Special popup.
+//
 // Layouts (milestone 32b): the scene is built for the layout of the window
 // at create() (layoutSwitch.ts currentLayout): landscape, or portrait with
 // the map turned a quarter turn. When the window changes shape,
@@ -113,8 +121,9 @@
 // which keeps it if it beats the stored best for this map and level.
 
 import Phaser from 'phaser';
+import { KEEP_FIRST_LEVEL } from '../sim/keepLevels';
 import { actThreeEnabled } from './keep/switch';
-import type { BoardView, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
+import type { AimMark, BoardView, CastState, Contrast, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
 import { broadsideStore } from './seenTips';
 import { duringKeepLoad, finishKeepLoad } from './keep/status';
@@ -148,6 +157,9 @@ import {
   sellTower,
   setTargeting,
   grantCheatGold,
+  findPurse,
+  useQuickHandsHelp,
+  quickHandsRefusal,
   pickBoon,
   specialRadius,
   startWave,
@@ -170,7 +182,8 @@ import type {
   Difficulty,
   GameEvent,
   GameState,
-  MapId,
+  FieldMapId,
+  LevelMapId,
   MoveResult,
   SellResult,
   SpecialResult,
@@ -211,11 +224,13 @@ import { SiegeControls } from './ui/siegeControls';
 import { drawGateMarker, drawSiegeRoads, SiegeGateEffects, type GateHistory } from './draw/siege';
 import { SiegeActors } from './draw/siegeActors';
 import { callEarlyInfo, CHEAT_TAPS, CHEAT_WINDOW_MS, Hud, specialReady, specialRecharge } from './hud';
+import { goldTapsAnswer, helpsAnswerGestures } from './goldTaps';
 import { Button } from './ui/button';
 import { PANEL_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
+import { HitGate } from './draw/barThin';
 import { uiBounds, uiObject } from './ui/devicePixels';
-import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, roundPoints, rounded, skinFor, textMetrics, useInterface } from './ui/newTheme';
+import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, pressFeel, roundPoints, rounded, skinFor, textMetrics, useInterface } from './ui/newTheme';
 import { DeviceTextFit, textSlot } from './ui/deviceText';
 import { AIM_BANNER, aimBannerText, BARRICADE_AIM_REASONS, PAINTED_FALLBACK, REWARD_KEYS } from './names';
 import {
@@ -230,7 +245,10 @@ import {
   type Rect,
 } from './input';
 import { DetailGovernor } from './showpiece/governor';
-import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
+import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
+import { guardSpot } from './look3d/guardFile';
+import { HUSH, VOLLEY, hushFactor } from './look3d/volley';
+import { floatingRequested } from './look3d/switch';
 import { COLORS, FONT, TEXT } from './palette';
 import { currentLayout } from './layoutSwitch';
 import { isPerfMode, isTestMode } from './testMode';
@@ -241,6 +259,10 @@ import { releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } fr
 import type { GameStartData as TitleStartData } from './TitleScene';
 import { GameClock, STEP_MS } from './loop';
 import { PausePanel } from './ui/pausePanel';
+import { PlaceDust } from './ui/placeDust';
+import { DenyMark } from './ui/denyMark';
+import { markerAlpha } from './ui/feel';
+import { PanelMotion } from './ui/panelMotion';
 import { BAR_TYPES, canPick } from './ui/buildBarModel';
 import { EndScreen } from './ui/endScreen';
 import { campaignResultText, endKind, type EndKind } from './ui/endText';
@@ -270,6 +292,8 @@ export type Speed = 1 | 2 | 3;
 export const SPEED_HOLD_MS = 300;
 /** A touch press while aiming held this long, unmoved, becomes a hold: the lifted circle shows (milestone 30). */
 export const AIM_HOLD_MS = 300;
+/** Milestone 71: a press on the recharging Special button held this long uses quick hands. */
+export const QUICK_HANDS_HOLD_MS = 1000;
 /** Ignore the map half of a double tap when the first tap closes the reward panel. */
 const REWARD_MAP_GUARD_MS = 300;
 
@@ -292,7 +316,7 @@ export interface UiState {
   /** True when the last pointer input was a touch. */
   isTouch: boolean;
   /** The map this game is played on (milestone 27). */
-  map: MapId | 'keep';
+  map: LevelMapId;
   /** Milestone 32b: the layout the scene is drawn in. */
   layout: LayoutKind;
   /** Milestone 32b follow-up: the touch lift in canvas px (48 in landscape; 48 CSS px on screen in portrait). */
@@ -444,7 +468,6 @@ type GameStartData = TitleStartData & { level?: GameState['level'] };
 
 /** ?perf=1 in the 3D look: the scope's measure is 40 enemies and 6 towers. */
 const PERF_HORDE_3D = 40;
-const PERF_CELLS_3D: readonly Cell[] = [{ col: 3, row: 5 }, { col: 6, row: 4 }, { col: 11, row: 5 }, { col: 14, row: 9 }, { col: 19, row: 10 }, { col: 22, row: 8 }];
 
 export class GameScene extends Phaser.Scene {
   state: GameState = createGame();
@@ -455,13 +478,15 @@ export class GameScene extends Phaser.Scene {
   /** The level this game runs on (set in init from the start data). */
   private difficulty: Difficulty = DEFAULT_DIFFICULTY;
   /** The map this game runs on (milestone 27; set in init from the start data). */
-  private currentMap: MapId = DEFAULT_MAP;
+  private currentMap: FieldMapId = DEFAULT_MAP;
   private campaignLevel?: GameState['level'];
   private clock = new GameClock();
   private clean = false;
   private towerBadges?: Phaser.GameObjects.Graphics;
   private badgeKey = '';
   private hitNumbers?: HitNumbers;
+  /** Milestone 63, the 3D look: of damage numbers raised close together at once, one is shown (draw/barThin.ts). */
+  private readonly hitGate = new HitGate();
   private buildConfirm?: Button;
   private readonly bannerMainFit = new DeviceTextFit();
   private readonly bannerHintFit = new DeviceTextFit();
@@ -515,6 +540,8 @@ export class GameScene extends Phaser.Scene {
   private shots = new ShotEffects();
   private specialFx!: SpecialEffects;
   private barricadeFx!: BarricadeEffects;
+  /** Where the 3D look stands a guard: down the road's crown, the file stretched along the road (look3d/guardFile.ts). */
+  private readonly guardSpot3d = (p: Point & { angle: number; distance?: number; road?: string }, id: number): Point => guardSpot(p, id, { x: 0, y: 0 }, this.state.map);
   private guardFx!: GuardEffects;
   /** The aim circle's centre cross, above the sprites (milestone 30 follow-up). */
   private aimCross!: Phaser.GameObjects.Graphics;
@@ -528,10 +555,16 @@ export class GameScene extends Phaser.Scene {
   private speedPress: { t0: number; before: Speed; holding: boolean } | null = null;
   /** Scene times of the recent presses on the Gold readout (milestone 30, the cheat). */
   private goldTaps: number[] = [];
+  /** Milestone 71: a press on the recharging Special button that may become quick hands (when it started), or null. */
+  private specialHold: { t0: number } | null = null;
+  /** Milestone 71: quick hands fired during this press, so its release must not open the Special popup. */
+  private swallowSpecialClick = false;
   /** A 3x hold ended without its release (milestone 30 review): the button's late click must not toggle. */
   private speedHoldLost = false;
   /** The special being aimed (milestone 25b), or null. */
   private aiming: SpecialType | null = null;
+  /** The clock's slow moment: the tick it starts on, and the real time it started (-1 before). */
+  private hush: { tick: number; sinceMs: number } | null = null;
   /** The special popup is open. */
   private specialMenuOpen = false;
   /** On touch: the lifted aim circle's centre during a hold, or null. */
@@ -550,6 +583,16 @@ export class GameScene extends Phaser.Scene {
   private readonly autoTick = !isTestMode();
   /** Milestone 31: the play-mode effects; null in test mode. */
   private fx: Effects | null = null;
+  /** Milestone 64: the dust under a placed tower (new interface, flat boards, play only). */
+  private placeDust?: PlaceDust;
+  /** Milestone 64: the mark on a cell that refused a tower (new interface, play only, not the Old Keep). */
+  private denyMark?: DenyMark;
+  /** Milestone 64: the build-site markers, each hidden while a tower stands on its cell. */
+  private siteMarks: { cell: Cell; image: Phaser.GameObjects.Image; alpha: number }[] = [];
+  private siteMarksAt = 0;
+  /** Milestone 64: the build confirm slides and fades in and out. */
+  private confirmMotion?: PanelMotion;
+  private confirmShown = false;
   /** Milestone 34: the map's ground, growth and moving things. */
   private living: LivingMap | PaintedSkin | null = null;
   private paintedAssets?: PaintedAssets;
@@ -558,8 +601,9 @@ export class GameScene extends Phaser.Scene {
   /** Milestone 60: the 3D look (?look=3d), and its renderer under the transparent canvas. */
   private look3d?: Look3d;
   private view3d?: BoardView;
-  private rings3d: { cell: Cell; range: number }[] = [];
+  private rings3d: { cell: Cell; range: number; inner?: boolean }[] = [];
   private readonly marks3d: UiMarks = { hover: null, ok: false, ghost: null, selected: null, rings: [] };
+  private readonly aim3d: AimMark = { type: 'keg', x: 0, y: 0, radius: 0 };
   private readonly barAnchor3d = (id: number): Point | null => this.view3d?.barAnchor(id) ?? null;
   private perfHorde3d = false;
   private keep?: import('./keep/oldKeep').KeepView;
@@ -601,6 +645,25 @@ export class GameScene extends Phaser.Scene {
    * Milestone 32b: rebuild the scene for the window's new layout and keep
    * the game. layoutSwitch.ts calls this after it resized the canvas.
    */
+  /** Milestone 63, the floating layout: a panel's veil ends at the canvas, so the scenery outside it is dimmed to match. */
+  private veilAround(): void {
+    if (!this.view3d || !this.layout.frame) return;
+    const end = this.endScreen.veilShown;
+    const dim = Math.max(this.pausePanel.veilAlpha, this.reward.veilAlpha);
+    this.view3d.veilAround(end.alpha > dim ? end.color : COLORS.endVeil, Math.max(end.alpha, dim));
+  }
+
+  /** Milestone 63: the page the canvas is fitted in (inside the phone's safe areas), in CSS px. */
+  private pageSize(): { width: number; height: number } {
+    this.scale.getParentBounds();
+    return { width: this.scale.parentSize.width, height: this.scale.parentSize.height };
+  }
+
+  /** Milestone 63: the floating layout is asked for (?layout=a) and applies: the 3D look, the new interface, a phone on its side. */
+  private floats(): boolean {
+    return !!this.look3d && this.modernInterface && !this.siegeScreens && floatingRequested(location.search) && landscapePhone(this.pageSize());
+  }
+
   relayout(): void {
     if (!this.dynamic || this.keepLoading) return;
     // Follow-up (verifier): requests coalesce. The game to carry is refreshed on every
@@ -653,20 +716,20 @@ export class GameScene extends Phaser.Scene {
       ? this.keepModule.createKeep(new URLSearchParams(location.search).get('survey') === '1')
       : createGame({ difficulty: this.difficulty, map: this.currentMap, level: this.campaignLevel }));
     const base = currentLayout();
-    const rentOverdue = this.state.level?.id === 21;
+    const rentOverdue = this.state.level?.id === KEEP_FIRST_LEVEL;
     this.siegeView = undefined;
     const clean = this.modernInterface && (this.state.map.id !== 'keep' || this.siegeScreens);
     const flat = clean ? (base.turned ? cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens)
-      : this.siegeScreens ? CLEAN_SIEGE_LANDSCAPE : CLEAN_LANDSCAPE)
+      : this.siegeScreens ? CLEAN_SIEGE_LANDSCAPE : this.floats() ? floatingLandscape(this.pageSize()) : CLEAN_LANDSCAPE)
       : base.turned && this.state.level?.taxes ? TAXED_PORTRAIT : base;
     // Milestone 61a: the 3D look keeps the layout's canvas and map box and sees the board through its own
     // camera, one for each orientation. In the new interface its picture also fills the ground around the map box.
-    this.layout = this.look3d ? this.look3d.layout(flat, clean ? cleanBattlefield(flat, false) : undefined) : flat;
+    this.layout = this.look3d ? this.look3d.layout(flat, flat.frame ? { x: 0, y: 0, width: flat.width, height: flat.height } : clean ? cleanBattlefield(flat, false) : undefined) : flat;
     this.clean = clean;
     setFieldArtDensity(this, this.paintedAssets?.sharp ? this.keepModule ? 3 : 2 : undefined);
     if (clean) {
       useInterface(this, 'battle', () => this.clock.nowMs,
-        this.siegeScreens && this.layout.turned ? SIEGE_HUD_CAMERA : undefined);
+        this.siegeScreens && this.layout.turned ? SIEGE_HUD_CAMERA : undefined, !!flat.frame);
       if (this.layout.turned && !this.siegeScreens) {
         const { y } = this.layout.map;
         const matte = uiObject(this.add.graphics()).fillStyle(CLEAN.ground);
@@ -685,15 +748,18 @@ export class GameScene extends Phaser.Scene {
     this.shots = new ShotEffects();
     const placeFieldLabel = (label: Phaser.GameObjects.Text) => this.siegeView?.fieldOnly(label);
     this.specialFx = new SpecialEffects(this, isTestMode(), this.layout, !!this.paintedAssets,
-      clean && this.siegeScreens ? placeFieldLabel : undefined);
+      clean && this.siegeScreens ? placeFieldLabel : undefined, !!this.look3d);
     this.speedPress = null;
     this.speedHoldLost = false;
     this.goldTaps = [];
+    this.specialHold = null;
+    this.swallowSpecialClick = false;
     this.aim = new Aim(this.state.map);
     this.eventCursor = new EventCursor();
     // A resumed game's current events were already handed out before the relayout.
     if (resume) this.eventCursor.take(this.state);
     this.aiming = null;
+    this.hush = null;
     this.specialMenuOpen = false;
     this.touchAim = null;
     this.aimPress = null;
@@ -756,6 +822,7 @@ export class GameScene extends Phaser.Scene {
         this.view3d = undefined;
       });
     }
+    this.siteMarks = [];
     if (clean && !this.siegeScreens) {
       const plate = new BakedPaint(this, this.add.graphics());
       const square = { x: 0, y: 0, width: 24, height: 24 };
@@ -774,8 +841,9 @@ export class GameScene extends Phaser.Scene {
         const cell = cellFromKey(key);
         if ((cell.col + 2 * cell.row) % 19 !== 0) continue;
         const p = this.layout.cellCenter(cell);
-        this.add.image(p.x, p.y, plate.image.texture)
+        const image = this.add.image(p.x, p.y, plate.image.texture)
           .setDisplaySize(plate.image.displayWidth, plate.image.displayHeight).setName('clean-tower-spots');
+        this.siteMarks.push({ cell, image, alpha: 1 });
       }
     }
     this.overlay = world();
@@ -788,7 +856,9 @@ export class GameScene extends Phaser.Scene {
     this.hitNumbers = clean ? new HitNumbers(this, () => this.animationTime, this.layout, placeFieldLabel) : undefined;
     this.fx = this.autoTick ? new Effects(this, this.enemySprites, this.state.map, (flash, dx) => this.hud.livesFx(flash, dx), this.layout, this.clock,
       this.keep ? 'rgba(0,0,0,0)' : clean ? CLEAN.ground : undefined, this.siegeScreens && this.layout.turned,
-      this.hitNumbers ? (point, damage) => this.hitNumbers?.hit(point, damage) : undefined) : null;
+      this.hitNumbers ? (point, damage) => this.hitNumber(point, damage) : undefined, !!this.look3d) : null;
+    this.placeDust = clean && this.autoTick && !this.look3d && !this.keepModule ? new PlaceDust(this, this.layout, () => this.clock.nowMs) : undefined;
+    this.denyMark = clean && this.autoTick && !this.keepModule ? new DenyMark(this, this.layout, () => this.clock.nowMs, pressFeel(this) === 'full') : undefined;
     if (this.showpieceType && this.paintedAssets) {
       // Put the entire town, including its sack and flag, under the pasture daylight.
       this.children.moveBelow(this.town.layer, this.ground);
@@ -891,6 +961,7 @@ export class GameScene extends Phaser.Scene {
       onTarget: (next) => {
         if (this.panel.cell !== null) this.setTargeting(this.panel.cell, next);
       },
+      onShort: () => this.hud.goldShort(),
     }, towerIcon);
     this.buildConfirm = clean ? new Button(this, { x: 0, y: 0, width: 170, height: 94 }, PANEL_TEXT.build,
       () => {
@@ -901,6 +972,9 @@ export class GameScene extends Phaser.Scene {
         this.build(cell, type);
       }, { fontSize: this.layout.turned ? '24px' : '16px', primary: true }) : undefined;
     this.buildConfirm?.setShown(false);
+    this.confirmShown = false;
+    this.confirmMotion = this.buildConfirm
+      ? new PanelMotion(this, pressFeel(this), () => [this.buildConfirm!], () => undefined, () => this.buildConfirm?.setShown(false)) : undefined;
     this.held = new HeldBoons(this, this.layout);
     this.reward = new BoonReward(this, this.layout, (id) => this.pickBoon(id), this.siegeScreens);
     this.endScreen = new EndScreen(
@@ -946,6 +1020,8 @@ export class GameScene extends Phaser.Scene {
       if (this.layout.onMap(x, y) && performance.now() < this.mapBlockedUntil) return;
       this.held.dismiss();
       if (contains(this.hud.rects().gold, screen.x, screen.y)) this.goldTap();
+      this.swallowSpecialClick = false;
+      this.specialHold = contains(this.hud.rects().special, screen.x, screen.y) && this.quickHandsOpen() ? { t0: this.time.now } : null;
       if (this.specialPointerDown(x, y, p.wasTouch, screen)) return;
       if (p.wasTouch) this.onTap(x, y);
       else this.onPointerDown(x, y);
@@ -958,6 +1034,11 @@ export class GameScene extends Phaser.Scene {
       // page) cancels, so the drag does not stick to the pointer.
       if (this.press !== null && !this.press.touch && !p.wasTouch && mouseDragLost(p.isDown, p.buttons)) {
         this.press = null;
+      }
+      // Milestone 71: a quick-hands press that leaves the Special button ends.
+      if (this.specialHold !== null) {
+        const screen = this.siegeView ? p : { x, y };
+        if (!contains(this.hud.rects().special, screen.x, screen.y)) this.specialHold = null;
       }
       // The same for a 3x speed hold (PR review): its release was lost, so it ends here.
       if (this.speedPress !== null && !p.wasTouch && mouseDragLost(p.isDown, p.buttons)) this.releaseLostHolds();
@@ -976,12 +1057,14 @@ export class GameScene extends Phaser.Scene {
       if (this.paused) return;
       const { x, y } = this.mapInput(p);
       this.endSpeedPress();
+      this.specialHold = null;
       if (this.aimPress !== null) this.endAimPress(x, y);
       else this.endPress(x, y, true);
     });
     this.input.on('pointerupoutside', () => {
       if (this.paused) return;
       this.endSpeedPress();
+      this.specialHold = null;
       // A touch aim released outside the canvas fires nothing.
       this.aimPress = null;
       this.touchAim = null;
@@ -1015,6 +1098,11 @@ export class GameScene extends Phaser.Scene {
     const refitClean = () => {
       if (this.clean && this.layout.turned && currentLayout().turned &&
         cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens).width !== this.layout.width) this.relayout();
+      // The floating layout has its page's shape, so it is rebuilt when the page changes (Safari's bars), and taken up or left when the page starts or stops being a phone on its side.
+      else if (this.clean && !this.layout.turned && !currentLayout().turned && !this.leaving) {
+        const next = this.floats() ? floatingLandscape(this.pageSize()) : null;
+        if (!!next !== !!this.layout.frame || next && (next.width !== this.layout.width || next.height !== this.layout.height)) this.relayout();
+      }
     };
     if (clean) this.scale.on('resize', refitClean);
     this.events.once('shutdown', () => {
@@ -1047,7 +1135,8 @@ export class GameScene extends Phaser.Scene {
     });
     if (this.view3d) {
       // The board is drawn in 3D: Phaser's own field layers stay empty of pixels.
-      for (const layer of [this.ground, this.overlay, this.dynamic, this.shotFx, this.aimCross, this.enemySprites.layer]) layer.setVisible(false);
+      for (const layer of [this.ground, this.overlay, this.dynamic, this.shotFx, this.aimCross]) layer.setVisible(false);
+      this.enemySprites.hideBodies();
     }
     this.time.paused = this.paused;
     if (this.paused) this.freezePlay();
@@ -1077,6 +1166,7 @@ export class GameScene extends Phaser.Scene {
       this.speedHoldLost = this.speedPress !== null;
       this.speedPress = null;
       this.goldTaps = [];
+      this.specialHold = null;
       this.clearPickAndPanel();
       this.cancelSpecial();
       this.held.dismiss();
@@ -1123,7 +1213,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'blocked':
         if (!this.pick) this.panel.close();
-        else sound.play('refuse');
+        else this.refuseCell(target.cell);
         break;
       case 'outside':
         // The HUD: its buttons act on their own; the pick stays (the bar
@@ -1181,7 +1271,7 @@ export class GameScene extends Phaser.Scene {
         else {
           this.armed = null;
           this.tapCell = target.cell;
-          sound.play('refuse');
+          this.refuseCell(target.cell);
         }
         break;
       case 'outside':
@@ -1307,7 +1397,7 @@ export class GameScene extends Phaser.Scene {
     if (this.aiming !== 'guards' || centre === null) return null;
     const pointer = this.layout.toWorld(centre);
     const placement = guardsPlacement(this.state.map, pointer);
-    const marks = placement.ok ? placement.points.map((p, i) => guardFoot(p, this.state.nextGuardId + i)) : [];
+    const marks = placement.ok ? placement.points.map((p, i) => this.guardFx.foot(p, this.state.nextGuardId + i)) : [];
     return { pointer, placement, marks };
   }
 
@@ -1325,6 +1415,11 @@ export class GameScene extends Phaser.Scene {
 
   /** The HUD's Special button: cancel aiming or the popup if either is on, else select the only special or open the popup. */
   private onSpecialButton(): void {
+    // Milestone 71: the release that ends a quick-hands hold is not a tap.
+    if (this.swallowSpecialClick) {
+      this.swallowSpecialClick = false;
+      return;
+    }
     if (this.paused || this.endScreen.kind || !specialReady(this.state)) return;
     if (this.aiming !== null || this.specialMenuOpen) {
       this.cancelSpecial();
@@ -1342,10 +1437,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Start aiming `type` (from the popup, or directly with one special unlocked); clears the tower pick and panel. */
+  private hitNumber(point: { x: number; y: number }, damage: number): void {
+    if (this.look3d && !this.hitGate.pass(point.x, point.y, this.animationTime)) return;
+    this.hitNumbers?.hit(point, damage);
+  }
+
   private selectSpecial(type: SpecialType): void {
     if (this.paused || this.endScreen.kind || !specialReady(this.state)) return;
     this.clearPickAndPanel();
     this.specialMenuOpen = false;
+    // Milestone 63: the archers' horn as they raise their arrows (3D look).
+    if (type === 'fireArrows' && this.aiming !== type && this.view3d) sound.play('special.horn');
+    // Any other special chosen: the choice's own chime (it lands with its own sound, fx/effects.ts).
+    else if (this.aiming !== type) sound.play('select');
     this.aiming = type;
     this.touchAim = null;
     this.aimPress = null;
@@ -1414,19 +1518,71 @@ export class GameScene extends Phaser.Scene {
     if (this.paused) return;
     if (this.speedPress?.holding) this.speedHoldLost = true;
     this.endSpeedPress();
+    this.specialHold = null;
     this.aimPress = null;
     this.touchAim = null;
     this.press = null;
     this.redraw();
   }
 
-  /** A press on the Gold readout (milestone 30): the CHEAT_TAPS-th within CHEAT_WINDOW_MS grants the cheat gold. */
+  /**
+   * A press on the Gold readout (milestones 30 and 71): the CHEAT_TAPS-th
+   * within CHEAT_WINDOW_MS finds the purse, grants the cheat gold or does
+   * nothing (goldTaps.ts goldTapsAnswer).
+   */
   private goldTap(): void {
     const now = this.time.now;
     this.goldTaps = [...this.goldTaps.filter((t) => now - t <= CHEAT_WINDOW_MS), now];
     if (this.goldTaps.length < CHEAT_TAPS) return;
     this.goldTaps = [];
-    this.cheatGold();
+    const answer = goldTapsAnswer(this.state, this.helpsAllowed);
+    if (answer === 'purse') this.findPurse();
+    else if (answer === 'cheat') this.cheatGold();
+  }
+
+  /**
+   * Milestone 71: the hidden helps answer gestures in a campaign level only
+   * (Free play and the Keep exhibition have no level), and in test mode only
+   * when the page asks for them with &helps=1.
+   */
+  private get helpsAllowed(): boolean {
+    return helpsAnswerGestures(this.state, isTestMode(), window.location.search);
+  }
+
+  /** Milestone 71: a press on the Special button now could become quick hands. */
+  private quickHandsOpen(): boolean {
+    return this.helpsAllowed && !this.paused && !this.endScreen.kind && quickHandsRefusal(this.state) === null;
+  }
+
+  /** Every frame (milestone 71): a quick-hands press held QUICK_HANDS_HOLD_MS readies the special; one that can no longer work ends. */
+  private checkSpecialHold(): void {
+    const d = this.specialHold;
+    if (d === null) return;
+    if (!this.quickHandsOpen()) {
+      this.specialHold = null;
+      return;
+    }
+    if (this.time.now - d.t0 < QUICK_HANDS_HOLD_MS) return;
+    this.specialHold = null;
+    if (this.quickHandsHelp().ok) this.swallowSpecialClick = true;
+  }
+
+  /** The coin purse through the sim (milestone 71); also the test hook. */
+  findPurse(): PlayAction<ReturnType<typeof findPurse>> {
+    if (this.paused) return PAUSED;
+    const result = findPurse(this.state);
+    this.takeEvents();
+    this.redraw();
+    return result;
+  }
+
+  /** Quick hands through the sim (milestone 71); also the test hook. */
+  quickHandsHelp(): PlayAction<ReturnType<typeof useQuickHandsHelp>> {
+    if (this.paused) return PAUSED;
+    const result = useQuickHandsHelp(this.state);
+    this.takeEvents();
+    this.redraw();
+    return result;
   }
 
   /** The gold cheat through the sim (milestone 30); also the test hook. */
@@ -1648,7 +1804,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** The map this game runs on (milestone 27). */
-  get mapId(): MapId | 'keep' {
+  get mapId(): LevelMapId {
     return this.keepModule ? 'keep' : this.currentMap;
   }
 
@@ -1700,12 +1856,15 @@ export class GameScene extends Phaser.Scene {
       this.relayout();
       return;
     }
+    // The pause sheet's veil fades while the game stands still.
+    if (this.paused) this.veilAround();
     if (this.paused || this.leaving) return;
     this.checkSpeedHold();
     this.checkAimHold();
+    this.checkSpecialHold();
     if (this.autoTick) {
       // Ticks beyond the cap are dropped (see loop.ts for why).
-      const ticks = this.clock.frame(delta, this.speed, this.game.loop.rawDelta);
+      const ticks = this.clock.frame(delta * this.hushNow(), this.speed, this.game.loop.rawDelta);
       this.showpiece?.frame();
       delta = this.clock.deltaMs;
       this.fx?.advanceClock(delta, this.speed);
@@ -1759,8 +1918,8 @@ export class GameScene extends Phaser.Scene {
    * run too.
    */
   private recordScore(): void {
-    // Milestone 60: the spike's scenario is not a campaign level; nothing about it is stored.
-    if ((this.keepModule && !this.campaignKeep) || this.look3d) return;
+    // Milestone 60: the 3D look's review scenario is not a campaign level; nothing about it is stored. Milestone 65: a game in the 3D look is.
+    if ((this.keepModule && !this.campaignKeep) || this.look3d?.scenario) return;
     const cleared = wavesCleared(this.state);
     if (cleared <= this.recordedCleared) return;
     this.recordedCleared = cleared;
@@ -1798,7 +1957,7 @@ export class GameScene extends Phaser.Scene {
       }
       if (this.hitNumbers && !this.fx && event.kind === 'hit') {
         const spot = this.enemySprites.spot(event.enemyId);
-        if (spot) this.hitNumbers.hit(spot, event.damage);
+        if (spot) this.hitNumber(spot, event.damage);
       }
       if (event.kind !== 'exit') continue;
       const spot = this.enemySprites.spot(event.enemyId);
@@ -1936,10 +2095,40 @@ export class GameScene extends Phaser.Scene {
   build(cell: Cell, type: TowerType): PlayAction<BuildResult> {
     if (this.paused) return PAUSED;
     const result = buildTower(this.state, cell, type);
-    if (!result.ok) sound.play('refuse');
+    if (!result.ok) {
+      this.refuseCell(cell);
+      if (result.reason === 'not-enough-gold') this.hud.goldShort();
+    } else this.placeDust?.puff(cell);
     this.takeEvents();
     this.redraw();
     return result;
+  }
+
+  /** A cell refused a tower: the refusal sound and, in the new interface, the mark on the cell (milestone 64). */
+  private refuseCell(cell: Cell): void {
+    sound.play('refuse');
+    this.denyMark?.show(cell);
+  }
+
+  /**
+   * Milestone 64: a build-site marker fades out while a tower stands on its
+   * cell (the 3D look draws its towers under these Phaser pictures, so the
+   * marker used to stay in view on top of the tower); at once without
+   * motion. Test mode on the flat boards leaves them as they were, so no
+   * frozen frame of Classic or Painted changes.
+   */
+  private drawSiteMarks(): void {
+    if (!this.siteMarks.length || (!this.autoTick && !this.look3d)) return;
+    const now = performance.now();
+    const delta = now - this.siteMarksAt;
+    this.siteMarksAt = now;
+    const fade = pressFeel(this) === 'full';
+    for (const mark of this.siteMarks) {
+      const target = towerAt(this.state, mark.cell) ? 0 : 1;
+      if (mark.alpha === target) continue;
+      mark.alpha = fade ? markerAlpha(mark.alpha, target, delta) : target;
+      mark.image.setAlpha(mark.alpha).setVisible(mark.alpha > 0);
+    }
   }
 
   upgrade(cell: Cell, path?: UpgradePath): PlayAction<UpgradeResult> {
@@ -1980,6 +2169,21 @@ export class GameScene extends Phaser.Scene {
     return result;
   }
 
+  /**
+   * The share of real time the clock takes this frame: under 1 for 0.3 s as
+   * the Fire Arrows land. The sim counts ticks, so a slower clock changes
+   * when they run and nothing they do; the speed (1x, 2x) multiplies whole
+   * steps as before (loop.ts).
+   */
+  private hushNow(): number {
+    const hush = this.hush;
+    if (!hush || this.state.tick < hush.tick) return 1;
+    if (hush.sinceMs < 0) hush.sinceMs = this.clock.nowMs;
+    const ms = this.clock.nowMs - hush.sinceMs;
+    if (ms >= HUSH.ms) this.hush = null;
+    return hushFactor(ms);
+  }
+
   /** Use a special aimed at (x, y) through the sim (milestone 25b); a success starts its effects (30: and the keg shakes the camera). */
   useSpecialAt(type: SpecialType, x: number, y: number): PlayAction<SpecialResult> {
     if (this.paused) return PAUSED;
@@ -1991,6 +2195,8 @@ export class GameScene extends Phaser.Scene {
       if (landed?.kind === 'special') this.specialFx.add(landed);
       // Milestone 31: the map-only shake (fx/effects.ts), off under reduced motion; none in test mode.
       if (type === 'keg') this.fx?.shakeKeg();
+      // Milestone 63: as the Fire Arrows land in the 3D look the clock runs slow for a moment (look3d/volley.ts). Play only.
+      if (type === 'fireArrows' && this.autoTick && this.view3d?.showpiece) this.hush = { tick: this.state.tick + VOLLEY.land, sinceMs: -1 };
     }
     this.takeEvents();
     this.redraw();
@@ -2051,8 +2257,14 @@ export class GameScene extends Phaser.Scene {
     else this.shots.draw(this.shotFx, this.painted);
     this.painted?.endEffects();
     this.specialFx.draw(this.shotFx);
-    this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
-    this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);
+    // Milestone 63: the 3D look draws the Barricade and the Guards as models; their bars stay here.
+    const drawn3d = this.view3d?.blockersDrawn;
+    // The 3D look stands the Guards down the road's crown: their bars and aim marks follow.
+    this.guardFx.foot = drawn3d?.guards ? this.guardSpot3d : guardFoot;
+    if (!drawn3d?.barricade) {
+      this.barricadeFx.drawWall(this.shotFx, blocker, this.layout, motion);
+      this.barricadeFx.drawCrash(this.shotFx, this.layout, motion);
+    }
     this.bars.clear();
     if (this.siegeScreens && (this.aiming !== null || this.panel.cell !== null || this.pick !== null)) {
       this.enemySprites.drawSiegeFeet(this.bars);
@@ -2074,14 +2286,17 @@ export class GameScene extends Phaser.Scene {
     const held = blocker ? this.state.enemies.filter(enemy =>
       !isFlying(enemy) && enemy.distance === distanceOnRoad(this.state.map, enemy.road, blocker)).length : 0;
     this.barricadeFx.drawHp(this.bars, blocker, this.layout, held);
-    this.guardFx.draw(this.bars, this.state, motion);
+    this.guardFx.draw(this.bars, this.state, motion, !drawn3d?.guards);
     if (!this.painted && !this.clean && !this.view3d) this.labels.update(this.state);
     this.syncEndScreen();
     this.endScreen.animate(this.clock.nowMs);
     this.redrawUi();
+    this.drawSiteMarks();
     const banner = this.aimBanner();
     this.hud.update(this.state, this.speed, this.pick, {
       menuOpen: this.specialMenuOpen, aiming: this.aiming, banner, paused: this.paused,
+      calm: !this.paused && this.pick === null && this.panel.cell === null && !this.specialMenuOpen && this.aiming === null
+        && this.endScreen.kind === null && !this.press?.active,
     }, this.autoTick ? this.clock.nowMs : undefined);
     this.moments.draw(this.animationTime);
     const hasSiegeDrawer = this.clean && this.siegeScreens;
@@ -2117,6 +2332,24 @@ export class GameScene extends Phaser.Scene {
       marks.ghost = !placing ? null : this.pick ?? (drag?.kind === 'move' && drag.from !== null ? towerAt(this.state, drag.from)?.type ?? null : null);
       marks.selected = this.panel.cell;
       marks.rings = this.rings3d;
+      // Milestone 61b: the circle of a special being aimed.
+      const centre = this.aiming === null ? null : this.aimCentre();
+      if (centre && this.aiming) {
+        const world = this.layout.toWorld(centre);
+        this.aim3d.type = this.aiming;
+        this.aim3d.x = world.x;
+        this.aim3d.y = world.y;
+        this.aim3d.radius = specialRadius(this.aiming, this.state.boons);
+        // Milestone 63: the Guards' four places or the Barricade snapped to the road, or the sim's refusal and its reason.
+        const wall = this.barricadeAim(centre), squad = this.guardsAim(centre), placement = wall?.placement ?? squad?.placement;
+        this.aim3d.ok = placement?.ok;
+        this.aim3d.reason = placement && !placement.ok ? BARRICADE_AIM_REASONS[placement.reason] : null;
+        this.aim3d.places = wall?.placement.ok ? [wall.placement.point] : squad?.placement.ok ? squad.marks : undefined;
+        marks.aim = this.aim3d;
+      } else marks.aim = null;
+      // Milestone 63: the special chosen, aimed anywhere yet or not (on touch the circle shows only on a hold).
+      marks.aiming = this.aiming;
+      this.veilAround();
       this.view3d.frame(marks);
     }
     if (this.perfHorde3d) this.keepPerfHorde3d();
@@ -2132,6 +2365,28 @@ export class GameScene extends Phaser.Scene {
     this.view3d?.setQuality(choice);
   }
 
+  /** Test hook: the 3D look's speed gauge sees every drawn frame as `ms` long (null: the real clock). */
+  look3dFrameGap(ms: number | null): void {
+    this.view3d?.frameGap(ms);
+  }
+
+  /** Test hook (milestone 61b): the range rings handed to the 3D view this frame. */
+  look3dRings(): { range: number; inner?: boolean }[] {
+    return this.rings3d.map(({ range, inner }) => (inner ? { range, inner } : { range }));
+  }
+
+  /** Test hook (milestone 61b): the 3D look's machines and effects, posed for this tick but not drawn. */
+  look3dCast(): CastState | null {
+    if (!this.view3d) return null;
+    this.view3d.pose(this.state, 0);
+    return this.view3d.cast();
+  }
+
+  /** Test hook (milestone 63): how well a tower or an enemy stands out from the ground at a sim point, from drawn pixels. */
+  look3dContrast(what: { tower?: TowerType; enemy?: import('../sim').EnemyType; blocker?: 'guard' | 'barricade' }, x: number, y: number): Contrast | null {
+    return this.view3d?.contrast(what, x, y) ?? null;
+  }
+
   /** Test hook (milestone 61a): where the 3D look hangs enemy `id`'s health bar, in canvas px. */
   look3dBar(id: number): Point | null {
     const at = this.view3d?.barAnchor(id);
@@ -2141,12 +2396,12 @@ export class GameScene extends Phaser.Scene {
   /**
    * ?perf=1 in the 3D look (milestone 61a): the readout's load button. The
    * scope's measure is 40 enemies and 6 towers; a phone has no console to
-   * call spawnHorde from. It builds six Longbows on fixed cells (granting
+   * call spawnHorde from. It builds six Longbows on the board's cells (granting
    * their cost, in perf mode only) and keeps 40 Goblins on the trail.
    */
   private perfLoad3d(): void {
     if (!isPerfMode() || this.paused || this.perfHorde3d) return;
-    for (const cell of PERF_CELLS_3D) {
+    for (const cell of this.look3d?.cells ?? []) {
       if (towerAt(this.state, cell) || !isBuildable(this.state, cell)) continue;
       this.state.gold += TOWER_DEFS.longbow.cost;
       buildTower(this.state, cell, 'longbow');
@@ -2311,7 +2566,15 @@ export class GameScene extends Phaser.Scene {
         const y = Math.max(map.y + 4, Math.min(map.y + map.height - height - 4, p.y - height - 23));
         this.buildConfirm.moveTo(x, y);
       }
-      this.buildConfirm.setShown(show);
+      if (show !== this.confirmShown) {
+        this.confirmShown = show;
+        if (!show) this.confirmMotion!.leave();
+        else {
+          if (this.confirmMotion!.leaving) this.confirmMotion!.cut();
+          this.buildConfirm.setShown(true);
+          this.confirmMotion!.enter();
+        }
+      }
     }
 
     const panelRect = this.panel.rect;
@@ -2526,6 +2789,7 @@ export class GameScene extends Phaser.Scene {
   private rangeCircles(cell: Cell, stats: TowerLevelStats, alpha = 1): void {
     this.drawnRange = stats.range;
     this.rings3d.push({ cell, range: stats.range });
+    if (stats.minRange > 0) this.rings3d.push({ cell, range: stats.minRange, inner: true });
     const s = cellCenter(cell);
     const g = this.overlay;
     g.fillStyle(this.clean ? CLEAN.mint : COLORS.range, this.clean ? .075 * alpha : .12);

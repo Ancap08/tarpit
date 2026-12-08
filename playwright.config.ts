@@ -16,17 +16,28 @@ const PHONE_SPECS = [/-phone\.spec\.ts$/];
 const TABLET_SPECS = [/touch\.spec\.ts$/, /touch-drag\.spec\.ts$/, /touch-verifier\.spec\.ts$/, /visual-tablet\.spec\.ts$/];
 
 /**
- * Specs of the 3D look (?look=3d). The test runner has no GPU, so each 3D page
- * draws in software and takes a whole core; side by side they starve each
- * other. They run in their own project, one at a time, with a longer limit.
+ * Specs of the 3D look (?look=3d). They run in their own project, listed
+ * first so they start first rather than after every other test.
  */
 const LOOK3D_SPECS = [/look3d[^/]*\.spec\.ts$/];
+
+/**
+ * Draw the 3D look on the machine's GPU (Metal) on a Mac outside CI. Headless
+ * Chromium otherwise draws WebGL in software (SwiftShader): about 8 cores and
+ * 10 to 16 times slower per test (docs/review/test-audit). CI's Linux runner
+ * has no GPU and keeps the software path, so both paths stay tested.
+ * PW_GPU=0 forces software here, PW_GPU=1 forces the GPU flags.
+ */
+const GPU = process.env.PW_GPU ? process.env.PW_GPU === '1' : !process.env.CI && process.platform === 'darwin';
 
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // CI retries a failure once only to record a trace (trace: 'on-first-retry');
+  // a test that then passes is flaky and still fails the run.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // Baselines have no platform suffix: they are generated on CI (Linux) by
   // .github/workflows/update-snapshots.yml. Local runs skip pixel comparisons
@@ -43,6 +54,21 @@ export default defineConfig({
   },
   // ignoreSnapshots and updateSnapshots above apply to every project.
   projects: [
+    {
+      name: 'look3d',
+      // Milestone 61a: every 3D spec. In software each page takes about 8
+      // cores, so the project runs one test at a time with a longer limit; on
+      // the GPU two at a time. look3d-phone.spec.ts sets the phone's viewport
+      // and touch itself, to stay inside this project.
+      testMatch: LOOK3D_SPECS,
+      fullyParallel: false,
+      workers: GPU ? 2 : 1,
+      timeout: 120_000,
+      use: {
+        ...devices['Desktop Chrome'], viewport: { width: 960, height: 580 }, deviceScaleFactor: 1,
+        ...(GPU ? { launchOptions: { args: ['--use-angle=metal', '--enable-gpu'] } } : {}),
+      },
+    },
     {
       name: 'chromium',
       // A 960x580 viewport makes the Scale.FIT canvas exactly 960x580 at
@@ -82,21 +108,11 @@ export default defineConfig({
         isMobile: true,
       },
     },
-    {
-      name: 'look3d',
-      // Milestone 61a: every 3D spec. One worker for the whole project, so
-      // no two 3D tests draw at once. look3d-phone.spec.ts sets the phone's
-      // viewport and touch itself, to stay inside this one worker.
-      testMatch: LOOK3D_SPECS,
-      fullyParallel: false,
-      workers: 1,
-      timeout: 120_000,
-      use: { ...devices['Desktop Chrome'], viewport: { width: 960, height: 580 }, deviceScaleFactor: 1 },
-    },
   ],
-  // Serve the production build so e2e tests what ships. Run `npm run build` first.
+  // Serve the production build so e2e tests what ships. The build (about a
+  // second) runs first every time, so a run never tests a stale dist/.
   webServer: {
-    command: `npm run preview -- --port ${PORT} --strictPort`,
+    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     // Never reuse: a server already on the port may be another checkout's
     // build. With --strictPort a busy port fails the run loudly.

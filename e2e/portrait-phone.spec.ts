@@ -25,7 +25,7 @@ import {
   worldPage,
   type Cell,
 } from './phone';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Milestone 32b, phone project (390 x 844 touch, portrait): the portrait
 // layout end to end. Positions come from cellToPage(), worldToPage() and
@@ -64,7 +64,7 @@ test('the title in portrait: pick a level and a map by tap, then Play', async ({
   expect(await page.evaluate(() => window.__tarpit!.layout())).toBe('portrait');
   expect(await page.evaluate(() => [window.__tarpit!.game.scale.gameSize.width, window.__tarpit!.game.scale.gameSize.height])).toEqual([480, 1194]);
   const names = Object.keys(await rects(page));
-  expect(names.sort()).toEqual(['title:back', 'title:easy', 'title:hard', 'title:look:classic', 'title:look:painted', 'title:map:meadow', 'title:map:riverbend', 'title:map:switchback', 'title:mute', 'title:normal', 'title:play']);
+  expect(names.sort()).toEqual(['title:back', 'title:easy', 'title:hard', 'title:look:3d', 'title:look:classic', 'title:look:painted', 'title:map:meadow', 'title:map:riverbend', 'title:map:switchback', 'title:mute', 'title:normal', 'title:play']);
   for (const n of names) {
     const r = (await rects(page))[n];
     expect(r.x).toBeGreaterThanOrEqual(0);
@@ -378,6 +378,7 @@ test('a desktop window resized from wide to tall and back keeps the game', async
 });
 
 test('the live loop keeps ticking across a turn, with no jump in the tick count', async ({ page }) => {
+  await keepLook(page);
   await page.goto('/?renderer=canvas');
   await waitForTitle(page);
   await tap(page, 'title:play');

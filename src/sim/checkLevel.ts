@@ -6,7 +6,7 @@ import { botBeginner, botFeathers, botGood, botGoodFeat, botPerson, botPersonFea
 import { ENEMY_STATS } from './enemies';
 import { createGame, spawnTick } from './game';
 import { CAMPAIGN_START_LIVES, TWO_STAR_LIVES, type LevelDef, type TaxKind } from './levelTypes';
-import { MAP_IDS, resolveMap } from './map';
+import { levelMap, MAP_IDS, resolveMap } from './map';
 import { commonRoadStart, roadIds, roadLength } from './roads';
 import { SPECIAL_DEFS, type SpecialType } from './specials';
 import { TICKS_PER_SECOND } from './time';
@@ -102,7 +102,7 @@ export const GATE_LIMITS = {
   levelMinutes: [4, 9], averageMinutes: [6, 8], waveCount: [5, 10],
   hpScale: [0.85, 1.35], startGold: [100, 300], finaleLives: [TWO_STAR_LIVES, 16],
   lastSpawnSeconds: 90, peakAlive: 40, openingCount: 60, closingCount: 20,
-  maxPersonDeficit: 6, goodFeatureLives: 2, personFeatureLives: 1, meanLivesDrop: 3,
+  maxPersonDeficit: 6, goodFeatureLives: 2, personFeatureLives: 1, meanLivesDrop: 3, meanLivesDropStops: 20,
   taxBiteLives: 3, featSpecialLives: 3, featExtraBuilds: 3, singleTowerMaxStars: 1,
   twoStarHeadroom: 1, priorStops: 3, actMeanDrop: 1.5, maxPersonCliff: 5, maxFeatherAdvantage: 3,
   featureHp: [0.98, 1.02], featureGold: [-10, 10], sensitivityHp: [0.95, 1.05], sensitivityGold: [0.85, 1.15],
@@ -144,6 +144,14 @@ function validTaxesAndFeat(level: LevelDef): boolean {
     (feat.kind === 'maxTowers' && whole(feat.limit, 0));
 }
 
+/** Off the Keep a group may take the main road, or a named road its board has. */
+function namedRoadsExist(level: LevelDef): boolean {
+  const named = level.waves.flatMap(wave => wave.groups.flatMap(group => group.road ?? []));
+  if (!named.length) return true;
+  const roads = roadIds(levelMap(level));
+  return named.every(road => roads.includes(road));
+}
+
 function validLevel(level: LevelDef): boolean {
   const keep = level.map === 'keep';
   const map = keep && resolveMap(level.map, level.keepRoads);
@@ -153,7 +161,7 @@ function validLevel(level: LevelDef): boolean {
     whole(gate.yardLength, 1, Math.floor(roadLength(map))) && roadIds(map).every(road =>
       commonRoadStart(map, undefined, road) <= roadLength(map) - gate.yardLength) &&
     level.waves.every(wave => wave.groups.every(group => group.road !== undefined && roadIds(map).includes(group.road))) :
-    MAP_IDS.some(id => id === level.map);
+    (level.map === 'pass' || MAP_IDS.some(id => id === level.map)) && namedRoadsExist(level);
   return whole(level.id, 1) && validMap && validTaxesAndFeat(level) &&
     whole(level.startGold, ...GATE_LIMITS.startGold) &&
     Number.isFinite(level.hpScale) && level.hpScale >= GATE_LIMITS.hpScale[0] && level.hpScale <= GATE_LIMITS.hpScale[1] &&
@@ -423,7 +431,11 @@ export interface CampaignCheck {
   stepUp?: { previousMean: number; secondMean: number; handover: number; largestDrop: number };
 }
 
-/** Combine local checks in play order. Each cohort has floor(N/3) levels. */
+/**
+ * Combine local checks in play order. L8's mean drop covers the first
+ * `meanLivesDropStops` stops, in cohorts of a third of them; later acts are
+ * judged by the Person step instead.
+ */
 export function checkCampaign(levels: readonly LevelDef[], contexts: readonly LevelContext[]): CampaignCheck {
   if (!levels.length || contexts.length !== levels.length) return { ok: false, failed: ['L7'], levels: [], totalTicks: 0 };
   const checked = levels.map((level, i) => checkLevel(level, contexts[i]));
@@ -470,11 +482,12 @@ export function checkCampaign(levels: readonly LevelDef[], contexts: readonly Le
   const totalTicks = checked.reduce((sum, row) => sum + (row.good?.tick ?? 0), 0);
   const minutesPerLevel = totalTicks / (MINUTE * levels.length);
   if (minutesPerLevel < GATE_LIMITS.averageMinutes[0] || minutesPerLevel > GATE_LIMITS.averageMinutes[1]) failed.add('L5');
-  const cohort = Math.max(1, Math.floor(levels.length / 3));
+  const scoped = checked.slice(0, GATE_LIMITS.meanLivesDropStops);
+  const cohort = Math.max(1, Math.floor(scoped.length / 3));
   let meanLivesDrop: number | undefined;
-  if (levels.length > 1 && checked.every(row => row.good)) {
+  if (scoped.length > 1 && scoped.every(row => row.good)) {
     const mean = (rows: LevelCheck[]) => rows.reduce((sum, row) => sum + row.good!.lives, 0) / rows.length;
-    meanLivesDrop = mean(checked.slice(0, cohort)) - mean(checked.slice(-cohort));
+    meanLivesDrop = mean(scoped.slice(0, cohort)) - mean(scoped.slice(-cohort));
     if (meanLivesDrop < GATE_LIMITS.meanLivesDrop) failed.add('L8');
   }
   return { ok: failed.size === 0, failed: [...failed], levels: checked, totalTicks, meanLivesDrop, stepUp };

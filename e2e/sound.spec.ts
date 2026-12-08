@@ -4,7 +4,10 @@ import { TRAVEL_MS } from '../src/game/fx/fxMath';
 import { MUTE_TEXT } from '../src/game/names';
 import { audio, buildNearSpawn, contexts, count, countContexts, muteRoundTrip, onScene, rectCentre, startPlay } from './sound';
 import { setPageHidden } from './pause';
-import { waitForFirstScreen, waitForTitle } from './title';
+import { keepLook, waitForFirstScreen, waitForTitle } from './title';
+
+// Written for the old default look, Painted (milestone 65 made it 3D): these are about sound, not the look.
+test.beforeEach(({ page }) => keepLook(page));
 
 /** The horde measurement's length, and the most sound starts per second it may show (DESIGN.md, "Sound"). */
 const HORDE_SECONDS = 4;

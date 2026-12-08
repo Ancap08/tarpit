@@ -1,5 +1,5 @@
 import { CELL, type Rect } from '../../sim';
-import type { Layout } from '../layout';
+import { floatingControls, type Layout } from '../layout';
 
 const COUNT = 3;
 
@@ -54,7 +54,7 @@ export function heldBoonLayout(layout: Layout, parent: Size, clean = false) {
   const top = inRow ? (clean ? 16 : 531) : inMargin ? layout.map.y + gap : portrait ? gap : layout.height - COUNT * (size + gap);
   return {
     canvasWidth: inRow || inMargin ? layout.width : layout.width + size + 2 * gap,
-    slots: Array.from({ length: COUNT }, (_, i): Rect => ({
+    slots: layout.frame ? floatingSlots(layout, size, gap) : Array.from({ length: COUNT }, (_, i): Rect => ({
       x: left + (inRow ? i * (size + gap) : 0),
       y: top + (inRow ? 0 : i * (size + gap)),
       width: size,
@@ -62,7 +62,30 @@ export function heldBoonLayout(layout: Layout, parent: Size, clean = false) {
     })),
     tooltip: portrait
       ? { x: 58, y: layout.map.y + 62, width: 416, height: 84 }
-      : { x: 534, y: layout.map.y + layout.map.height - 68, width: 362, height: 68 },
+      : { x: layout.frame ? layout.width - 426 : 534, y: layout.map.y + layout.map.height - 68, width: 362, height: 68 },
     descriptionFont: portrait ? 20 : 14,
   };
+}
+
+/**
+ * Milestone 63, the floating layout: a row beside the stats plate while the
+ * board's far row is below it and the boss bar's place is clear; otherwise
+ * down the left edge under the stats plate for as far as that edge is clear
+ * of the board, and the rest under the pause button.
+ */
+function floatingSlots(layout: Layout, size: number, gap: number): Rect[] {
+  const float = floatingControls(layout);
+  const slot = (x: number, y: number): Rect => ({ x, y, width: size, height: size });
+  const rowLeft = float.stats.x + float.stats.width + 8;
+  const rowRight = rowLeft + COUNT * size + (COUNT - 1) * gap;
+  if (float.farRow >= float.stats.y + size + 8 && rowRight + 8 <= (layout.width - 310) / 2) {
+    return Array.from({ length: COUNT }, (_, i) => slot(rowLeft + i * (size + gap), float.stats.y));
+  }
+  const fits = (y: number) => float.edgeRoom(y + size) >= size + 12;
+  const slots: Rect[] = [];
+  let y = float.stats.y + float.stats.height + 6;
+  for (; slots.length < COUNT && fits(y); y += size + gap) slots.push(slot(6, y));
+  y = float.pause.y + float.pause.height + 6;
+  for (; slots.length < COUNT; y += size + gap) slots.push(slot(layout.width - size - 6, y));
+  return slots;
 }

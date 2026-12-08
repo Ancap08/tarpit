@@ -3,7 +3,7 @@ import type { TitleUiState } from '../src/game/TitleScene';
 import { tap } from './phone';
 import { waitForGame, painted } from './painted';
 import { hitAreaCase } from './paintedVerifier';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 const look = (page: import('@playwright/test').Page) => page.evaluate(() => (window.__tarpit!.game.scene.getScene('title') as unknown as { uiState(): TitleUiState }).uiState().look);
 
@@ -19,6 +19,7 @@ test('E phone hit areas: a touch tap on the painted body above the cell and on t
 test('D phone: touch picks Painted, it is remembered, 3x device ratio asks for 2x only, and Classic is one tap back', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/assets/painted/')) requests.push(new URL(r.url()).pathname); });
+  await keepLook(page);
   await page.goto('/');
   await waitForTitle(page);
   expect(await look(page)).toBe('painted');

@@ -10,9 +10,11 @@ function storage(initial?: string) {
 }
 
 describe('Look preference', () => {
-  it('defaults to Painted and ignores unknown stored or URL values', () => {
-    expect(new LookStore(() => storage(), '').get()).toBe('painted');
-    expect(new LookStore(() => storage('other'), '?look=other').get()).toBe('painted');
+  it('defaults to 3D (milestone 65) and ignores unknown stored or URL values', () => {
+    expect(new LookStore(() => storage(), '').get()).toBe('3d');
+    expect(new LookStore(() => storage('other'), '?look=other').get()).toBe('3d');
+    expect(new LookStore(() => storage('3d'), '').get()).toBe('3d');
+    expect(new LookStore(() => storage('painted'), '?look=3d').get()).toBe('3d');
     expect(new LookStore(() => storage('classic'), '').get()).toBe('classic');
     expect(new LookStore(() => storage('painted'), '?look=other').get()).toBe('painted');
   });
@@ -21,7 +23,13 @@ describe('Look preference', () => {
     expect(new LookStore(() => storage(), '?test=1').get()).toBe('classic');
     expect(new LookStore(() => storage('painted'), '?test=1').get()).toBe('painted');
     expect(new LookStore(() => storage('classic'), '?test=1&look=painted').get()).toBe('painted');
-    expect(new LookStore(() => storage(), '?test=0').get()).toBe('painted');
+    expect(new LookStore(() => storage(), '?test=0').get()).toBe('3d');
+  });
+
+  it('says whether the visit\'s look came from the address', () => {
+    expect(new LookStore(() => storage('3d'), '').fromAddress).toBe(false);
+    expect(new LookStore(() => storage(), '?look=3d').fromAddress).toBe(true);
+    expect(new LookStore(() => storage(), '?look=other').fromAddress).toBe(false);
   });
 
   it('takes a visit override without replacing the stored choice', () => {
@@ -40,7 +48,7 @@ describe('Look preference', () => {
 
   it('remembers an explicit choice in memory when storage throws', () => {
     const look = new LookStore(() => { throw new Error('blocked'); }, '');
-    expect(look.get()).toBe('painted');
+    expect(look.get()).toBe('3d');
     look.set('classic');
     expect(look.get()).toBe('classic');
   });

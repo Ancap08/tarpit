@@ -2,8 +2,11 @@
 // Milestone 31 verifier probes: input and cameras during shakes, leaks, speed, caps, reduced motion, doomed sprites, boss gold.
 import { expect, test, type Page } from '@playwright/test';
 import type { FxState } from '../src/game/fx/effects';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 import { MAPS, pathLength, positionAlongPath, isBuildableTerrain } from '../src/sim';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ page }) => keepLook(page));
 
 type Rect = { x: number; y: number; width: number; height: number };
 type Scene = {
@@ -134,7 +137,8 @@ for (const exitKind of ['playAgain', 'menu', 'keepGoing']) {
 }
 
 // D: leaks. Play for many waves at 3x in real time, then Play again.
-test('ten waves at 3x then Play again: idle counts, nothing from the old game', async ({ page }) => {
+// The nightly workflow runs it (@nightly, with VERIFIER_LONG=1).
+test('ten waves at 3x then Play again: idle counts, nothing from the old game', { tag: '@nightly' }, async ({ page }) => {
   // Run the real-time effects and particle counters only for the opt-in leak check.
   test.skip(!process.env.VERIFIER_LONG, 'set VERIFIER_LONG=1 for the ten-wave leak run');
   test.setTimeout(280_000);

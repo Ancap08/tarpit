@@ -1,0 +1,52 @@
+name: Nightly
+
+# Every night on main, and by hand on any branch (Actions tab, or
+# `gh workflow run nightly.yml --ref <branch>`): the merge gate (ci.yml) and
+# the tests kept out of it (@nightly): the font-width sweep below its widest
+# step, three of the four 3D parity boards, the 3D contrast measurement, the
+# phone drag probe and the ten-wave leak run (VERIFIER_LONG=1).
+# docs/review/test-audit lists what runs where.
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci.yml
+
+  nightly:
+    name: nightly tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: desktop, tablet, phone
+            projects: --project=chromium --project=tablet --project=phone
+          - part: 3D
+            projects: --project=look3d
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test ${{ matrix.projects }} --grep @nightly
+        env:
+          VERIFIER_LONG: '1'
+      - name: Upload Playwright report and results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-${{ strategy.job-index }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

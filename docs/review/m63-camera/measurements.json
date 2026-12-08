@@ -1,0 +1,581 @@
+{
+  "measured": "2026-12-06",
+  "figures": [
+    {
+      "board": "meadow",
+      "camera": "present",
+      "view": "1280x800",
+      "boardShareOfScreen": 43.5,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 31.3,
+        "deep": 20.6
+      },
+      "largestCell": {
+        "across": 41.3,
+        "deep": 35.7
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "present",
+      "view": "844x390",
+      "boardShareOfScreen": 34.4,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 15.8,
+        "deep": 10.4
+      },
+      "largestCell": {
+        "across": 20.8,
+        "deep": 18
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "present",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 25.3,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 13.6,
+        "deep": 8.9
+      },
+      "largestCell": {
+        "across": 17.9,
+        "deep": 15.5
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "a",
+      "view": "1280x800",
+      "boardShareOfScreen": 38.8,
+      "piecesHidingCells": 1,
+      "cellsHidden": 4,
+      "smallestCell": {
+        "across": 29.5,
+        "deep": 17.8
+      },
+      "largestCell": {
+        "across": 41.2,
+        "deep": 34.6
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "a",
+      "view": "844x390",
+      "boardShareOfScreen": 30.7,
+      "piecesHidingCells": 1,
+      "cellsHidden": 4,
+      "smallestCell": {
+        "across": 14.9,
+        "deep": 9
+      },
+      "largestCell": {
+        "across": 20.8,
+        "deep": 17.4
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "a",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 22.6,
+      "piecesHidingCells": 1,
+      "cellsHidden": 4,
+      "smallestCell": {
+        "across": 12.8,
+        "deep": 7.7
+      },
+      "largestCell": {
+        "across": 17.8,
+        "deep": 15
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "b",
+      "view": "1280x800",
+      "boardShareOfScreen": 34.6,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 27.8,
+        "deep": 15.3
+      },
+      "largestCell": {
+        "across": 41.1,
+        "deep": 33.4
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "b",
+      "view": "844x390",
+      "boardShareOfScreen": 27.4,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 14,
+        "deep": 7.7
+      },
+      "largestCell": {
+        "across": 20.7,
+        "deep": 16.8
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "b",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 20.1,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 12,
+        "deep": 6.6
+      },
+      "largestCell": {
+        "across": 17.8,
+        "deep": 14.4
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "c",
+      "view": "1280x800",
+      "boardShareOfScreen": 51,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 32.9,
+        "deep": 24.7
+      },
+      "largestCell": {
+        "across": 41.4,
+        "deep": 39.2
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "c",
+      "view": "844x390",
+      "boardShareOfScreen": 40.3,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 16.6,
+        "deep": 12.5
+      },
+      "largestCell": {
+        "across": 20.9,
+        "deep": 19.8
+      }
+    },
+    {
+      "board": "meadow",
+      "camera": "c",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 29.7,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 14.2,
+        "deep": 10.7
+      },
+      "largestCell": {
+        "across": 17.9,
+        "deep": 16.9
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "present",
+      "view": "1280x800",
+      "boardShareOfScreen": 43.5,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 31.3,
+        "deep": 20.6
+      },
+      "largestCell": {
+        "across": 41.3,
+        "deep": 35.7
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "present",
+      "view": "844x390",
+      "boardShareOfScreen": 34.4,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 15.8,
+        "deep": 10.4
+      },
+      "largestCell": {
+        "across": 20.8,
+        "deep": 18
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "present",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 25.3,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 13.6,
+        "deep": 8.9
+      },
+      "largestCell": {
+        "across": 17.9,
+        "deep": 15.5
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "a",
+      "view": "1280x800",
+      "boardShareOfScreen": 38.8,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 29.5,
+        "deep": 17.8
+      },
+      "largestCell": {
+        "across": 41.2,
+        "deep": 34.6
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "a",
+      "view": "844x390",
+      "boardShareOfScreen": 30.7,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 14.9,
+        "deep": 9
+      },
+      "largestCell": {
+        "across": 20.8,
+        "deep": 17.4
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "a",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 22.6,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 12.8,
+        "deep": 7.7
+      },
+      "largestCell": {
+        "across": 17.8,
+        "deep": 15
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "b",
+      "view": "1280x800",
+      "boardShareOfScreen": 34.6,
+      "piecesHidingCells": 2,
+      "cellsHidden": 7,
+      "smallestCell": {
+        "across": 27.8,
+        "deep": 15.3
+      },
+      "largestCell": {
+        "across": 41.1,
+        "deep": 33.4
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "b",
+      "view": "844x390",
+      "boardShareOfScreen": 27.4,
+      "piecesHidingCells": 2,
+      "cellsHidden": 7,
+      "smallestCell": {
+        "across": 14,
+        "deep": 7.7
+      },
+      "largestCell": {
+        "across": 20.7,
+        "deep": 16.8
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "b",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 20.1,
+      "piecesHidingCells": 2,
+      "cellsHidden": 7,
+      "smallestCell": {
+        "across": 12,
+        "deep": 6.6
+      },
+      "largestCell": {
+        "across": 17.8,
+        "deep": 14.4
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "c",
+      "view": "1280x800",
+      "boardShareOfScreen": 51,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 32.9,
+        "deep": 24.7
+      },
+      "largestCell": {
+        "across": 41.4,
+        "deep": 39.2
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "c",
+      "view": "844x390",
+      "boardShareOfScreen": 40.3,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 16.6,
+        "deep": 12.5
+      },
+      "largestCell": {
+        "across": 20.9,
+        "deep": 19.8
+      }
+    },
+    {
+      "board": "riverbend",
+      "camera": "c",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 29.7,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 14.2,
+        "deep": 10.7
+      },
+      "largestCell": {
+        "across": 17.9,
+        "deep": 16.9
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "present",
+      "view": "1280x800",
+      "boardShareOfScreen": 43.5,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 31.3,
+        "deep": 20.6
+      },
+      "largestCell": {
+        "across": 41.3,
+        "deep": 35.7
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "present",
+      "view": "844x390",
+      "boardShareOfScreen": 34.4,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 15.8,
+        "deep": 10.4
+      },
+      "largestCell": {
+        "across": 20.8,
+        "deep": 18
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "present",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 25.3,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 13.6,
+        "deep": 8.9
+      },
+      "largestCell": {
+        "across": 17.9,
+        "deep": 15.5
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "a",
+      "view": "1280x800",
+      "boardShareOfScreen": 38.8,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 29.5,
+        "deep": 17.8
+      },
+      "largestCell": {
+        "across": 41.2,
+        "deep": 34.6
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "a",
+      "view": "844x390",
+      "boardShareOfScreen": 30.7,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 14.9,
+        "deep": 9
+      },
+      "largestCell": {
+        "across": 20.8,
+        "deep": 17.4
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "a",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 22.6,
+      "piecesHidingCells": 1,
+      "cellsHidden": 2,
+      "smallestCell": {
+        "across": 12.8,
+        "deep": 7.7
+      },
+      "largestCell": {
+        "across": 17.8,
+        "deep": 15
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "b",
+      "view": "1280x800",
+      "boardShareOfScreen": 34.6,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 27.8,
+        "deep": 15.3
+      },
+      "largestCell": {
+        "across": 41.1,
+        "deep": 33.4
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "b",
+      "view": "844x390",
+      "boardShareOfScreen": 27.4,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 14,
+        "deep": 7.7
+      },
+      "largestCell": {
+        "across": 20.7,
+        "deep": 16.8
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "b",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 20.1,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 12,
+        "deep": 6.6
+      },
+      "largestCell": {
+        "across": 17.8,
+        "deep": 14.4
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "c",
+      "view": "1280x800",
+      "boardShareOfScreen": 51,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 32.9,
+        "deep": 24.7
+      },
+      "largestCell": {
+        "across": 41.4,
+        "deep": 39.2
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "c",
+      "view": "844x390",
+      "boardShareOfScreen": 40.3,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 16.6,
+        "deep": 12.5
+      },
+      "largestCell": {
+        "across": 20.9,
+        "deep": 19.8
+      }
+    },
+    {
+      "board": "switchback",
+      "camera": "c",
+      "view": "844x390-new-interface",
+      "boardShareOfScreen": 29.7,
+      "piecesHidingCells": 1,
+      "cellsHidden": 3,
+      "smallestCell": {
+        "across": 14.2,
+        "deep": 10.7
+      },
+      "largestCell": {
+        "across": 17.9,
+        "deep": 16.9
+      }
+    }
+  ]
+}

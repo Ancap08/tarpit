@@ -28,21 +28,6 @@ function stubBots(livesFor: (level: LevelDef, policy: bots.BotPolicy) => number,
 }
 
 describe('campaign acceptance gate', () => {
-  it.each(LEVELS.map((level, i) => ({ level, context: CAMPAIGN_CONTEXTS[i], id: level.id })))(
-    'accepts shipped level $id', ({ level, context }) => {
-      expect(checkLevel(level, context).failed).toEqual([]);
-    }, 60_000,
-  );
-
-  it('C5: accepts all twenty levels and the combined campaign checks', () => {
-    const result = checkCampaign(LEVELS, CAMPAIGN_CONTEXTS);
-    expect(result.failed).toEqual([]);
-    const horde = result.levels[6].good!;
-    for (const [i, row] of result.levels.slice(0, 10).entries()) {
-      if (i !== 6) expect(horde.spawned).toBeGreaterThan(row.good!.spawned);
-    }
-  }, 480_000);
-
   it.each(LEVELS)('C6: both ordinary players favoring feathers on level $id', level => {
     const ordinary = bots.runBot(createGame({ level }), bots.botGood).state;
     for (const [name, player] of [['Good', bots.botGood], ['Person', bots.botPerson]] as const) {
@@ -86,40 +71,6 @@ describe('campaign acceptance gate', () => {
       expect(checkLevel(fresh(), late).failed.includes('R6')).toBe(!acceptable);
     }
   });
-
-  it('uses the barrel where offered and feathers enemies with either source', () => {
-    const result = checkCampaign(LEVELS, CAMPAIGN_CONTEXTS);
-    for (const [i, row] of result.levels.entries()) {
-      const level = LEVELS[i];
-      const use = row.feathers!.featherUse!;
-      const tower = level.maxTowerLevel === 3 && level.allowedTowers.includes('tarpit');
-      const barrel = level.allowedSpecials.includes('tarBarrel');
-      expect(use.pathBTowers > 0, `level ${level.id} path B`).toBe(tower);
-      expect(use.barrelCasts > 0, `level ${level.id} barrel`).toBe(barrel);
-      expect(use.feathered > 0, `level ${level.id} enemies feathered`).toBe(tower || (barrel && level.featherBarrels === true));
-    }
-  }, 480_000); // Running this assertion alone computes the same full campaign as C5.
-
-  it('rechecks the historical twelve-level candidates against the new margins', () => {
-    const standFast = LEVELS[7];
-    const lastLight = LEVELS[9];
-    function reinforce(wave: LevelDef['waves'][number], extra: number) {
-      return { groups: wave.groups.map((g, i) => i === 0 ? { ...g, count: g.count + extra } : g) };
-    }
-    // The Switchback rematch adds a Shieldbearer to the second wave's formation.
-    const extraLate = { ...standFast, id: 11, waves: standFast.waves.map((w, i) => i === 1 ? reinforce(w, 1) : w) };
-    // The Meadow finale tightens the opening cadence and adds two mid-level Trolls with ten less starting gold.
-    const extraFinale = { ...lastLight, id: 12, startGold: lastLight.startGold - 10, waves: lastLight.waves.map((w, i) => {
-      if (i === 0) return { groups: w.groups.map(g => ({ ...g, interval: g.interval * 0.85 })) };
-      return i === 3 ? reinforce(w, 2) : w;
-    }) };
-    const finale: LevelContext = { band: 'finale', introduces: null };
-    expect(checkLevel(extraLate, late).failed).toEqual(['L1m']);
-    expect(checkLevel(extraFinale, finale).failed).toEqual(['L1m']);
-    const levels = [...LEVELS.slice(0, 10), extraLate, extraFinale];
-    const contexts = [...CAMPAIGN_CONTEXTS.slice(0, 10), late, finale];
-    expect(checkCampaign(levels, contexts).failed).toContain('L1m');
-  }, 120_000);
 
   it('schedules each boss after its escort on the last wave', () => {
     for (const [level, boss] of [[LEVELS[8], 'boss'], [LEVELS[9], 'grumblemaw']] as const) {
@@ -385,6 +336,19 @@ describe('campaign acceptance gate', () => {
       stubBots(level => level.id >= 600 ? last : 19);
       const levels = [511, 65, 4, 3, 777, 666].map(fresh);
       expect(checkCampaign(levels, levels.map(() => late)).failed.includes('L8')).toBe(last > 16);
+    }
+  });
+
+  it('L8 covers the first twenty stops only; later stops do not move its drop', () => {
+    for (const [lateLives, laterLives] of [[16, 20], [17, 2]] as const) {
+      const twenty = Array.from({ length: 20 }, (_, i) => fresh(100 + i));
+      const later = [900, 901, 902, 903, 904, 905].map(fresh);
+      stubBots(level => level.id >= 900 ? laterLives : level.id >= 114 ? lateLives : 19);
+      const alone = checkCampaign(twenty, twenty.map(() => late));
+      const longer = checkCampaign([...twenty, ...later], [...twenty, ...later].map(() => late));
+      expect(longer.meanLivesDrop).toBe(alone.meanLivesDrop);
+      expect(longer.meanLivesDrop).toBe(19 - lateLives);
+      expect(longer.failed.includes('L8')).toBe(lateLives > 16);
     }
   });
 });

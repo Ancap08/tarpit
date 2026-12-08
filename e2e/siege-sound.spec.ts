@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
+import { serializeProgress } from '../src/sim';
+import { CAMPAIGN_IDS, keepId, wonThrough } from './campaignOrder';
 import { audio, count, countContexts, contexts, press } from './sound';
-import { waitForFirstScreen } from './title';
+import { keepLook, waitForFirstScreen } from './title';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ context }) => keepLook(context));
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -13,7 +18,7 @@ async function waitForKeep(page: Page) {
 }
 
 async function openKeep(page: Page, options: string) {
-  await page.goto(`/?keep=22&renderer=canvas${options}`);
+  await page.goto(`/?keep=${keepId(2)}&renderer=canvas${options}`);
   await waitForKeep(page);
   await page.mouse.click(1, 1);
 }
@@ -70,18 +75,20 @@ test('test mode plays no siege cues and creates no audio context', async ({ page
 });
 
 test('the first ending honours the mute choice in the siege HUD', async ({ page }) => {
-  await page.addInitScript(() => {
-    const stars = Object.fromEntries(Array.from({ length: 24 }, (_, index) => [index + 1, 3]));
-    localStorage.setItem('tarpit.campaign', JSON.stringify({ v: 2, stars }));
+  const finale = keepId(5);
+  const stop = `title:stop:${finale}`;
+  // Every level but the finale is won, written as the game writes it.
+  await page.addInitScript(({ save, finale }) => {
+    localStorage.setItem('tarpit.campaign', save);
     localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
-    localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct"]');
-    localStorage.setItem('tarpit.seenSiegeTips', '[25]');
-  });
+    localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","fourthAct"]');
+    localStorage.setItem('tarpit.seenSiegeTips', JSON.stringify([finale]));
+  }, { save: serializeProgress(wonThrough(CAMPAIGN_IDS.length - 1, () => 3 as const)), finale });
   await page.goto('/?act3=1&renderer=canvas');
   await waitForFirstScreen(page, { showStory: true, showTips: true });
   await press(page, 'title:campaign', false);
-  await page.waitForFunction(() => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()['title:stop:25']);
-  await press(page, 'title:stop:25', false);
+  await page.waitForFunction(stop => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()[stop], stop);
+  await press(page, stop, false);
   await page.waitForFunction(() => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()['title:play']);
   await press(page, 'title:play', false);
   await waitForKeep(page);
@@ -101,6 +108,6 @@ test('the first ending honours the mute choice in the siege HUD', async ({ page 
   expect(ending.requested['siege.ending']).toBe(1);
   expect(ending.played['siege.ending']).toBeUndefined();
   await press(page, 'title:continue', false);
-  await page.waitForFunction(() => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()['title:stop:25']);
+  await page.waitForFunction(stop => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()[stop], stop);
   expect((await audio(page)).muted).toBe(false);
 });

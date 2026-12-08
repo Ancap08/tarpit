@@ -15,6 +15,7 @@
     "test:slow": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/slow-tests.ts",
     "test:e2e": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-e2e.ts",
     "test:e2e:keep-cost": "playwright test --project=phone --workers=1 --grep @keep-cost",
+    "test:e2e:nightly": "VERIFIER_LONG=1 playwright test --grep @nightly",
     "sim": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/simulate.ts",
     "sounds": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/render-sounds.ts",
     "demo": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/record-demo.ts",

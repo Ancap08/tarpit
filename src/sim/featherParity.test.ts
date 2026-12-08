@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { MATRIX_ARCHETYPES, balanceRun, runsOn } from './balanceRuns';
 import { botBeginner, botFeathers, botGood, botGoodFeat, botPerson, botPersonFeat, preferFeathers, runBot } from './bots';
 import { DIFFICULTIES } from './difficulty';
 import { createGame } from './game';
@@ -55,16 +54,13 @@ const firstActForced = [
 const freePlay = [
   { map: 'meadow',
     bots: '0c640ae4113ad4576fa4485b7df2cd02e15547050aafc3bd7fcdd5078536f983',
-    forced: 'd8cb5266eed042fda8e9ca77ffea8da2000da38bdd836bfd80a904ab44c9def7',
-    matrix: 'fde898bc398539297a3daba58b9190c8520f406514b71b61d37ed3df4bdaa366' },
+    forced: 'd8cb5266eed042fda8e9ca77ffea8da2000da38bdd836bfd80a904ab44c9def7', },
   { map: 'switchback',
     bots: '6718c5be68dc8c56a532bc0abbb41a155616a6ba1fce3b5873a136d41942b2aa',
-    forced: 'ee65684c9e906bbd5789fcbc3abb265e7abaebeec78b02139c9df84b1366abdf',
-    matrix: 'cdb3538e39e8486b0fe817e3b80de9c3d5814b36ddbbb4a1262ee22fd1c4d042' },
+    forced: 'ee65684c9e906bbd5789fcbc3abb265e7abaebeec78b02139c9df84b1366abdf', },
   { map: 'riverbend',
     bots: 'e14a34242e5fdd5a0cb818d800530d5e1f7438e0edfd971eebfc780e95bc68b9',
-    forced: '16ab5cf3885f550fa2078578fb7f6bd104191c6daf996c0fe4590fb57a9cb1c5',
-    matrix: 'f19343b5d2cd388c788d34a44868e189097d38fffadec2f6be1b8c2973ad948c' },
+    forced: '16ab5cf3885f550fa2078578fb7f6bd104191c6daf996c0fe4590fb57a9cb1c5', },
 ] as const;
 
 function digest(values: readonly unknown[]): string {
@@ -85,19 +81,14 @@ it.each(LEVELS.slice(10))('W8: all six main bots on level $id match byte for byt
   expect(digest(runs)).toBe(secondAct[level.id - 11]);
 }, 60_000);
 
-describe.each(freePlay)('C4: Free play on $map', ({ map, bots, forced, matrix }) => {
+// C4's complete balance matrix is pinned in balance.suite.ts, beside the matrix it hashes.
+describe.each(freePlay)('C4: Free play on $map', ({ map, bots, forced }) => {
   it('keeps the complete runs of every bot on each difficulty', () => {
     const runs = DIFFICULTIES.flatMap(difficulty => players.map(bot => runBot(createGame({ map, difficulty }), bot)));
     expect(digest(runs)).toBe(bots);
     const forcedRuns = DIFFICULTIES.flatMap(difficulty => forcedPlayers.map(bot => runBot(createGame({ map, difficulty }), bot)));
     expect(digest(forcedRuns)).toBe(forced);
   }, 120_000);
-
-  it('keeps the complete balance matrix on each difficulty', () => {
-    const runs = DIFFICULTIES.flatMap(difficulty => MATRIX_ARCHETYPES.filter(name => runsOn(name, map))
-      .map(name => balanceRun(name, map, difficulty)));
-    expect(digest(runs)).toBe(matrix);
-  }, 240_000);
 });
 
 // Reversing the listed changes must reconstruct the complete main definitions,

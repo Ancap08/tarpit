@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { TarpitTestApi } from '../src/game/testGlobal';
 import type { TitleUiState } from '../src/game/TitleScene';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Milestone 14 verifier probes (tablet project only, see playwright.config.ts).
 // Every input is a real tap at the page point canvasToPage() gives.
@@ -124,6 +124,7 @@ test.describe('(f) 1366x1024', () => {
 
 // Milestone 32b: there is no card any more; portrait is a layout and the wave keeps running.
 test('(g) portrait without test mode: the portrait layout and ticks; landscape: the landscape layout and ticks', async ({ page }) => {
+  await keepLook(page);
   await page.goto('/');
   await waitForTitle(page);
   await tap(page, 'title:play'); // milestone 25: only Play starts the game
@@ -149,7 +150,7 @@ test('(m25 g) tap Hard, tap Play: 80 gold, 15 lives; all four title buttons are 
   // One frame, so the menu's buttons are in Phaser's input list before the first tap.
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
   const r = await rects(page);
-  expect(Object.keys(r).sort()).toEqual(['title:back', 'title:easy', 'title:hard', 'title:look:classic', 'title:look:painted', 'title:map:meadow', 'title:map:riverbend', 'title:map:switchback', 'title:mute', 'title:normal', 'title:play']);
+  expect(Object.keys(r).sort()).toEqual(['title:back', 'title:easy', 'title:hard', 'title:look:3d', 'title:look:classic', 'title:look:painted', 'title:map:meadow', 'title:map:riverbend', 'title:map:switchback', 'title:mute', 'title:normal', 'title:play']);
   for (const [name, rect] of Object.entries(r)) {
     const top = await toPage(page, rect.x, rect.y);
     const bottom = await toPage(page, rect.x + rect.width, rect.y + rect.height);

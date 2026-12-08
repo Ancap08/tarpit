@@ -20,7 +20,7 @@
 import { MUTE_TEXT } from '../names';
 import { Mixer } from './mixer';
 import { MuteStore } from './muteSetting';
-import { RECIPES, recipeLength, type Recipe, type SoundName } from './recipes';
+import { FEEL_SOUNDS, RECIPES, recipeLength, type Recipe, type SoundName } from './recipes';
 import { SIEGE_RECIPES, type SiegeSound } from './siegeRecipes';
 import { fadeOut, masterChain, schedule, type Scheduled } from './synth';
 
@@ -60,6 +60,8 @@ export class SoundEngine {
   private failed = false;
   private paused = false;
   private muted: boolean;
+  /** Milestone 64: the new interface's sounds stand in for the old tap and build chime. */
+  private feel = false;
   /** A hidden exhibition keeps mute changes in this visit. */
   private savedMute?: boolean;
   private ctx: AudioContext | null = null;
@@ -152,8 +154,19 @@ export class SoundEngine {
     table[name] = (table[name] ?? 0) + 1;
   }
 
+  /**
+   * Milestone 64: from now on a request for a sound in FEEL_SOUNDS plays its
+   * new-interface sound instead (the click for the tap, the thud for the
+   * build chime), and is counted under the new name. Called by every scene
+   * of the new interface; a page is one interface or the other for its life.
+   */
+  useFeelSounds(): void {
+    this.feel = true;
+  }
+
   /** Play a sound now, unless muted, silent, hidden, thinned or capped. */
   play(name: SoundName): void {
+    if (this.feel) name = FEEL_SOUNDS[name] ?? name;
     this.playRecipe(name, RECIPES[name]);
   }
 

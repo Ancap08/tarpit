@@ -79,11 +79,13 @@ import {
 import { COLORS, FONT, HUD_FONT, TEXT } from './palette';
 import { BossBar } from './ui/bossBar';
 import { BuildBar } from './ui/buildBar';
+import { GEM, parchment, timberPlate, WOOD } from './ui/timber';
 import { Button } from './ui/button';
 import { GateHud } from './ui/gateHud';
 import { PORTRAIT_STACK, portraitRow2, STACK_SIZE, stripAimText, type StackSize } from './ui/geometry';
 import {
   CLEAN_BUILD_H,
+  floatingControls,
   LANDSCAPE,
   PORTRAIT,
   PORTRAIT_GAP,
@@ -95,7 +97,8 @@ import {
 import { SpecialMenu } from './ui/specialMenu';
 import { uiBounds } from './ui/devicePixels';
 import { MuteButton } from './ui/muteButton';
-import { CLEAN, battleFont, battleWeight, controlPaint, glyph, roundPoints, rounded, sans, skinFor, textMetrics } from './ui/newTheme';
+import { CLEAN, battleFont, battleWeight, controlPaint, feelClock, glyph, pressFeel, roundPoints, rounded, sans, skinFor, textMetrics } from './ui/newTheme';
+import { CHARGE, PULSE, chargeFlash, chargePop, clipLeft, pulseRing, type PressFeel } from './ui/feel';
 import { DeviceTextFit, minimumTextSize, textInset, textSlot } from './ui/deviceText';
 import { CleanReadouts, PHONE_TOP_CONTROL_CENTER, cleanHudMetrics, permitSlot, statColumns } from './ui/cleanHud';
 
@@ -242,6 +245,68 @@ export function callEarlyInfo(state: GameState): { available: boolean; bonus: nu
   return status.ok ? { available: true, bonus: status.bonus } : { available: false, bonus: 0 };
 }
 
+/** The floating layout: the Special button's label sits under its jewel. */
+const FLOAT_SPECIAL_LABEL_Y = 62;
+
+const BOLT = [2, -11, -7, 2, -1, 2, -4, 11, 7, -3, 1, -3, 5, -11];
+
+/**
+ * The floating layout's Special button: a jewel in a brass socket. Spent, it
+ * is dull; while the charge comes back it fills with light from the bottom
+ * and a bright ring goes round the socket; ready, it glows with a bolt in it.
+ * `flash` (1 falling to 0) is the moment the charge comes back: a ring and
+ * rays leave the jewel. Redrawn only when one of these changes.
+ */
+function specialJewel(g: Phaser.GameObjects.Graphics, box: Rect, s: { ready: boolean; progress: number | null; flash: number; pop: number; clock: boolean }): void {
+  const cx = box.x + GEM.x, cy = box.y + GEM.y, r = GEM.r;
+  const circle = (radius: number, from = 0, to = 1) => Array.from({ length: 33 }, (_, i) => {
+    const a = -Math.PI / 2 + 2 * Math.PI * (from + (to - from) * i / 32);
+    return { x: cx + radius * Math.cos(a), y: cy + radius * Math.sin(a) };
+  });
+  if (s.ready) {
+    // A soft glow over the collar, then the lit jewel.
+    g.fillStyle(WOOD.gem, 0.22).fillCircle(cx, cy, GEM.socket + 3);
+    g.fillStyle(WOOD.gemDeep).fillCircle(cx, cy, r);
+    g.fillStyle(WOOD.gem).fillCircle(cx, cy, r - 2);
+    g.fillStyle(WOOD.gemLit, 0.55).fillEllipse(cx - 3, cy - 5, r * 1.15, r * 0.8);
+  } else {
+    g.fillStyle(s.progress === null ? WOOD.gemOff : WOOD.gemWell).fillCircle(cx, cy, r);
+    if (s.progress !== null) {
+      // The light rises in the jewel as the charge comes back.
+      const level = cy + r - 2 * r * s.progress;
+      const lit = circle(r).filter(p => p.y >= level);
+      const half = Math.sqrt(Math.max(0, r * r - (level - cy) ** 2));
+      if (lit.length > 1) g.fillStyle(WOOD.gemDeep, 0.95).fillPoints([{ x: cx + half, y: level }, ...lit, { x: cx - half, y: level }], true);
+      g.lineStyle(1.5, WOOD.gem, 0.9).lineBetween(cx - half, level, cx + half, level);
+      // And a bright ring goes round the socket.
+      g.lineStyle(3, WOOD.gem, 0.95).strokePoints(circle(GEM.socket - 1.5, 0, s.progress));
+    }
+  }
+  // Facets: a few fine lines from the rim.
+  g.lineStyle(1, s.ready ? WOOD.gemLit : 0x4d6a6c, s.ready ? 0.6 : 0.45);
+  for (const a of [-2.5, -1.2, 0.4, 2.2]) g.lineBetween(cx + r * Math.cos(a), cy + r * Math.sin(a), cx + r * 0.45 * Math.cos(a + 0.5), cy + r * 0.45 * Math.sin(a + 0.5));
+  g.lineStyle(1.5, 0xffffff, s.ready ? 0.75 : 0.25).strokePoints(circle(r - 3, 0.80, 0.94));
+  if (s.clock) glyph(g, 'clock', cx, cy, 22, WOOD.bolt, 0.85);
+  else {
+    const k = 1.25 * s.pop;
+    const bolt = (grow: number, color: number, alpha = 1) => g.fillStyle(color, alpha).fillPoints(
+      Array.from({ length: BOLT.length / 2 }, (_, i) => ({ x: cx + BOLT[2 * i] * k * grow, y: cy + BOLT[2 * i + 1] * k * grow })), true);
+    if (s.ready) bolt(1.28, WOOD.gemDeep, 0.9);
+    bolt(1, s.ready ? WOOD.bolt : WOOD.boltOff, s.ready ? 1 : s.progress === null ? 0.55 : 0.8);
+  }
+  if (s.flash > 0) {
+    // The charge is back: a ring and eight rays leave the jewel and fade.
+    const out = 1 - s.flash, reach = Math.min(GEM.y - 2, GEM.socket + 2 + 8 * out);
+    g.lineStyle(2.5, WOOD.gemLit, s.flash).strokePoints(circle(reach), true);
+    g.lineStyle(2, WOOD.bolt, s.flash);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + Math.PI / 8, from = r + 2 + 4 * out, to = Math.min(GEM.y - 2, from + 6);
+      g.lineBetween(cx + from * Math.cos(a), cy + from * Math.sin(a), cx + to * Math.cos(a), cy + to * Math.sin(a));
+    }
+    g.fillStyle(0xffffff, 0.5 * s.flash).fillCircle(cx, cy, r);
+  }
+}
+
 /** A special can be used now: a wave is running and its charge is ready (milestone 25b; 30: it recharges). */
 export function specialReady(state: GameState): boolean {
   return state.phase === 'wave' && state.specialCharges > 0;
@@ -267,6 +332,8 @@ export interface HudSpecial {
   aiming: SpecialType | null;
   /** 32b follow-up: the aim banner's words while aiming; portrait shows them in the strip. */
   banner?: { main: string; hint: string } | null;
+  /** Milestone 64: nothing is picked and no panel, popup or screen is open, so Start Wave may pulse. */
+  calm?: boolean;
 }
 
 
@@ -285,6 +352,9 @@ export interface HudHandlers {
   /** A special was picked in the popup. */
   onSpecialPick: (type: SpecialType) => void;
 }
+
+/** Milestone 64: the Start Wave pulse's colour, brighter than the button: the ring, the button's breath and the reduced-motion outline. */
+const PULSE_BRIGHT = 0xf4fffb;
 
 /** The Lives readout's left edge. */
 const LIVES_X = 126;
@@ -322,6 +392,8 @@ export interface HudMetrics {
   callFont: string;
   menu: { left: number; top: number; size: StackSize; font: string };
   barTop: number;
+  /** Milestone 63, the floating landscape-phone layout (layout.ts floatingControls): translucent plates in the four corners. */
+  float?: ReturnType<typeof floatingControls>;
 }
 
 export const LANDSCAPE_HUD: HudMetrics = {
@@ -429,9 +501,25 @@ export class Hud {
   private readonly readyFit = new DeviceTextFit();
   private readonly featFit = new DeviceTextFit();
   private readonly featLine?: Phaser.GameObjects.Text;
+  /** Milestone 63, the floating layout: the plate behind the "Next" line and the tax line. */
+  private tagPlate?: Phaser.GameObjects.Graphics;
+  private tagKey = '';
+  private tagRect: Rect | null = null;
+  /** Milestone 64 (new interface, not test mode): the Start Wave pulse, the smooth recharge fill and its flash. */
+  private readonly feel: PressFeel;
+  private readonly feelNow?: () => number;
+  private readonly startPulse?: Phaser.GameObjects.Graphics;
+  /** Since when (real ms) Start Wave has been the next thing to do with no touch; null while it is not. */
+  private pulseSince: number | null = null;
+  private pulseKey = '';
+  private wasRecharging = false;
+  private chargedAt = -Infinity;
+  private goldTrue = 0;
 
   constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }) {
     const modern = skinFor(scene) === 'battle';
+    this.feel = modern ? pressFeel(scene) : 'none';
+    this.feelNow = modern ? feelClock(scene) : undefined;
     const m = modern ? cleanHudMetrics(layout, hudMetrics(layout), siegeScreens) : { ...hudMetrics(layout) };
     if (this.siegeScreens && m.portrait && !modern) m.statY = 20;
     this.m = m;
@@ -445,16 +533,23 @@ export class Hud {
         continue;
       }
       if (modern) {
-        if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, 22);
+        if (i === 0 && m.float) timberPlate(counter, band);
+        else if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, 22);
         else {
           const dock = controlPaint(scene, scene.add.graphics());
           const g = dock.begin(band);
-          g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
-          rounded(g, m.portrait
-            ? { x: 4, y: m.barTop - 2, width: layout.width - 8, height: CLEAN_BUILD_H + 2 }
-            : { x: 12, y: m.barTop - 2, width: 595, height: 69 });
+          // The floating layout has no strip: scenery shows between and behind its two plates.
+          // Its tower cards are on a timber plate; the wave controls stand on their own.
+          if (m.float) timberPlate(g, m.float.cardsPlate);
+          else {
+            g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
+            rounded(g, m.portrait
+              ? { x: 4, y: m.barTop - 2, width: layout.width - 8, height: CLEAN_BUILD_H + 2 }
+              : { x: 12, y: m.barTop - 2, width: 595, height: 69 });
+          }
           dock.image.setName('clean-dock');
           dock.finish();
+          if (m.float) this.tagPlate = scene.add.graphics().setName('clean-tag').setVisible(false);
         }
         continue;
       }
@@ -500,16 +595,18 @@ export class Hud {
     this.next.setName('wave-preview');
     if (modern) {
       const [, livesX, waveX] = statColumns(m);
-      this.gold.setColor(CLEAN.gold);
-      this.lives.setX(livesX).setColor(CLEAN.ink);
-      this.wave.setX(waveX).setColor(CLEAN.ink);
+      this.gold.setColor(m.float ? WOOD.ink : CLEAN.gold);
+      this.lives.setX(livesX).setColor(m.float ? WOOD.ink : CLEAN.ink);
+      this.wave.setX(waveX).setColor(m.float ? WOOD.ink : CLEAN.ink);
       this.tag.setVisible(false);
       const size = m.portrait ? 25 : 14;
-      this.taxLine.setPosition(m.preview.x + (m.portrait ? 25 : 17), m.portrait ? m.preview.y - 30 : m.bands[0].y + 16)
+      this.taxLine.setPosition(m.preview.x + (m.float ? 24 : m.portrait ? 25 : 17), m.float ? m.float.middle.y + 5 : m.portrait ? m.preview.y - 30 : m.bands[0].y + 16)
         .setOrigin(0).setStyle({ fontSize: size, color: CLEAN.subdued, metrics: textMetrics(size), fontStyle: battleWeight(false) })
         .setFixedSize(0, 0).setWordWrapWidth(m.preview.width - (m.portrait ? 25 : 17));
       this.next.setPosition(m.preview.x, m.preview.y).setOrigin(0).setWordWrapWidth(m.preview.width)
         .setStyle({ fontSize: m.portrait ? 24 : 14, metrics: textMetrics(m.portrait ? 24 : 14), color: CLEAN.subdued, fontStyle: battleWeight(false) });
+      // The floating layout: both lines are written on parchment.
+      if (m.float) for (const label of [this.next, this.taxLine]) label.setColor(WOOD.ink).setFontStyle(battleWeight(true));
       if (siegeScreens) {
         // Preview above the rules on a phone. The desktop puts the rules alongside the crest and stats.
         this.taxLine.setPosition(m.preview.x + (m.portrait ? 28 : 18), m.portrait ? 137 : 10);
@@ -526,7 +623,10 @@ export class Hud {
       fontSize: m.specialFont,
       labelInset: m.portrait ? 4 : undefined,
       right: modern ? undefined : '',
-      icon: modern ? 'bolt' : undefined,
+      // The floating layout: a forged plaque with a jewel over its label (drawn below, with the recharge).
+      icon: modern && !m.float ? 'bolt' : undefined,
+      material: m.float ? 'forge' : undefined,
+      labelY: m.float ? FLOAT_SPECIAL_LABEL_Y : undefined,
     });
     // The recharge fill sits over the button's box and under its label.
     const sb = m.special;
@@ -534,7 +634,7 @@ export class Hud {
       this.readyState = sans(scene, sb.x + sb.width / 2 + 14, sb.y + sb.height * .72,
         PANEL_TEXT.ready, m.portrait ? 25 : 14, '#aaf1d9', true).setOrigin(.5).setVisible(false);
       this.taxGlyph = scene.add.graphics().setVisible(false);
-      glyph(this.taxGlyph, 'window', m.preview.x + 8, this.taxLine.y + (m.portrait ? 12 : 7), m.portrait ? 21 : 14, CLEAN.rose);
+      glyph(this.taxGlyph, 'window', m.preview.x + 8, this.taxLine.y + (m.portrait || m.float ? 12 : 7), m.portrait ? 21 : m.float ? 19 : 14, m.float ? WOOD.heart : CLEAN.rose);
     }
     this.rechargeFill = scene.add.graphics();
     scene.children.moveBelow(this.rechargeFill, this.specialButton.labelObjects[0]);
@@ -553,7 +653,7 @@ export class Hud {
     }
     // Milestone 33: Start Wave's own sound is the horn (or Call next's), so its click plays no tap.
     this.startButton = new Button(scene, m.start, START_WAVE_TEXT, handlers.onStartWave,
-      modern ? { fontSize: m.startFont, primary: true, icon: 'play', sound: null }
+      modern ? { fontSize: m.startFont, primary: true, icon: 'play', sound: null, material: m.float ? 'banner' : undefined }
         : m.portrait ? { fontSize: m.startFont, sound: null } : { sound: null });
     if (m.portrait) {
       // Stack the boss warning by word and give the taxed last-wave notice the same room.
@@ -566,19 +666,29 @@ export class Hud {
           return label.advancedWordWrap(text, label.context, wrapWidth);
         });
     }
-    this.speedButton = new Button(scene, m.speed, '1x', handlers.onToggleSpeed, { onPress: handlers.onSpeedPress, semibold: true, fontSize: modern && m.portrait ? '26px' : modern || m.portrait ? m.startFont : undefined });
+    if (this.feel !== 'none') {
+      this.startPulse = scene.add.graphics().setName('start-pulse');
+      const reach = PULSE.growPx + PULSE.linePx;
+      uiBounds(this.startPulse, { x: m.start.x - reach, y: m.start.y - reach, width: m.start.width + 2 * reach, height: m.start.height + 2 * reach });
+      // Any touch stops the pulse; it may come back after the wait.
+      const touched = () => { if (this.pulseSince !== null) this.pulseSince = performance.now(); };
+      const downs = ['pointerdown', 'pointerdownoutside'];
+      for (const down of downs) scene.input.on(down, touched);
+      scene.events.once('shutdown', () => downs.forEach(down => scene.input.off(down, touched)));
+    }
+    this.speedButton = new Button(scene, m.speed, '1x', handlers.onToggleSpeed, { onPress: handlers.onSpeedPress, semibold: true, material: m.float ? 'iron' : undefined, fontSize: modern && m.portrait ? '26px' : modern || m.portrait ? m.startFont : undefined });
     this.specialMenu = new SpecialMenu(scene, m.menu.left, m.menu.top, handlers.onSpecialPick, layout.map.y, m.menu.size, m.menu.font);
-    this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined);
+    this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined, () => this.goldShort());
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
     if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens);
-    this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined);
-    this.pauseButton = new Button(scene, m.pause, m.portrait ? '' : PAUSE_TEXT.button, handlers.onPause, {
-      bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null,
+    this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined, m.float ? 'iron' : undefined);
+    this.pauseButton = new Button(scene, m.pause, m.portrait || m.float ? '' : PAUSE_TEXT.button, handlers.onPause, {
+      bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null, material: m.float ? 'iron' : undefined,
     });
     this.pauseIcon = scene.add.graphics().fillStyle(COLORS.buttonEdgePicked);
     const iconHeight = m.portrait ? 26 : 21;
     if (modern) uiBounds(this.pauseIcon, m.pause);
-    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait ? 0 : 4, m.portrait ? 29 : 20, 0xe2f5ee);
+    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait || m.float ? 0 : 4, m.float ? 34 : m.portrait ? 29 : 20, m.float ? 0xf0dfb4 : 0xe2f5ee);
     else for (const x of [-11, 4]) this.pauseIcon.fillRect(x, 0, 7, iconHeight);
     // Put the native accessibility target over the plaque. Phaser handles pointer input.
     this.pauseAction = document.createElement('button');
@@ -600,7 +710,7 @@ export class Hud {
         }
       }
       this.pauseIcon.setPosition(m.pause.x + m.pause.width / 2,
-        m.pause.y + (modern ? m.portrait ? PHONE_TOP_CONTROL_CENTER : 10 : m.portrait ? (m.pause.height - iconHeight) / 2 : 16));
+        m.pause.y + (m.float ? m.pause.height / 2 : modern ? m.portrait ? PHONE_TOP_CONTROL_CENTER : 10 : m.portrait ? (m.pause.height - iconHeight) / 2 : 16));
       Object.assign(this.pauseAction.style, {
         left: (b.x + m.pause.x / s.x) + 'px', top: (b.y + m.pause.y / s.y) + 'px',
         width: (m.pause.width / s.x) + 'px', height: (m.pause.height / s.y) + 'px',
@@ -632,6 +742,50 @@ export class Hud {
     this.lives.setColor(flash > 0 ? TEXT.livesFlash : TEXT.hud).setX(this.livesX + dx);
   }
 
+  /** Milestone 64: a press landed on something greyed for want of gold. */
+  goldShort(): void {
+    this.clean?.short();
+  }
+
+  /** Milestone 64: whether the Start Wave pulse (or its still outline) is drawn now. */
+  get pulsing(): boolean {
+    return this.pulseKey !== '';
+  }
+
+  /**
+   * Milestone 64: a bright ring leaves Start Wave's edge, and the button
+   * breathes (a wash over its face, a band round its edge), when starting
+   * the wave is the next thing to do and nothing has been touched for
+   * PULSE.waitMs (feel.ts). Reduced motion: a steady bright outline and wash.
+   */
+  private drawPulse(due: boolean): void {
+    const g = this.startPulse;
+    if (!g) return;
+    const now = performance.now();
+    if (!due) this.pulseSince = null;
+    else this.pulseSince ??= now;
+    const idle = this.pulseSince === null ? -1 : now - this.pulseSince;
+    const ring = this.feel === 'full' ? pulseRing(idle) : null;
+    const still = this.feel === 'still' && idle >= PULSE.waitMs;
+    const key = ring ? `${ring.grow.toFixed(2)}:${ring.alpha.toFixed(3)}` : still ? 'still' : '';
+    if (key === this.pulseKey) return;
+    this.pulseKey = key;
+    g.clear();
+    const { x, y, width, height } = this.startButton.rect;
+    const shape = (grow: number) => roundPoints({ x: x - grow, y: y - grow, width: width + 2 * grow, height: height + 2 * grow }, 16 + grow);
+    const outline = (grow: number, line: number, alpha: number) => g.lineStyle(line, PULSE_BRIGHT, alpha).strokePoints(shape(grow), true);
+    const wash = (alpha: number) => g.fillStyle(PULSE_BRIGHT, alpha).fillPoints(shape(0), true);
+    if (ring) {
+      // The button's breath: a wash over its face and a band round its edge.
+      wash(PULSE.washAlpha * ring.breath);
+      outline(PULSE.bandPx / 2, PULSE.bandPx, PULSE.bandAlpha * ring.breath);
+      outline(ring.grow + PULSE.linePx / 2, PULSE.linePx, ring.alpha);
+    } else if (still) {
+      wash(PULSE.stillWash);
+      outline(PULSE.stillPx / 2, PULSE.stillPx, 1);
+    }
+  }
+
   /** `nowMs`: the clock in play, for the ready pip's pulse; left out in test mode (no pulse). */
   update(state: GameState, speed: 1 | 2 | 3, pick: TowerType | null, special: HudSpecial = { menuOpen: false, aiming: null }, nowMs?: number): void {
     const m = this.m;
@@ -639,7 +793,9 @@ export class Hud {
       if (t.text !== s) t.setText(s);
     };
     const count = (label: Phaser.GameObjects.Text, value: string) => this.clean ? this.clean.count(label, value) : set(label, value);
-    count(this.gold, this.clean ? String(state.gold) : `${HUD_STAT_LABELS[0]} ${state.gold}`);
+    this.goldTrue = state.gold;
+    if (this.clean) this.clean.gold(this.gold, state.gold);
+    else set(this.gold, `${HUD_STAT_LABELS[0]} ${state.gold}`);
     this.cheatMark.setVisible(state.cheated);
     // The sim lets lives go below 0 (the boss's exit costs 5); the HUD shows 0.
     count(this.lives, this.clean ? String(Math.max(0, state.lives)) : `${HUD_STAT_LABELS[1]} ${Math.max(0, state.lives)}`);
@@ -664,6 +820,7 @@ export class Hud {
     }
     if (this.clean) {
       this.clean.fitStats([this.gold, this.lives, this.wave]);
+      this.clean.goldShake(this.gold);
       if (this.featLine && state.level) this.fitSiegeRows(state, !!taxes);
       else this.fitTaxRow(!!taxes, state.cheated, state.level?.taxes?.rationing !== undefined);
     } else if (m.portrait) {
@@ -690,7 +847,8 @@ export class Hud {
     this.drawSiegeCounter(aimText !== null);
     const preview = aimText ?? (state.phase === 'lost' || this.siegeScreens && !this.clean ? '' : this.clean ? this.cleanPreview(state) : previewText(state));
     if (this.next.text !== preview) {
-      const siege = !!state.map.otherRoads?.length;
+      // The Pass's goat track is a second road with no gate: it keeps the ordinary preview place.
+      const siege = state.map.id !== 'pass' && !!state.map.otherRoads?.length;
       const previewX = siege && !m.portrait ? 328 : m.preview.x;
       const previewY = siege && m.portrait ? m.preview.y + 2 : m.preview.y;
       const width = m.preview.width + m.preview.x - previewX;
@@ -735,6 +893,7 @@ export class Hud {
       this.startButton.set(autoWaveText(Math.ceil(state.autoWaveTicks / TICKS_PER_SECOND)), canStartWave(state));
     else this.startButton.set(START_WAVE_TEXT, canStartWave(state));
     if (this.clean) this.startButton.setIcon(call.ok ? 'next' : 'play');
+    this.drawPulse(canStartWave(state) && state.towers.length > 0 && !!special.calm);
     const label = this.startButton.labelObjects[0];
     // A two-digit call bonus in the fallback face uses all but one pixel at either edge.
     const availableWidth = m.start.width - (this.layout === TAXED_PORTRAIT ? 2 : 4);
@@ -755,8 +914,8 @@ export class Hud {
     const ready = specialReady(state);
     const recharge = specialRecharge(state);
     // Milestone 30 follow-up: while the charge refills the label is the countdown ("Wait 15s").
-    this.specialButton.set(recharge ? rechargeText(state.specialRechargeTicks, TICKS_PER_SECOND, m.portrait) : SPECIAL_BUTTON_TEXT, ready);
-    if (this.clean) this.specialButton.setIcon(recharge && state.barrelRecharge ? 'clock' : 'bolt');
+    this.specialButton.set(recharge ? rechargeText(state.specialRechargeTicks, TICKS_PER_SECOND, m.portrait) : ready && m.float ? PANEL_TEXT.ready : SPECIAL_BUTTON_TEXT, ready);
+    if (this.clean && !m.float) this.specialButton.setIcon(recharge && state.barrelRecharge ? 'clock' : 'bolt');
     if (m.portrait && !this.clean) {
       const specialLabel = this.specialButton.labelObjects[0];
       // On the taxed plaque the label can use the space up to the status dot.
@@ -764,7 +923,7 @@ export class Hud {
       const fit = Math.min(1, (m.special.width - (recharge ? 7 : reserved)) / specialLabel.width);
       specialLabel.setScale(fit, this.layout === TAXED_PORTRAIT ? fit : 1);
     }
-    if (this.readyState) {
+    if (this.readyState && !m.float) {
       const { x, y, width, height } = m.special;
       this.readyState.setVisible(ready && this.readyFit.fit(m.portrait ? 25 : 14,
         [textSlot(this.readyState, { x, y: y + height * .5, width, height: height * .5 })]));
@@ -775,18 +934,33 @@ export class Hud {
     const sb = m.special;
     const fillWidth = recharge ? Math.round(sb.width * recharge.progress) : 0;
     const pulse = !this.clean && ready && nowMs !== undefined ? Math.round(4 * (1 + Math.sin(nowMs / 160))) : 0;
-    const key = `${ready}:${recharge ? fillWidth : -1}:${pulse}`;
+    // Milestone 64: the fill crosses the button smoothly in its own shape; when the charge comes back it flashes and the bolt pops.
+    const smooth = this.feelNow !== undefined;
+    const feelNow = this.feelNow?.() ?? 0;
+    if (smooth && this.wasRecharging && !recharge && ready) this.chargedAt = feelNow;
+    this.wasRecharging = !!recharge;
+    const flash = smooth && ready && this.feel === 'full' ? chargeFlash(feelNow - this.chargedAt) : 0;
+    const pop = smooth && ready && this.feel === 'full' ? chargePop(feelNow - this.chargedAt) : 1;
+    if (smooth) this.specialButton.setIconScale(pop);
+    const fillKey = !smooth ? recharge ? fillWidth : -1 : recharge ? Math.round(4 * sb.width * recharge.progress) : flash ? `f${flash.toFixed(3)}` : -1;
+    const key = m.float ? `${ready}:${fillKey}:${pop.toFixed(2)}:${!!recharge && !!state.barrelRecharge}` : `${ready}:${fillKey}:${pulse}`;
     if (this.pipKey !== key) {
       this.pipKey = key;
       const cx = sb.x + sb.width - (m.portrait ? 10 : PIP_INSET);
       const cy = sb.y + sb.height / 2;
       this.pip.clear();
       this.rechargeFill.clear();
-      if (this.clean) {
+      if (m.float) {
+        specialJewel(this.rechargeFill, sb, { ready, progress: recharge ? recharge.progress : null, flash, pop, clock: !!recharge && !!state.barrelRecharge });
+      } else if (this.clean) {
         if (ready) this.pip.lineStyle(1.5, CLEAN.mint).strokePoints(roundPoints({
           x: sb.x + 2, y: sb.y + 2, width: sb.width - 4, height: sb.height - 4,
         }, 15), true);
-        if (recharge && fillWidth > 8) this.pip.fillStyle(CLEAN.mint, .7)
+        if (smooth) {
+          const shape = roundPoints(sb, 16);
+          if (recharge) this.rechargeFill.fillStyle(CLEAN.mint, CHARGE.fill).fillPoints(clipLeft(shape, sb.x + sb.width * recharge.progress), true);
+          else if (flash) this.rechargeFill.fillStyle(CLEAN.mint, flash).fillPoints(shape, true);
+        } else if (recharge && fillWidth > 8) this.pip.fillStyle(CLEAN.mint, .7)
           .fillRect(sb.x + 4, sb.y + sb.height - 6, Math.min(sb.width - 8, fillWidth - 8), 3);
       } else if (ready) {
         this.pip.fillStyle(COLORS.specialPip, 1).fillCircle(cx, cy, PIP_RADIUS);
@@ -799,18 +973,20 @@ export class Hud {
     this.specialMenu.update(special.menuOpen && ready ? availableSpecials(state) : [], !!state.level?.featherBarrels);
     this.bar.update(state, pick);
     this.bossBar.update(state);
+    this.fitTag();
     this.gate?.update(state, special.paused ?? false);
   }
 
   private fitTaxRow(taxed: boolean, cheated: boolean, rationed: boolean): void {
     const m = this.m;
     const head = m.bands[0];
-    const cheatBox = m.portrait ? head : { ...head, x: 636, width: head.x + head.width - 636, y: 64, height: head.y + head.height - 64 };
+    const cheatBox = m.float?.cheat ?? (m.portrait ? head : { ...head, x: 636, width: head.x + head.width - 636, y: 64, height: head.y + head.height - 64 });
     const showCheat = cheated && this.cheatFit.fit(parseInt(m.cheat.size), [textSlot(this.cheatMark, cheatBox)]);
     this.cheatMark.setVisible(showCheat);
     if (!taxed) return;
     const right = m.portrait && rationed ? permitSlot(m).x : m.preview.x + m.preview.width;
-    const area = { x: m.preview.x, y: head.y, width: right - m.preview.x, height: m.preview.y - head.y + (m.portrait ? textInset(this.taxLine) : 0) };
+    const area = m.float ? { ...m.float.middle, height: 32 }
+      : { x: m.preview.x, y: head.y, width: right - m.preview.x, height: m.preview.y - head.y + (m.portrait ? textInset(this.taxLine) : 0) };
     this.taxLine.setVisible(this.taxFit.fit(m.portrait ? 25 : 14, [textSlot(this.taxLine, area, true)]));
   }
 
@@ -839,8 +1015,19 @@ export class Hud {
     const head = m.bands[0];
     const right = !this.featLine && m.portrait && cheated && this.cheatMark.visible
       ? this.cheatMark.x - this.cheatMark.width - 8 : x + width;
-    const area = { x: head.x, y: head.y, width: right - head.x,
+    const area = m.float?.middle ?? { x: head.x, y: head.y, width: right - head.x,
       height: this.featLine && m.portrait ? this.taxLine.y - head.y + textInset(this.next) : head.height };
+    if (m.float) {
+      // Under the tax line when there is one; otherwise in the middle of the dock's height. The line is
+      // moved only when its place changes: a text that moves every frame has the whole interface redrawn.
+      const taxed = this.taxLine.visible;
+      const slotY = y + (taxed ? 25 : 0);
+      const fits = this.previewFit.fit(14, [textSlot(this.next, area, true, slotY)]);
+      const top = taxed ? slotY : area.y + Math.max(4, Math.floor((area.height - this.next.height) / 2));
+      if (this.next.x !== x || this.next.y !== top) this.next.setPosition(x, top);
+      this.next.setVisible(fits);
+      return;
+    }
     this.next.setPosition(x, y);
     if (m.portrait) {
       const line = Math.max(24, minimumTextSize(this.next)) + 3;
@@ -851,6 +1038,40 @@ export class Hud {
     const fits = this.previewFit.fit(m.portrait ? 24 : 14, [textSlot(this.next, area, true)]);
     this.next.setVisible(fits);
 
+  }
+
+  /** The floating layout's plates, keyed `plate:<name>`: nothing is tapped on them, but none may lie over a cell. */
+  private plates(): Record<string, Rect> {
+    const float = this.m.float;
+    if (!float) return {};
+    return {
+      'plate:stats': float.stats, 'plate:corner': float.topPlate, 'plate:towers': float.cardsPlate, 'plate:wave': float.controlsPlate,
+      ...(this.tagRect ? { 'plate:next': this.tagRect } : {}),
+    };
+  }
+
+  /**
+   * The floating layout: the tax line and the "Next" line under it sit on a
+   * tag as large as they are, in the clear middle of the bottom edge.
+   */
+  private fitTag(): void {
+    const g = this.tagPlate;
+    const middle = this.m.float?.middle;
+    if (!g || !middle) return;
+    const next = this.next.visible && !!this.next.text;
+    const tax = this.taxLine.visible && !!this.taxLine.text;
+    const width = Math.ceil(Math.max(next ? this.next.width + 20 : 0, tax ? this.taxLine.width + 44 : 0));
+    const lines = (tax ? this.taxLine.height + 2 : 0) + (next ? this.next.height : 0);
+    const top = tax ? middle.y + 4 : this.next.y;
+    const key = `${width}:${lines}:${top}`;
+    if (key === this.tagKey) return;
+    this.tagKey = key;
+    g.clear().setVisible(width > 0);
+    this.tagRect = null;
+    if (!width) return;
+    const plate = this.tagRect = { x: middle.x, y: top - 4, width, height: lines + 8 };
+    uiBounds(g, plate);
+    parchment(g, plate, 5);
   }
 
   private cleanPreview(state: GameState): string {
@@ -881,7 +1102,8 @@ export class Hud {
 
   strings(): HudStrings {
     return {
-      gold: this.clean ? `${HUD_STAT_LABELS[0]} ${this.gold.text}` : this.gold.text,
+      // The true figure, not the one the count is passing through.
+      gold: this.clean ? `${HUD_STAT_LABELS[0]} ${this.goldTrue}` : this.gold.text,
       lives: this.clean ? `${HUD_STAT_LABELS[1]} ${this.lives.text}` : this.lives.text,
       wave: this.clean ? `${HUD_STAT_LABELS[2]} ${this.wave.text}` : this.wave.text,
       next: this.next.text,
@@ -908,6 +1130,7 @@ export class Hud {
       ...(this.pauseIcon.visible ? { pause: this.pauseButton.rect } : {}),
       special: { ...this.specialButton.rect },
       ...this.bar.rects(),
+      ...this.plates(),
       ...this.specialMenu.rects(),
       ...this.siegeRects(),
     };

@@ -12,6 +12,7 @@ import { CLEAN } from '../ui/newTheme';
 // centred on his body (drawn `lift` px above his path position), and no
 // small hp bar (the HUD boss bar shows his hp).
 
+import { thinBars, type BarSpot } from './barThin';
 import type Phaser from 'phaser';
 import { ENEMY_STATS, enemyMaxHp, enemyPosition, isBoss, isTarred, type Enemy, type EnemyType, type GameState, type Point } from '../../sim';
 import type { PaintedBody } from '../anim/enemySprites';
@@ -191,8 +192,19 @@ export function drawHpBars(g: Phaser.GameObjects.Graphics, state: GameState, lay
   stopped?: BlockedPositions, bodyTop?: (id: number) => PaintedBody | undefined, siege = false, clean = false,
   anchor?: (id: number) => Point | null): void {
   if (bodyTop) return paintedBars(g, state, layout, bodyTop, siege, clean);
+  // Milestone 63, the 3D look: over a crowd, bars that would lie over one another are thinned to the most hurt (barThin.ts).
+  let shown: Set<number> | null = null;
+  if (anchor) {
+    const spots: BarSpot[] = [];
+    for (const enemy of state.enemies) {
+      const maxHp = enemy.maxHp ?? enemyMaxHp(enemy.type, state.difficulty), over = enemy.hp < maxHp && !isBoss(enemy) ? anchor(enemy.id) : null;
+      if (over) spots.push({ id: enemy.id, x: over.x, y: over.y, fraction: Math.max(0, enemy.hp) / maxHp });
+    }
+    shown = new Set(thinBars(spots, BAR_WIDTH + 2, (clean ? 7 : BAR_HEIGHT + 2)).map((spot) => spot.id));
+  }
   // `g` is screen-space (milestone 32b): a bar stays level above its sprite in any layout.
   for (const enemy of state.enemies) {
+    if (shown && !shown.has(enemy.id)) continue;
     // Full hp on this level (milestone 25): Easy and Hard scale it; an
     // endless wave's enemy carries its own (milestone 26).
     const maxHp = enemy.maxHp ?? enemyMaxHp(enemy.type, state.difficulty);

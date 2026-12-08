@@ -3,11 +3,13 @@
 // is an edit here (plus regenerated screenshot baselines). Tests that check a
 // display string build it from these tables, so a rename changes no test.
 
-import { LEVELS } from '../sim/levels.ts';
+import { LEVELS, allTowers } from '../sim/levels.ts';
+import { ACT_THREE_LEVELS } from '../sim/actThreeLevels.ts';
 import { BOONS } from '../sim/boons.ts';
 import { BARREL_RECHARGE_TICKS } from '../sim/specials.ts';
+import { PURSE_GOLD } from '../sim/helps.ts';
 import { TICKS_PER_SECOND } from '../sim/time.ts';
-import type { BoonId, Difficulty, EnemyType, LevelDef, LevelFeat, LevelTaxes, MapId, SpecialType, TargetingMode, TaxKind, TowerLevel, TowerType, UpgradePath } from '../sim';
+import type { BoonId, Difficulty, EnemyType, LevelDef, LevelFeat, LevelMapId, LevelTaxes, MapId, SpecialType, TargetingMode, TaxKind, TowerLevel, TowerType, UpgradePath } from '../sim';
 
 /** The wave 10 boss (docs/SCOPE-v4.md, milestone 23): the HUD boss bar and the wave 10 preview. */
 export const BOSS_NAME = 'Assessor Grumblefoot';
@@ -86,8 +88,9 @@ export const KEEP_TEXT = {
   back: 'Back to title',
 } as const;
 
-export const MAP_NAMES: Readonly<Record<MapId | 'keep', string>> = {
+export const MAP_NAMES: Readonly<Record<LevelMapId, string>> = {
   keep: OLD_KEEP_NAME,
+  pass: 'Mountain Pass',
   meadow: 'Meadow',
   switchback: 'Switchback',
   riverbend: 'Riverbend',
@@ -106,6 +109,8 @@ export const TITLE_TEXT = {
   look: 'Look',
   classic: 'Classic',
   painted: 'Painted',
+  /** Milestone 65: the third look, and the default. */
+  '3d': '3D',
   play: 'Play',
   prompt: 'Pick a difficulty and a map, then press Play',
 } as const;
@@ -261,6 +266,9 @@ export const TAR_BARREL_DESCRIPTION = `Feathers a crowd. Next special in ${feath
 /** The HUD's special button label (milestone 25b). */
 export const SPECIAL_BUTTON_TEXT = 'Special';
 
+/** The word the 3D look's archers call over the town as the Fire Arrows volley looses (milestone 63). */
+export const FIRE_ARROWS_LOOSE_TEXT = 'LOOSE!';
+
 /** The verb in the aim banner per special (milestone 30). */
 const SPECIAL_VERBS: Readonly<Record<SpecialType, string>> = { keg: 'throw', tarBarrel: 'drop', fireArrows: 'shoot', barricade: 'place', guards: 'send' };
 
@@ -334,6 +342,12 @@ export function speedLabel(speed: 1 | 2 | 3): string {
 
 /** The small mark under the Gold readout once the gold cheat was used (milestone 30). */
 export const CHEAT_MARK = 'cheat used';
+
+/** Milestone 71: the short banner each hidden help shows when it works (heading and line under it). */
+export const HELP_TEXT = {
+  purse: { text: 'A purse in the grass.', sub: `${PURSE_GOLD} gold.` },
+  quickHands: { text: 'Quick hands.', sub: 'The Special is ready.' },
+} as const;
 
 /**
  * Milestone 31 (effects): the wave banners ("Wave 3", "Wave 3 cleared" with
@@ -443,8 +457,10 @@ function taxValue(level: LevelDef, key: TaxKind): number {
   return value;
 }
 
+const taxedLevels: readonly LevelDef[] = [...LEVELS, ...ACT_THREE_LEVELS];
+
 function levelTaxWord(id: number, key: TaxKind): string {
-  return numberWord(taxValue(LEVELS.find(level => level.id === id)!, key));
+  return numberWord(taxValue(taxedLevels.find(level => level.id === id)!, key));
 }
 
 /** Commissioned wording with the amounts read from the same record as combat. */
@@ -461,6 +477,7 @@ export function secondActNotice(level: LevelDef): string {
     case 'curfew+noLoitering': return `Curfew, and no loitering. Towers reach ${spokenShare(tax('curfew'))} less far; waves come ${numberWord(tax('noLoitering'))} seconds apart.`;
     case 'forcedMarch+rationing': return `${capitalized(numberWord(tax('rationing')))} permits, and my collectors march ${percent(tax('forcedMarch'))} faster.`;
     case 'windowTax+curfew': return `Windows again, and a curfew. Each tower adds ${percent(tax('windowTax'))} to the next; all shoot ${spokenShare(tax('curfew'))} less far.`;
+    case 'windowTax+rationing': return `${capitalized(numberWord(tax('rationing')))} tower permits, each in triplicate. Every tower you build adds ${percent(tax('windowTax'))} to the price of the next.`;
     case 'frozenPurse+curfew': return `Purse frozen: ${tax('frozenPurse')} gold a wave, nothing for kills. Towers reach ${spokenShare(tax('curfew'))} less far.${level.endingBoss && ENEMY_NAMES[level.endingBoss] === GRUMBLEMAW_NAME ? ' I am coming myself.' : ''}`;
     // Tax combinations without a commissioned notice use one sentence per rule.
     default: return kinds.map(key => key === 'rationing'
@@ -513,11 +530,21 @@ export const LEVEL_NAMES: Readonly<Record<number, { name: string; twist: string 
   18: { name: `${capitalized(levelTaxWord(18, 'rationing'))} at the Gate`, twist: `Give ${levelTaxWord(18, 'rationing')} towers time to stop a faster column.` },
   19: { name: 'The Sash Levy', twist: 'Choose the site before paying for the windows.' },
   20: { name: 'The Last Writ', twist: 'Hold the river until the King arrives.' },
-  21: { name: 'Rent Overdue', twist: 'Hold the east road at the gate.' },
-  22: { name: 'Feather Beds', twist: 'Shake out pillows over the west road.' },
-  23: { name: 'Both Roads', twist: 'Defend both roads from the open wall spots.' },
-  24: { name: 'Quartering', twist: 'Decide whether the wall spot is worth the gold.' },
-  25: { name: ENEMY_NAMES.ram, twist: 'Send the Ram back before the King arrives.' },
+  21: { name: 'Requisitioned', twist: 'Hold the Meadow without the Cannon or the Mortar.' },
+  22: { name: 'The Embargo', twist: 'Nothing can be upgraded. Cover the bends with more towers.' },
+  23: { name: 'Audit Season', twist: `Be ready each time ${BOSS_NAME} calls.` },
+  24: { name: 'Compound Interest', twist: 'Each short wave is tougher than the last. Keep pace.' },
+  25: { name: 'Permits in Triplicate', twist: `Choose ${levelTaxWord(25, 'rationing')} towers as each one grows dearer.` },
+  26: { name: 'The Climb', twist: 'Cover the coil, where the road doubles back on itself.' },
+  27: { name: 'The Crest', twist: `Put bows on the high ground. Ground towers cannot touch ${ENEMY_NAMES.harpy}s.` },
+  28: { name: 'The Narrows', twist: 'Towers reach less far. High ground wins some of it back.' },
+  29: { name: 'The Goat Track', twist: `${ENEMY_NAMES.wolf}s take the goat track past the coil. Guard the crest.` },
+  30: { name: 'The Summit', twist: `Hold the pass against ${BOSS_NAME}, then the King.` },
+  31: { name: 'Rent Overdue', twist: 'Hold the east road at the gate.' },
+  32: { name: 'Feather Beds', twist: 'Shake out pillows over the west road.' },
+  33: { name: 'Both Roads', twist: 'Defend both roads from the open wall spots.' },
+  34: { name: 'Quartering', twist: 'Decide whether the wall spot is worth the gold.' },
+  35: { name: ENEMY_NAMES.ram, twist: 'Send the Ram back before the King arrives.' },
 };
 
 const endingLead = 'The King went home with empty pockets.';
@@ -531,7 +558,10 @@ export const STORY_TEXT = {
   secondActNotice: 'The King has thought of new taxes.',
   secondActClose: 'He will be back, and he is bringing the army.',
   thirdActNotice: 'No more notices. The King marches on your town with his whole army.',
-  thirdActReply: 'We moved to the Old Keep. The tea went in the moat.',
+  thirdActReply: 'Let him march. The road has a toll, and we collect it.',
+  thirdActClose: 'The army is still coming. The town is moving to the Old Keep.',
+  fourthActNotice: 'You cannot hide your gold from me. I will have it, and the walls around it.',
+  fourthActReply: 'We moved to the Old Keep. The tea went in the moat.',
   siegeEnding: 'The King rode home in a tarred and feathered carriage, unpaid. The town kept its gold and opened a market with no stamps. Taxation is theft.',
   secondActReply: 'Fetch the ledger. We have a few deductions.',
   ending: `${endingLead} The gold stayed where it was earned. Taxation is theft.`,
@@ -545,13 +575,53 @@ export const OWNER_TEXT = {
   opening: 'Act 1 broadside',
   secondAct: 'Act 2 broadside',
   thirdAct: 'Act 3 broadside',
+  fourthAct: 'Act 4 broadside',
   firstClose: 'Level 10 close',
   ending: 'Level 20 ending',
   secondClose: 'Act Two close',
-  siegeEnding: 'Level 25 ending',
+  siegeEnding: 'Level 35 ending',
   reset: 'Show story screens again this session',
   back: 'Back to title',
 } as const;
+
+function actThreeLevel(id: number): LevelDef {
+  return ACT_THREE_LEVELS.find(level => level.id === id)!;
+}
+
+/** The waves in which a boss walks, counted from the level's own record. */
+function bossWaves(level: LevelDef): number[] {
+  return level.waves.flatMap((wave, index) => wave.groups.some(group => group.type === 'boss') ? [index + 1] : []);
+}
+
+const auditVisits = (id: number) => numberWord(bossWaves(actThreeLevel(id)).length);
+
+/** What an Act Three level changes that is not a tax, in card order, read from its record. */
+export function levelBendRows(level: LevelDef): { title: string; description: string }[] {
+  if (!ACT_THREE_LEVELS.some(entry => entry.id === level.id)) return [];
+  const rows: { title: string; description: string }[] = [];
+  const taken = allTowers.filter(type => !level.allowedTowers.includes(type));
+  if (taken.length) rows.push({ title: 'Requisition', description: `no ${taken.map(type => TOWER_NAMES[type]).join(' or ')}` });
+  if (level.maxTowerLevel === 1) rows.push({ title: 'Embargo', description: 'no tower can be upgraded' });
+  const visits = bossWaves(level);
+  if (visits.length > 1) {
+    rows.push({ title: 'Audit', description: `${BOSS_NAME} comes in waves ${visits.slice(0, -1).join(', ')} and ${visits.at(-1)}` });
+  }
+  if (level.hpGrowthStart === 1) rows.push({ title: 'Interest', description: 'collectors grow tougher every wave' });
+  const byTrack = [...new Set(level.waves.flatMap(wave => wave.groups.filter(group => group.road !== undefined).map(group => group.type)))];
+  if (byTrack.length) {
+    rows.push({ title: 'Goat track', description: `${byTrack.map(type => ENEMY_NAMES[type] + 's').join(' and ')} take a second road past the coil` });
+  }
+  return rows;
+}
+
+/** Every rule on a level's card that is not its feat: its bends, then its taxes. */
+export function levelRuleRows(level: LevelDef): { kind?: TaxKind; title: string; description: string }[] {
+  return [...levelBendRows(level), ...levelTaxRows(level.taxes ?? {})];
+}
+
+export function levelRuleLines(level: LevelDef): string[] {
+  return levelRuleRows(level).map(({ title, description }) => `${title}: ${description}`);
+}
 
 const secondActReplies: Readonly<Record<number, string>> = {
   11: 'We put the money into the roof.',
@@ -580,11 +650,21 @@ export const LEVEL_STORY: Readonly<Record<number, { notice: string; reply: strin
   ...Object.fromEntries(secondAct.map(level => [
     level.id, { notice: secondActNotice(level), reply: secondActReplies[level.id] },
   ])),
-  21: { notice: "You hide in my grandfather's keep. The rent is overdue. So is the tax on the rent.", reply: 'We never signed the lease.' },
-  22: { notice: 'I hear you sleep soundly in there. Sleep is now taxed, by the hour.', reply: 'No vote, no tax. Have some feathers.' },
-  23: { notice: 'Who built those roads? I did, with your gold. My surveyor has condemned your wall.', reply: 'We paid for the roads. Walk home on them.' },
-  24: { notice: 'A soldier of mine will lodge on your wall. Feed him, and thank me for it.', reply: 'No quarter without consent. He bunks with the Trolls.' },
-  25: { notice: 'Final notice. Pay what you owe for the privilege of being ruled.', reply: 'Taxation is theft. Returned to sender.' },
+  21: { notice: 'My army requires your Cannon and your Mortar. They are requisitioned. A receipt will follow.', reply: 'Keep the receipt. We kept the town.' },
+  22: { notice: 'An embargo on improvements. No tower in this town is to be made better than I left it.', reply: 'We did not improve them. We built more.' },
+  23: { notice: `It is audit season. ${BOSS_NAME} will call ${auditVisits(23)} times, and he brings his ledger.`, reply: `${capitalized(auditVisits(23))} visits. His ledger still says nothing.` },
+  24: { notice: 'What you owe me grows with every hour. So do the collectors I send for it.', reply: 'We never borrowed it. Charge the interest to yourself.' },
+  25: { notice: secondActNotice(actThreeLevel(25)), reply: `All ${levelTaxWord(25, 'rationing')} forms are filled in. Read them on the way home.` },
+  26: { notice: 'My army takes the mountain road. Stand aside, or be counted among the potholes.', reply: 'The road passes our guns three times. Thank you for using it.' },
+  27: { notice: `My ${ENEMY_NAMES.harpy}s do not care for roads. They will collect from above.`, reply: 'So we climbed higher. The view of them was excellent.' },
+  28: { notice: secondActNotice(actThreeLevel(28)), reply: 'We measured from the top of the hill.' },
+  29: { notice: `My ${ENEMY_SHORT_NAMES.wolf}s have found a goat track around your little coil. Goats pay tax too.`, reply: `The goats send their regards. The ${ENEMY_SHORT_NAMES.wolf}s stayed for dinner.` },
+  30: { notice: `${BOSS_NAME} will meet you at the summit. I shall follow, to see what is left.`, reply: 'Two came up the mountain. The gold stayed at the top.' },
+  31: { notice: "You hide in my grandfather's keep. The rent is overdue. So is the tax on the rent.", reply: 'We never signed the lease.' },
+  32: { notice: 'I hear you sleep soundly in there. Sleep is now taxed, by the hour.', reply: 'No vote, no tax. Have some feathers.' },
+  33: { notice: 'Who built those roads? I did, with your gold. My surveyor has condemned your wall.', reply: 'We paid for the roads. Walk home on them.' },
+  34: { notice: 'A soldier of mine will lodge on your wall. Feed him, and thank me for it.', reply: 'No quarter without consent. He bunks with the Trolls.' },
+  35: { notice: 'Final notice. Pay what you owe for the privilege of being ruled.', reply: 'Taxation is theft. Returned to sender.' },
 };
 
 export const CAMPAIGN_TEXT = {
@@ -594,7 +674,8 @@ export const CAMPAIGN_TEXT = {
   actOne: 'Act One',
   actTwo: 'Act Two',
   actThree: 'Act Three',
-  actTabs: ['Act I', 'Act II', 'Act III'],
+  actFour: 'Act Four',
+  actTabs: ['Act I', 'Act II', 'Act III', 'Act IV'],
   gateRule: 'The gate holds walkers. Repair it between waves.',
   featStar: 'Third star: level feat',
   inForce: 'In force',
@@ -623,11 +704,15 @@ export const LEVEL_NEW: Readonly<Record<number, string>> = {
   ...Object.fromEntries(secondAct.map(level => [level.id,
     (Object.keys(TAX_NAMES) as TaxKind[]).filter(key => level.taxes![key] !== undefined).map(key => TAX_NAMES[key]).join(' and '),
   ])),
-  21: 'Gate, Repair, Last stand and high ground',
-  22: 'Pillow windows',
-  23: 'Two roads and Royal Survey',
-  24: 'Quartering',
-  25: 'The Final Notice',
+  ...Object.fromEntries(ACT_THREE_LEVELS.map(level => [level.id, levelRuleRows(level).map(row => row.title).join(' and ')])),
+  26: 'The Mountain Pass and its coil',
+  27: 'High ground on the crest',
+  30: `${BOSS_NAME} and ${GRUMBLEMAW_NAME}`,
+  31: 'Gate, Repair, Last stand and high ground',
+  32: 'Pillow windows',
+  33: 'Two roads and Royal Survey',
+  34: 'Quartering',
+  35: 'The Final Notice',
 };
 
 export const GATE_TEXT = {
@@ -677,7 +762,7 @@ export const tipsHeading = (id: number): string => `Level ${id} tips`;
 const manualWaveTip = `The first and last waves wait for ${START_WAVE_TEXT}.`;
 
 function thirdStarTip(id: number): string {
-  const feat = LEVELS.find(level => level.id === id)!.feat!;
+  const feat = taxedLevels.find(level => level.id === id)!.feat!;
   switch (feat.kind) {
     case 'maxTowers': return `Once you build ${feat.limit} towers, upgrade them for the third star.`;
     case 'noSpecials': return 'Leave specials unused for the third star.';
@@ -714,11 +799,21 @@ function campaignTips(touch: boolean): Readonly<Record<number, readonly string[]
     18: [`Place your ${levelTaxWord(18, 'rationing')} towers where their rings overlap.`, 'Upgrade them to keep up with the faster packs.'],
     19: ['Check the shorter ring before you buy.', 'An upgrade costs the usual price.'],
     20: ['Keep bows near the trail to cover Royal Harpies.', 'Save part of each payment for the King.'],
-    21: ['Use high ground to reach farther. The wall is ours.', 'Mend the gate between waves. Keep bows for Royal Harpies.', 'Gate down? Towers fire double for a moment. Hold the yard.'],
-    22: [`${action} a lit window: tar and feathers on the crowd below.`, 'One pillow per window. Make the King count them.'],
-    23: ['We paid for both roads. Put towers on both.', 'The Survey closes wall spots. Use the open spots.'],
-    24: ['Pay off the Redcoat in setup to build on his spot.', 'He eats for free. Pay him off only if you need the spot.'],
-    25: ['Tar and feather the Ram. Return the notice to sender.', 'Keep towers in reach of the gate for the King.'],
+    21: ['The King took the Cannon and the Mortar. Bows open the day.', 'Tar under a Fire Pot does the heavy work now.', thirdStarTip(21)],
+    22: ['No tower can be upgraded. Spend on more towers.', 'A Tar Pit helps every tower that can reach it.', thirdStarTip(22)],
+    23: [`${BOSS_NAME} comes ${auditVisits(23)} times.`, 'He pays well when he falls. Spend it before he returns.', thirdStarTip(23)],
+    24: ['Every wave is tougher than the one before it.', 'Upgrades keep pace better than new towers.', thirdStarTip(24)],
+    25: [`${capitalized(levelTaxWord(25, 'rationing'))} permits, and each tower dearer than the last.`, 'Upgrades need no permit and pay no window tax.', thirdStarTip(25)],
+    26: ['The road coils three times. One tower can cover every lane.', `${ENEMY_SHORT_NAMES.wolf}s run fast. Tar on the coil holds them under your guns.`, thirdStarTip(26)],
+    27: [`Cannon, Mortar and Tar Pit cannot touch ${ENEMY_NAMES.harpy}s.`, 'Towers on the high ground along the crest reach farther.', thirdStarTip(27)],
+    28: ['Towers reach less far. Check the ring before you build.', 'High ground gives back some of the reach.', thirdStarTip(28)],
+    29: [`${ENEMY_SHORT_NAMES.wolf}s come by the goat track and miss the coil.`, 'Guard the crest, where the track meets the road.', thirdStarTip(29)],
+    30: [`${BOSS_NAME} comes in wave ${numberWord(bossWaves(actThreeLevel(30))[0])}. Have upgrades ready.`, 'Keep gold back for the King at the end.', thirdStarTip(30)],
+    31: ['Use high ground to reach farther. The wall is ours.', 'Mend the gate between waves. Keep bows for Royal Harpies.', 'Gate down? Towers fire double for a moment. Hold the yard.'],
+    32: [`${action} a lit window: tar and feathers on the crowd below.`, 'One pillow per window. Make the King count them.'],
+    33: ['We paid for both roads. Put towers on both.', 'The Survey closes wall spots. Use the open spots.'],
+    34: ['Pay off the Redcoat in setup to build on his spot.', 'He eats for free. Pay him off only if you need the spot.'],
+    35: ['Tar and feather the Ram. Return the notice to sender.', 'Keep towers in reach of the gate for the King.'],
   };
 }
 
@@ -729,7 +824,8 @@ export const levelTips = (id: number, touch: boolean): readonly string[] => (tou
 /** Hidden Meadow benchmark readout, ordered from lowest to highest detail. */
 export const SHOWPIECE_DETAIL = ['Detail · Low', 'Detail · Medium', 'Detail · High'] as const;
 
-const ROAD_NAMES: Readonly<Record<string, string>> = { east: 'East', west: 'West' };
+// The Pass's main road has no id of its own; its goat track does.
+const ROAD_NAMES: Readonly<Record<string, string>> = { east: 'East', west: 'West', '': 'Road', goat: 'Track' };
 
 export function roadName(id: string): string {
   return ROAD_NAMES[id] ?? id;

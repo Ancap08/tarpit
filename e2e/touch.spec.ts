@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { TarpitTestApi } from '../src/game/testGlobal';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Tablet project only (playwright.config.ts): a 1024x768 touch viewport, the
 // canvas fitted at 1024 / 960 with letterboxing above and below. Every input
@@ -177,6 +177,7 @@ test('the title menu: tap Hard, then Play, starts a Hard game (milestone 25)', a
 // Non-test mode: the real loop runs. Milestone 32b replaced the turn-your-device
 // card (and its pause) with the portrait layout: turning keeps the game ticking.
 test('portrait switches to the portrait layout and keeps ticking the same game; landscape switches back', async ({ page }) => {
+  await keepLook(page);
   await page.goto('/');
   await waitForTitle(page);
   await tap(page, 'title:play');

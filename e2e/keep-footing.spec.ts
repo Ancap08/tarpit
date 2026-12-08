@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { GameScene } from '../src/game/GameScene';
+import { keepId } from './campaignOrder';
 
 async function openKeep(page: Page, level: number, still = true, ui = 'new'): Promise<void> {
   await page.goto(`/?${still ? 'test=1&' : ''}ui=${ui}&owner=1&keep=${level}`);
@@ -13,22 +14,23 @@ const views = [
 ] as const;
 
 // Visual landmarks in the board-local image. These start at the door and
-// continue past the apron into the original paving, including level 22's
-// approach from the opposite side. The sprite is part of the sample. Level
-// 21 has one continuous board from approach to sill (rent-overdue.ts).
-const levels = [22, 23, 24, 25] as const;
-const approaches = {
+// continue past the apron into the original paving, including the Keep's
+// second level's approach from the opposite side. The sprite is part of the
+// sample. The Keep's first level has one continuous board from approach to
+// sill (rent-overdue.ts).
+const levels = [keepId(2), keepId(3), keepId(4), keepId(5)];
+const approaches: Record<'landscape' | 'portrait', Record<number, number[][]>> = {
   landscape: {
-    22: [[-2, 12], [10, 17], [25, 21], [46, 25], [68, 27], [90, 33], [110, 43], [129, 60]],
-    23: [[-2, 12], [-2, 28], [2, 44], [15, 58], [28, 71], [51, 81]],
-    24: [[-2, 12], [6, 23], [14, 40], [15, 58], [21, 79], [40, 100]],
-    25: [[-2, 12], [6, 23], [11, 41], [10, 58], [21, 79], [39, 100]],
+    [keepId(2)]: [[-2, 12], [10, 17], [25, 21], [46, 25], [68, 27], [90, 33], [110, 43], [129, 60]],
+    [keepId(3)]: [[-2, 12], [-2, 28], [2, 44], [15, 58], [28, 71], [51, 81]],
+    [keepId(4)]: [[-2, 12], [6, 23], [14, 40], [15, 58], [21, 79], [40, 100]],
+    [keepId(5)]: [[-2, 12], [6, 23], [11, 41], [10, 58], [21, 79], [39, 100]],
   },
   portrait: {
-    22: [[-2, 12], [12, 23], [30, 33], [48, 42], [57, 57], [54, 77], [36, 93]],
-    23: [[-2, 12], [-16, 22], [-36, 28], [-55, 33], [-72, 42], [-82, 62], [-85, 80]],
-    24: [[-2, 12], [-15, 22], [-34, 28], [-54, 29], [-76, 32], [-95, 44], [-113, 56]],
-    25: [[-2, 12], [-15, 22], [-35, 27], [-55, 25], [-74, 27], [-93, 37], [-110, 58]],
+    [keepId(2)]: [[-2, 12], [12, 23], [30, 33], [48, 42], [57, 57], [54, 77], [36, 93]],
+    [keepId(3)]: [[-2, 12], [-16, 22], [-36, 28], [-55, 33], [-72, 42], [-82, 62], [-85, 80]],
+    [keepId(4)]: [[-2, 12], [-15, 22], [-34, 28], [-54, 29], [-76, 32], [-95, 44], [-113, 56]],
+    [keepId(5)]: [[-2, 12], [-15, 22], [-35, 27], [-55, 25], [-74, 27], [-93, 37], [-110, 58]],
   },
 };
 
@@ -206,7 +208,7 @@ for (const level of levels) for (const ui of ['new', 'old']) {
 
 test('leaving the portrait keep removes its camera listener', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openKeep(page, 25);
+  await openKeep(page, keepId(5));
   const removed = await page.evaluate(async () => {
     const { game, startLevel } = window.__tarpit!;
     const keep = (game.scene.getScene('game') as GameScene)['keep']!;
@@ -221,7 +223,7 @@ test('leaving the portrait keep removes its camera listener', async ({ page }) =
 for (const { name, width, height } of views) for (const lightning of [false, true]) {
   test(`the ${name} siege ${lightning ? 'drops ground pools in lightning' : 'lights the ground immediately below low lamps'}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto(`/?test=1&ui=new&owner=1&keep=23&keepLightning=${Number(lightning)}`);
+    await page.goto(`/?test=1&ui=new&owner=1&keep=${keepId(3)}&keepLightning=${Number(lightning)}`);
     await page.waitForFunction(() => !!window.__tarpit?.keep?.());
     const result = await page.evaluate(() => {
       const keep = (window.__tarpit!.game.scene.getScene('game') as GameScene)['keep']!;

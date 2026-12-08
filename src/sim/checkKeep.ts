@@ -101,11 +101,11 @@ export function repairedFeatForfeited(level: LevelDef): boolean {
 }
 
 const introductions = [
-  [21, 'east', 'dusk', false, undefined, 'unbroken'],
-  [22, 'west', 'dusk', true, undefined, 'noRepairs'],
-  [23, 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
-  [24, 'both', 'night storm', true, 'quartering', 'noRepairs'],
-  [25, 'both', 'dawn', true, undefined, 'unbroken'],
+  [31, 'east', 'dusk', false, undefined, 'unbroken'],
+  [32, 'west', 'dusk', true, undefined, 'noRepairs'],
+  [33, 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
+  [34, 'both', 'night storm', true, 'quartering', 'noRepairs'],
+  [35, 'both', 'dawn', true, undefined, 'unbroken'],
 ] as const;
 
 export function introductionMatches(level: LevelDef, index: number): boolean {
@@ -126,7 +126,7 @@ export function introductionMatches(level: LevelDef, index: number): boolean {
   const final = level.waves.at(-1)?.groups ?? [];
   const rams = groups.filter(group => group.type === 'ram');
   const kings = groups.filter(group => group.type === 'grumblemaw');
-  if (id !== 25) return rams.length === 0 && kings.length === 0 && !level.endingBoss;
+  if (id !== 35) return rams.length === 0 && kings.length === 0 && !level.endingBoss;
   const [ram] = rams, [king] = kings;
   return rams.length === 1 && ram.count === 1 && kings.length === 1 && king.count === 1 &&
     final.includes(ram) && final.includes(king) && ram.delay < king.delay && level.endingBoss === 'grumblemaw';

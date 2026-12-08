@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openLook3d, placeLongbow, SPIKE_CELLS } from './look3d';
+import { openLook3d, placeLongbow, SPIKE_CELLS, fastFrames, stepDownBySlowFrames } from './look3d';
 
 // Milestone 61a: the spike made sound. No pixel baselines (a GPU does not
 // draw the same pixels everywhere): each check reads the game's and the
@@ -154,7 +154,8 @@ test('a sold tower gives back what it held on the GPU', async ({ page }) => {
     api.step!(2);
     const standing = api.look3d!()!;
     api.sellAt!(col, row);
-    api.step!(2);
+    // Milestone 61b: a sold tower shrinks away over 14 ticks before it is given back.
+    api.step!(16);
     return { standing, sold: api.look3d!()! };
   }, cell);
   const first = await cycle();
@@ -176,7 +177,8 @@ test.describe('on a screen with two device pixels to one', () => {
   test('the light setting draws fewer pixels, fewer trees and a smaller shadow pass', async ({ page }) => {
     await openLook3d(page);
     const full = await page.evaluate(() => {
-      window.__tarpit!.step!(1);
+      // Past the load's warm-up frames (see below).
+      for (let i = 0; i < 4; i++) window.__tarpit!.step!(1);
       return window.__tarpit!.look3d!()!;
     });
     expect(full).toMatchObject({ quality: 'full', auto: true, size: { width: 1920, height: 960 } });
@@ -190,7 +192,8 @@ test.describe('on a screen with two device pixels to one', () => {
     expect(light.colours).toBeGreaterThan(8);
     const back = await page.evaluate(() => {
       window.__tarpit!.look3dQuality!('auto');
-      window.__tarpit!.step!(1);
+      // A change of setting makes the Specials' shaders ready again: their spare pieces are drawn, too small to see, for three frames (fx.ts warm()).
+      for (let i = 0; i < 4; i++) window.__tarpit!.step!(1);
       return window.__tarpit!.look3d!()!;
     });
     expect(back).toMatchObject({ quality: 'full', auto: true });
@@ -199,16 +202,27 @@ test.describe('on a screen with two device pixels to one', () => {
 });
 
 test('a device measured too slow is given the light setting, and keeps it', async ({ page }) => {
-  // Live play (no test mode), with the processor held to a quarter of its speed: no device name is involved.
-  const client = await page.context().newCDPSession(page);
+  // Counted frames at the full setting with bloom and the grade, waited for as state: 38 s on a Mac's software
+  // drawing, and CI's runner takes 2.5 to 5 times as long across this project (2026-12-08), past the project's 120 s.
+  test.setTimeout(240_000);
+  // A player's page (no ?perf=1) has no readout and no frame-gap hook.
   await page.goto('/?look=3d');
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
-  await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 90_000, polling: 1000 });
-  await client.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  const after = await page.evaluate(() => window.__tarpit!.look3d!()!);
-  expect(after).toMatchObject({ quality: 'light', auto: true });
   expect(await page.locator('[data-look3d-perf]').count()).toBe(0);
+  expect(await page.evaluate(() => 'look3dFrameGap' in window.__tarpit!)).toBe(false);
+  // Live play (perf mode, not test mode). The speed gauge is fed slow frames (stepDownBySlowFrames), so the
+  // steps are the same on any renderer: no device name and no test machine speed is involved.
+  await page.goto('/?look=3d&perf=1');
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  await fastFrames(page);
+  expect(await page.evaluate(() => window.__tarpit!.look3d!()!)).toMatchObject({ quality: 'full', graded: true });
+  // Bloom and the grade must go before the setting does (milestone 63).
+  expect(await stepDownBySlowFrames(page)).toEqual(['full graded', 'full', 'light']);
+  // Kept: real (fast or slow) frames afterwards do not bring the full setting back.
+  const frames = await page.evaluate(() => window.__tarpit!.look3d!()!.frames);
+  await page.waitForFunction((from) => window.__tarpit!.look3d!()!.frames > from + 30, frames, { timeout: 0 });
+  const after = await page.evaluate(() => window.__tarpit!.look3d!()!);
+  expect(after).toMatchObject({ quality: 'light', auto: true, graded: false });
 });
 
 test('?perf=1 shows the frame time on the device and can load 40 enemies and 6 towers', async ({ page }) => {
@@ -243,7 +257,8 @@ test('night is the same board under a darker light', async ({ page }) => {
   expect(night.view.sky).toBe('night');
   expect(night.keepSky).toBe('night storm');
   expect(night.map).toBe('meadow');
-  expect(night.view.brightness).toBeLessThan(day.brightness * 0.7);
+  // Milestone 63 lit the night to be read: plainly darker than day, no longer under 0.7 of it (it measures about 0.78).
+  expect(night.view.brightness).toBeLessThan(day.brightness * 0.85);
   expect(night.view.colours).toBeGreaterThan(8);
   // The same models: nothing more is drawn or fetched for night.
   expect(night.view.triangles).toBe(day.triangles);
@@ -260,10 +275,15 @@ for (const look of ['classic', 'painted'] as const) {
         await page.evaluate(() => window.__tarpit!.game.scene.getScene('game').scene.start('title'));
       } else await page.goto('/?test=1');
       await page.waitForFunction(() => window.__tarpit?.titleReady?.());
-      await page.evaluate((look) => {
+      const select = () => page.evaluate((look) => {
         const title = window.__tarpit!.game.scene.getScene('title') as unknown as { selectLook(look: string): void };
         title.selectLook(look);
       }, look);
+      if (after3d) {
+        // Milestone 65: leaving the 3D look loads the page again, without ?look=, in the chosen look.
+        await Promise.all([page.waitForURL((url) => !url.searchParams.has('look')), select()]);
+        await page.waitForFunction(() => window.__tarpit?.titleReady?.());
+      } else await select();
       await page.evaluate(() => window.__tarpit!.startGame!());
       await page.waitForFunction(() => window.__tarpit!.game.scene.isActive('game'));
       await page.evaluate(() => {

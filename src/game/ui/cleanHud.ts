@@ -1,17 +1,64 @@
 import type Phaser from 'phaser';
 import type { HudMetrics } from '../hud';
-import { CLEAN_ACTION_H, CLEAN_BUILD_H, CLEAN_DOCK_GAP, CLEAN_HEADER_INSET, cleanBattlefield, type Layout } from '../layout';
+import { CLEAN_ACTION_H, CLEAN_BUILD_H, CLEAN_DOCK_GAP, CLEAN_HEADER_INSET, cleanBattlefield, floatingControls, type Layout } from '../layout';
 import { HUD_STAT_LABELS } from '../names';
-import { CLEAN, glyph, interLoaded, line, motionClock, sans } from './newTheme';
+import { CLEAN, feelClock, glyph, interLoaded, line, motionClock, pressFeel, roundPoints, sans } from './newTheme';
+import { DENY, denyShown, goldCountMs, goldShown, shakeX, type PressFeel } from './feel';
 import { DeviceTextFit, textInset, textSlot } from './deviceText';
 import { uiBounds } from './devicePixels';
+import { coin, heart, parchment, pennant, stud, WOOD } from './timber';
 
 const PHONE_PAD = 15;
 const PHONE_CAPTION = 21;
 const PHONE_TITLE = 23;
 export const PHONE_TOP_CONTROL_CENTER = 27;
 
+/** The floating layout's stats plate: the Lives number's place from the plate's left edge, and the two rows' centres from its top. */
+const FLOAT_GOLD_X = 44;
+const FLOAT_LIVES_X = 164;
+const FLOAT_WAVE_X = 36;
+const FLOAT_ROW_1 = 25;
+const FLOAT_ROW_2 = 58;
+/** Gold is the hero number; lives and the wave are smaller. */
+const FLOAT_GOLD = 30;
+const FLOAT_STAT = 22;
+/** Where the wave's studs begin, from the plate's left edge. */
+const FLOAT_PIPS_X = 104;
+
+/**
+ * Milestone 63, the floating layout (layout.ts floatingControls): a small
+ * stats plate top left, mute and pause top right, the tower cards bottom
+ * left, the wave controls bottom right and the "Next" tag between them.
+ */
+function floatingHudMetrics(layout: Layout, base: HudMetrics): HudMetrics {
+  const float = floatingControls(layout);
+  const { stats, middle, cheat, cardsPlate } = float;
+  return {
+    ...base,
+    bands: [stats, { x: 0, y: cardsPlate.y - 2, width: layout.width, height: layout.height - cardsPlate.y + 2 }],
+    lines: [],
+    statY: stats.y + FLOAT_ROW_1,
+    statSize: `${FLOAT_STAT}px`,
+    goldX: stats.x + FLOAT_GOLD_X,
+    gold: { x: stats.x, y: stats.y, width: FLOAT_LIVES_X - 32, height: 46 },
+    preview: { x: middle.x + 10, y: middle.y + 4, width: middle.width - 20, originY: 0 },
+    cheat: { x: cheat.x + cheat.width - 6, y: cheat.y + cheat.height / 2, size: '14px', originX: 1 },
+    mute: float.mute,
+    pause: float.pause,
+    special: float.special,
+    start: float.start,
+    speed: float.speed,
+    specialFont: '20px',
+    startFont: '24px',
+    callFont: '22px',
+    menu: { left: float.special.x, top: float.controlsPlate.y, size: base.menu.size, font: '16px' },
+    barTop: float.cards[0].y,
+    float,
+  };
+}
+
 export function cleanHudMetrics(layout: Layout, base: HudMetrics, siege = false): HudMetrics {
+  if (layout.frame) return floatingHudMetrics(layout, base);
   const phone = layout.turned;
   const dockY = layout.map.y + layout.map.height;
   const barTop = dockY + (phone ? CLEAN_DOCK_GAP : 23);
@@ -75,10 +122,15 @@ export function permitSlot(m: HudMetrics): HudMetrics['bands'][number] {
 }
 
 export function statColumns(m: HudMetrics): number[] {
+  if (m.float) return [m.goldX, m.float.stats.x + FLOAT_LIVES_X, m.float.stats.x + FLOAT_WAVE_X];
   if (m.portrait) return phoneColumns(m.bands[0]).map(column => column.valueX);
   const width = 355;
   return [m.goldX, m.goldX + Math.floor(width * .30), m.goldX + Math.floor(width * .60)];
 }
+
+/** Milestone 64: the Gold number while it counts up, and while it counts down or was refused. */
+const GOLD_RISING = '#fff3c9';
+const GOLD_FALLING = '#ff8d8f';
 
 export class CleanReadouts {
   private readonly name: Phaser.GameObjects.Text;
@@ -86,14 +138,27 @@ export class CleanReadouts {
   private readonly nameFit = new DeviceTextFit();
   private readonly captionFit = new DeviceTextFit();
   private readonly valueFit = new DeviceTextFit();
+  private readonly heroFit = new DeviceTextFit();
   private readonly pips: Phaser.GameObjects.Graphics;
   private readonly clock?: () => number;
   private readonly rolls = new Map<Phaser.GameObjects.Text, number>();
+  /** The floating layout's stats are on two rows: each number's own resting y. */
+  private readonly rest = new Map<Phaser.GameObjects.Text, number>();
   private current = -1;
   private total = -1;
+  /** Milestone 64: the Gold number counts to its figure and answers a refusal for want of gold. */
+  private readonly feel: PressFeel;
+  private readonly feelNow?: () => number;
+  private goldFrom = 0;
+  private goldTo: number | null = null;
+  private goldAt = -Infinity;
+  private goldX: number | null = null;
+  private shortAt = -Infinity;
 
   constructor(scene: Phaser.Scene, private readonly m: HudMetrics, paint: Phaser.GameObjects.Graphics) {
     this.clock = motionClock(scene);
+    this.feel = pressFeel(scene);
+    this.feelNow = feelClock(scene);
     const phone = m.portrait;
     const { y, x, width } = m.bands[0];
     const nameX = phone ? x + PHONE_PAD : m.goldX;
@@ -101,6 +166,28 @@ export class CleanReadouts {
       .setOrigin(0, phone ? .5 : 0).setWordWrapWidth(phone ? m.mute.x - nameX - 10 : 355).setName('hud-level-name');
     this.pips = scene.add.graphics();
     uiBounds(this.pips, m.bands[0]);
+    if (m.float) {
+      // No level name and no captions: an icon and a number each, the wave on its own row with its pips.
+      this.name.setVisible(false);
+      // Each on its strip of parchment.
+      // Gold, the hero: a wide strip with a brass edge and a coin set on its end.
+      const goldStrip = { x: x + 16, y: y + 9, width: FLOAT_LIVES_X - 50, height: 32 };
+      paint.fillStyle(WOOD.shadow).fillPoints(roundPoints({ ...goldStrip, x: goldStrip.x - 1.5, y: goldStrip.y - 1.5, width: goldStrip.width + 3, height: goldStrip.height + 4 }, 7), true);
+      paint.fillStyle(WOOD.brass).fillPoints(roundPoints({ ...goldStrip, x: goldStrip.x - 0.5, y: goldStrip.y - 0.5, width: goldStrip.width + 1, height: goldStrip.height + 1 }, 6), true);
+      parchment(paint, { x: goldStrip.x + 1, y: goldStrip.y + 1, width: goldStrip.width - 2, height: goldStrip.height - 2 }, 5);
+      coin(paint, x + 23, y + FLOAT_ROW_1, 15);
+      // Lives: a smaller strip, a heart on its end.
+      parchment(paint, { x: x + FLOAT_LIVES_X - 22, y: y + 12, width: width - FLOAT_LIVES_X + 14, height: 27 }, 5);
+      heart(paint, x + FLOAT_LIVES_X - 16, y + FLOAT_ROW_1 + 1, 10);
+      // The wave: a pennant, the count on a ribbon, a row of studs for the waves.
+      paint.lineStyle(1, WOOD.shadow, 0.5).lineBetween(x + 10, y + 44.5, x + width - 10, y + 44.5);
+      paint.lineStyle(1, WOOD.timberLight, 0.5).lineBetween(x + 10, y + 45.5, x + width - 10, y + 45.5);
+      parchment(paint, { x: x + 28, y: y + FLOAT_ROW_2 - 12, width: FLOAT_PIPS_X - 36, height: 24 }, 5);
+      pennant(paint, x + 14, y + FLOAT_ROW_2, 22);
+      glyph(paint, 'wave', x + 19, y + FLOAT_ROW_2, 20, WOOD.flag);
+      this.captions = [];
+      return;
+    }
     const small = phone ? PHONE_CAPTION : 14;
     const labelY = phone ? m.statY : y + 29;
     const columns = phoneColumns(m.bands[0]);
@@ -124,6 +211,7 @@ export class CleanReadouts {
   title(level: string, name: string): void {
     const full = name ? `${level} · ${name}` : level;
     if (this.name.text !== full) this.name.setText(full);
+    if (this.m.float) return;
     const { m, name: label } = this;
     const head = m.bands[0];
     if (!m.portrait) label.setY(head.y + Math.max(6, textInset(label)));
@@ -136,6 +224,23 @@ export class CleanReadouts {
   fitStats(values: Phaser.GameObjects.Text[]): void {
     const { m, captions } = this;
     const head = m.bands[0];
+    if (m.float) {
+      const rows = [head.y + FLOAT_ROW_1, head.y + FLOAT_ROW_1, head.y + FLOAT_ROW_2];
+      const boxes = [
+        { x: head.x + FLOAT_GOLD_X - 4, y: head.y + 2, width: FLOAT_LIVES_X - FLOAT_GOLD_X - 28, height: 46 },
+        { x: head.x + FLOAT_LIVES_X - 4, y: head.y + 4, width: head.width - FLOAT_LIVES_X - 2, height: 42 },
+        { x: head.x + FLOAT_WAVE_X - 4, y: head.y + 38, width: FLOAT_PIPS_X - FLOAT_WAVE_X - 2, height: head.height - 38 },
+      ];
+      values.forEach((label, i) => {
+        this.rest.set(label, rows[i]);
+        if (!this.rolls.has(label)) label.setY(rows[i]);
+      });
+      const slots = values.map((label, i) => textSlot(label, boxes[i], false, rows[i]));
+      values[0].setVisible(this.heroFit.fit(FLOAT_GOLD, slots.slice(0, 1)));
+      const show = this.valueFit.fit(FLOAT_STAT, slots.slice(1));
+      for (const label of values.slice(1)) label.setVisible(show);
+      return;
+    }
     if (m.portrait) {
       const columns = phoneColumns(head);
       const captionSlots = captions.map((label, i) => {
@@ -177,8 +282,56 @@ export class CleanReadouts {
     const started = this.rolls.get(label);
     if (started === undefined || now === undefined) return;
     const t = Math.min(1, (now - started) / 145);
-    label.setY(this.m.statY + (this.m.portrait ? 2 : 5) * (1 - t)).setAlpha(.55 + .45 * t);
+    label.setY((this.rest.get(label) ?? this.m.statY) + (this.m.portrait ? 2 : 5) * (1 - t)).setAlpha(.55 + .45 * t);
     if (t === 1) this.rolls.delete(label);
+  }
+
+  /**
+   * Milestone 64: the Gold number counts in whole coins from the figure it
+   * shows to `value` (GOLD in feel.ts), brighter while rising and rose while
+   * falling. Only the picture counts: every rule and every greyed control
+   * follows the true figure at once. Reduced motion: the figure changes at
+   * once and keeps the colour for the same time. Test mode: as before.
+   */
+  gold(label: Phaser.GameObjects.Text, value: number): void {
+    const now = this.feelNow?.();
+    if (now === undefined) {
+      this.count(label, String(value));
+      return;
+    }
+    this.goldX ??= label.x;
+    if (this.goldTo === null) {
+      this.goldFrom = this.goldTo = value;
+      label.setText(String(value));
+    } else if (value !== this.goldTo) {
+      this.goldFrom = Number(label.text);
+      this.goldTo = value;
+      this.goldAt = now;
+      // Silent by Kyle's choice. A sound for a gain or a spend would be asked for here, once per change.
+    }
+    const age = now - this.goldAt;
+    const counting = age < goldCountMs(this.goldFrom, this.goldTo);
+    const figure = String(this.feel === 'full' ? goldShown(this.goldFrom, this.goldTo, age) : this.goldTo);
+    if (label.text !== figure) label.setText(figure);
+    // On the floating layout's parchment: green while rising, red while falling, ink at rest.
+    const wood = !!this.m.float;
+    const color = denyShown(now - this.shortAt) ? wood ? WOOD.inkRed : GOLD_FALLING
+      : counting ? this.goldTo > this.goldFrom ? wood ? WOOD.inkGreen : GOLD_RISING : wood ? WOOD.inkRed : GOLD_FALLING : wood ? WOOD.ink : CLEAN.gold;
+    if (label.style.color !== color) label.setColor(color);
+    label.setX(this.goldX);
+  }
+
+  /** The Gold number's sideways shake, put on after the stats were fitted at their resting place. */
+  goldShake(label: Phaser.GameObjects.Text): void {
+    const now = this.feelNow?.();
+    if (now === undefined || this.goldX === null || this.feel !== 'full') return;
+    label.setX(this.goldX + shakeX(now - this.shortAt, DENY.goldPx));
+  }
+
+  /** A press landed on something greyed for want of gold: the Gold number turns rose and shakes. */
+  short(): void {
+    const now = this.feelNow?.();
+    if (now !== undefined) this.shortAt = now;
   }
 
   waves(current: number, total: number): void {
@@ -188,6 +341,20 @@ export class CleanReadouts {
     this.pips.clear();
     if (!total) return;
     const { x, y, width } = this.m.bands[0];
+    if (this.m.float) {
+      // A stud for each wave: brass once fought, a green one for this wave, an empty hole for those to come.
+      const left = x + FLOAT_PIPS_X, room = x + width - 8 - left;
+      const pitch = Math.min(11, room / total), radius = Math.max(1.5, Math.min(3.4, pitch * 0.36));
+      for (let i = 0; i < total; i++) {
+        const cx = left + (i + .5) * pitch, cy = y + FLOAT_ROW_2;
+        if (i + 1 < current) stud(this.pips, cx, cy, radius);
+        else if (i + 1 === current) {
+          this.pips.fillStyle(WOOD.shadow).fillCircle(cx, cy, radius + 2.2).fillStyle(WOOD.brassBright).fillCircle(cx, cy, radius + 1.2)
+            .fillStyle(WOOD.flagLit).fillCircle(cx, cy, radius);
+        } else this.pips.fillStyle(WOOD.shadow, 0.75).fillCircle(cx, cy, radius).fillStyle(WOOD.timberDark).fillCircle(cx, cy + 0.6, radius - 0.9);
+      }
+      return;
+    }
     const phone = this.m.portrait;
     const stat = statColumns(this.m)[2];
     const waveColumn = phoneColumns(this.m.bands[0])[2];

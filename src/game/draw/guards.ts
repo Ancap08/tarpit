@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
-import type { GameEvent, GameState, Point } from '../../sim';
-import { GUARD_COUNT } from '../../sim/blockers';
+import { trailPointAt, type GameEvent, type GameState, type Point } from '../../sim';
+import { GUARD_COUNT, GUARD_SPACING } from '../../sim/blockers';
+import { roadPath } from '../../sim/roads';
 import { BAR_HEIGHT, BAR_WIDTH } from './enemies';
 import type { Layout } from '../layout';
 import { COLORS } from '../palette';
@@ -31,6 +32,12 @@ const LEAVE_MS = 590;
 export const GUARD_ACROSS_OFFSET = 10;
 export const GUARD_ALONG_OFFSET = 5;
 const CLASSIC_SCALE = 1.35;
+/**
+ * The 3D look's squad bar: one bar over the squad, split into a segment per guard (slot order, front man first), each
+ * `SEGMENT` px of health with `SEGMENT_GAP` px between. Four separate bars over four men 18 px apart overlapped and
+ * stood at four heights; one row the width of the squad reads as the squad's health and still shows who is down.
+ */
+export const SQUAD_BAR = { segment: 12, gap: 2 } as const;
 
 /** A stable slot for all poses, including after another guard falls. */
 export function guardFoot(p: Point & { angle: number }, id: number): Point {
@@ -42,7 +49,7 @@ export function guardFoot(p: Point & { angle: number }, id: number): Point {
   return { x: p.x + dx * along - dy * across, y: p.y + dy * along + dx * across };
 }
 const PALETTE = {
-  edge: 0x252727, metal: 0xe3dbbd, body: 0x3c7895, shield: 0x416b96, shaft: 0xb38b59,
+  edge: 0x252727, well: 0x5b5d55, metal: 0xe3dbbd, body: 0x3c7895, shield: 0x416b96, shaft: 0xb38b59,
 };
 
 export function drawGuardsAim(g: Graphics, pointer: Point, marks: readonly Point[]): void {
@@ -111,6 +118,8 @@ export class GuardEffects {
   private readonly departing = new Map<number, { guard: GuardSpot; pose: 'fall' | 'leave'; start: number }>();
   private readonly bodies = new Map<number, Graphics | Image>();
   private drawn: DrawnGuard[] = [];
+  /** Where a guard stands for his point on the road. The 3D look, which draws the men itself, gives its own (look3d/guardFile.ts) so the bars sit over them. */
+  foot: (p: Point & { angle: number; distance?: number; road?: string }, id: number) => Point = guardFoot;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -149,8 +158,19 @@ export class GuardEffects {
     return this.drawn;
   }
 
-  draw(bars: Graphics, state: GameState, motion: boolean): void {
+  /** `bodies` false (the 3D look draws the guards as models): only the live guards' health bars are drawn. */
+  draw(bars: Graphics, state: GameState, motion: boolean, bodies = true): void {
     this.drawn = [];
+    if (!bodies) {
+      const squads = new Map<number, Guard[]>();
+      for (const blocker of state.blockers) {
+        if (blocker.kind !== 'guard') continue;
+        const squad = Math.floor(blocker.id / GUARD_COUNT);
+        squads.set(squad, [...(squads.get(squad) ?? []), blocker]);
+      }
+      for (const [squad, guards] of squads) this.drawSquadBar(bars, squad, guards, state.map);
+      return;
+    }
     for (const blocker of state.blockers) {
       if (blocker.kind !== 'guard') continue;
       const pose = motion && this.age - (this.strikes.get(blocker.id) ?? -Infinity) < STRIKE_MS ? 'strike' : 'idle';
@@ -164,6 +184,34 @@ export class GuardEffects {
       if (this.drawn.some(guard => guard.id === id)) continue;
       object.destroy();
       this.bodies.delete(id);
+    }
+  }
+
+  /**
+   * The squad's bar over where the 3D look stands its men: one level row at one height (above the highest of the four
+   * places, fallen men's included, so it does not move as they fall), centred over the squad.
+   */
+  private drawSquadBar(bars: Graphics, squad: number, guards: readonly Guard[], map: GameState['map']): void {
+    // Every slot's place, from any live man: slot j stands GUARD_SPACING px further back toward the spawn than slot j - 1
+    // (the sim's slot 0 is the placed point; slot j is at its distance less j * GUARD_SPACING).
+    const known = guards[0], knownSlot = known.id % GUARD_COUNT, path = roadPath(map, known.road);
+    const feet = [...Array(GUARD_COUNT).keys()].map((slot) => {
+      const point = trailPointAt(path, known.distance + (knownSlot - slot) * GUARD_SPACING);
+      return this.layout.toScreen(this.foot({ ...point, ...(known.road === undefined ? {} : { road: known.road }) }, squad * GUARD_COUNT + slot));
+    });
+    const width = GUARD_COUNT * SQUAD_BAR.segment + (GUARD_COUNT - 1) * SQUAD_BAR.gap + 2, height = BAR_HEIGHT + 2;
+    const middle = feet.reduce((sum, p) => sum + p.x, 0) / feet.length, top = Math.min(...feet.map((p) => p.y));
+    const x = Math.max(0, Math.min(this.layout.width - width, Math.round(middle - width / 2)));
+    const y = Math.max(this.layout.map.y, Math.min(this.layout.map.y + this.layout.map.height - height, Math.round(top - Math.ceil(28 * CLASSIC_SCALE) - BAR_HEIGHT - 12)));
+    bars.fillStyle(PALETTE.edge).fillRect(x, y, width, height);
+    // Each man's share as a dim well, so the dark gaps between them show however much health is lost.
+    for (let slot = 0; slot < GUARD_COUNT; slot++) bars.fillStyle(PALETTE.well).fillRect(x + 1 + slot * (SQUAD_BAR.segment + SQUAD_BAR.gap), y + 1, SQUAD_BAR.segment, BAR_HEIGHT);
+    for (const guard of guards) {
+      const slot = guard.id % GUARD_COUNT, left = x + 1 + slot * (SQUAD_BAR.segment + SQUAD_BAR.gap);
+      const fillWidth = Math.max(1, Math.round(SQUAD_BAR.segment * guard.hp / guard.maxHp));
+      bars.fillStyle(COLORS.cellOk).fillRect(left, y + 1, fillWidth, BAR_HEIGHT);
+      const point = this.layout.toScreen(this.foot(guard, guard.id));
+      this.drawn.push({ id: guard.id, point, hp: guard.hp, maxHp: guard.maxHp, hpBar: { x: left - 1, y, width: SQUAD_BAR.segment + 2, height, fillWidth }, animation: 'idle', texture: null, frame: null });
     }
   }
 

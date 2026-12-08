@@ -3,7 +3,9 @@ import type { TitleUiState } from '../src/game/TitleScene';
 import { OWNER_TEXT, PAINTED_FALLBACK, PAUSE_TEXT, TITLE_TEXT, bestScoreText } from '../src/game/names';
 import { CASLON } from '../src/game/palette';
 import type { Rect } from '../src/game/input';
+import { CAMPAIGN_ACTS } from '../src/game/ui/campaignMap';
 import { api, press } from './campaign';
+import { ACT_THREE_IDS, keepId } from './campaignOrder';
 import { platformWideFactor, useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { onScreen } from './campaignScreens';
 import { NEW_PHONE_VIEWPORTS } from './newInterface';
@@ -12,6 +14,11 @@ import { waitForFirstScreen } from './title';
 type PaperPane = 'title' | 'pause' | 'fallback' | 'result';
 type Clearance = { key: string; text: string; px: number; labelWidth: number; controlWidth: number; size: number };
 const sweepFactors = [1.00, 1.03, 1.06, 1.09, 1.12];
+/**
+ * The width sweep runs in full in the nightly workflow (@nightly). The default
+ * run keeps its widest step, the hardest for text to fit (docs/review/test-audit).
+ */
+const sweepTag = (factor: number | undefined) => (factor !== undefined && factor < Math.max(...sweepFactors) ? { tag: '@nightly' } : {});
 
 async function reportPaperClearance(info: TestInfo, detail: string, items: Clearance[]) {
   items.sort((a, b) => a.px - b.px);
@@ -141,14 +148,14 @@ async function checkPaper(page: Page, info: TestInfo, margin: boolean, pane: Pap
 for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon', ...sweepFactors] as const) {
   const wide = metrics === 'wide Caslon' || typeof metrics === 'number';
   const description = typeof metrics === 'number' ? `Caslon width sweep ${metrics.toFixed(2)}` : metrics;
-  test(`paper pages have usable type and spacing with ${description}`, async ({ page, hasTouch }, info) => {
+  test(`paper pages have usable type and spacing with ${description}`, sweepTag(typeof metrics === 'number' ? metrics : undefined), async ({ page, hasTouch }, info) => {
     test.setTimeout(150_000);
     if (metrics === 'fixed Caslon' || metrics === 'fixed fallback') await useTallFontMetrics(page, metrics === 'fixed fallback');
     if (wide) await useWideFontMetrics(page, typeof metrics === 'number' ? metrics : platformWideFactor, CASLON);
     await page.addInitScript(() => {
       localStorage.setItem('tarpit.best', JSON.stringify({ v: 1, best: { switchback: { normal: Number.MAX_SAFE_INTEGER, hard: 7 } } }));
       localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
-      localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","siegeEnding"]');
+      localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","fourthAct","siegeEnding"]');
       localStorage.setItem('tarpit.seenTips', '[1]');
     });
     const click = (key: string) => press(page, key, hasTouch);
@@ -217,7 +224,7 @@ for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon'
         }
         await click('title:campaign');
         await onScreen(page, 'levelMap');
-        for (const act of [1, 2, 3]) {
+        for (const act of CAMPAIGN_ACTS) {
           await click(`title:act:${act}`);
           await onScreen(page, 'levelMap');
           await check('title', `Level map, Act ${act}`);
@@ -254,11 +261,13 @@ for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon'
           ['opening', 'opening', 'continue'],
           ['secondAct', 'secondAct', 'continue'],
           ['thirdAct', 'thirdAct', 'continue'],
+          ['fourthAct', 'fourthAct', 'continue'],
           ['firstClose', 'ownerClose', 'back'],
           ['secondClose', 'ownerClose', 'back'],
           ['ending', 'ending', 'continue'],
           ['siegeEnding', 'siegeEnding', 'continue'],
-          ['tips:25', 'levelTips', 'gotIt'],
+          [`tips:${ACT_THREE_IDS.at(-1)!}`, 'levelTips', 'gotIt'],
+          [`tips:${keepId(5)}`, 'levelTips', 'gotIt'],
         ] as const) {
           await click(`title:owner:${key}`);
           await onScreen(page, screen);
@@ -268,9 +277,10 @@ for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon'
         }
 
         if (wide) {
-          for (const [id, phase] of [[1, 'won'], [1, 'lost'], [10, 'won'], [20, 'won'], [25, 'won'], [25, 'lost']] as const) {
-            if (id === 25) {
-              await page.goto('/?test=1&ui=new&keep=25');
+          const finale = keepId(5);
+          for (const [id, phase] of [[1, 'won'], [1, 'lost'], [10, 'won'], [20, 'won'], [finale, 'won'], [finale, 'lost']] as const) {
+            if (id === finale) {
+              await page.goto(`/?test=1&ui=new&keep=${finale}`);
               await onScreen(page, 'game');
               if (phase === 'won') {
                 await page.keyboard.press('p');
@@ -319,7 +329,7 @@ test('Caslon width sweep reproduces the Linux restart width at 960×580', async 
   await checkPaper(page, test.info(), true, 'pause', 'Confirm restart (Linux width)');
 });
 
-for (const factor of [undefined, ...sweepFactors]) test(`boot, Painted progress and fallback, and Keep failure keep their recovery routes on paper${factor === undefined ? '' : ` at ${factor.toFixed(2)}`}`, async ({ page, hasTouch }, info) => {
+for (const factor of [undefined, ...sweepFactors]) test(`boot, Painted progress and fallback, and Keep failure keep their recovery routes on paper${factor === undefined ? '' : ` at ${factor.toFixed(2)}`}`, sweepTag(factor), async ({ page, hasTouch }, info) => {
   test.setTimeout(90_000);
   await useWideFontMetrics(page, factor ?? platformWideFactor, CASLON);
   for (const viewport of info.project.name === 'phone' ? NEW_PHONE_VIEWPORTS : [page.viewportSize()!]) {

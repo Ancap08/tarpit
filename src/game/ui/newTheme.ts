@@ -1,8 +1,12 @@
+import { woodPlate } from './timber';
 import type Phaser from 'phaser';
+import { sound } from '../audio/engine';
 import type { Rect } from '../input';
 import { INTER } from '../palette';
 import { isTestMode } from '../testMode';
+import { playsIn3d } from '../look3d/switch';
 import { hasFixedUiCamera, invalidateUi, uiBounds, uiDensity, useDevicePixels } from './devicePixels';
+import type { PressFeel } from './feel';
 
 const DEVICE_SANS = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
@@ -37,15 +41,21 @@ type Text = Phaser.GameObjects.Text;
 type Scene = Phaser.Scene;
 export type Skin = 'battle' | 'paper' | 'legacy';
 
-const skins = new WeakMap<Scene, { skin: Skin; now: () => number; motion: boolean }>();
+const skins = new WeakMap<Scene, { skin: Skin; now: () => number; motion: boolean; feel: PressFeel; wood: boolean }>();
 
+/** ?ui=new; milestone 65: or, with no ?ui= at all, a visit in 3D by choice (look3d/switch.ts). */
 export function newInterface(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ui') === 'new';
+  if (typeof location === 'undefined') return false;
+  const ui = new URLSearchParams(location.search).get('ui');
+  return ui === null ? playsIn3d() : ui === 'new';
 }
 
-export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCamera?: string): void {
+/** `wood` (milestone 63, the floating layout): plates and controls are drawn in the world's materials (timber.ts). */
+export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCamera?: string, wood = false): void {
   const motion = !isTestMode() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  skins.set(scene, { skin, now, motion });
+  skins.set(scene, { skin, now, motion, feel: isTestMode() ? 'none' : motion ? 'full' : 'still', wood });
+  // Milestone 64: the new interface has its own click and placement thud.
+  sound.useFeelSounds();
   useDevicePixels(scene, skin === 'paper', inkCamera);
   const previous = document.body.style.backgroundColor;
   document.body.style.backgroundColor = skin === 'battle' ? '#0b1e20' : '#eee7d5';
@@ -55,8 +65,23 @@ export function useInterface(scene: Scene, skin: Skin, now: () => number, inkCam
   });
 }
 
+export function woodFor(scene: Scene): boolean {
+  return skins.get(scene)?.wood ?? false;
+}
+
 export function skinFor(scene: Scene): Skin {
   return skins.get(scene)?.skin ?? 'legacy';
+}
+
+/** Milestone 64: how this scene's controls answer a press (feel.ts). Test mode and the old interface: as before. */
+export function pressFeel(scene: Scene): PressFeel {
+  return skins.get(scene)?.feel ?? 'none';
+}
+
+/** Milestone 64: the clock the feel work ages on, under reduced motion too; none in test mode and the old interface. */
+export function feelClock(scene: Scene): (() => number) | undefined {
+  const ui = skins.get(scene);
+  return ui && ui.feel !== 'none' ? ui.now : undefined;
 }
 
 export function motionClock(scene: Scene): (() => number) | undefined {
@@ -88,6 +113,8 @@ export function roundPoints(r: Rect, radius: number): { x: number; y: number }[]
 
 export function rounded(g: Graphics, r: Rect, fill: number = CLEAN.panel, edge: number = CLEAN.edge, radius = 16, alpha = 1): void {
   if (r.width <= 0 || r.height <= 0) return;
+  // The floating layout's panels are timber, and the tiles on them a darker wood.
+  if (alpha === 1 && radius > 1 && woodFor(g.scene) && woodPlate(g, r, fill, radius)) return;
   if (radius <= 1) {
     g.fillStyle(fill, alpha).fillRect(r.x, r.y, r.width, r.height);
     return;

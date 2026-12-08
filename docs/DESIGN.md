@@ -172,6 +172,52 @@ Buildable counts are of the 450 cells.
   strokes) and the cave at the spawn. The upright town is a separate layer
   on the refused cells beside the exit.
 
+### The Mountain Pass (milestone 67)
+
+A fourth board for the campaign only: `resolveMap('pass')` returns it, a
+level names it with `map: 'pass'`, and it is not in `MAPS` or `MAP_IDS`, so
+Free play never offers it. Same size, grid, path strip and build rules as
+the three maps. `LevelMapId` is `FieldMapId | 'keep'`, and `FieldMapId` is
+`MapId | 'pass'`.
+
+| Map | Waypoints (px) | Length | Buildable |
+|---|---|---|---|
+| Mountain Pass | (0,416) (320,416) (320,352) (64,352) (64,288) (320,288) (320,96) (736,96) (736,320) (960,320) | 2016 | 109 |
+
+- **Crags.** `PASS_CRAGS` is eight blocks of whole cells. The Pass lists
+  every cell outside them in `buildSites`, so a cell under a crag is
+  refused as a landmark; the road, the tarn and the cottage still block
+  their own cells. Blocks (column, row, columns x rows): (0,0, 9x6) the
+  north-west heights, (9,0, 17x1) the skyline, (26,0, 4x8) the north-east
+  wall, (24,4, 2x4) the gorge's east wall, (0,8, 1x4) outside the coil's
+  western bend, (0,14, 11x1) under the first lane, (11,9, 2x6) the scree
+  between the coil and the tarn, (24,13, 6x2) the south-east corner.
+- **The coil.** Three lanes at y 416, 352 and 288, 64 px apart, between
+  x 64 and x 320. Each lane lies on a row boundary, so rows 8 to 13 hold
+  only road there and no cell between two lanes takes a tower. The shelf
+  above it (rows 6 and 7, columns 0 to 8, 18 cells) is the only ground
+  that covers it: row 7 is 48 px from the top lane and 112 px from the
+  middle one.
+- **The crest.** The road runs east along y 96. `PASS_HIGH_GROUND` is row
+  1, columns 11 to 21: eleven build cells on the ridge north of the road.
+  A tower on one has 1.1 times its range (`highSites`, the Old Keep's
+  rule). Rows 4 and 5 south of the road are ordinary ground.
+- **The gorge.** The road drops along x 736 from y 96 to y 320. Its east
+  side is crag for rows 4 to 7; the west bank (columns 20 and 21) is open.
+- **The tarn.** Water, x 416..640, y 192..480 (columns 13 to 19, rows 6
+  to 14, 63 cells), off the bottom edge.
+- **Cottage.** Exit (960,320): box x 908, y 259, which removes cells
+  (28,8) and (29,8).
+- **Classic drawing.** `draw/map.ts` draws each crag block as a field of
+  peaks seen from above, lit from the north-west: four faces to a peak,
+  one cell wide or two where the block has room, snow on the wide ones
+  and a soft shadow thrown south-east. High ground is paler turf with a
+  stone lip and slope ticks on its downhill side. No grass detail is drawn
+  on rock. The thumbnail shows crags as grey blocks.
+- **Looks.** Until its painted board exists (milestone 69) the Pass plays
+  in Classic whatever look is chosen, and its level card in the new
+  interface keeps the ink thumbnail.
+
 ### The Old Keep (hidden look spike)
 
 The separate `?keep=1` exhibition opens directly on a Normal field with
@@ -964,12 +1010,41 @@ and emits `cheat {gold}`; it works in setup and during a wave and is
 refused with `game-over` once the game is won or lost. In campaign levels
 the mark lifts the tower and upgrade limits for that run. The level’s own
 specials still open on wave 1. Additional specials open on their usual Free
-play waves and use the same charge. On screen, five presses on the Gold readout
-(the area x 8 to 112 of HUD row 1) within 2 s call it; four, or presses
-spread over more than 2 s, do not. A cheated game shows "cheat used" in
+play waves and use the same charge. On screen, in Free play and the Keep
+exhibition, five presses on the Gold readout (the area x 8 to 112 of HUD
+row 1) within 2 s call it; four, or presses spread over more than 2 s, do
+not. In a campaign level the presses find the coin purse instead and the
+cheat does not answer (Hidden helps, below); since milestone 71 a cheated
+campaign run is reached only through the test hook `cheatGold()` or, in
+test mode, the presses without `&helps=1`. A cheated game shows "cheat used" in
 small type under the Gold number and saves no best score for the rest of
 that game (the stored best stays as it was); Play again starts a clean
 game.
+
+## Hidden helps (milestone 71)
+
+Two actions in `helps.ts`, in campaign levels (a game with a level, 1 to
+35) only; Free play and the Keep exhibition refuse them with
+`not-campaign`. Neither sets `state.cheated`.
+
+- `findPurse(state)` adds 50 gold (`PURSE_GOLD`), records `purseTick` and
+  emits `purse {gold}`, in setup or a wave, once per level
+  (`already-found`).
+- `useQuickHandsHelp(state)` needs the purse found (`no-purse`), is used
+  once per level (`already-used`), only in a wave (`not-in-wave`) and only
+  while the special recharges (`not-recharging`). It ends the recharge as
+  its natural end does (one charge, a barrel wait's ready tick set),
+  records `quickHandsTick` and emits `quickHandsHelp`.
+
+Stars are earned as usual and each feat is judged on what happened;
+**Bare hands** is also missed when quick hands was used. The level result
+records which helps were used. On screen, in a campaign level five
+presses on the Gold readout within 2 s find the purse instead of the gold
+cheat, and later presses do nothing (Kyle: ten presses must not cost a
+child the level's stars); in test mode this needs `&helps=1`, and without
+it the presses stay the old cheat. Once the purse is found, a press on
+the recharging Special button held 1 s uses quick hands, and that press's
+release does not open the Special popup.
 
 ## Waves
 
@@ -1228,6 +1303,90 @@ depends on them (`npm run sim` is unchanged). The maths is in
   Shots are fading tracers, barrels snap to each shot, and hits and kills
   react at once. The reward, Act II, Grumblemaw's entrance and pack-call
   cues are available for frozen browser frames.
+
+### Interface feel (milestone 64, the new interface only)
+
+Drawing and sound only; no rule, number or outcome depends on it and no
+input waits for it. The timing is in `src/game/ui/feel.ts`.
+
+- **Press.** A control is fully down in the frame the pointer lands:
+  lighter fill (`0x3a6260`; a primary control darkens as before), every
+  edge 2 px in, its label and icon 2 px down. It stays down for at least
+  110 ms from the press, however short the tap, then eases back over
+  160 ms (ease-out cubic); the pressed colours go when it is half way
+  back. A control with its own picture (Mute, Pause) shows a soft plate
+  under it while down. The action runs on release, at once, as before. A
+  key that works a control shows the same short press. The click:
+  "Sound". Reduced motion: the colours and the hold, no movement. Test
+  mode: the raw pointer state, as before.
+- **Placement dust** (`ui/placeDust.ts`; Classic and Painted, not the
+  Old Keep, not the 3D look, which draws its own): from the tower's foot
+  (9 px below the cell's centre) a ring runs along the ground from 12 to
+  30 px radius, half as tall as wide, fading over 260 ms; seven puffs
+  roll out 10 to 28 px, grow from 5 to 10 px radius, rise 5 px and thin
+  to nothing over 420 ms (ease-out cubic). It ages on the pausable clock.
+  At most six at once. Reduced motion: one ring of 21 px that fades in
+  place over 200 ms. Test mode: none. The thud: "Sound".
+- **Refusal** ("can't build here"). A click or tap on a cell that cannot
+  take the picked tower, or a build the rules refuse, puts a rose square
+  with a cross on that cell (`ui/denyMark.ts`: 28 px, a 2 px rose line
+  over a darker one): it shakes sideways 4 px in three swings that die
+  out over 240 ms, then fades, and is gone at 400 ms. Not the Old Keep.
+  A press on a greyed control does not go down: its edge turns rose and
+  it shakes 2 px for 240 ms. If it is greyed for want of gold (a build
+  card, an upgrade), or a build fails for want of gold, the Gold number
+  turns rose and shakes 3 px for 240 ms. Each plays the refusal knock
+  ("Sound"). A finger's tap on a blocked cell still snaps to the nearest
+  free cell first (milestone 35), so it is refused only when none is
+  near. Reduced motion: the mark, the rose edge and the rose number, no
+  shake. Test mode: none of it.
+- **Gold count.** The Gold number counts in whole coins from the figure
+  it shows to the new one over 200 ms plus 2 ms a coin, 600 ms at most
+  (ease-out cubic): brighter gold (`#fff3c9`) while rising, rose
+  (`#ff8d8f`) while falling. Silent. Only the picture counts: every rule
+  and every greyed control follows the true figure at once, and
+  `hudStrings().gold` reports the true figure. Reduced motion: the
+  figure changes at once and keeps the colour for the same time. Test
+  mode: at once, no colour.
+- **Start Wave pulse.** When a wave can be started, at least one tower
+  stands, no tower is picked or being dragged, no tower panel, Special
+  menu, aim, pause or end screen is open, and nothing has been touched
+  for 1.2 s: a 4 px near-white ring (`0xf4fffb`) leaves the button's
+  edge, travels 18 px and fades from 95% to nothing over 900 ms, every
+  1.4 s. The button breathes with each ring: a 5 px band of the same
+  colour round its edge, up to 90%, and a wash over its face, up to 28%,
+  rise and fall over the ring's 900 ms. A touch anywhere stops it; it may
+  start again after another 1.2 s. The button does not move or change
+  size and the pulse makes no sound. Reduced motion: no ring and no
+  breath, a steady 4 px outline of the same colour and a steady 16% wash.
+  Test mode: none. (The first version, a 2 px mint ring that grew 8 px
+  from 60% every 1.8 s, could not be made out on an iPhone; Kyle asked
+  for this one.)
+- **Special recharge.** While the charge refills, a mint fill at 22%
+  crosses the Special button from the left, in the button's own rounded
+  shape, redrawn every quarter pixel (it takes the place of the 3 px bar
+  along the button's foot). When the charge comes back the whole button
+  flashes mint at 60% fading over 300 ms and the bolt grows to 1.25
+  times and back in 220 ms; a wave's fresh charge does neither. Reduced
+  motion: the fill moves (it is a gauge), no flash or pop. Test mode: the
+  3 px bar as before.
+- **Panels** (`ui/panelMotion.ts`): the tower panel, the Special menu,
+  the build confirm, the reward cards and the pause panel. In: 14 px
+  below its place and clear, rising and fading in over 180 ms (ease-out
+  cubic). Out: dropping 8 px and fading over 120 ms (ease-in cubic). The
+  veil behind the reward cards and the pause panel fades and does not
+  travel. A panel's controls take a tap from its first frame in; from
+  the first frame out its rects are gone, its controls take no input and
+  the game has already acted (the pause has ended, the tower is sold).
+  Real time, so the pause panel moves while the game is held. Silent.
+  Reduced motion: a 100 ms fade, no travel. Test mode and the old
+  interface: at once, as before.
+- **Build-site markers.** A marker fades out over 120 ms when a tower is
+  built on its cell and back when the tower is sold or moved away (the
+  3D look draws its towers under these Phaser pictures, so a marker used
+  to stay in view on top of the tower). Reduced motion: at once. Test
+  mode: at once in the 3D look; on the flat boards the markers are left
+  as they were, so no frozen frame of Classic or Painted changes.
 
 ## Map decoration
 
@@ -1554,10 +1713,22 @@ Sounds follow the renderer's events and change no rule, number or outcome
   pair (0.363 s). Act II starts with three brass notes (0.615 s).
   Grumblemaw's pack call is a two-part howl (0.510 s), his arrival a
   rising roar (1.298 s) and his fall a descending rumble (1.444 s).
+  Milestone 64, the new interface only (`?ui=new`): a control's click
+  (`press`, 0.035 s: a sine tock falling from 620 to 380 Hz with a 12 ms
+  grain of band-passed noise on its front; peak 0.39) and a tower's thud
+  (`place`, 0.164 s: a sine thump 120 to 52 Hz, a triangle body 260 to
+  130 Hz, a band-passed knock 700 to 260 Hz and a breath of low-passed
+  noise; peak 0.42). Stated limits (`FEEL_LIMITS`): the click at most
+  0.04 s and 0.45 peak, the thud at most 0.2 s and 0.6 peak. The refusal
+  knock (`deny`, 0.130 s: two dull knocks 70 ms apart, a triangle falling
+  from 180 to 165 Hz and then from 140 to 128 Hz, each held 18 ms, each
+  with a dry band-passed rap of noise at 680 and 560 Hz on its front;
+  peak 0.30; limit 0.13 s and 0.5 peak) is under half the length of the
+  two notes it stands in for.
 - **Small speakers.** Phones and tablets barely play below about 150 Hz,
   so every low sound (Cannon thump and boom, Mortar boom, Troll death,
-  exit warning, Powder Keg, Tar Barrel, both bosses' arrivals and falls:
-  `LOW_SOUNDS`) has a mid layer between 200 and 900 Hz: a triangle body an
+  exit warning, Powder Keg, Tar Barrel, both bosses' arrivals and falls,
+  and the new interface's placement thud, which keeps 0.58, and refusal knock, which keeps 0.52: `LOW_SOUNDS`) has a mid layer between 200 and 900 Hz: a triangle body an
   octave or two above the thump and a band-passed noise crack. Through the
   phone stand-in (a 200 Hz high-pass, 24 dB/octave) each keeps at least
   half its RMS (0.56 to 0.81; before the mid layers the Cannon boom kept
@@ -1572,7 +1743,7 @@ Sounds follow the renderer's events and change no rule, number or outcome
   | Tick | hit | 0.008 to 0.02 | 0.012 |
   | Shot | the six shots | 0.05 to 0.065 | 0.06 (Musketeer 0.055) |
   | Impact | the six impacts, the death pops | 0.068 to 0.11 | 0.09 (Musketeer 0.07, Fire Pot 0.08; deaths 0.08, 0.09, 0.10) |
-  | Action | build, both upgrades, sell, refused, tap, select, coin, reward offer and pick | 0.045 to 0.10 | 0.08 (tap 0.05, select 0.07) |
+  | Action | build, both upgrades, sell, refused, tap, select, coin, reward offer and pick; in the new interface the click, the thud and the knock | 0.045 to 0.10 | 0.08 (tap 0.05, select 0.07; click 0.05, thud 0.09, knock 0.07) |
   | Moment | exit, charge ready, wave clear, Call next, wave horn, Act II, pack call | 0.11 to 0.17 | 0.12, 0.12, 0.14, 0.14, 0.165, 0.158, 0.148 |
   | Big | specials, both bosses' arrivals and falls, win, lose | 0.17 to 0.26 | 0.17 to 0.23, with Grumblemaw arrival 0.241 and fall 0.243 |
 
@@ -1596,6 +1767,15 @@ Sounds follow the renderer's events and change no rule, number or outcome
   cell with a pick) and the charge becoming ready (the recharge reaching
   0; a wave start's fresh charge has the horn). Every button click taps,
   except Start Wave (the horn) and the mute button.
+  In the new interface (milestone 64, `engine.ts` `useFeelSounds`,
+  `FEEL_SOUNDS`) the click takes the place of the tap, the thud the
+  place of the build chime and the knock the place of the refusal
+  wherever those are asked for, in every look. A press on a greyed
+  control also knocks there (in the old interface it is silent).
+  The click sounds when the press lands, not on release: once for every
+  enabled control, Start Wave, Special, Pause and the reward cards
+  included; a control's own sound (the horn, an upgrade) still follows on
+  release. A key press that works a control clicks as it acts.
 - **Thinning** (`mixer.ts`, real time from `performance.now()`): the same
   sound started again within 50 ms is dropped; within 120 ms for the
   smallest sounds (hit tick, Musketeer tick, small death pop) and 400 ms
@@ -2047,6 +2227,20 @@ only and never under `?test=1` or `?perf=1`. Cache rules:
   after an opted-in visit. If its initial request precedes worker control,
   the page primes the worker from the HTTP cache once claimed. Inter and
   its separate licence are excluded from the install precache.
+- The 3D look's files (`assets/look3d/`, milestone 65, "Offline"): on
+  demand, not precached. Once the title is drawn, a page that plays in 3D
+  (stored choice or default), with WebGL 2, a controlling worker and no
+  `navigator.connection.saveData`, posts `tarpit:prefetch-3d` in idle time
+  (`src/sw/prefetch3d.ts`). The worker then fetches every file in its build's
+  3D list (`scripts/sw-build.ts`, from the build output: the chunk first,
+  then the tower bar's pictures from Painted, which a 3D game with the new
+  interface draws (the sharp layout `assets/painted/layout-*.json` and the
+  atlas its `-icon` entries name; the build fails if they are missing), then
+  every board's models) one at a time into this build's cache, skipping
+  files already there; a failure is skipped silently. A page request for a
+  file still downloading waits for that download instead of starting another.
+  Classic and Painted players fetch nothing; the rest of Painted stays on
+  demand.
 - Other files in scope (manifest, icons): as the page, with their own
   cached copies as the fallback.
 - Anything else (not GET, another origin, outside the scope, `sw.js`) is
@@ -2454,7 +2648,7 @@ The level record can declare an ending boss. A separate context names the introd
 - L5 checks durations at 1× without early calls. Good must stay within the peak count. R1 allows six walkers and four flyers in each sliding three-second window. Person must keep all opening lives. The closing wave must meet the enemy minimum or contain a boss, and must include any declared ending boss.
 - L6 varies HP and starting gold separately at the listed endpoints, rounding scaled gold to the nearest integer. Good and Person may each move at most one star. Both must still win intro and middle levels.
 - L7 checks the record and requires terminal runs with no refused actions.
-- L8 checks Good’s finale lives and the difference between the first and last thirds’ mean lives. Each cohort contains the campaign length divided by three, rounded down, with at least one level. A single-level list has no mean-drop comparison.
+- L8 checks Good’s finale lives and the difference between the first and last thirds’ mean lives. Each cohort contains the campaign length divided by three, rounded down, with at least one level. A single-level list has no mean-drop comparison. The mean drop covers the first twenty stops only (`GATE_LIMITS.meanLivesDropStops`): a longer list is cut to its first twenty before the cohorts are taken, so the result for levels 1 to 10 and 1 to 20 is what it was, and later acts are judged by the Person step (see “The four acts”). The finale check still applies to any level in the finale band.
 
 The second act uses the late band through level 19 and the finale band on
 level 20. The original level 10 keeps its finale check. L4 and L8 span all
@@ -2614,21 +2808,117 @@ stop, the card on Play, and the result on its first button. On the map the
 arrow keys visit open stops. Right from stop 10 crosses to 11 once unlocked.
 Left from 11 returns to 10. Rotating keeps the focused stop.
 
+## The four acts (milestone 66)
+
+With `?act3=1` (or the owner link) the campaign is four acts, played in
+this order:
+
+| Act | Levels | List | Board |
+|---|---|---|---|
+| One | 1 to 10 | `LEVELS` | the three maps |
+| Two | 11 to 20 | `LEVELS` | the three maps |
+| Three | 21 to 30 | `ACT_THREE_LEVELS` | the three maps, then the Mountain Pass |
+| Four | 31 to 35 | `KEEP_LEVELS` | the Old Keep |
+
+`LEVELS` is unchanged: its length and contents are what the first two
+acts, Free play and the W8 tests depend on. With the switch off the
+campaign is `LEVELS` and nothing else. Order is the order of the three
+lists, not the numbers: level 30 leads to level 31, and a level opens when
+every level before it in that order has a saved pass.
+
+| # | Board | Name | What it changes | Feat |
+|---|---|---|---|---|
+| 21 | Meadow | Requisitioned | no Cannon or Mortar | Not a penny |
+| 22 | Switchback | The Embargo | no tower can be upgraded | Bare hands |
+| 23 | Riverbend | Audit Season | Grumblefoot in waves 3 and 5 and at the end | Not a penny |
+| 24 | Meadow | Compound Interest | ten waves, health growing from wave 1 | Few hands (5) |
+| 25 | Switchback | Permits in Triplicate | Rationing (4 towers) with Window Tax (7%) | Bare hands |
+| 26 | Mountain Pass | The Climb | Wolf and Goblin packs on the coil | Few hands (4) |
+| 27 | Mountain Pass | The Crest | Harpies in every wave, over a troll and a shield column | Not a penny |
+| 28 | Mountain Pass | The Narrows | Curfew (19%) | Bare hands |
+| 29 | Mountain Pass | The Goat Track | every Wolf comes by the second road | Not a penny |
+| 30 | Mountain Pass | The Summit | Grumblefoot in wave 5, Grumblemaw in wave 8 | Bare hands |
+
+Levels 21 to 29 pass `checkLevel` in the `late` band and level 30 in the
+`finale` band. The level card lists what a level changes as a rule line
+read from the level's own record (`levelRuleRows` in `names.ts`), above
+its taxes.
+
+**The gate across the act.** `checkCampaign` over levels 1 to 30 passes
+every rule. L8's mean drop in Good's lives is a rule for levels 1 to 20
+(`GATE_LIMITS.meanLivesDropStops`); Not a penny makes Good finish four of
+these ten levels on all 20 lives, so the act is judged as the Old Keep is
+(W7), by the Person step: Person's mean lives across the act are at least
+1.5 (`GATE_LIMITS.actMeanDrop`) below Act Two's. `npm run sim` prints the
+act and fails if a campaign rule or the step fails.
+
+The step is met with nothing to spare (13.8 against 12.3). Three rules
+hold Person's lives up: Not a penny needs Good on 20 and P1 keeps Person
+within 6 of Good, so Person ends on 14 or more on levels 21, 23, 27 and
+29; a taxed level needs Person on 13 or more under every small nudge (25
+and 28); and S1 allows no fall of more than 5 between neighbours. The
+other four levels carry the step.
+
+**Margin.** Levels 21, 22, 24 and 29 were shaped to pass the whole gate
+across a band of start gold, not at one figure. The lever is the same in
+each: the bots spend their whole purse on the opening, so a level is
+steady where the start gold stays between two prices and jumpy where it
+crosses one. The review notes in `docs/review/m68/` give the band measured
+for every level.
+
+**The goat track.** `PASS_GOAT_TRACK` is the Pass with one named road
+more: in at the west edge (0,160), through the crags to (160,160) and
+(160,96), joining the road at (320,96) where the crest begins. It is 1248
+px against the road's 2016 and skips the coil. It crosses crag cells only,
+so the build mask is the Pass's. `levelMap(level)` gives a Pass level that
+sends any group by a named road this board, and every other level the
+board it had; `validLevel` accepts a named road off the Keep only where
+the level's board has it. Level 29 sends every Wolf by `goat` and nothing
+else. Classic draws the track narrower than the road. The next-wave line
+names the two ways in as "Road" and "Track". None of the Old Keep's
+screen (gate, road signs, siege layout) comes with it.
+
+**Saves.** `tarpit.campaign` stays version 2. The Old Keep's stars were
+kept under 21 to 25 before this milestone. A save that holds a level
+above 20 is written with `keepFrom: 31`. On load, a save without that
+marker has any stars under 21 to 25 moved to 31 to 35 (the better of the
+two where both exist), in `stars` and `ownerStars` alike; a save with it
+is read as it stands. A save that holds only levels 1 to 20 is read and
+written exactly as before, with no marker. An older build that rewrites a
+marked save drops the marker, so going back to an old build and forward
+again can move Act Three stars a second time.
+
+**Screens.** The level map has a page and a tab for each act (Act I to Act
+IV); Left and Right step between the last stop of one act and the first of
+the next. Act Three's page uses the same ten-stop trail as the first two;
+the crag belongs to Act Four. Each of Acts Two, Three and Four has a
+broadside on its first visit. Level 30's result carries the act's close
+with the switch on. Seen tips are kept per list: `tarpit.seenTips` for
+levels 1 to 20, `tarpit.seenActThreeTips` for Act Three and
+`tarpit.seenSiegeTips` for the Old Keep. The record is chosen by which
+list holds the level.
+
+The sections below on the Old Keep were written when it was Act Three and
+levels 21 to 25. Read their level numbers as ten higher (31 to 35) and
+their "Act Three" as the Old Keep, now Act Four.
+
 ## Private Act Three
 
-`?act3=1` adds levels 21–25 to the campaign, behind level 20's win. The
-three parchment sheets have their own tabs, and Left and Right connect
-stops 20 and 21. The opening sheet follows the next unwon stop. The third
+`?act3=1` adds the Old Keep, levels 31–35, to the campaign behind Act
+Three's last win. The parchment sheets have their own tabs, and Left and
+Right connect the last stop of one sheet and the first of the next. The
+opening sheet follows the next unwon stop. The Keep's
 sheet follows five stops up a crag, all with a four-point feat slot.
 The shared best-stars record keeps its existing format. Direct
-`?keep=21` through `?keep=25` sessions display their run's result and
+`?keep=31` through `?keep=35` sessions display their run's result and
 save no progress. The exhibition remains at `?keep=1` for art and rule
 checks.
 
 With the campaign switch on, level 20 closes Act Two and advances to
-Act Three. The Act Three broadside appears on the first visit, and the
-campaign ending appears when leaving level 25's winning result for the
-first time. `tarpit.seenSiegeBroadsides` holds the two visit flags.
+Act Three, and Act Three's last level advances to the Keep. Each act's
+broadside appears on its first visit, and the
+campaign ending appears when leaving level 35's winning result for the
+first time. `tarpit.seenSiegeBroadsides` holds the three visit flags.
 `tarpit.seenSiegeTips` holds the tips records for these five levels. The
 old ending and both old visit records keep their original meaning.
 
@@ -2860,16 +3150,17 @@ The title reads the same setting after reload or when started at the app's
 normal start URL, including offline. The Owner control is at least 44 CSS
 pixels in both directions at the tested phone, tablet and desktop sizes.
 
-Owner mode opens all 25 map stops and shows Act Three. Wins use the usual
+Owner mode opens every map stop of all four acts. Wins use the usual
 star and feat rules. The campaign save can hold these bests in `ownerStars`,
 alongside its existing `stars` passes. The normal map opens from the regular
 passes alone. An owner best becomes visible to a regular player after a
 regular win on that level. A regular win always records its own pass, even
 if it earns fewer stars than the owner best.
 
-Owner's page opens the three broadsides, both act closes, both campaign
-endings and all 25 sets of tips. The broadside buttons read “Act 1 broadside”,
-“Act 2 broadside” and “Act 3 broadside”. Every button label, including the
+Owner's page opens the four broadsides, both act closes, both campaign
+endings and every level's tips. The broadside buttons read “Act 1 broadside”
+through “Act 4 broadside”. In portrait every button stays 80 canvas px
+square, five tip numbers to a row, and the rows close up as levels are added. Every button label, including the
 title's Owner mark, leaves at least 4 canvas px inside the outer outline in
 normal, tall and wide font modes. Opening and leaving a preview does not mark
 it seen. The Owner mark and Back to title button are 46 canvas px tall in

@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { writeServiceWorker } from '../scripts/sw-build.ts';
 import { INTER } from '../src/game/palette';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
+
+// Milestone 65: live pages here, on the preview origin and on each serve() origin, and pages opened
+// later in the same context (an offline relaunch), keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ context }) => keepLook(context));
 
 // Milestone 32a: install to the home screen and play offline.
 //
@@ -179,6 +183,7 @@ test.describe('install and offline, base /', () => {
     page.context().on('request', request => {
       if (request.url().includes('/Inter-Latin-Variable-')) requests.push(request.url());
     });
+    // The switch off: the old interface, which a stored Painted choice keeps (milestone 65: the 3D default has the new one).
     await page.goto('/');
     const [cache] = await waitForWorker(page);
     await playStarts(page);

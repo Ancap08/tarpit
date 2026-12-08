@@ -11625,3 +11625,164 @@ reach without `?act3=1` differs from `0bce563`.
   `src/game/ui/siege-verifier.test.ts` (10 tests). Full runs: lint,
   typecheck clean; `npm test` 3,004 passed in 143 files; e2e 1,385 passed,
   8 skipped, keep-cost 2 passed.
+
+## 2026-12-06: milestone 62, Riverbend and Switchback in the 3D look
+
+- The first hiding test used each piece's bounding box and failed on all
+  three boards, Meadow included: trees at the board's side edges, bushes on
+  the camera's side and the exit cottage. Placement now keeps a piece off
+  the ground the camera sees the board across (`boards/lay.ts`, `shades`),
+  and the test uses the kits' real triangles. Meadow lost the few pieces
+  that failed; the rest stand where they did.
+- The exit cottage still covers part of 2 or 3 build cells behind it in
+  landscape. It stands on the map's landmark, so it cannot be laid
+  elsewhere. The cells are listed in `boards.test.ts`; the coordinator
+  decides whether that stands.
+- The road was first drawn 43 px wide, as on Meadow. Riverbend and
+  Switchback have build cells whose edge is the 40 px path strip's edge, so
+  the test for "nothing buildable is drawn as road" set their road to 40.
+- The first water was dark and glittered: the ripples were steep and the
+  sun's highlight sharp. It took two rounds of stills to soften.
+- `GameScene` kept Meadow's six cells for the `?perf=1` load; on another
+  board it would have built fewer towers without saying so. The cells are
+  now in the board table.
+- A build while the review script was serving `dist` would have broken the
+  capture; the script and the build were run one after the other.
+- The cottage's fade was first paced per frame; the software-drawn test
+  runner is slow enough that Meadow's test timed out, so it is paced by the
+  clock. Faded, the cottage first vanished altogether: the painted ground is
+  itself see-through and was drawn over it, until the cottage was given a
+  later draw order.
+
+## Milestone 63, camera study: the brief's direction ran against its aim
+
+Kyle asked for a slightly lower, closer landscape camera "so less of the
+screen is unplayable forest". Measured, lower and closer does the opposite:
+the board is flat ground, so a lower camera draws it flatter and shows more
+of the wood behind (board share of a 1280 x 800 screen: 43.5% now, 38.8% at
+40 degrees, 34.6% at 35), and the far-row cells get shallower to tap. The
+study (docs/review/m63-camera) shows two lower candidates as asked and one
+higher candidate that does cut the forest, and says so at the top. Worth
+measuring a direction before building candidates around it.
+
+## Milestone 63, the world half: three things that cost time
+
+- A batch of six capture runs was started through a shell variable holding
+  the command and its flags; zsh does not split such a variable into words,
+  so nothing ran, and the 40 minutes meant for it were lost before the
+  empty folder showed it. A shell function is used now.
+- The first run of the 3D browser tests after the lighting change had four
+  failures. Three were time-outs while another job was using the Mac and
+  passed when rerun alone. One was real: "night is the same board under a
+  darker light" held night under 0.7 of day's brightness, and a night made
+  readable measures about 0.78. The limit is now 0.85.
+- The frame-cost script's software-renderer rows are not usable: at phone
+  sizes at 3x it drew 7 to 34 frames in 8 seconds. The review notes say so
+  rather than quote them.
+
+## 2026-12-06: milestone 63, the landscape-phone study's first sheets were wrong
+
+The first mock-up sheets showed the interface twice and a black band under
+the board. Two causes, both in `scripts/art/m63Landscape.ts`: hiding the
+Phaser canvas by its `style.visibility` did not hold, and the large scene
+capture had no scenery to spare below the board. The script now hides it
+with a style rule and holds the game in the middle of a large window by
+the page's own safe-area rule. It also reports when a crop would not cover
+the screen, which is how the second fault was caught.
+
+## 2026-12-07: milestone 63, layout A's controls after Kyle tried it
+
+- The first build of layout A kept the old header as a wide plate at the
+  top middle. On Safari with its tab bar the page is about 280 CSS px tall
+  and the far row is 17 px from the top, so the plate lay over build
+  sites. The stats are now a small plate in the top left corner, which is
+  scenery at every height, and the "Next" line is between the two bottom
+  plates.
+- The map box started below the old header. With the far row above it on
+  a short page, taps on the far rows reached no cell. `lens.test.ts`
+  caught it once 750 x 279 was added; the box now starts at the far row.
+- The touch test timed out three times and looked like a frozen page. It
+  was not: the test project draws in software at about one frame a second
+  at this size, and the test had grown past its two minutes. It has a
+  longer limit. Time was lost reading the Special menu's code for a loop
+  that is not there.
+- Tower prices were missing in the first capture: the price's centre left
+  less than a line of room under it, so the text fit hid it.
+
+
+## 2026-12-07: milestone 63, the materials for layout A
+
+- The slow-device test in `look3d-floating.spec.ts` timed out once while
+  the unit tests were running beside it on the same Mac. It was rerun
+  alone. Nothing else is run beside a browser run now.
+- The mock-up's 3D tower portraits were dropped at Kyle's word: cut from
+  the board, some had an enemy in the frame. The cards use the existing
+  whole-tower pictures.
+
+
+## 2026-12-07: milestone 63, the polish pass on layout A's controls
+
+- Lives, the wave count and the Special label were missing in the first
+  capture. Each had been moved to a row with less than a line of room
+  between it and its plate's edge, so the text fit hid it; the same mistake
+  as the tower prices a round earlier. The rows were moved.
+- The round iron buttons showed flat sides at 3x: a rounded box whose
+  corner is half its side is drawn with few points. They are circles now.
+- Sliding the board down by 2% of its frame put the near-left cell under
+  the tower cards' plate at 782 x 360; the lens test caught it. 1.6% is
+  clear at all three sizes.
+
+## Milestone 71: two hidden helps (implementer, Claude Opus 5.5)
+
+Readings chosen where the scope was ambiguous or collided with the code:
+
+- **The coin is the old cheat's tap area.** Five presses on the Gold
+  readout within 2 s already give the milestone 30 gold cheat (+500, marks
+  the run, no stars). The scope's "gold coin in the header" is the same
+  readout, and the coin glyph is not drawn in every look (classic portrait
+  has none), so the gestures could not be told apart by place. The first
+  reading was: in a campaign level the first five presses find the purse,
+  and five more are the old cheat. Kyle ruled instead (DECISIONS.md,
+  2026-12-07): in a campaign level five presses find only the purse and
+  the cheat does not answer there at all, before or after the purse, so
+  ten presses cannot cost a child the level's stars. Free play and the
+  Keep exhibition keep the cheat on five presses. The rule is
+  `src/game/goldTaps.ts` (`goldTapsAnswer`), with unit tests beside it.
+- **What the ruling leaves unreachable outside test mode.** A cheated
+  campaign run (`state.level` and `state.cheated` both set) now comes only
+  from the test hook `cheatGold()` or from test mode without `&helps=1`.
+  So in real play: the milestone 42 cheated campaign win (zero stars, the
+  next level opened, the "Gold cheat: next level open, no stars" and "Gold
+  cheat used: no stars saved" lines), the cheat's lifting of a level's
+  tower, upgrade and special limits (`allowedTowers`, `maxTowerLevel`,
+  `specialAllowed`, the painted kit's `unlockTowers` on a cheated
+  campaign state) and the campaign-only cheat-mark layouts (the taxed
+  portrait row) are no longer reached. The code is kept: it is still live
+  in test mode, browser specs use it, and lint does not flag it.
+- **Test mode.** The helps answer gestures in test mode only with
+  `&helps=1`, so every existing gold cheat spec still gets the cheat. The
+  test hooks `findPurse()` and `quickHandsHelp()` call the sim directly.
+- **Quick hands only during a wave.** A feather-barrel wait shows its
+  countdown in setup too, but the Special cannot be used there; quick hands
+  is refused outside a wave (`not-in-wave`).
+- **"Not a penny style gold feats".** No feat counts gold: Not a penny is
+  no leaks. The five feats (Not a penny, Bare hands, Few hands, Not a nail,
+  Unbroken) are all judged from recorded events (leaks, casts, builds,
+  repairs, the gate), none of which the purse changes. Quick hands can
+  only follow a cast, so Bare hands is already missed when it is used;
+  `earnedFeat` also checks `quickHandsTick` so the rule is written down.
+- **The level result** is `campaignResultText(...).helps` (`{ purse,
+  quickHands }`), from `purseTick` and `quickHandsTick` on the state. It is
+  not saved to the campaign store: nothing reads it yet, and the save format
+  stays as it is.
+- **Feedback** is a moment banner (heading and line), with the existing
+  `coin` sound for the purse and `chargeReady` for quick hands.
+
+## 2026-12-07: a full browser run spoiled by a second browser job
+
+The coordinator let the test-audit agent run targeted 3D spec files on
+port 4175 while the world window's full run on `m63-world` at 63788b4 was
+going. Machine load reached 12 to 17 and the full run collected about 77
+failures, mostly 30 s timeouts, which say nothing about the code. Rule
+from here: one browser job of any size at a time on this Mac, targeted
+runs included, not only one full run.

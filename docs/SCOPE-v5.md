@@ -1783,13 +1783,166 @@ tower icons. Not in scope: making the new interface the default (Kyle's
 call, after he has played this); haptics, which iPhone browsers do not
 offer to a web page; rules, wording.
 
+## Milestones 66 to 70: a new Act Three and the Mountain Pass (Kyle, 2026-12-06)
+
+Kyle: more levels on the three boards and one new board, a mountain pass
+(a marsh causeway is kept for later). The Old Keep moves to last and
+becomes the game's finale, redesigned separately; nothing more is built on
+it until Kyle picks from `docs/review/finale-options/`. This lifts "no new
+map types until later" for the Mountain Pass only.
+
+### Campaign shape
+- Acts One and Two, levels 1 to 20, and Free play stay byte for byte as
+  they are (W8).
+- Act Three, "the King's army marches": levels 21 to 25 on the three
+  boards, then 26 to 30 on the Mountain Pass.
+- Act Four: the Old Keep, renumbered 31 to 35, still behind its switch.
+- The new levels live in their own list, not appended to `LEVELS`.
+- Saved stars under 21 to 25 from the old Keep move to 31 to 35 once, by a
+  marker field in the save, not a version bump (old builds drop saves of
+  an unknown version). Only Kyle and testers hold such saves.
+- Levels 21 to 30 stay behind `?act3=1` until Kyle has played them; then
+  they open with a "to be continued" close at level 30.
+- The Mountain Pass is campaign only; it is not in Free play.
+
+### Levels 21 to 25
+| # | Board | Name | Idea |
+|---|---|---|---|
+| 21 | Meadow | Requisitioned | Cannon and Mortar taken away |
+| 22 | Switchback | The Embargo | No upgrades (`maxTowerLevel: 1`) |
+| 23 | Riverbend | Audit Season | Grumblefoot in waves 3 and 5 and at the end |
+| 24 | Meadow | Compound Interest | Ten short waves, health growing every wave |
+| 25 | Switchback | Permits in Triplicate | Rationing with Window Tax |
+
+Third-star feats: noLeaks, noSpecials, noLeaks, maxTowers 5, noSpecials.
+
+### The Mountain Pass
+A flat 30 by 15 board. Waypoints (0,416) (320,416) (320,352) (64,352)
+(64,288) (320,288) (320,96) (736,96) (736,320) (960,320). A tarn (water,
+416,192, 224 by 288), crags fenced off with `buildSites`, and high ground
+(`highSites`, 1.1 times range) along the crest. Three places make it play
+differently: the coil (three lanes 64 px apart with no build cell between
+them, covered from the shelf above), the crest, and the gorge. The
+implementer may move a waypoint or a rectangle by a cell where the checks
+need it and says so.
+
+| # | Name | Idea |
+|---|---|---|
+| 26 | The Climb | The coil against Wolf and Goblin packs |
+| 27 | The Crest | High ground; Harpies ignore the coil |
+| 28 | The Narrows | Curfew, partly won back on the crest |
+| 29 | The Goat Track | Wolves take a second road that skips the coil |
+| 30 | The Summit | Grumblefoot halfway, Grumblemaw at the end |
+
+Feats: maxTowers 4, noLeaks, noSpecials, noLeaks, noSpecials. Level 29
+needs `validLevel` to accept named roads off the Keep; if that grows past
+a small change, it becomes a tax-pair level and the implementer says so.
+
+### Milestones
+| # | Work | Evidence |
+|---|---|---|
+| 66 | Campaign frame (four acts, Keep renumbered, save migration, title paging, tips) and levels 21 to 25 with their words | `checkCampaign` rules over 21 to 25; Act Three harder than Act Two; W8 tests unchanged and green; migration tests; `npm run sim`; browser run with the switch off unchanged |
+| 67 | The Pass in the rules and in Classic | Map, grid and touch tests; Classic stills in three layouts, shown to Kyle |
+| 68 | Levels 26 to 30 | `checkCampaign` over 21 to 30; a roads test for the Pass |
+| 69 | The Pass in Painted | `check:assets`, `check:size`, stills beside Classic |
+| 70 | The Pass in 3D, after the 3D branches are merged | Camera and sight tests, Mac and iPhone frame times, bytes |
+
+### Limits
+New rule code only where named above. No new dependency. The 20 MB and
+10 MB caps hold; about 2 MB of the 20 is free and the finale will want
+some of it. A different model verifies each milestone.
+
+## Milestone 71: two hidden helps (Kyle, 2026-12-07)
+
+Kyle likes the difficulty of levels 21 to 30 and wants a cheat that is
+"slick and has a small benefit", unlike the old unlock button. Two hidden
+helps, the second reached only through the first.
+
+**The coin purse.** In a campaign level, tapping the gold coin in the
+header five times within two seconds finds a purse: 50 gold, once in that
+level. A short line says so ("A purse in the grass. 50 gold.") with the
+coin sound. Nothing on screen hints at it beforehand.
+
+**Quick hands.** In a level where the purse has been found, pressing and
+holding the Special button for one second while it is recharging makes it
+ready at once, one time in that level. Before the purse is found the long
+press does nothing. A short line says so.
+
+Rules:
+
+- Campaign levels only (1 to 35). Not in Free play, not in the Keep
+  exhibition links, not in test mode unless a test asks for it.
+- Both are sim actions on a tick, so a game stays deterministic and a
+  replay holds. They do not set `state.cheated`; stars are earned as
+  usual, and a feat that the help would make meaningless (for example
+  "Not a penny" style gold feats, or a no-Special feat) is judged on what
+  actually happened: purse gold counts as gold received, a quick-hands
+  Special counts as a Special used.
+- The balance gate and the test players never use them. Levels 1 to 35
+  are unchanged in outcome for a game that does not use them, and every
+  existing golden test passes untouched.
+- Works in every look and both interfaces, by touch, mouse and keyboard
+  (keyboard: no binding; the helps are found by touch or click).
+- Each help records that it was used in the level's result, so a later
+  milestone can show or count it. Nothing is shown on the level map now.
+
+Evidence: unit tests for both actions (once per level, the order rule,
+campaign only, feats judged on what happened, no change without use);
+browser tests in both interfaces at a phone and a desktop size; the sim
+report unchanged.
+
+Not decided (Kyle): whether the purse's 50 gold is the right size; whether
+finding the purse should stay unlocked across levels.
+
+## Milestone 65: the 3D look as the default (Kyle, 2026-12-07)
+
+Kyle's word, after playing the four boards in 3D on his iPhone: the 3D look
+becomes the default, with the new interface and layout A, and the app
+added to the Home Screen opens in it.
+
+- **The Look choice.** The title's Look choice gains 3D beside Classic and
+  Painted. 3D, the new interface and layout A (on a phone on its side) go
+  together: a player who picks 3D gets all three. Classic and Painted keep
+  the interface they have today, and their baselines stay unchanged.
+- **The default.** A player with no stored choice (`tarpit.look`) gets 3D.
+  A stored Classic or Painted choice is kept: only the title's choice
+  writes it, as before. `?test=1` stays Classic, so existing tests are
+  unchanged. `?look=classic|painted|3d` still applies for one visit.
+- **The Home Screen app** opens in the 3D look by the same default; its
+  start address does not change.
+- **Where 3D cannot be drawn,** the game falls back without a dead end: no
+  WebGL, or a 3D file that fails to load, gives Painted (and Painted's own
+  fallback to Classic still holds). A board with no 3D yet (the Old Keep)
+  plays in Painted with the old interface, and the choice stays 3D.
+- **Offline.** The 3D files stay on the on-demand cache (not precached).
+  Amended by Kyle, 2026-12-08: once the title is shown, and only when the
+  look is 3D, WebGL 2 works, the service worker is active and the device
+  does not ask to save data (`navigator.connection.saveData`), the game
+  fetches the 3D chunk and every board's 3D files (Meadow, Riverbend,
+  Switchback, the Pass) into that cache in the background. It never delays
+  the title or a game start, never runs for a Classic or Painted player,
+  and a failed fetch is silent (the fallback above still holds). So a Home
+  Screen app installed from the title, before any game, opens offline in
+  3D, and every campaign board plays offline in 3D.
+- **Review switches** (`&layout=`, `&ui=`, `&perf=1`, `&grade=0`, the
+  camera and `&was=` switches) keep working.
+- `src/sim` is not touched.
+
+### Evidence
+
+Browser tests: a fresh player gets 3D, the new interface and layout A; a
+stored Painted or Classic choice is kept; the title's choice switches and
+is stored; no WebGL and a failed 3D load give Painted; the Old Keep plays;
+the Home Screen start address opens 3D; installed from the title with no game played, an offline launch plays in 3D on every board; no prefetch for a Classic or Painted choice or with save-data set. Stills at 844 x 390, 390 x 844
+and 1280 x 800 of the title and a level as a fresh player sees them. One
+full browser run. Kyle plays the Home Screen app on his iPhone.
+
 ## Later milestones (order agreed, detail to come)
 
 | # | Milestone | Idea |
 |---|---|---|
 | 36 | Tabletop-art spike | One tower, one enemy and one patch of map in the stop-motion tabletop style, rendered off the Mac, for Kyle to judge before any full art pass |
 | 37 | Themed HUD | Replace the placeholder bar and panels |
-| 65 | The 3D look offered to players | A Look choice on the title once three boards are covered; then, on Kyle's word, the default |
 | later | The Old Keep in 3D | After Act Three's look is settled (milestone 59) |
 
 The game's theme is still loose (Kyle); milestones 31 to 34 do not depend

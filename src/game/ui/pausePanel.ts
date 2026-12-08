@@ -6,7 +6,8 @@ import { COLORS, FONT } from '../palette';
 import { Button, CANCEL_UI_PRESS } from './button';
 import { menuKeys } from './menuKeys';
 import { ink, panel, rule } from './theme';
-import { PRINT, line, newInterface, sheet, textMetrics } from './newTheme';
+import { PRINT, line, newInterface, pressFeel, sheet, textMetrics } from './newTheme';
+import { PanelMotion } from './panelMotion';
 
 interface Actions {
   muteBounds(): Rect;
@@ -25,6 +26,9 @@ export class PausePanel {
   private readonly liftMute?: (shown: boolean) => void;
   private navigate?: (event: KeyboardEvent) => void;
   private confirming = false;
+  /** Milestone 64: the panel slides and fades in and out in real time (new interface, not test mode). */
+  private readonly motion: PanelMotion;
+  private open = false;
 
   constructor(private readonly scene: Phaser.Scene, layout: Layout, campaign: boolean, actions: Actions) {
     const depth = 20; // Above reward cards, held boons and the boss banner.
@@ -100,6 +104,18 @@ export class PausePanel {
       new Button(scene, rect(2), campaign ? CAMPAIGN_END.map : END_TEXT.menu, actions.onMenu, options),
     ];
     for (const b of this.buttons) b.setDepth(depth + 1);
+    const titleY = this.title.y;
+    const hide = () => {
+      for (const o of [this.shade, this.paper, this.title]) o.setVisible(false);
+      for (const b of this.buttons) b.setShown(false);
+    };
+    // The veil only fades; the sheet, its title and its buttons also travel.
+    this.motion = new PanelMotion(scene, printed ? pressFeel(scene) : 'none', () => this.buttons, (offset, alpha) => {
+      this.shade.setAlpha(alpha);
+      this.paper.setY(offset).setAlpha(alpha);
+      this.title.setY(titleY + offset).setAlpha(alpha);
+    }, hide);
+    hide();
     this.setShown(false);
   }
 
@@ -109,13 +125,28 @@ export class PausePanel {
     this.confirming = false;
     this.buttons[1].set(PAUSE_TEXT.restart, true);
     this.navigate = shown ? menuKeys(this.buttons, 0) : undefined;
-    for (const o of [this.shade, this.paper, this.title, this.blocker]) o.setVisible(shown);
+    // The blocker and the buttons follow the pause at once; only the picture takes its time.
+    this.blocker.setVisible(shown);
     this.blocker.input!.enabled = shown;
-    for (const b of this.buttons) b.setShown(shown);
+    if (shown === this.open) return;
+    this.open = shown;
+    if (!shown) {
+      this.motion.leave();
+      return;
+    }
+    if (this.motion.leaving) this.motion.cut();
+    for (const o of [this.shade, this.paper, this.title]) o.setVisible(true);
+    for (const b of this.buttons) b.setShown(true);
+    this.motion.enter();
   }
 
   handleKey(event: KeyboardEvent): void {
     this.navigate?.(event);
+  }
+
+  /** How far the board behind is dimmed now (0 when closed). */
+  get veilAlpha(): number {
+    return this.shade.visible ? 0.66 * this.shade.alpha : 0;
   }
 
   rects(): Record<string, Rect> {
