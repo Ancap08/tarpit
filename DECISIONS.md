@@ -2981,4 +2981,12 @@ can change it; "Kyle" means Kyle decided.
   gate; round one's stills had the figures turned the wrong way.
 - **Decided (Kyle), 2026-12-08:** milestone 72's branch may be pushed;
   pull request 77.
+- **Decided (Kyle), 2026-12-08, the citadel's target picture:** round
+  three of B1 (`docs/review/citadel-stills/round-3/`, branch
+  `citadel-stills`) is the target for level 31: "the new image is better
+  and still needs some work, the plan sounds good". The coordinator
+  scopes the level 31 build and brings him the plan before anything is
+  built into the game. Accepted by the coordinator: an upright tablet
+  also loses the word "Look" (milestone 72), since the row reads well
+  without it.
 
