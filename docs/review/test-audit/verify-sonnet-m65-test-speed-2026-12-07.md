@@ -117,3 +117,13 @@ Run: `npm run lint` and `npm run typecheck` clean. `--list`: 2,604 default + 35 
 **Run.** `npm run lint`, `typecheck` clean. `npm test`: 182 files, 3,869 tests passed (3 new). `npm run build` ok. `check:size`: 3D look 6.48 MB of 10, rest 17.09 MB of 20. `check:assets`: 469 rows ok. Specs `look3d-default`, `install`, `install-verifier`, `owner-link` (all projects they run in), one worker, only browser job, PW_PORT=4175: 99 passed, 0 failed, 262 s. I did not do a full run (Opus's 2,596 passed, 0 failed, 11 skipped, 17.3 min is theirs and unrepeated; the change touches the worker, the title start and a few specs). The two temporary probe specs and the mutation were removed; the tree is clean.
 
 Not checked: GitHub Pages' gzip of `.glb`; a real phone's Home Screen install; bandwidth contention in note 2; Switchback offline play.
+
+## Addendum 3: the tower bar's pictures in the background fetch (43256bd), verified at 43256bd
+
+**Verdict: ready to merge. No finding.** This closes note 8 of addendum 2.
+
+1. **Those two files are all a 3D game loads from Painted.** Probe (temporary spec, deleted): online 3D games with the background fetch switched off by save-data, so only the game's own requests show: free play on Meadow, Riverbend and Switchback (each with all five Specials selected and a wave run), then Pass level 26 from the campaign. Every one requested exactly `layout-CJ8mkHjQ.json` and `tower-icons-BglWCVa7.webp`, nothing else from `assets/painted/`; the title requested none. (The Specials were selected through the scene's own method, not cast.)
+2. **The test fails without them.** I removed the Painted files from the list (temporary edit, restored, tree clean). First check: `expect(cachedPainted).toEqual(TOWER_PICTURES)` failed. With that line also removed, the next check failed: `expect(pictures).toMatchObject({ sheets: true })` (no icon sheets offline). With the source restored the test passes. The build also throws "no tower pictures" if either file is missing (unit-tested).
+3. **Precache unchanged.** `swManifest(dist)`: 15 precache files, none from `painted/` or `look3d/`; the background list has 22 entries (chunk, the two Painted files, then the 3D models). The precache bytes differ from before only by the hashed app files that changed.
+
+Run: lint and typecheck clean; `npm test` 182 files, 3,871 tests passed; `look3d-default`, `install`, `install-verifier`, `owner-link` specs, one worker, only browser job, PW_PORT=4175: 99 passed, 0 failed, 255 s. No full run.
