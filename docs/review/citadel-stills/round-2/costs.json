@@ -1,0 +1,60 @@
+{
+  "B1": {
+    "tier1_tris": 6913,
+    "tier1_glb_bytes": 479200,
+    "above_tris": 6249,
+    "above_glb_bytes": 393852,
+    "road_to_gate_px": 1374,
+    "yard_px": 281,
+    "wall_spot_to_road_px": {
+      "(12, 6)": 106.1,
+      "(17, 1)": 120.0,
+      "(29, 6)": 75.9,
+      "(14, 10)": 96.3
+    },
+    "cell_to_road_min_px": 40.0,
+    "sight": {
+      "landscape": {
+        "cells_not_wholly_seen": [],
+        "road_to_gate_seen": 0.93,
+        "yard_seen": 0.6,
+        "gate_seen": 1.0
+      },
+      "portrait": {
+        "cells_not_wholly_seen": [],
+        "road_to_gate_seen": 0.92,
+        "yard_seen": 0.65,
+        "gate_seen": 1.0
+      }
+    }
+  },
+  "B2": {
+    "tier1_tris": 6253,
+    "tier1_glb_bytes": 434212,
+    "above_tris": 6249,
+    "above_glb_bytes": 393864,
+    "road_to_gate_px": 1374,
+    "yard_px": 281,
+    "wall_spot_to_road_px": {
+      "(12, 6)": 106.1,
+      "(17, 1)": 120.0,
+      "(29, 6)": 75.9,
+      "(14, 10)": 96.3
+    },
+    "cell_to_road_min_px": 40.0,
+    "sight": {
+      "landscape": {
+        "cells_not_wholly_seen": [],
+        "road_to_gate_seen": 0.93,
+        "yard_seen": 0.6,
+        "gate_seen": 1.0
+      },
+      "portrait": {
+        "cells_not_wholly_seen": [],
+        "road_to_gate_seen": 0.92,
+        "yard_seen": 0.65,
+        "gate_seen": 1.0
+      }
+    }
+  }
+}
