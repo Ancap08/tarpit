@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ page }) => keepLook(page));
 
 // Non-test mode: the real game loop runs on real time. The page loads with
 // ?renderer=canvas so the frame rate, and so the tick rate, does not depend

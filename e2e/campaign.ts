@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { BOON_NAMES, boonDescription, ENEMY_SHORT_NAMES, rewardTitle } from '../src/game/names';
 import type { TarpitTestApi } from '../src/game/testGlobal';
 import { lastSpawnTick, type BoonId } from '../src/sim';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 export const OFFERS = {
   5: ['longBarrels', 'keenArrows', 'warChest'],
@@ -14,6 +14,7 @@ export const api = <T>(page: Page, fn: (t: TarpitTestApi) => T) =>
   page.evaluate(`(${fn.toString()})(window.__tarpit)`) as Promise<T>;
 
 export async function openCampaign(page: Page, touch = false, live = false): Promise<void> {
+  if (live) await keepLook(page);
   await page.goto(live ? '/' : '/?test=1');
   await waitForTitle(page);
   await press(page, 'title:play', touch);

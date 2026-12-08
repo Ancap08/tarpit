@@ -1,4 +1,4 @@
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 import assert from 'node:assert/strict';
 import { expect, test, type Page } from '@playwright/test';
 import type { TarpitTestApi } from '../src/game/testGlobal';
@@ -25,6 +25,9 @@ import {
   ui,
   type Cell,
 } from './phone';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ page }) => keepLook(page));
 
 // Milestone 32b verifier probes (phone project, 390 x 844 touch portrait).
 // Independent of the implementer's spec: positions are checked against the

@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { keepLook } from './title';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ page }) => keepLook(page));
 
 // Milestone 25c (B5): the test-only GameScene.spawnHorde works only with
 // ?test=1 or ?perf=1. Without them the page keeps its read-only hooks

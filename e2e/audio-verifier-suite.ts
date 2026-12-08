@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { audio, contexts, countContexts, onScene, press } from './sound';
-import { waitForFirstScreen, waitForTitle } from './title';
+import { keepLook, waitForFirstScreen, waitForTitle } from './title';
 import { setPageHidden } from './pause';
 
 // Milestone 33 verifier (Claude Sonnet): start, stop, failure, triggers and
@@ -10,6 +10,7 @@ import { setPageHidden } from './pause';
 const URL = '/?renderer=canvas&perf=1';
 
 async function toGame(page: Page, touch: boolean): Promise<void> {
+  await keepLook(page);
   await page.goto(URL);
   await waitForTitle(page);
   await press(page, 'title:play', touch);
@@ -26,6 +27,7 @@ const swapViewport = async (page: Page) => {
 export function suite(touch: boolean): void {
   test('no AudioContext before the first gesture (title and game); exactly one after, through restarts, layout switches, Menu and Play again', async ({ page }) => {
     await countContexts(page);
+    await keepLook(page);
     await page.goto(URL);
     await waitForFirstScreen(page);
     await page.waitForTimeout(300);
@@ -156,6 +158,7 @@ export function suite(touch: boolean): void {
 
   test('M toggles anywhere: in the game, while aiming a special, on the title; malformed and throwing storage are tolerated', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('tarpit.muted', '  garbage'));
+    await keepLook(page);
     await page.goto(URL);
     await waitForTitle(page);
     expect((await audio(page)).muted, 'malformed value means sound on').toBe(false);
@@ -199,6 +202,7 @@ export function suite(touch: boolean): void {
         },
       });
     });
+    await keepLook(page);
     await page.goto(URL);
     await waitForTitle(page);
     await press(page, 'title:mute', touch);

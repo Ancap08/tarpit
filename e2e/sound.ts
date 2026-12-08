@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { AudioState } from '../src/game/audio/engine';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Milestone 33 (sound) helpers: real mode (?perf=1 for spawnHorde on the
 // live loop, Canvas renderer), the scene reached through window.__tarpit.game.
@@ -40,6 +40,7 @@ export async function rectCentre(page: Page, name: string): Promise<{ x: number;
 
 /** Open the title in real mode, click Play (the first gesture) and give the game plenty of gold and lives. */
 export async function startPlay(page: Page, url = '/?renderer=canvas&perf=1'): Promise<void> {
+  await keepLook(page);
   await page.goto(url);
   await waitForTitle(page);
   const p = await rectCentre(page, 'title:play');
@@ -127,6 +128,7 @@ export async function press(page: Page, name: string, touch: boolean): Promise<v
 
 /** The mute buttons on the title and in the game, by touch or mouse: they mute, show it and are remembered. */
 export async function muteRoundTrip(page: Page, touch: boolean, min: number): Promise<void> {
+  await keepLook(page);
   await page.goto('/?renderer=canvas');
   await waitForTitle(page);
   await checkMuteRect(page, 'title:mute', min);

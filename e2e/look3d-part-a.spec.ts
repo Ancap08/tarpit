@@ -275,10 +275,15 @@ for (const look of ['classic', 'painted'] as const) {
         await page.evaluate(() => window.__tarpit!.game.scene.getScene('game').scene.start('title'));
       } else await page.goto('/?test=1');
       await page.waitForFunction(() => window.__tarpit?.titleReady?.());
-      await page.evaluate((look) => {
+      const select = () => page.evaluate((look) => {
         const title = window.__tarpit!.game.scene.getScene('title') as unknown as { selectLook(look: string): void };
         title.selectLook(look);
       }, look);
+      if (after3d) {
+        // Milestone 65: leaving the 3D look loads the page again, without ?look=, in the chosen look.
+        await Promise.all([page.waitForURL((url) => !url.searchParams.has('look')), select()]);
+        await page.waitForFunction(() => window.__tarpit?.titleReady?.());
+      } else await select();
       await page.evaluate(() => window.__tarpit!.startGame!());
       await page.waitForFunction(() => window.__tarpit!.game.scene.isActive('game'));
       await page.evaluate(() => {

@@ -2,8 +2,11 @@
 // Milestone 31 verifier probes: input and cameras during shakes, leaks, speed, caps, reduced motion, doomed sprites, boss gold.
 import { expect, test, type Page } from '@playwright/test';
 import type { FxState } from '../src/game/fx/effects';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 import { MAPS, pathLength, positionAlongPath, isBuildableTerrain } from '../src/sim';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ page }) => keepLook(page));
 
 type Rect = { x: number; y: number; width: number; height: number };
 type Scene = {

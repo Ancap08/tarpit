@@ -24,10 +24,16 @@ export async function waitForTitle(page: Page): Promise<void> {
  * Milestone 65: a live page (no ?test=1) with no stored look opens in 3D. A
  * spec written for the old default, Painted, about something other than the
  * look, keeps it: `look` is stored before the page loads, unless the page has
- * stored a look of its own since (a reload keeps the title's choice).
+ * stored a look of its own since (a reload keeps the title's choice). A
+ * ?test=1 page is left alone, so a whole file can keep the look.
  */
 export async function keepLook(page: Page, look: 'painted' | 'classic' = 'painted'): Promise<void> {
   await page.addInitScript((look) => {
-    if (localStorage.getItem('tarpit.look') === null) localStorage.setItem('tarpit.look', look);
+    if (new URLSearchParams(location.search).get('test') === '1') return;
+    try {
+      if (localStorage.getItem('tarpit.look') === null) localStorage.setItem('tarpit.look', look);
+    } catch {
+      // Storage that throws (a test of hostile storage): nothing to keep; the page plays its default.
+    }
   }, look);
 }
