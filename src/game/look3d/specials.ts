@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { MAP_HEIGHT, MAP_WIDTH, SPECIAL_DEFS, isTarred, type GameState, type Zone } from '../../sim';
 import type { EnemySpot } from './fx';
+import { FIRE_ARROWS_LOOSE_TEXT } from '../names';
 import { FEATHERS, featherPlace, sackPlace, type FeatherPlace } from './feathers';
 import { DUSK, VOLLEY, archerPlace, arrowPlace, blazeStands, duskAfter, hash, panicAt, raiseToward, volleyArrow, volleyShade, type VolleyArrow } from './volley';
 
@@ -290,7 +291,7 @@ export class Specials {
     this.cloths = instanced(new THREE.BoxGeometry(26, 18, 0.8).translate(-13.5, -9, 0), lit(0xc22a1c), 2);
     this.tunics.castShadow = this.heads.castShadow = this.poles.castShadow = true;
     for (let i = 0; i < 4; i++) this.scares.push({ x: 0, y: 0, reach: 0, strength: 0 });
-    this.loose = typeof document === 'undefined' ? null : this.cue('LOOSE!');
+    this.loose = typeof document === 'undefined' ? null : this.cue(FIRE_ARROWS_LOOSE_TEXT);
     scene.add(this.tunics, this.heads, this.bows, this.nocked, this.lights, this.tips, this.poles, this.cloths);
     if (this.loose) scene.add(this.loose);
     this.debris = instanced(new THREE.BoxGeometry(1, 0.7, 1.3), new THREE.MeshLambertMaterial(), KEG.blasts * KEG.pieces);

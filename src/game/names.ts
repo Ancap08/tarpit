@@ -266,6 +266,9 @@ export const TAR_BARREL_DESCRIPTION = `Feathers a crowd. Next special in ${feath
 /** The HUD's special button label (milestone 25b). */
 export const SPECIAL_BUTTON_TEXT = 'Special';
 
+/** The word the 3D look's archers call over the town as the Fire Arrows volley looses (milestone 63). */
+export const FIRE_ARROWS_LOOSE_TEXT = 'LOOSE!';
+
 /** The verb in the aim banner per special (milestone 30). */
 const SPECIAL_VERBS: Readonly<Record<SpecialType, string>> = { keg: 'throw', tarBarrel: 'drop', fireArrows: 'shoot', barricade: 'place', guards: 'send' };
 
