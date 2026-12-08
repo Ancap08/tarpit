@@ -2947,3 +2947,12 @@ can change it; "Kyle" means Kyle decided.
   Safari run on CI. Kyle's measure: tests and checks taking longer than
   the build is a sign something is wrong. Nothing is pushed without his
   approval.
+- **Decided (Kyle), 2026-12-08, offline 3D (milestone 65):** option 3 of
+  the proposal in `docs/review/test-audit/changes-2026-12-07.md` (branch
+  `test-speed`), with all boards: after the title shows, a 3D player's
+  game quietly fetches the 3D chunk and every board's 3D files into the
+  offline cache, skipped with save-data and for Classic or Painted
+  players. Rejected: leave as is (installed-before-playing players get
+  Classic offline), and precaching for every visitor (install download
+  from about 1.8 to 8.6 MB, Classic players included). Scope amended in
+  `docs/SCOPE-v5.md`, milestone 65, "Offline".
