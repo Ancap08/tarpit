@@ -2989,4 +2989,19 @@ can change it; "Kyle" means Kyle decided.
   built into the game. Accepted by the coordinator: an upright tablet
   also loses the word "Look" (milestone 72), since the row reads well
   without it.
+- **Decided (Kyle), 2026-12-08, the citadel's build plan:** "Yes approve
+  the plan, start the quick tests." The plan and the coordinator's
+  recommendations are in `docs/SCOPE-v5.md`, "The citadel, tier one":
+  level 31 keeps its rules on a new map, 32 to 35 stay the Old Keep until
+  their tiers exist, Classic drawing for Classic and Painted players,
+  stars kept, tier one to a playable grey version before the five-tier
+  sketch and the art, the size budget, no real lights.
+- **Decided (Kyle), 2026-12-08, opening levels to the public:** "it
+  should be when the levels finish in some type of grouping. We aren't in
+  a rush, so let's do it the way it makes the most sense." The
+  coordinator's reading: Act Three (21 to 30) is a finished group and
+  opens as its own small change (milestone 73); Act Four waits for all
+  five citadel tiers. Corrected the same day: after pull request 76 the
+  public site still showed only levels 1 to 20; Act Three needs
+  `?act3=1` or owner mode (`src/game/keep/switch.ts`).
 
