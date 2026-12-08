@@ -1,0 +1,155 @@
+{
+  "A": {
+    "tier1_tris": 2086,
+    "tier1_glb_bytes": 124048,
+    "above_tris": 6046,
+    "above_glb_bytes": 381828,
+    "road_px": 846,
+    "cell_to_road_min_px": 38.1,
+    "cells": 10,
+    "high": 4,
+    "sight": {
+      "landscape": {
+        "cells_not_wholly_seen": [
+          [
+            [
+              15,
+              4
+            ],
+            0.8
+          ],
+          [
+            [
+              13,
+              7
+            ],
+            0.8
+          ],
+          [
+            [
+              22,
+              7
+            ],
+            0.2
+          ],
+          [
+            [
+              25,
+              5
+            ],
+            0.0
+          ],
+          [
+            [
+              23,
+              13
+            ],
+            0.8
+          ],
+          [
+            [
+              22,
+              10
+            ],
+            0.4
+          ],
+          [
+            [
+              19,
+              12
+            ],
+            0.4
+          ]
+        ],
+        "road_seen_share": 0.87,
+        "gate_seen_share": 1.0
+      },
+      "portrait": {
+        "cells_not_wholly_seen": [
+          [
+            [
+              22,
+              7
+            ],
+            0.4
+          ],
+          [
+            [
+              23,
+              13
+            ],
+            0.8
+          ],
+          [
+            [
+              22,
+              10
+            ],
+            0.0
+          ],
+          [
+            [
+              19,
+              12
+            ],
+            0.6
+          ]
+        ],
+        "road_seen_share": 0.82,
+        "gate_seen_share": 1.0
+      }
+    }
+  },
+  "B": {
+    "tier1_tris": 1291,
+    "tier1_glb_bytes": 93784,
+    "above_tris": 6046,
+    "above_glb_bytes": 381760,
+    "road_px": 1642,
+    "cell_to_road_min_px": 40.0,
+    "cells": 10,
+    "high": 4,
+    "sight": {
+      "landscape": {
+        "cells_not_wholly_seen": [
+          [
+            [
+              28,
+              14
+            ],
+            0.8
+          ]
+        ],
+        "road_seen_share": 0.9,
+        "gate_seen_share": 1.0
+      },
+      "portrait": {
+        "cells_not_wholly_seen": [],
+        "road_seen_share": 0.9,
+        "gate_seen_share": 1.0
+      }
+    }
+  },
+  "C": {
+    "tier1_tris": 4169,
+    "tier1_glb_bytes": 286192,
+    "above_tris": 6046,
+    "above_glb_bytes": 381820,
+    "road_px": 1243,
+    "cell_to_road_min_px": 38.2,
+    "cells": 10,
+    "high": 4,
+    "sight": {
+      "landscape": {
+        "cells_not_wholly_seen": [],
+        "road_seen_share": 0.87,
+        "gate_seen_share": 1.0
+      },
+      "portrait": {
+        "cells_not_wholly_seen": [],
+        "road_seen_share": 0.87,
+        "gate_seen_share": 1.0
+      }
+    }
+  }
+}

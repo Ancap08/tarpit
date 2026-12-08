@@ -2970,4 +2970,38 @@ can change it; "Kyle" means Kyle decided.
   missing 3D browser tests (milestone 72), and rough stills of the citadel
   for him to pick from. Old worktrees were removed with his approval; the
   castle concept folders are kept on branch `citadel-concepts`.
+- **Decided (Kyle), 2026-12-08, the citadel's first tier:** take B1 of
+  `docs/review/citadel-stills/round-2/` (branch `citadel-stills`): the
+  switchback climb, then a stone bridge over a ravine to the gate, with
+  the long castle wall. Add B2's snowy crag by the road if it fits ("if
+  we can't that's fine as long as we make it look good"). The waterfalls
+  look flat and "we could do better in most of the image overall": a
+  quality pass on the picture comes before any build. A longer road is
+  accepted. The enemies march into the castle and the player defends the
+  gate; round one's stills had the figures turned the wrong way.
+- **Decided (Kyle), 2026-12-08:** milestone 72's branch may be pushed;
+  pull request 77.
+- **Decided (Kyle), 2026-12-08, the citadel's target picture:** round
+  three of B1 (`docs/review/citadel-stills/round-3/`, branch
+  `citadel-stills`) is the target for level 31: "the new image is better
+  and still needs some work, the plan sounds good". The coordinator
+  scopes the level 31 build and brings him the plan before anything is
+  built into the game. Accepted by the coordinator: an upright tablet
+  also loses the word "Look" (milestone 72), since the row reads well
+  without it.
+- **Decided (Kyle), 2026-12-08, the citadel's build plan:** "Yes approve
+  the plan, start the quick tests." The plan and the coordinator's
+  recommendations are in `docs/SCOPE-v5.md`, "The citadel, tier one":
+  level 31 keeps its rules on a new map, 32 to 35 stay the Old Keep until
+  their tiers exist, Classic drawing for Classic and Painted players,
+  stars kept, tier one to a playable grey version before the five-tier
+  sketch and the art, the size budget, no real lights.
+- **Decided (Kyle), 2026-12-08, opening levels to the public:** "it
+  should be when the levels finish in some type of grouping. We aren't in
+  a rush, so let's do it the way it makes the most sense." The
+  coordinator's reading: Act Three (21 to 30) is a finished group and
+  opens as its own small change (milestone 73); Act Four waits for all
+  five citadel tiers. Corrected the same day: after pull request 76 the
+  public site still showed only levels 1 to 20; Act Three needs
+  `?act3=1` or owner mode (`src/game/keep/switch.ts`).
 
