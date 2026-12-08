@@ -2037,3 +2037,29 @@ no switch reaches level 21 after level 20 and cannot see Act Four; the
 switch and owner mode still show Act Four; levels 1 to 20 unchanged.
 The merge is Kyle's.
 
+## Milestone 74: the wave reward cards (Kyle, 2026-12-08)
+
+Kyle's iPhone, sideways, new interface: the three reward cards show a
+picture and a name only. What each reward does is not shown (the effect
+text is hidden when it does not fit), and each card has an empty square
+in its corner (a keyboard key's box whose letter was hidden). He asked
+for the panel to look better.
+
+- **Faults first.** On every phone size, both ways up, each card says
+  what the reward does. A touch device shows no keyboard key boxes; a
+  device with a keyboard keeps them, and a box is never drawn without its
+  letter.
+- **Looks.** The cards join the timber, brass and parchment style of the
+  sideways controls (milestone 63): a framed card, the reward's picture
+  large enough to read, name, effect, and a clear pressed state. Two
+  versions are shown to Kyle as in-game pictures, sideways and upright,
+  behind a review switch, before one becomes the default.
+- The held-reward chips and their detail box follow the chosen style.
+- No rule changes: the rewards, their effects and when they are offered
+  stay as they are. The old interface (Classic test mode) keeps its
+  panel. Text comes from `src/game/names.ts`.
+
+Evidence: pictures at 844 x 390, 667 x 375, 390 x 844 and 1280 x 800; a
+browser test that every offered reward's effect text is visible and
+inside its card at those sizes; no key box on a touch device.
+
