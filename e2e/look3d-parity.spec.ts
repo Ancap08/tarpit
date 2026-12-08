@@ -44,11 +44,14 @@ async function play(page: Page, cells: { col: number; row: number }[]): Promise<
   return { hash: createHash('sha256').update(record.log).digest('hex'), ticks: record.ticks, events: record.events, kills: record.kills, state: record.state, map: record.map };
 }
 
-/** One board (the Meadow) in the default run; every board in the nightly workflow (@nightly). */
-const nightlyBoard = (board: string) => (board === 'meadow' ? {} : { tag: '@nightly' });
+/**
+ * The Meadow in the default run for both scenarios, and the Pass (the goat track) for the spike scenario too;
+ * every board in the nightly workflow (@nightly).
+ */
+const nightlyBoard = (board: string, gate: readonly string[] = ['meadow']) => (gate.includes(board) ? {} : { tag: '@nightly' });
 
 for (const board of BOARDS_3D) {
-  test(`Classic and the 3D look play the spike scenario on ${board} to the same sim event record`, nightlyBoard(board), async ({ browser }) => {
+  test(`Classic and the 3D look play the spike scenario on ${board} to the same sim event record`, nightlyBoard(board, ['meadow', 'pass']), async ({ browser }) => {
     test.setTimeout(240_000);
     const classicPage = await browser.newPage();
     await openClassicSpike(classicPage, board);
