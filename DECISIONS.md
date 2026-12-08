@@ -2925,3 +2925,34 @@ can change it; "Kyle" means Kyle decided.
 - **Decided (Kyle), 2026-12-07, milestone 65:** the new interface and
   layout A become the default together with the 3D look. Scope written by
   the coordinator in `docs/SCOPE-v5.md`, milestone 65.
+- **Ruling (coordinator), milestone 65, amending the scope:** `?look=3d`
+  on its own still opens the review scenario (look3d tests and review
+  scripts depend on it); the stored choice and the default give the
+  normal title and campaign. In the campaign, a 3D player's Old Keep level
+  plays in Painted under the new interface (the existing `ui=new` Keep
+  path, which records progress), not the old interface, which would need
+  a page reload; the direct `?keep=` link stays Painted with the old
+  interface. The title's third Look button changes the Classic and
+  Painted title baselines; they are regenerated on CI by
+  `update-snapshots.yml` when the branch is pushed, as before. Raised by
+  the world implementer.
+- **Decided (Kyle), 2026-12-07, test and check speed:** both batches of
+  the Opus audit (`docs/review/test-audit/audit-2026-12-07.md` on branch
+  `test-audit`) are approved. Batch 1, local: the two 3D tests that pass
+  only on a slow machine are replaced, local 3D tests run on the Mac's
+  GPU, the 3D project starts first, and every e2e run builds first.
+  Batch 2, CI: parallel e2e jobs, sweeps and studies moved to a nightly
+  or on-demand workflow, repeated level checks removed from the unit
+  tests, `npm run sim` and the long leak test run, retries reviewed,
+  Safari run on CI. Kyle's measure: tests and checks taking longer than
+  the build is a sign something is wrong. Nothing is pushed without his
+  approval.
+- **Decided (Kyle), 2026-12-08, offline 3D (milestone 65):** option 3 of
+  the proposal in `docs/review/test-audit/changes-2026-12-07.md` (branch
+  `test-speed`), with all boards: after the title shows, a 3D player's
+  game quietly fetches the 3D chunk and every board's 3D files into the
+  offline cache, skipped with save-data and for Classic or Painted
+  players. Rejected: leave as is (installed-before-playing players get
+  Classic offline), and precaching for every visitor (install download
+  from about 1.8 to 8.6 MB, Classic players included). Scope amended in
+  `docs/SCOPE-v5.md`, milestone 65, "Offline".

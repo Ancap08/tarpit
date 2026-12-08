@@ -1914,8 +1914,16 @@ added to the Home Screen opens in it.
   WebGL, or a 3D file that fails to load, gives Painted (and Painted's own
   fallback to Classic still holds). A board with no 3D yet (the Old Keep)
   plays in Painted with the old interface, and the choice stays 3D.
-- **Offline.** The 3D files stay on the on-demand cache. A Home Screen app
-  opened offline before the 3D files were ever fetched falls back as above.
+- **Offline.** The 3D files stay on the on-demand cache (not precached).
+  Amended by Kyle, 2026-12-08: once the title is shown, and only when the
+  look is 3D, WebGL 2 works, the service worker is active and the device
+  does not ask to save data (`navigator.connection.saveData`), the game
+  fetches the 3D chunk and every board's 3D files (Meadow, Riverbend,
+  Switchback, the Pass) into that cache in the background. It never delays
+  the title or a game start, never runs for a Classic or Painted player,
+  and a failed fetch is silent (the fallback above still holds). So a Home
+  Screen app installed from the title, before any game, opens offline in
+  3D, and every campaign board plays offline in 3D.
 - **Review switches** (`&layout=`, `&ui=`, `&perf=1`, `&grade=0`, the
   camera and `&was=` switches) keep working.
 - `src/sim` is not touched.
@@ -1925,7 +1933,7 @@ added to the Home Screen opens in it.
 Browser tests: a fresh player gets 3D, the new interface and layout A; a
 stored Painted or Classic choice is kept; the title's choice switches and
 is stored; no WebGL and a failed 3D load give Painted; the Old Keep plays;
-the Home Screen start address opens 3D. Stills at 844 x 390, 390 x 844
+the Home Screen start address opens 3D; installed from the title with no game played, an offline launch plays in 3D on every board; no prefetch for a Classic or Painted choice or with save-data set. Stills at 844 x 390, 390 x 844
 and 1280 x 800 of the title and a level as a fresh player sees them. One
 full browser run. Kyle plays the Home Screen app on his iPhone.
 

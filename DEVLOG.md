@@ -11777,3 +11777,12 @@ Readings chosen where the scope was ambiguous or collided with the code:
   stays as it is.
 - **Feedback** is a moment banner (heading and line), with the existing
   `coin` sound for the purse and `chargeReady` for quick hands.
+
+## 2026-12-07: a full browser run spoiled by a second browser job
+
+The coordinator let the test-audit agent run targeted 3D spec files on
+port 4175 while the world window's full run on `m63-world` at 63788b4 was
+going. Machine load reached 12 to 17 and the full run collected about 77
+failures, mostly 30 s timeouts, which say nothing about the code. Rule
+from here: one browser job of any size at a time on this Mac, targeted
+runs included, not only one full run.
