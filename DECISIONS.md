@@ -2936,3 +2936,14 @@ can change it; "Kyle" means Kyle decided.
   Painted title baselines; they are regenerated on CI by
   `update-snapshots.yml` when the branch is pushed, as before. Raised by
   the world implementer.
+- **Decided (Kyle), 2026-12-07, test and check speed:** both batches of
+  the Opus audit (`docs/review/test-audit/audit-2026-12-07.md` on branch
+  `test-audit`) are approved. Batch 1, local: the two 3D tests that pass
+  only on a slow machine are replaced, local 3D tests run on the Mac's
+  GPU, the 3D project starts first, and every e2e run builds first.
+  Batch 2, CI: parallel e2e jobs, sweeps and studies moved to a nightly
+  or on-demand workflow, repeated level checks removed from the unit
+  tests, `npm run sim` and the long leak test run, retries reviewed,
+  Safari run on CI. Kyle's measure: tests and checks taking longer than
+  the build is a sign something is wrong. Nothing is pushed without his
+  approval.
