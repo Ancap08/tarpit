@@ -25,7 +25,7 @@ import {
   worldPage,
   type Cell,
 } from './phone';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Milestone 32b, phone project (390 x 844 touch, portrait): the portrait
 // layout end to end. Positions come from cellToPage(), worldToPage() and
@@ -378,6 +378,7 @@ test('a desktop window resized from wide to tall and back keeps the game', async
 });
 
 test('the live loop keeps ticking across a turn, with no jump in the tick count', async ({ page }) => {
+  await keepLook(page);
   await page.goto('/?renderer=canvas');
   await waitForTitle(page);
   await tap(page, 'title:play');

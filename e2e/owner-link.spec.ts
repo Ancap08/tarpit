@@ -9,7 +9,7 @@ import { api, press } from './campaign';
 import { ACT_THREE_IDS, CAMPAIGN_IDS, KEEP_IDS, LAST_BEFORE_KEEP, keepId } from './campaignOrder';
 import { platformWideFactor, useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { onScreen } from './campaignScreens';
-import { waitForFirstScreen } from './title';
+import { keepLook, waitForFirstScreen } from './title';
 import { newInterfaceChecks, NEW_PHONE_VIEWPORTS } from './newInterface';
 
 const campaignKey = 'tarpit.campaign';
@@ -197,6 +197,7 @@ function ownerSuite(paper: boolean) {
   });
 
   if (!paper) test('owner follows the manifest start URL through reload, a fresh offline launch and switch-off', async ({ page, context }) => {
+    await keepLook(page);
     await page.goto('/?owner=1&renderer=canvas');
     await waitForFirstScreen(page, { showTips: true, showStory: true });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);

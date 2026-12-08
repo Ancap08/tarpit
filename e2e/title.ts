@@ -27,7 +27,7 @@ export async function waitForTitle(page: Page): Promise<void> {
  * stored a look of its own since (a reload keeps the title's choice). A
  * ?test=1 page is left alone, so a whole file can keep the look.
  */
-export async function keepLook(page: Page, look: 'painted' | 'classic' = 'painted'): Promise<void> {
+export async function keepLook(page: Pick<Page, 'addInitScript'>, look: 'painted' | 'classic' = 'painted'): Promise<void> {
   await page.addInitScript((look) => {
     if (new URLSearchParams(location.search).get('test') === '1') return;
     try {

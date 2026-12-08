@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Milestone 45 verifier: live play (no ?test=1) on real time. A run that is
 // paused at several wave ticks, with every pause held for real seconds, must
@@ -14,6 +14,7 @@ const END = 1400; // Wave ticks; about 8 s of real time at 3x.
 const SPECIALS = { 60: 'fireArrows', 1300: 'guards' } as const;
 
 async function play(page: Page, pauses: number[], waitMs: number) {
+  await keepLook(page);
   await page.goto('/?renderer=canvas');
   await waitForTitle(page);
   const click = async (key: string) => {

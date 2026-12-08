@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { TarpitTestApi } from '../src/game/testGlobal';
 import type { TitleUiState } from '../src/game/TitleScene';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Milestone 14 verifier probes (tablet project only, see playwright.config.ts).
 // Every input is a real tap at the page point canvasToPage() gives.
@@ -124,6 +124,7 @@ test.describe('(f) 1366x1024', () => {
 
 // Milestone 32b: there is no card any more; portrait is a layout and the wave keeps running.
 test('(g) portrait without test mode: the portrait layout and ticks; landscape: the landscape layout and ticks', async ({ page }) => {
+  await keepLook(page);
   await page.goto('/');
   await waitForTitle(page);
   await tap(page, 'title:play'); // milestone 25: only Play starts the game

@@ -3,7 +3,7 @@ import { MAP_IDS } from '../src/sim/map';
 import type { TarpitTestApi } from '../src/game/testGlobal';
 import { cellPage, fingerFor, liftPage, rectPage, startGame, state, tap, touchDrag, ui, worldPage, type Point } from './phone';
 import { snapCases } from './snapCases';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 
 // Milestone 35, phone project (390 x 844 touch, portrait): the page lock and
 // its self-recovery, snap to the nearest valid cell, the drag magnifier and
@@ -443,6 +443,7 @@ test.describe('magnifier', () => {
   }
 
   test('survives a shake in play mode and leaves no camera behind', async ({ page }) => {
+    await keepLook(page);
     await page.goto('/');
     await waitForTitle(page);
     await page.evaluate(() => {

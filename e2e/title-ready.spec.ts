@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { keepLook } from './title';
 
 // Milestone 26 follow-up: the Play click flake. On a first visit the title's
 // create() runs when its sprite sheets finish loading, between frames, and
@@ -72,6 +73,7 @@ for (const url of ['/?renderer=canvas', '/?test=1']) {
         },
       });
     });
+    await keepLook(page);
     await page.goto(url);
     await page.waitForFunction(() => (window as unknown as { __probe: Probe }).__probe.clickedAt !== undefined);
     const probe = await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe);
