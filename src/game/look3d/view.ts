@@ -347,6 +347,11 @@ export class BoardView {
   /** Milestone 70: each automatic step down this visit, as the ?perf=1 readout shows it (what the gauge saw when it tripped). */
   private readonly stepsDown: string[] = [];
   private readonly bornAt = performance.now();
+  /**
+   * The clock the speed gauge reads once a drawn frame. A test sets a fixed
+   * gap a frame (frameGap) so the step down is the same on any renderer.
+   */
+  private gaugeClock: () => number = () => performance.now();
   private readonly readout: { root: HTMLDivElement; text: HTMLSpanElement; setting: HTMLButtonElement } | null;
   private quality: Quality;
   private pinned: boolean;
@@ -672,6 +677,17 @@ export class BoardView {
     this.fit();
     this.gauge.reset();
     if (this.readout) this.readout.setting.textContent = `Setting: ${this.quality}${this.pinned ? '' : ' (auto)'}`;
+  }
+
+  /**
+   * Test hook: the speed gauge sees every drawn frame as `ms` long (null:
+   * the real clock again) and starts measuring afresh, warm-up included.
+   * Only the gauge reads this clock.
+   */
+  frameGap(ms: number | null): void {
+    let now = performance.now();
+    this.gaugeClock = ms === null ? () => performance.now() : () => (now += ms);
+    this.gauge.reset();
   }
 
   /** Choose the setting by hand ('auto' lets the measured speed choose again, from full). */
@@ -1377,7 +1393,7 @@ export class BoardView {
     this.camera.position.y -= jolt.y;
     this.frames++;
     // Too slow, measured: step down to the light setting, once, for the rest of the visit.
-    if (this.gauge.frame(performance.now()) && !this.pinned && !this.options.steady && this.quality === 'full') {
+    if (this.gauge.frame(this.gaugeClock()) && !this.pinned && !this.options.steady && this.quality === 'full') {
       // Bloom and the grade go first; the light setting only if that was not enough (world.ts).
       const next = stepDown({ quality: this.quality, graded: this.graded });
       this.stepsDown.push(`${next.quality === this.quality ? 'grade off' : 'light'} at ${((performance.now() - this.bornAt) / 1000).toFixed(0)} s: `

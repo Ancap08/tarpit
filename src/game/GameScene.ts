@@ -2365,6 +2365,11 @@ export class GameScene extends Phaser.Scene {
     this.view3d?.setQuality(choice);
   }
 
+  /** Test hook: the 3D look's speed gauge sees every drawn frame as `ms` long (null: the real clock). */
+  look3dFrameGap(ms: number | null): void {
+    this.view3d?.frameGap(ms);
+  }
+
   /** Test hook (milestone 61b): the range rings handed to the 3D view this frame. */
   look3dRings(): { range: number; inner?: boolean }[] {
     return this.rings3d.map(({ range, inner }) => (inner ? { range, inner } : { range }));

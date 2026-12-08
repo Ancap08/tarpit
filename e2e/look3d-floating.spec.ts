@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BOARD_CELLS, BOARDS_3D, openLook3d, PASS_TAPS } from './look3d';
+import { BOARD_CELLS, BOARDS_3D, openLook3d, PASS_TAPS, fastFrames, stepDownBySlowFrames } from './look3d';
 import { tap, tapCell } from './phone';
 
 // Milestone 63, the floating layout (?layout=a): a phone on its side in the
@@ -249,22 +249,11 @@ test('the old interface, and portrait, are not floated by ?layout=a', async ({ p
 });
 
 test('floating: a slow device loses bloom and the grade before the full setting', async ({ page }) => {
-  // Live play (no test mode), the processor held to a quarter of its speed, as look3d-part-a.spec.ts does for the letterboxed layout.
-  const client = await page.context().newCDPSession(page);
+  // Live play (no test mode), the speed gauge fed slow frames, as look3d-part-a.spec.ts does for the letterboxed layout.
   await page.setViewportSize(PHONES[1].viewport);
   await page.goto('/?look=3d&ui=new&layout=a');
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  await fastFrames(page);
   expect(await page.evaluate(() => window.__tarpit!.look3d!()!)).toMatchObject({ quality: 'full', graded: true });
-  await page.evaluate(() => {
-    const seen: string[] = [];
-    (window as unknown as { seen: string[] }).seen = seen;
-    setInterval(() => {
-      const view = window.__tarpit!.look3d!()!, now = `${view.quality}${view.graded ? ' graded' : ''}`;
-      if (seen[seen.length - 1] !== now) seen.push(now);
-    }, 250);
-  });
-  await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 90_000, polling: 1000 });
-  await client.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['full graded', 'full', 'light']);
+  expect(await stepDownBySlowFrames(page)).toEqual(['full graded', 'full', 'light']);
 });

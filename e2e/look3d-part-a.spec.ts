@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openLook3d, placeLongbow, SPIKE_CELLS } from './look3d';
+import { openLook3d, placeLongbow, SPIKE_CELLS, fastFrames, stepDownBySlowFrames } from './look3d';
 
 // Milestone 61a: the spike made sound. No pixel baselines (a GPU does not
 // draw the same pixels everywhere): each check reads the game's and the
@@ -202,24 +202,17 @@ test.describe('on a screen with two device pixels to one', () => {
 });
 
 test('a device measured too slow is given the light setting, and keeps it', async ({ page }) => {
-  // Live play (no test mode), with the processor held to a quarter of its speed: no device name is involved.
-  const client = await page.context().newCDPSession(page);
+  // Live play (no test mode). The speed gauge is fed slow frames (stepDownBySlowFrames), so the
+  // steps are the same on any renderer: no device name and no test machine speed is involved.
   await page.goto('/?look=3d');
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  await fastFrames(page);
   expect(await page.evaluate(() => window.__tarpit!.look3d!()!)).toMatchObject({ quality: 'full', graded: true });
-  // What is drawn, noted four times a second: bloom and the grade must go before the setting does (milestone 63).
-  await page.evaluate(() => {
-    const seen: string[] = [];
-    (window as unknown as { seen: string[] }).seen = seen;
-    setInterval(() => {
-      const view = window.__tarpit!.look3d!()!, now = `${view.quality}${view.graded ? ' graded' : ''}`;
-      if (seen[seen.length - 1] !== now) seen.push(now);
-    }, 250);
-  });
-  await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 90_000, polling: 1000 });
-  await client.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['full graded', 'full', 'light']);
+  // Bloom and the grade must go before the setting does (milestone 63).
+  expect(await stepDownBySlowFrames(page)).toEqual(['full graded', 'full', 'light']);
+  // Kept: real (fast or slow) frames afterwards do not bring the full setting back.
+  const frames = await page.evaluate(() => window.__tarpit!.look3d!()!.frames);
+  await page.waitForFunction((from) => window.__tarpit!.look3d!()!.frames > from + 30, frames, { timeout: 60_000 });
   const after = await page.evaluate(() => window.__tarpit!.look3d!()!);
   expect(after).toMatchObject({ quality: 'light', auto: true, graded: false });
   expect(await page.locator('[data-look3d-perf]').count()).toBe(0);

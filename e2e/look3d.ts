@@ -65,3 +65,43 @@ export async function placeLongbow(page: Page, cell: { col: number; row: number 
   if (picked !== 'longbow') await page.mouse.click(points.bar.x, points.bar.y);
   await page.mouse.click(points.cell.x, points.cell.y);
 }
+
+/**
+ * In live play (no test mode), make the 3D look's speed gauge see every drawn
+ * frame as 10 ms long: a fast device, whatever renders this test. Call it at
+ * the first frame, inside the gauge's warm-up, so a slow test runner cannot
+ * step the look down on its own.
+ */
+export async function fastFrames(page: Page): Promise<void> {
+  await page.evaluate(() => window.__tarpit!.look3dFrameGap!(10));
+}
+
+/**
+ * In live play (no test mode), make the 3D look's speed gauge see every drawn
+ * frame as 400 ms long, far past its slowest limit (57 ms) and short of a
+ * page coming back from the background (1 s), and wait for the light setting.
+ * A gauge window is 2 s, so the two steps take about 30 drawn frames. Returns
+ * what was drawn, in order, noted every frame. The frames are counted, not
+ * timed, so the steps are the same on a GPU and in software.
+ */
+export async function stepDownBySlowFrames(page: Page): Promise<string[]> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    const note = () => {
+      const view = window.__tarpit!.look3d!();
+      if (view) {
+        const now = `${view.quality}${view.graded ? ' graded' : ''}`;
+        if (seen[seen.length - 1] !== now) seen.push(now);
+      }
+      requestAnimationFrame(note);
+    };
+    note();
+    window.__tarpit!.look3dFrameGap!(400);
+  });
+  await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 60_000, polling: 'raf' });
+  return page.evaluate(() => {
+    window.__tarpit!.look3dFrameGap!(null);
+    return (window as unknown as { seen: string[] }).seen;
+  });
+}
