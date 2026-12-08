@@ -45,7 +45,7 @@ import type { TarpitTestApi } from './testGlobal';
 import type { TitleScene } from './TitleScene';
 import { actThreeEnabled, keepSelection } from './keep/switch';
 import { ownerMode } from './ownerMode';
-import { look3dRequested } from './look3d/switch';
+import { look3dRequested, playsIn3d } from './look3d/switch';
 
 export function isTestMode(): boolean {
   return new URLSearchParams(window.location.search).get('test') === '1';
@@ -179,7 +179,7 @@ export function installGlobal(game: Phaser.Game): void {
   const reframed = showpieceVisit || actThreeEnabled(location.search, ownerMode) || cleanSiege;
   const displayed = (p: { x: number; y: number }) => reframed ? activeGame()?.displayedMapPoint(p) ?? p : p;
   const always = {
-    ...(look3dRequested(location.search) ? {
+    ...(look3dRequested(location.search) || playsIn3d() ? {
       look3d: () => activeGame()?.look3dState() ?? null,
       look3dQuality: (choice: 'full' | 'light' | 'auto') => activeGame()?.look3dQuality(choice),
       look3dBar: (id: number) => activeGame()?.look3dBar(id) ?? null,

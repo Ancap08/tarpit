@@ -2,13 +2,14 @@ import { test, expect } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
 import { COLORS } from '../src/game/palette';
 import { press } from './campaign';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 import { iconSizeCheck, inputChecks, layoutChecks } from './longerGameVerifierShared';
 inputChecks(true);
 layoutChecks(true);
 iconSizeCheck(true);
 
 test('the reward rail stays drawn and tappable during a map shake', async ({ page }) => {
+  await keepLook(page);
   await page.goto('/?renderer=canvas');
   await waitForTitle(page);
   await press(page, 'title:play', true);

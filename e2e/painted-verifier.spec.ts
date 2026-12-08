@@ -4,7 +4,7 @@ import type { TitleScene } from '../src/game/TitleScene';
 import type { TarpitTestApi } from '../src/game/testGlobal';
 import { api, rectPage, state } from './phone';
 import { waitForGame, painted, paintedAsset, settle } from './painted';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
 import { hitAreaCase } from './paintedVerifier';
 
 // Milestone 38 verifier (independent): the Look switch, loading, determinism,
@@ -36,20 +36,21 @@ async function play(page: Page): Promise<void> {
   await settle(page);
 }
 
-test('D1 fresh profile plays in Painted without storing a choice; a saved Classic choice remains Classic', async ({ page }) => {
+// Milestone 65: a fresh profile now gets 3D (e2e/look3d-default.spec.ts). D1 starts from a stored Painted choice.
+test('D1 a stored Painted choice plays in Painted; a saved Classic choice remains Classic', async ({ page }) => {
   const problems = watch(page);
+  await keepLook(page);
   const requests: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/assets/painted/') || /art-painted/.test(r.url())) requests.push(r.url()); });
   await page.goto('/?perf=1');
   await waitForTitle(page);
   expect((await titleState(page)).look).toBe('painted');
-  expect(await page.evaluate(() => localStorage.getItem('tarpit.look'))).toBeNull();
   await play(page);
   expect((await livePainted(page)).active).toBe(true);
   await page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as GameScene).spawnHorde(5));
   await page.waitForTimeout(1500);
   expect(requests.length).toBeGreaterThan(0);
-  expect(await page.evaluate(() => localStorage.getItem('tarpit.look'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('tarpit.look'))).toBe('painted');
   await page.reload();
   await waitForTitle(page);
   await clickRect(page, 'title:look:classic');
@@ -62,27 +63,28 @@ test('D1 fresh profile plays in Painted without storing a choice; a saved Classi
 });
 
 for (const bad of ['', 'Painted', ' painted', 'painted ', 'PAINTED', '{"look":"painted"}', 'null', '1', 'classic\u0000painted']) {
-  test(`D2 malformed stored value ${JSON.stringify(bad)} defaults to Painted silently`, async ({ page }) => {
+  // Milestone 65: the default a malformed value falls back to is 3D.
+  test(`D2 malformed stored value ${JSON.stringify(bad)} defaults to 3D silently`, async ({ page }) => {
     const problems = watch(page);
     await page.addInitScript((v) => localStorage.setItem('tarpit.look', v), bad);
     await page.goto('/');
     await waitForTitle(page);
-    expect((await titleState(page)).look).toBe('painted');
-    await play(page);
-    expect((await livePainted(page)).active).toBe(true);
+    expect((await titleState(page)).look).toBe('3d');
     expect(problems).toEqual([]);
   });
 }
 
-test('D2 throwing storage defaults to Painted silently, and a click still holds for the visit', async ({ page }) => {
+test('D2 throwing storage defaults to 3D silently, and a click still holds for the visit', async ({ page }) => {
   const problems = watch(page);
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });
   });
   await page.goto('/');
   await waitForTitle(page);
-  expect((await titleState(page)).look).toBe('painted');
-  await clickRect(page, 'title:look:classic');
+  expect((await titleState(page)).look).toBe('3d');
+  // Leaving 3D reloads the page; with no storage the address carries the choice.
+  await Promise.all([page.waitForURL(/look=classic/), clickRect(page, 'title:look:classic')]);
+  await waitForTitle(page);
   expect((await titleState(page)).look).toBe('classic');
   await play(page);
   expect((await livePainted(page)).active).toBe(false);
@@ -96,8 +98,9 @@ test('D3 URL values apply for one visit and do not change the stored choice', as
   expect(await page.evaluate(() => localStorage.getItem('tarpit.look'))).toBeNull();
   await page.goto('/');
   await waitForTitle(page);
-  expect((await titleState(page)).look).toBe('painted');
-  await clickRect(page, 'title:look:painted');
+  expect((await titleState(page)).look).toBe('3d');
+  await Promise.all([page.waitForNavigation(), clickRect(page, 'title:look:painted')]);
+  await waitForTitle(page);
   expect(await page.evaluate(() => localStorage.getItem('tarpit.look'))).toBe('painted');
   await page.goto('/?look=classic');
   await waitForTitle(page);
@@ -292,6 +295,7 @@ test.describe('painted file failures (service worker blocked so page.route sees 
 });
 
 test('D7 service worker leaves painted files out of the precache; one Painted game lets an offline reload play Painted', async ({ page, context }) => {
+  await keepLook(page, 'classic');
   await page.goto('/');
   await waitForTitle(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);

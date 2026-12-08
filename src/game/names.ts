@@ -109,6 +109,8 @@ export const TITLE_TEXT = {
   look: 'Look',
   classic: 'Classic',
   painted: 'Painted',
+  /** Milestone 65: the third look, and the default. */
+  '3d': '3D',
   play: 'Play',
   prompt: 'Pick a difficulty and a map, then press Play',
 } as const;

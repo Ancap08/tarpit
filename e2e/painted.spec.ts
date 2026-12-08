@@ -4,7 +4,7 @@ import type { GameScene } from '../src/game/GameScene';
 import type { TitleScene, TitleUiState } from '../src/game/TitleScene';
 import { api, cellPage, state, ui, worldPage } from './phone';
 import { click, expectMeadowDirections, openPainted, painted, paintedAsset, paintedBar, settle, stageMeadowDirections, waitForGame } from './painted';
-import { waitForFirstScreen, waitForTitle } from './title';
+import { keepLook, waitForFirstScreen, waitForTitle } from './title';
 
 const livePainted = (page: Page) => page.evaluate(() => {
   const scene = window.__tarpit!.game.scene.getScene('game') as GameScene;
@@ -341,6 +341,7 @@ test('changing maps reuses shared pieces and fetches just the new ground', async
 });
 
 test('offline Meadow falls back when cold and opens Painted after its first online game', async ({ page, context }) => {
+  await keepLook(page, 'classic');
   await page.goto('/');
   await waitForTitle(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -372,6 +373,7 @@ test('an immediate first Painted game warms the offline cache while the worker i
       return original.apply(this, args);
     };
   });
+  await keepLook(page, 'classic');
   await page.goto('/');
   await waitForTitle(page);
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();

@@ -4,6 +4,7 @@ import { sound } from '../audio/engine';
 import type { Rect } from '../input';
 import { INTER } from '../palette';
 import { isTestMode } from '../testMode';
+import { playsIn3d } from '../look3d/switch';
 import { hasFixedUiCamera, invalidateUi, uiBounds, uiDensity, useDevicePixels } from './devicePixels';
 import type { PressFeel } from './feel';
 
@@ -42,8 +43,11 @@ export type Skin = 'battle' | 'paper' | 'legacy';
 
 const skins = new WeakMap<Scene, { skin: Skin; now: () => number; motion: boolean; feel: PressFeel; wood: boolean }>();
 
+/** ?ui=new; milestone 65: or, with no ?ui= at all, a visit in 3D by choice (look3d/switch.ts). */
 export function newInterface(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ui') === 'new';
+  if (typeof location === 'undefined') return false;
+  const ui = new URLSearchParams(location.search).get('ui');
+  return ui === null ? playsIn3d() : ui === 'new';
 }
 
 /** `wood` (milestone 63, the floating layout): plates and controls are drawn in the world's materials (timber.ts). */

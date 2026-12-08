@@ -468,7 +468,6 @@ type GameStartData = TitleStartData & { level?: GameState['level'] };
 
 /** ?perf=1 in the 3D look: the scope's measure is 40 enemies and 6 towers. */
 const PERF_HORDE_3D = 40;
-/** Where the 3D look stands a guard (look3d/guardFile.ts), for the bar over him. */
 
 export class GameScene extends Phaser.Scene {
   state: GameState = createGame();
@@ -1919,8 +1918,8 @@ export class GameScene extends Phaser.Scene {
    * run too.
    */
   private recordScore(): void {
-    // Milestone 60: the spike's scenario is not a campaign level; nothing about it is stored.
-    if ((this.keepModule && !this.campaignKeep) || this.look3d) return;
+    // Milestone 60: the 3D look's review scenario is not a campaign level; nothing about it is stored. Milestone 65: a game in the 3D look is.
+    if ((this.keepModule && !this.campaignKeep) || this.look3d?.scenario) return;
     const cleared = wavesCleared(this.state);
     if (cleared <= this.recordedCleared) return;
     this.recordedCleared = cleared;

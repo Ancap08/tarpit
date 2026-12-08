@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { click, painted, settle, waitForGame } from './painted';
-import { waitForFirstScreen, waitForTitle } from './title';
+import { keepLook, waitForFirstScreen, waitForTitle } from './title';
 
 /** Include both page requests and requests made by the production worker. */
 function observeExperiment(context: BrowserContext): string[] {
@@ -19,6 +19,8 @@ for (const look of ['fresh', 'classic'] as const) {
   test(`cold install and a normal ${look} game never request showpiece code or art`, async ({ page, context }) => {
     test.setTimeout(90_000);
     const requests = observeExperiment(context);
+    // 'fresh' was the old default, Painted; milestone 65's default, 3D, is checked in look3d-default.spec.ts.
+    if (look === 'fresh') await keepLook(page);
     await page.goto(look === 'fresh' ? '/?renderer=canvas' : '/?renderer=canvas&look=classic');
     await waitForTitle(page);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 40_000 });
@@ -69,7 +71,7 @@ test('Free play Riverbend uses Painted and offers only the standard looks', asyn
   await page.goto('/?test=1&look=showpiece');
   await waitForTitle(page);
   const lookButtons = await page.evaluate(() => Object.keys(window.__tarpit!.uiRects()).filter(key => key.startsWith('title:look:')));
-  expect(lookButtons.sort()).toEqual(['title:look:classic', 'title:look:painted']);
+  expect(lookButtons.sort()).toEqual(['title:look:3d', 'title:look:classic', 'title:look:painted']);
   await click(page, 'title:map:riverbend');
   await click(page, 'title:play');
   await waitForGame(page);

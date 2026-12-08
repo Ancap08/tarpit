@@ -80,7 +80,7 @@ for (const url of ['/?renderer=canvas', '/?test=1']) {
     // At the first render: ready, every button listed (milestone 27: the map thumbnails too).
     expect(probe.atRender).toEqual({
       ready: true,
-      rects: ['title:campaign', 'title:freePlay', 'title:mute', 'title:look:classic', 'title:look:painted'].sort(),
+      rects: ['title:campaign', 'title:freePlay', 'title:mute', 'title:look:classic', 'title:look:painted', 'title:look:3d'].sort(),
     });
     // The click reached the first-visit proclamation.
     await page.waitForFunction(() => !!window.__tarpit?.uiRects()['title:continue'], undefined, { timeout: 5000 });

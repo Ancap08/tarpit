@@ -75,7 +75,7 @@ import { LOOKS, LookStore, paintedDensity, type Look } from './skin/look';
 import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import { duringKeepLoad } from './keep/status';
 import { actThreeEnabled, keepSelection } from './keep/switch';
-import { look3dRequested } from './look3d/switch';
+import { look3dChosen, look3dRequested, playsIn3d } from './look3d/switch';
 import { ownerMode } from './ownerMode';
 import { isTestMode } from './testMode';
 
@@ -177,9 +177,12 @@ export interface GameStartData {
   keep?: typeof import('./keep/oldKeep');
   keepAssets?: import('./keep/oldKeep').KeepAssets;
   showpiece?: typeof import('./showpiece/showpiece').Showpiece;
-  /** Milestone 60: the 3D look's chunk and models (?look=3d only). */
+  /** Milestone 60: the 3D look's chunk and models (?look=3d's scenario; milestone 65, a game in the 3D look). */
   look3d?: import('./look3d/index').Look3d;
 }
+
+/** Milestone 65: the 3D look could not start this visit (no WebGL 2, or a file failed): games start in Painted. */
+let no3d = false;
 
 export class TitleScene extends Phaser.Scene {
   private page: TitleScreen = 'first';
@@ -507,11 +510,14 @@ export class TitleScene extends Phaser.Scene {
     }
 
     // Milestone 33: the mute button, in the top right corner (TITLE_MUTE).
-    this.muteButton = new MuteButton(this, titleMuteRect(portrait, width));
-    const lookWidth = portrait ? 116 : LEVEL_BUTTON_W;
+    const muteRect = titleMuteRect(portrait, width);
+    this.muteButton = new MuteButton(this, muteRect);
+    // Milestone 65: three looks; in portrait they narrow and keep clear of the mute button.
+    const lookWidth = portrait ? 100 : LEVEL_BUTTON_W;
     const captionWidth = 54;
     const lookHeight = portrait ? geo.levelH : MENU_BUTTON_H;
-    const lookX = cx - (captionWidth + lookWidth * 2 + geo.gap) / 2;
+    const lookRow = captionWidth + lookWidth * LOOKS.length + (LOOKS.length - 1) * geo.gap;
+    const lookX = Math.max(6, Math.min(cx - lookRow / 2, muteRect.x - geo.gap - lookRow));
     this.add
       .text(lookX, 14 + lookHeight / 2, TITLE_TEXT.look, { fontFamily: FONT, fontSize: portrait ? '20px' : '18px', fontStyle: 'bold', color: ink })
       .setOrigin(0, 0.5);
@@ -685,6 +691,18 @@ export class TitleScene extends Phaser.Scene {
     if (this.starting) return;
     this.lookStore.set(look);
     this.refreshLook();
+    // Milestone 65: the canvas and the interface are chosen when the page loads. A choice that crosses between 3D and the
+    // other two loads the page again, without ?look= so the stored choice decides.
+    const url = new URL(location.href), fromAddress = url.searchParams.has('look');
+    url.searchParams.delete('look');
+    const next = look3dChosen(url.search, () => window.localStorage);
+    const wants3d = look === '3d' && !url.searchParams.has('keep');
+    if (wants3d !== playsIn3d() || fromAddress && (look === '3d' || look3dRequested(location.search))) {
+      // Storage that cannot hold the choice (private mode, blocked): the address carries it for this visit.
+      if (next !== wants3d) url.searchParams.set('look', look);
+      this.starting = true;
+      location.assign(url.toString());
+    }
   }
 
   private refreshLook(): void {
@@ -809,8 +827,14 @@ export class TitleScene extends Phaser.Scene {
   private startGame(data: GameStartData): void {
     if (this.starting || this.restartPending) return;
     this.starting = true;
+    // Milestone 65: the 3D look, where it can be drawn; Painted where it cannot.
+    const chosen = this.lookStore.get(), look = chosen === '3d' && no3d ? 'painted' : chosen;
+    if (look === '3d') {
+      void this.start3d(data);
+      return;
+    }
     // The Mountain Pass has no painted board yet: it plays in Classic whatever look is chosen.
-    const paintedMap = this.lookStore.get() === 'painted' && data.map !== 'pass' ? data.map ?? DEFAULT_MAP : undefined;
+    const paintedMap = look === 'painted' && data.map !== 'pass' ? data.map ?? DEFAULT_MAP : undefined;
     if (!paintedMap) {
       if (newInterface()) void this.startClassic(data);
       else this.scene.start('game', data);
@@ -854,6 +878,41 @@ export class TitleScene extends Phaser.Scene {
       this.progress = null;
       this.scene.start('game', { ...data, painted, showpiece, paintedFallback: !painted });
     });
+  }
+
+  /**
+   * Milestone 65: a campaign level or free play in the 3D look. Without WebGL 2, or when a 3D file fails to load (offline
+   * before the files were ever fetched), the game starts in Painted instead, and so does every game after it this visit.
+   */
+  private async start3d(data: GameStartData): Promise<void> {
+    const request = new AbortController();
+    this.paintedLoad = request;
+    this.progress = 0;
+    this.refreshLoading();
+    let started: GameStartData | undefined;
+    try {
+      const module = await import('./look3d/index');
+      if (!module.supported()) throw new Error('WebGL 2 is not available');
+      const look3d = await module.loadLook3dGame(data.level, data.map ?? DEFAULT_MAP);
+      const classicTowerIcons = newInterface() ? await loadClassicTowerIcons(this.textures, request.signal) : undefined;
+      started = { ...data, look3d, classicTowerIcons };
+    } catch (error) {
+      console.warn('The 3D look could not start; playing in Painted', error);
+      no3d = true;
+    }
+    if (this.paintedLoad !== request) {
+      started?.classicTowerIcons?.release();
+      return;
+    }
+    this.paintedLoad = undefined;
+    this.progress = null;
+    if (started) {
+      this.scene.start('game', started);
+      return;
+    }
+    this.refreshLoading();
+    this.starting = false;
+    this.startGame(data);
   }
 
   private async startClassic(data: GameStartData): Promise<void> {

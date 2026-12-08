@@ -178,19 +178,28 @@ export function drawPaperTitle(scene: Scene, portrait: boolean, first: boolean, 
   const settingsGap = portrait ? 4 : 8;
   const navWidth = first ? choose.owner ? 121 : 0 : 111;
   const navRoom = navWidth ? navWidth + 8 : 0;
-  const optionSlot = portrait ? Math.min(140, Math.floor((p.width - navRoom - p.tap - 3 * settingsGap) / 2)) : optionW;
-  const room = Math.max(0, (optionSlot - optionW) / 2);
+  // Milestone 65: three looks. Upright, "3D" takes a narrower slot so Classic and Painted keep their room.
+  const lookGap = portrait ? 2 : settingsGap;
+  const lookRoom = p.width - navRoom - p.tap - 2 * settingsGap - (LOOKS.length - 1) * lookGap;
+  const wideSlot = Math.min(140, (lookRoom - p.tap) / 2);
+  const slots = LOOKS.map(look => !portrait ? optionW : look === '3d' ? Math.min(wideSlot, Math.max(p.tap, lookRoom - 2 * wideSlot)) : wideSlot);
+  const rowWidth = slots.reduce((sum, slot) => sum + slot, 0) + (LOOKS.length - 1) * lookGap;
   const mute = new MuteButton(scene, { x: p.x + p.width - p.tap, y: settingsY, width: p.tap, height: p.tap });
-  const lookX = p.x + p.width - p.tap - 2 * (optionSlot + settingsGap);
+  const lookX = p.x + p.width - p.tap - settingsGap - rowWidth;
   const lookLabel = p.label(TITLE_TEXT.look, portrait ? p.inner < 500 ? 20 : 23 : 16, 76, PRINT.muted);
   const lookCaptionX = lookX - settingsGap - lookLabel.width / 2;
   if (portrait && lookCaptionX - lookLabel.width / 2 < p.x + navRoom + settingsGap) {
-    p.place(lookLabel, settingsY + p.tap + settingsGap, lookX + optionSlot + settingsGap / 2);
+    p.place(lookLabel, settingsY + p.tap + settingsGap, lookX + rowWidth / 2);
   } else p.place(lookLabel, settingsY + (p.tap - lookLabel.height) / 2, lookCaptionX);
   const looks = new Map<Look, Button>();
-  LOOKS.forEach((look, i) => looks.set(look, action(`title:look:${look}`, {
-    x: lookX + i * (optionSlot + settingsGap) + room, y: settingsY, width: Math.min(optionW, optionSlot), height: p.tap,
-  }, TITLE_TEXT[look], () => choose.look(look), portrait ? 22 : 16, { paperGrow: room })));
+  let slotX = lookX;
+  LOOKS.forEach((look, i) => {
+    const slot = slots[i], room = Math.max(0, (slot - optionW) / 2);
+    looks.set(look, action(`title:look:${look}`, {
+      x: slotX + room, y: settingsY, width: Math.min(optionW, slot), height: p.tap,
+    }, TITLE_TEXT[look], () => choose.look(look), portrait ? 22 : 16, { paperGrow: room }));
+    slotX += slot + lookGap;
+  });
 
   const levels = new Map<Difficulty, Button>();
   const maps = new Map<MapId, Button>();
