@@ -517,13 +517,17 @@ export class TitleScene extends Phaser.Scene {
     this.muteButton = new MuteButton(this, muteRect);
     // Milestone 65: three looks; in portrait they narrow and keep clear of the mute button.
     const lookWidth = portrait ? 100 : LEVEL_BUTTON_W;
-    const captionWidth = 54;
+    // Milestone 72: upright, the word is not drawn (it sat against the left edge, nearly touching "Classic"); the buttons keep their size.
+    const captionWidth = portrait ? 0 : 54;
     const lookHeight = portrait ? geo.levelH : MENU_BUTTON_H;
     const lookRow = captionWidth + lookWidth * LOOKS.length + (LOOKS.length - 1) * geo.gap;
-    const lookX = Math.max(6, Math.min(cx - lookRow / 2, muteRect.x - geo.gap - lookRow));
-    this.add
-      .text(lookX, 14 + lookHeight / 2, TITLE_TEXT.look, { fontFamily: FONT, fontSize: portrait ? '20px' : '18px', fontStyle: 'bold', color: ink })
-      .setOrigin(0, 0.5);
+    // Upright, the row is centred in the room left of the mute button; sideways it keeps its place under the page centre.
+    const lookX = Math.max(6, Math.min(portrait ? (muteRect.x - geo.gap - lookRow) / 2 : cx - lookRow / 2, muteRect.x - geo.gap - lookRow));
+    if (!portrait) {
+      this.add
+        .text(lookX, 14 + lookHeight / 2, TITLE_TEXT.look, { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: ink })
+        .setOrigin(0, 0.5);
+    }
     LOOKS.forEach((look, index) => {
       const rect = { x: lookX + captionWidth + index * (lookWidth + geo.gap), y: 14, width: lookWidth, height: lookHeight };
       const button = new Button(this, rect, TITLE_TEXT[look], () => this.selectLook(look), { fontSize: portrait ? '20px' : '18px' });
