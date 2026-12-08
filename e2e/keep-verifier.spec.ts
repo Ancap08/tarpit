@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForGame, settle } from './painted';
-import { waitForTitle } from './title';
+import { keepLook, waitForTitle } from './title';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ context }) => keepLook(context));
 
 async function ordinaryWave(page: Page, query: string) {
   await page.goto('/?test=1' + query);

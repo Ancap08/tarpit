@@ -3,7 +3,10 @@ import type { GameScene } from '../src/game/GameScene';
 import { serializeProgress } from '../src/sim';
 import { CAMPAIGN_IDS, keepId, wonThrough } from './campaignOrder';
 import { audio, count, countContexts, contexts, press } from './sound';
-import { waitForFirstScreen } from './title';
+import { keepLook, waitForFirstScreen } from './title';
+
+// Milestone 65: live pages here keep the old default look, Painted (3D is the default now).
+test.beforeEach(({ context }) => keepLook(context));
 
 test.describe.configure({ timeout: 60_000 });
 
