@@ -85,3 +85,18 @@ Test accounting for B (`playwright test --list`): 2,639 tests in all. Minus 36 `
 - WebGL context loss and a failing renderer after `supported()` (A3 read from code, not run).
 - The software-renderer path for the 3D project (the CI configuration): my full run used the Metal GPU. I did not run `PW_GPU=0`.
 - Pixel baselines (skipped locally by config).
+
+## Addendum: the fix batch (fec2416, fbdc426, eda2632), verified at eda2632
+
+**Verdict: all three fixes hold. A and B stay ready to merge. No blocker, no new should-fix.**
+
+1. **B1, A1, B2 resolved.**
+   - B1: `look3dFrameGap` is now added only when `isTestMode() || isPerfMode()` (`testMode.ts:185-186`); a plain page does not have it (the part-a test asserts `'look3dFrameGap' in window.__tarpit` is false).
+   - A1: `test-hooks-gate.spec.ts:8` pins the exact key list on the 3D default (18 live hooks + `look3d`, `look3dBar`, `look3dCast`, `look3dContrast`, `look3dQuality`, `look3dRings`); the Painted cases are kept under `describe('on Painted')`, unchanged.
+   - B2: the Pass spike parity test is untagged (`look3d-parity.spec.ts:47-54`) and ran green with Meadow x 3 and Pass spike. Pass all-towers, Riverbend and Switchback stay nightly.
+2. **Part-a reorder: one small weakening, note.** The step-down, the "full graded, full, light" order and "keeps light, auto, not graded" are all kept, now on `?look=3d&perf=1`. The old last line (no `[data-look3d-perf]` readout after the step-down on a plain page) is now checked only before the step-down, on a separate plain page. After a step-down on a player's page there is no readout check. It cannot be re-added, because a plain page can no longer be stepped down by the hook.
+3. **`?perf=1` is reachable by any visitor, and it is a deliberate mode.** It is the documented review switch (m65 scope lists `&perf=1`; part-a has "?perf=1 shows the frame time on the device and can load 40 enemies and 6 towers"; the readout spec covers it). It already gave `spawnHorde` (pinned by `test-hooks-gate`). Adding `look3dFrameGap` there gives a visitor nothing beyond affecting their own session's speed gauge. Acceptable.
+4. **The offline test proves 3D drew.** `look3d-default.spec.ts` (new test) asserts offline: title look `3d`, `look3d` state present, `frames > 2`, and `{look3d: true, painted: false, newInterface: true, floating: true, canvas3d: true}`, as well as no "could not start" warning. A Classic fallback has no `look3d` state and no 3D canvas, so the warning check is not carrying it alone. It also checks, online, that the chunk and a `.glb` are in the cache first. It passed.
+5. **A4 proposal numbers match `dist/`.** Precache is 15 files, 1.85 MB (doc: about 1.8). Cache after one game: chunk + 15 non-kit `.glb` + the Meadow kit = 4,473,353 bytes raw (4.5), 1,402,062 gzipped (1.4) (doc: 16 `.glb`, 4.5 MB, 1.4 MB). Unplayed kits: 0.54, 0.50, 1.29 MB (doc: 0.5, 0.5, 1.3). `assets/look3d/` is 6,795,769 bytes (6.8). Precache plus chunk plus Meadow set is 6.32 MB (doc: 6.3). One wording slip: "The whole 3D folder would be 8.6 MB" is precache plus the whole folder (1.85 + 6.80 = 8.64); the folder alone is 6.8. Not checked: the gzip claim for GitHub Pages, the prefetch option's code.
+
+Run: `npm run lint` and `npm run typecheck` clean. `--list`: 2,604 default + 35 nightly + 2 keep-cost = 2,641 = the earlier 2,639 plus the two new tests. Touched specs (`test-hooks-gate`, `look3d-part-a`, `-floating`, `-readout`, `-default`, `-parity`, nightly excluded), one worker, only browser job, PW_PORT=4175: 51 passed, 0 failed, 75 s. No full run: the changes touch hooks and 3D specs only, and the full run on b39d506 is unchanged.
