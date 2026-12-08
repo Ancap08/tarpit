@@ -5,9 +5,9 @@ import { guardsPlacement } from '../../sim/blockers';
 import { roadIds, roadPath } from '../../sim/roads';
 import { GUARD_ACROSS_OFFSET } from '../draw/guards';
 import { PATH_WIDTH } from '../draw/map';
-import { BARRIER_CHIPS, BARRIER_SHOW, GUARD_SHOW, barrierBeat, barrierCracks, barrierDrop, barrierLean, chipPlace, guardLeave, guardMarch, splinterPlace } from './blockers';
+import { BARRIER_CHIPS, BARRIER_SHOW, GUARD_SHOW, barrierBeat, barrierCracks, barrierDrop, barrierLean, chipBurstDue, chipPlace, guardLeave, guardMarch, splinterPlace } from './blockers';
 import { GUARD_FILE, GUARD_FOOT, guardSpot } from './guardFile';
-import { clipSeconds } from './glb';
+import { clipSeconds, nodeBounds } from './glb';
 import { modelsFor } from './needs';
 import { SPIKE_LEVEL } from './scenario';
 import { BARRIER_KIND, FIGURE_SIZE, GUARD_KIND } from './tables';
@@ -36,7 +36,8 @@ describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
   });
 
   it('a blow knocks a few chips off the barrier\'s top: up and out, down on the road, then gone', () => {
-    const piece = { x: 0, y: 0, z: 0, spin: 0, scale: 0 }, top = 64;
+    // From the top of the barrier as built (the model's height, drawn at its scale and rise).
+    const piece = { x: 0, y: 0, z: 0, spin: 0, scale: 0 }, top = barrierSize().height;
     for (let i = 0; i < BARRIER_CHIPS.chips; i++) {
       expect(chipPlace(1.7, i, 0, top, piece)).toMatchObject({ y: top, scale: 1 });
       expect(chipPlace(1.7, i, BARRIER_CHIPS.flight / 4, top, piece).y).toBeGreaterThan(top);
@@ -48,12 +49,26 @@ describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
     }
   });
 
+  it('a Barricade under steady blows throws a burst of chips at most every BARRIER_CHIPS.every ticks', () => {
+    // The sim strikes every tick of contact: a second of it, a pause, then more.
+    const blows = [...Array(TICKS_PER_SECOND).keys(), ...Array.from({ length: 20 }, (_, i) => 100 + i)];
+    const bursts: number[] = [];
+    let last = -Infinity;
+    for (const tick of blows) if (chipBurstDue(tick, last)) bursts.push((last = tick));
+    expect(BARRIER_CHIPS.every / TICKS_PER_SECOND).toBe(0.25);
+    expect(bursts).toEqual([0, 15, 30, 45, 100, 115]);
+    for (let i = 1; i < bursts.length; i++) expect(bursts[i] - bursts[i - 1]).toBeGreaterThanOrEqual(BARRIER_CHIPS.every);
+    // The buffered bursts outlast a flight, so a burst is never cut short by the next.
+    expect(BARRIER_CHIPS.bursts * BARRIER_CHIPS.every).toBeGreaterThanOrEqual(BARRIER_CHIPS.flight);
+  });
+
   it('the Barricade stands half again a Goblin\'s height and parts from the road by a lighter wood', () => {
-    // The model's barrier is 0.8 units tall (1 for the Goblin, drawn at 30 x FIGURE_SIZE px).
-    expect(0.8 * BARRIER_KIND.scale * BARRIER_KIND.rise).toBeGreaterThan(1.5 * 30 * FIGURE_SIZE);
-    // Its span (1.5 units) crosses the road and reaches at most 8 px into a build cell on either side.
-    expect(1.5 * BARRIER_KIND.scale).toBeGreaterThan(PATH_WIDTH);
-    expect((1.5 * BARRIER_KIND.scale - 32) / 2).toBeLessThanOrEqual(8);
+    // Height and span from the model as built (the Goblin's is 1 unit, drawn at 30 x FIGURE_SIZE px).
+    const { height, span } = barrierSize();
+    expect(height).toBeGreaterThan(1.5 * 30 * FIGURE_SIZE);
+    // Its span crosses the road and reaches at most 8 px into a build cell on either side.
+    expect(span).toBeGreaterThan(PATH_WIDTH);
+    expect((span - 32) / 2).toBeLessThanOrEqual(8);
     expect(BARRIER_KIND.light).toBeGreaterThan(1);
   });
 
@@ -144,3 +159,9 @@ describe('the Guards and the Barricade in the 3D look (milestone 63)', () => {
     expect(modelsFor({ ...SPIKE_LEVEL, allowedSpecials: ['barricade'] })).toContain('guard');
   });
 });
+
+/** The standing barrier's height and span on the board (px), read from guard.glb's Barricade node. */
+function barrierSize(): { height: number; span: number } {
+  const box = nodeBounds(readFileSync(new URL('../../../assets/art-3d/guard.glb', import.meta.url)), BARRIER_KIND.node);
+  return { height: (box.max[1] - box.min[1]) * BARRIER_KIND.scale * BARRIER_KIND.rise, span: (box.max[0] - box.min[0]) * BARRIER_KIND.scale };
+}

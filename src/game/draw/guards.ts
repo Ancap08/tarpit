@@ -192,7 +192,8 @@ export class GuardEffects {
    * places, fallen men's included, so it does not move as they fall), centred over the squad.
    */
   private drawSquadBar(bars: Graphics, squad: number, guards: readonly Guard[], map: GameState['map']): void {
-    // Every slot's place, from any live man: slot j stands GUARD_SPACING px further up the road than slot j - 1.
+    // Every slot's place, from any live man: slot j stands GUARD_SPACING px further back toward the spawn than slot j - 1
+    // (the sim's slot 0 is the placed point; slot j is at its distance less j * GUARD_SPACING).
     const known = guards[0], knownSlot = known.id % GUARD_COUNT, path = roadPath(map, known.road);
     const feet = [...Array(GUARD_COUNT).keys()].map((slot) => {
       const point = trailPointAt(path, known.distance + (knownSlot - slot) * GUARD_SPACING);
