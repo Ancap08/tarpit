@@ -187,6 +187,23 @@ function cached3d(page: Page): Promise<string[]> {
   });
 }
 
+const PAINTED_FILES = readdirSync(fileURLToPath(new URL('../dist/assets/painted/', import.meta.url)));
+const TOWER_PICTURES = PAINTED_FILES.filter((name) => /^(layout|tower-icons)-[\w-]{8}\.(json|webp)$/.test(name)).sort();
+
+/** The Painted files in this page's caches, by file name. */
+function cachedPainted(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const files: string[] = [];
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) {
+        const path = new URL(request.url).pathname;
+        if (path.includes('/assets/painted/')) files.push(path.split('/').pop()!);
+      }
+    }
+    return files.sort();
+  });
+}
+
 /** Every 3D request the context makes (the page's and the service worker's). */
 function watch3dRequests(page: Page): string[] {
   const seen: string[] = [];
@@ -194,6 +211,27 @@ function watch3dRequests(page: Page): string[] {
     if (request.url().includes('/assets/look3d/')) seen.push(request.url());
   });
   return seen;
+}
+
+/**
+ * The tower bar's pictures (the sharp Painted icons, assets/painted/), not the fallback glyphs: the game holds the
+ * icon sheets, and the display list shows one icon image for each tower in the bar.
+ */
+function towerPictures(page: Page) {
+  return page.evaluate(() => {
+    type Node = { list?: Node[]; texture?: { key: string }; visible?: boolean };
+    const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { classicTowerIcons?: unknown; children: { list: Node[] } };
+    let drawn = 0;
+    const walk = (nodes: Node[]) => {
+      for (const node of nodes) {
+        if (node.visible !== false && /^painted:sharp:.+-icon$/.test(node.texture?.key ?? '')) drawn++;
+        if (node.list) walk(node.list);
+      }
+    };
+    walk(scene.children.list);
+    const bar = Object.keys(window.__tarpit!.uiRects()).filter((key) => key.startsWith('bar:')).length;
+    return { sheets: scene.classicTowerIcons !== undefined, drawn, bar };
+  });
 }
 
 const titleScreen = (page: Page) => page.evaluate(() => (window.__tarpit!.game.scene.getScene('title') as unknown as Title).uiState().screen);
@@ -207,6 +245,8 @@ test('installed from the title with no game played, an offline launch plays in 3
   await open(page, start);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 });
   await expect.poll(() => cached3d(page), { timeout: 120_000 }).toEqual(LOOK3D_FILES);
+  // And the tower bar's pictures from Painted (the sharp layout and its icon atlas), not the rest of Painted.
+  expect(await cachedPainted(page)).toEqual(TOWER_PICTURES);
   expect(await page.evaluate(() => window.__tarpit!.game.scene.isActive('game'))).toBe(false);
   // For the Pass: Kyle's owner mode (Act Three) and the campaign won up to it, as the game stores them.
   await page.evaluate((save) => {
@@ -232,6 +272,11 @@ test('installed from the title with no game played, an offline launch plays in 3
     const in3d = async (offline: Page) => {
       await offline.waitForFunction(() => (window.__tarpit!.look3d?.()?.frames ?? 0) > 2, undefined, { timeout: 90_000 });
       expect(await playing(offline)).toMatchObject({ look3d: true, painted: false, newInterface: true, canvas3d: true });
+      // The tower bar shows the real tower pictures (fetched in the background too), not the fallback glyphs.
+      const pictures = await towerPictures(offline);
+      expect(pictures.bar).toBeGreaterThan(0);
+      expect(pictures).toMatchObject({ sheets: true });
+      expect(pictures.drawn).toBeGreaterThanOrEqual(pictures.bar);
       return offline.evaluate(() => {
         const state = (window.__tarpit!.game.scene.getScene('game') as unknown as { state: { map: { id: string }; level?: { id: number } } }).state;
         return { map: state.map.id, level: state.level?.id ?? null };
@@ -276,6 +321,8 @@ for (const [name, setUp] of [
     expect(await titleLook(page)).toBe(name === 'save-data set' ? '3d' : name.includes('Painted') ? 'painted' : 'classic');
     expect(requests).toEqual([]);
     expect(await cached3d(page)).toEqual([]);
+    // A Painted player's own game would fetch Painted files; none here plays, and the title fetches none.
+    expect(await cachedPainted(page)).toEqual([]);
   });
 }
 

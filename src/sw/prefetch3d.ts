@@ -1,7 +1,8 @@
 // Milestone 65, "Offline" (Kyle, 2026-12-08): once the title is shown, a 3D
-// player's page asks the service worker to fetch the 3D chunk and every
-// board's 3D files into its on-demand cache (src/sw/sw.ts), so a Home Screen
-// app installed before any game plays offline in 3D on every board. The page
+// player's page asks the service worker to fetch the 3D chunk, every board's
+// 3D files and the tower bar's pictures (from Painted) into its on-demand
+// cache (src/sw/sw.ts), so a Home Screen app installed before any game plays
+// offline in 3D on every board. The page
 // only asks; the worker fetches. Nothing runs for a Classic or Painted
 // player, without WebGL 2, without a controlling worker, or with save-data;
 // nothing waits for it, and a failure is silent.

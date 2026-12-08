@@ -97,3 +97,24 @@ export function look3dPrefetchList(files: readonly string[]): string[] {
 export function shouldPrefetch3d(page: { plays3d: boolean; webgl2: boolean; controlled: boolean; saveData: boolean }): boolean {
   return page.plays3d && page.webgl2 && page.controlled && !page.saveData;
 }
+
+/** The built sharp Painted layout (`assets/painted/layout-<hash>.json`), if the build has one. */
+export function sharpLayoutFile(files: readonly string[]): string | undefined {
+  return files.find((f) => new RegExp(`^${PAINTED_ASSET_DIR}layout-[\\w-]{8}\\.json$`).test(f));
+}
+
+/**
+ * Milestone 65, "Offline" (coordinator's ruling, 2026-12-08): the Painted
+ * files a 3D game with the new interface draws, the tower pictures of the
+ * tower bar (skin/sharp.ts loadSharpIcons): the sharp layout
+ * (`assets/painted/layout-<hash>.json`) and each atlas its `-icon` entries
+ * name. `layout` is that file's parsed contents, from the build output.
+ */
+export function look3dPaintedList(files: readonly string[], layout: Record<string, { atlas: string }>): string[] {
+  const layoutFile = sharpLayoutFile(files);
+  if (!layoutFile) return [];
+  const atlases = new Set(Object.entries(layout).filter(([id]) => id.endsWith('-icon')).map(([, entry]) => entry.atlas));
+  const sheets = files.filter((f) => [...atlases].some((atlas) => new RegExp(`^${PAINTED_ASSET_DIR}${atlas}-[\\w-]{8}\\.webp$`).test(f)));
+  return [layoutFile, ...sheets.sort()];
+}
+

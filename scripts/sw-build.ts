@@ -16,7 +16,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { ACT_THREE_ASSET_DIR, INTER_ASSET_PREFIX, INTER_LICENSE_PATH, KEEP_ASSET_DIR, LOOK3D_ASSET_DIR, look3dPrefetchList, PAINTED_ASSET_DIR, SHOWPIECE_ASSET_DIR } from '../src/sw/rules.ts';
+import { ACT_THREE_ASSET_DIR, INTER_ASSET_PREFIX, INTER_LICENSE_PATH, KEEP_ASSET_DIR, LOOK3D_ASSET_DIR, look3dPaintedList, look3dPrefetchList, PAINTED_ASSET_DIR, SHOWPIECE_ASSET_DIR, sharpLayoutFile } from '../src/sw/rules.ts';
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -67,7 +67,22 @@ export function swManifest(outDir: string): { version: string; precache: string[
   const precache = files
     .filter(f => f !== INTER_LICENSE_PATH && !onDemand.some(prefix => f.startsWith(prefix)))
     .map((f) => (f === 'index.html' ? './' : f));
-  return { version: hash.digest('hex').slice(0, 12), precache, look3d: look3dPrefetchList(files) };
+  return { version: hash.digest('hex').slice(0, 12), precache, look3d: backgroundLook3d(outDir, files) };
+}
+
+/**
+ * The 3D chunk, the tower pictures a 3D game's tower bar draws (from
+ * assets/painted/, read from the built sharp layout), then the 3D models.
+ * A build with 3D files but no tower pictures found fails here rather than
+ * leave offline 3D games with fallback glyphs.
+ */
+function backgroundLook3d(outDir: string, files: string[]): string[] {
+  const [chunk, ...models] = look3dPrefetchList(files);
+  if (!chunk) return [];
+  const layoutFile = sharpLayoutFile(files);
+  const painted = layoutFile ? look3dPaintedList(files, JSON.parse(readFileSync(join(outDir, layoutFile), 'utf8'))) : [];
+  if (painted.length < 2) throw new Error('sw-build: no tower pictures (sharp layout and icon atlas) found in assets/painted/ for the 3D prefetch');
+  return [chunk, ...painted, ...models];
 }
 
 /**

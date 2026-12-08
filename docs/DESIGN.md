@@ -2233,10 +2233,14 @@ only and never under `?test=1` or `?perf=1`. Cache rules:
   `navigator.connection.saveData`, posts `tarpit:prefetch-3d` in idle time
   (`src/sw/prefetch3d.ts`). The worker then fetches every file in its build's
   3D list (`scripts/sw-build.ts`, from the build output: the chunk first,
-  then every board's models) one at a time into this build's cache, skipping
+  then the tower bar's pictures from Painted, which a 3D game with the new
+  interface draws (the sharp layout `assets/painted/layout-*.json` and the
+  atlas its `-icon` entries name; the build fails if they are missing), then
+  every board's models) one at a time into this build's cache, skipping
   files already there; a failure is skipped silently. A page request for a
   file still downloading waits for that download instead of starting another.
-  Classic and Painted players fetch nothing.
+  Classic and Painted players fetch nothing; the rest of Painted stays on
+  demand.
 - Other files in scope (manifest, icons): as the page, with their own
   cached copies as the fallback.
 - Anything else (not GET, another origin, outside the scope, `sw.js`) is

@@ -24,7 +24,7 @@ import { cacheName, isOldCache, PAGE_TIMEOUT_MS, PREFETCH_3D, requestKind } from
 
 declare const __SW_VERSION__: string;
 declare const __SW_PRECACHE__: string[];
-/** Milestone 65, "Offline": this build's 3D files (scripts/sw-build.ts), fetched in the background when a 3D player's page asks. */
+/** Milestone 65, "Offline": this build's 3D files and the tower bar's pictures from Painted (scripts/sw-build.ts), fetched in the background when a 3D player's page asks. */
 declare const __SW_LOOK3D__: string[];
 
 // Minimal worker types: the project's lib is DOM, which lacks them, and the
@@ -122,7 +122,7 @@ async function cacheFirst(req: Request): Promise<Response> {
 let prefetch3d: Promise<void> | undefined;
 
 /**
- * Milestone 65, "Offline" (Kyle, 2026-12-08): fetch this build's 3D files
+ * Milestone 65, "Offline" (Kyle, 2026-12-08): fetch this build's 3D files (and the tower pictures)
  * into the cache one at a time, skipping those already there, so a 3D
  * player's Home Screen app plays every board offline. Once per worker; a
  * failed file is skipped without a word (the game's fallback still holds).
