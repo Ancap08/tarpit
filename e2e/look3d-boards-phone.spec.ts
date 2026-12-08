@@ -15,6 +15,10 @@ const order = (a: { col: number; row: number }, b: { col: number; row: number })
 for (const board of ['riverbend', 'switchback', 'pass'] as const) {
   for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
     test(`${board} in portrait: it draws, taps reach their cells and it ticks, in ${name}`, async ({ page }) => {
+      // The Pass takes 28 taps (14 cells), the others 12, each a frame or two at 780 x 1688 device px in software:
+      // 41 to 43 s on a Mac's software drawing against 23 to 30 s for the others, which took 57 to 84 s on CI
+      // (2026-12-08). At CI's 2.5 to 3 times the Pass needs 100 to 130 s, over the project's 120.
+      if (board === 'pass') test.setTimeout(240_000);
       await openLook3d(page, `${query}&board=${board}`);
       const opened = await page.evaluate(() => {
         const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { boardLayout: { kind: string; map: { width: number; height: number } } };

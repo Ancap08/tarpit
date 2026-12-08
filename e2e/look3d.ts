@@ -39,8 +39,10 @@ export const BOARDS_3D = Object.keys(BOARD_CELLS) as Board3d[];
 
 /** Open the 3D look (?look=3d goes straight to the spike's scenario; &board= picks its board) and wait for its first frame. */
 export async function openLook3d(page: Page, query = 'test=1'): Promise<void> {
-  await page.goto(`/?${query}&look=3d`);
-  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  // Wait for the look's first frame, not the page's load event: on CI's software drawing the load event once
+  // did not come within the test's 120 s (look3d-part-a, 2026-12-08), and the look's frame is what the tests need.
+  await page.goto(`/?${query}&look=3d`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
 }
 
 /** Open Classic on the same scenario (or `fixture`) and board, started with the fixture itself. */
@@ -78,11 +80,14 @@ export async function fastFrames(page: Page): Promise<void> {
 
 /**
  * In live play with ?perf=1 (no test mode), make the 3D look's speed gauge see every drawn
- * frame as 400 ms long, far past its slowest limit (57 ms) and short of a
+ * frame as 900 ms long, far past its slowest limit (57 ms) and short of a
  * page coming back from the background (1 s), and wait for the light setting.
- * A gauge window is 2 s, so the two steps take about 30 drawn frames. Returns
- * what was drawn, in order, noted every frame. The frames are counted, not
- * timed, so the steps are the same on a GPU and in software.
+ * The gauge's warm-up (1.5 s) is then two frames and a window (2 s) three, so
+ * each step takes nine drawn frames and the two about 18: few, because CI's
+ * software drawing gives the full setting with bloom and the grade well under
+ * a frame a second. Returns what was drawn, in order, noted every frame. The
+ * frames are counted, not timed, so the steps are the same on a GPU and in
+ * software; the wait is for the state, with the time the test has left.
  */
 export async function stepDownBySlowFrames(page: Page): Promise<string[]> {
   await page.evaluate(() => {
@@ -97,9 +102,9 @@ export async function stepDownBySlowFrames(page: Page): Promise<string[]> {
       requestAnimationFrame(note);
     };
     note();
-    window.__tarpit!.look3dFrameGap!(400);
+    window.__tarpit!.look3dFrameGap!(900);
   });
-  await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 60_000, polling: 'raf' });
+  await page.waitForFunction(() => window.__tarpit!.look3d!()!.quality === 'light', undefined, { timeout: 0, polling: 'raf' });
   return page.evaluate(() => {
     window.__tarpit!.look3dFrameGap!(null);
     return (window as unknown as { seen: string[] }).seen;

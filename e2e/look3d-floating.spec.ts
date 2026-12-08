@@ -249,6 +249,9 @@ test('the old interface, and portrait, are not floated by ?layout=a', async ({ p
 });
 
 test('floating: a slow device loses bloom and the grade before the full setting', async ({ page }) => {
+  // Counted frames at the full setting with bloom and the grade, waited for as state: 23 s on a Mac's software
+  // drawing, and CI's runner takes 2.5 to 5 times as long across this project (2026-12-08), past the project's 120 s.
+  test.setTimeout(240_000);
   // Live play (perf mode, not test mode), the speed gauge fed slow frames, as look3d-part-a.spec.ts does for the letterboxed layout.
   await page.setViewportSize(PHONES[1].viewport);
   await page.goto('/?look=3d&ui=new&layout=a&perf=1');

@@ -202,6 +202,9 @@ test.describe('on a screen with two device pixels to one', () => {
 });
 
 test('a device measured too slow is given the light setting, and keeps it', async ({ page }) => {
+  // Counted frames at the full setting with bloom and the grade, waited for as state: 38 s on a Mac's software
+  // drawing, and CI's runner takes 2.5 to 5 times as long across this project (2026-12-08), past the project's 120 s.
+  test.setTimeout(240_000);
   // A player's page (no ?perf=1) has no readout and no frame-gap hook.
   await page.goto('/?look=3d');
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
@@ -217,7 +220,7 @@ test('a device measured too slow is given the light setting, and keeps it', asyn
   expect(await stepDownBySlowFrames(page)).toEqual(['full graded', 'full', 'light']);
   // Kept: real (fast or slow) frames afterwards do not bring the full setting back.
   const frames = await page.evaluate(() => window.__tarpit!.look3d!()!.frames);
-  await page.waitForFunction((from) => window.__tarpit!.look3d!()!.frames > from + 30, frames, { timeout: 60_000 });
+  await page.waitForFunction((from) => window.__tarpit!.look3d!()!.frames > from + 30, frames, { timeout: 0 });
   const after = await page.evaluate(() => window.__tarpit!.look3d!()!);
   expect(after).toMatchObject({ quality: 'light', auto: true, graded: false });
 });

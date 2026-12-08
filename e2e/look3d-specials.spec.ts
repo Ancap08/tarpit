@@ -124,6 +124,9 @@ test('aiming the Fire Arrows: the archers raise their arrows and the sky dims; a
 });
 
 test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on those wading, then the sack of feathers, nothing after', async ({ page }) => {
+  // Slow in software, not waiting on time: 13 to 30 s on a Mac's software drawing, and CI's runner takes 2.5 to 5 times as
+  // long as that across this project (2026-12-08), so up to 150 s against the project's 120.
+  test.setTimeout(240_000);
   await open(page);
   const seen = await cast(page, 'tarBarrel', 5);
   expect(seen.ok).toBe(true);
@@ -156,6 +159,9 @@ test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on t
 });
 
 test('every Special\'s shader is ready before play: using all three makes no new one', async ({ page }) => {
+  // 143 drawn frames at the full setting: 40 s on a Mac's software drawing, and CI's runner takes 2.5 to 5 times as
+  // long as that across this project (2026-12-08), so up to 200 s against the project's 120.
+  test.setTimeout(300_000);
   await open(page);
   const seen = await page.evaluate(() => {
     const api = window.__tarpit!;
@@ -243,32 +249,38 @@ test('in play: choosing the Fire Arrows winds up without stopping the game, the 
     state: { tick: number; specialCharges: number; zones: unknown[]; map: { path: { x: number; y: number }[] } };
     hush: { tick: number; sinceMs: number } | null; speed: number;
   };
-  const wait = (ms: number) => page.waitForTimeout(ms);
   const read = () => page.evaluate(() => {
     const scene = window.__tarpit!.game.scene.getScene('game') as unknown as Play;
     return { ...scene.look3dCast().specials, tick: scene.state.tick, hush: scene.hush !== null, zones: scene.state.zones.length, charges: scene.state.specialCharges };
   });
+  // Wait for the drawn state, not a share of real time: CI's software drawing gives under a frame a second in play.
+  type Seen = Awaited<ReturnType<typeof read>>;
+  const until = async (done: (seen: Seen) => boolean) => {
+    for (;;) {
+      const seen = await read();
+      if (done(seen)) return seen;
+      await page.waitForTimeout(100);
+    }
+  };
   await page.evaluate(() => {
     const scene = window.__tarpit!.game.scene.getScene('game') as unknown as Play;
     scene.startWave();
     scene.selectSpecial('fireArrows');
   });
   const chosen = await read();
-  // This project's software drawing gives a few frames a second: time enough for several.
-  await wait(2500);
-  const raised = await read();
+  // The arrows rise over drawn frames; the game ticks on under them.
+  const raised = await until((seen) => seen.raise === 1 && Math.abs(seen.dusk - 0.25) < 1e-5 && seen.tick > chosen.tick + 3);
   expect(raised.archers).toBe(16);
   expect(raised.raise).toBe(1);
   expect(raised.dusk).toBeCloseTo(0.25, 5);
   // The wind-up cost no game time: the game ran on under it, and nothing was spent.
-  // (Software drawing gives about one tick a frame and four frames a second, so a few ticks, not a fixed share of 2.5 s.)
+  // (Software drawing gives about one tick a frame, so a few ticks, not a fixed share of real time.)
   expect(raised.tick).toBeGreaterThan(chosen.tick + 3);
   expect(raised).toMatchObject({ zones: 0, charges: 1 });
 
   // Cancelled: they lower, the sky returns.
   await page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as unknown as Play).cancelSpecial());
-  await wait(2500);
-  expect(await read()).toMatchObject({ archers: 0, raise: 0, dusk: 0, zones: 0, charges: 1 });
+  expect(await until((seen) => seen.archers === 0 && seen.raise === 0 && seen.dusk === 0)).toMatchObject({ archers: 0, raise: 0, dusk: 0, zones: 0, charges: 1 });
 
   // Chosen again and used: the volley, and a slow moment that ends.
   const used = await page.evaluate(() => {
@@ -285,8 +297,7 @@ test('in play: choosing the Fire Arrows winds up without stopping the game, the 
   expect(after).toMatchObject({ hush: false, zones: 1, arrows: 60 });
   // The slow moment is over (hush is null above) and the game runs on at its own speed. Software drawing gives a few
   // ticks a second, so this asks that it keeps running, not for a share of real time.
-  await wait(2000);
-  expect((await read()).tick).toBeGreaterThan(after.tick + 3);
+  expect((await until((seen) => seen.tick > after.tick + 3)).tick).toBeGreaterThan(after.tick + 3);
   expect(await page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as unknown as { speed: number }).speed)).toBe(1);
 });
 
