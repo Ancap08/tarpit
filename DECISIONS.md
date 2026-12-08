@@ -2970,4 +2970,15 @@ can change it; "Kyle" means Kyle decided.
   missing 3D browser tests (milestone 72), and rough stills of the citadel
   for him to pick from. Old worktrees were removed with his approval; the
   castle concept folders are kept on branch `citadel-concepts`.
+- **Decided (Kyle), 2026-12-08, the citadel's first tier:** take B1 of
+  `docs/review/citadel-stills/round-2/` (branch `citadel-stills`): the
+  switchback climb, then a stone bridge over a ravine to the gate, with
+  the long castle wall. Add B2's snowy crag by the road if it fits ("if
+  we can't that's fine as long as we make it look good"). The waterfalls
+  look flat and "we could do better in most of the image overall": a
+  quality pass on the picture comes before any build. A longer road is
+  accepted. The enemies march into the castle and the player defends the
+  gate; round one's stills had the figures turned the wrong way.
+- **Decided (Kyle), 2026-12-08:** milestone 72's branch may be pushed;
+  pull request 77.
 
