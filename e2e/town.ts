@@ -419,7 +419,7 @@ export function townSuite(touch: boolean) {
     await page.waitForFunction(() => !!window.__tarpit?.uiRects()['title:play']);
     await checkPause('levelCard');
     await review(page, info, 'level-1-notice');
-    await page.evaluate(() => window.__tarpit!.startLevel!(20));
+    await page.evaluate(() => window.__tarpit!.startLevel!(30));
     await stageResult(page, 20);
     await checkPause('result');
     await press(page, 'menu', touch);

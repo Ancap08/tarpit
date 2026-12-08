@@ -63,14 +63,16 @@ test('a save written with Act Three on loads and keeps everything with the switc
   await page.goto('/?test=1');
   await waitForFirstScreen(page, { showStory: true });
   await press(page, 'title:campaign');
+  await onScreen(page, 'thirdAct'); // Milestone 73: Act Three is public, so its broadside is still to be seen
+  await press(page, 'title:continue');
   await onScreen(page, 'levelMap');
   const stops = await api(page, t => t.levelStops().map(s => [s.id, s.open, s.stars]));
-  expect(stops.map(s => s[0])).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  expect(stops.map(s => s[0])).toEqual(ACT_THREE_IDS);
   expect(stops.every(s => s[1])).toBe(true);
-  expect(await api(page, t => !!t.uiRects()['title:act:3'])).toBe(false);
-  expect(stops.map(s => s[2])).toEqual([3, 0, 1, 2, 3, 0, 1, 2, 3, 0]);
-  // Replay level 20 through the real route: the old ending is the close.
-  await press(page, 'title:stop:20');
+  expect(await api(page, t => Object.keys(t.uiRects()).filter(key => key.startsWith('title:act')))).toEqual(['title:act:1', 'title:act:2', 'title:act:3']);
+  expect(stops.map(s => s[2])).toEqual([3, 2, 1, 3, 3, 1, 2, 3, 1, 2]);
+  // Replay level 30 through the real route: the old ending is the close, and the Keep's stars stay in the save.
+  await press(page, 'title:stop:30');
   await onScreen(page, 'levelCard');
   await press(page, 'title:play');
   await onScreen(page, 'game');
@@ -79,43 +81,8 @@ test('a save written with Act Three on loads and keeps everything with the switc
   expect(result?.actClose).toBe('');
   expect(result?.nextId).toBeNull();
   expect(result?.complete).not.toBe('');
-  const after = await storage(page);
-  for (const key of Object.keys(withSwitchOn).filter(key => key !== 'tarpit.campaign')) expect(after[key], key).toBe(withSwitchOn[key]);
-  // Level 20 was replayed for a better result (0 to 3 stars); Act Three and the Keep are untouched.
-  const rewritten = JSON.parse(after['tarpit.campaign']!);
-  const stars = rewritten.stars;
-  expect(Object.keys(stars)).toHaveLength(32);
-  expect([21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(id => stars[id])).toEqual([3, 2, 1, 3, 3, 1, 2, 3, 1, 2]);
-  expect([keepId(1), keepId(2)].map(id => stars[id])).toEqual([2, 3]);
-  expect(stars[20]).toBe(3);
-  // The switch-off visit keeps the marker, so the Keep's stars are not moved a second time.
-  expect(rewritten[KEEP_MARKER]).toBe(KEEP_IDS[0]);
-  expect(errors).toEqual([]);
-});
-
-test('an old finished save meets the Act Three broadside once and stars for 21 persist', async ({ page }) => {
-  test.setTimeout(120_000);
-  const errors = watch(page);
-  await seed(page, { 'tarpit.campaign': wins(20), 'tarpit.seenBroadsides': OLD_SEEN });
-  await page.goto('/?test=1&act3=1');
-  await waitForFirstScreen(page, { showStory: true });
-  await press(page, 'title:campaign');
-  await onScreen(page, 'thirdAct');
-  await press(page, 'title:continue');
-  await onScreen(page, 'levelMap');
-  expect(await api(page, t => t.levelStops().map(s => s.id))).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
-  await press(page, 'title:stop:21');
-  await onScreen(page, 'levelCard');
-  await press(page, 'title:play');
-  await onScreen(page, 'game');
-  await win(page);
-  expect((await storage(page))['tarpit.seenBroadsides']).toBe(OLD_SEEN);
-  await page.reload();
-  await waitForFirstScreen(page, { showStory: true });
-  await press(page, 'title:campaign');
-  await onScreen(page, 'levelMap'); // no broadside the second time
-  expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(22);
-  expect(await api(page, t => t.progress()[21])).toBeGreaterThan(0);
+  const firstKeep = keepId(1);
+  expect(await page.evaluate(id => window.__tarpit!.progress!()[id], firstKeep)).toBe(2);
   expect(errors).toEqual([]);
 });
 

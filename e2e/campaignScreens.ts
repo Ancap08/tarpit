@@ -38,7 +38,7 @@ async function finish(page: Page, win: boolean) {
 
 /** Compare the Phaser text bounds and live hit targets in canvas coordinates. */
 export async function checkSpacing(page: Page) {
-  const items = await page.evaluate(({ buttons, actOne, actTwo }) => {
+  const items = await page.evaluate(({ buttons }) => {
     const t = window.__tarpit as TarpitTestApi;
     const result = t.campaignResult();
     const labels = t.campaignLabels();
@@ -46,7 +46,6 @@ export async function checkSpacing(page: Page) {
       : Object.keys(t.uiRects()).filter(key => key.startsWith('title:'));
     const boxes = keys.map(key => ({ key, owner: '', button: true, ...t.uiRects()[key] }));
     const owners = new Map(Object.entries(buttons));
-    if (t.screen() === 'levelMap') owners.set(t.levelStops()[0].id === 1 ? actTwo : actOne, 'title:act');
     if (result) {
       const buttons = result.nextId ? ['nextLevel', 'playAgain', 'menu'] : ['playAgain', 'menu'];
       result.buttons.forEach((label, index) => owners.set(label, buttons[index]));
@@ -92,7 +91,7 @@ export async function checkSpacing(page: Page) {
         throw new Error(`Outside ${width}x${height}: ${box.key}`);
     }
     return boxes;
-  }, { actOne: CAMPAIGN_TEXT.actOne, actTwo: CAMPAIGN_TEXT.actTwo, buttons: {
+  }, { buttons: {
     [CAMPAIGN_TEXT.back]: 'title:back', [TITLE_TEXT.play]: 'title:play',
     [CAMPAIGN_TEXT.tips]: 'title:tips', [CAMPAIGN_TEXT.gotIt]: 'title:gotIt',
     [STORY_TEXT.continue]: 'title:continue', [CAMPAIGN_TEXT.notice]: 'title:cardPage',
@@ -197,7 +196,8 @@ export function campaignScreenSuite(touch: boolean) {
       await first();
       await click('title:campaign');
       await onScreen(page, 'levelMap');
-      for (const id of [2, 7, 9, 10, 20]) {
+      // Milestone 73: the open campaign ends at level 30, so the ending follows that win.
+      for (const id of [2, 7, 9, 10, 20, 30]) {
         await page.evaluate(id => (window.__tarpit as TarpitTestApi).startLevel(id), id);
         await onScreen(page, 'game');
         await finish(page, true);
@@ -212,7 +212,7 @@ export function campaignScreenSuite(touch: boolean) {
       await checkSpacing(page);
       await click('title:continue');
       await onScreen(page, tall ? 'game' : 'levelMap');
-      if (tall) expect(await api(page, t => t.state().level?.id)).toBe(20);
+      if (tall) expect(await api(page, t => t.state().level?.id)).toBe(30);
       await page.reload();
       await first();
       await api(page, t => t.startLevel(20));
