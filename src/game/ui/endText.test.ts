@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, LEVELS, playAllWavesNoTowers } from '../../sim';
+import { ACT_THREE_LEVELS, createGame, LEVELS, playAllWavesNoTowers } from '../../sim';
 import { BOON_NAMES, CAMPAIGN_END, END_TEXT, LEVEL_STORY, STORY_TEXT } from '../names';
 import { campaignResultText, endKind, endScreenText } from './endText';
 
@@ -96,10 +96,19 @@ describe('campaign result', () => {
   });
 
   it('celebrates the last level and has no next button', () => {
-    const state = createGame({ level: LEVELS.at(-1)! });
+    // Milestone 73: without the switch Act Three's last level ends the open campaign, as level 20 did.
+    const state = createGame({ level: ACT_THREE_LEVELS.at(-1)! });
     state.phase = 'won';
     expect(campaignResultText(state, {})).toMatchObject({
-      levelId: 20, story: LEVEL_STORY[20].reply, actClose: '', complete: 'Campaign complete!', nextId: null, buttons: ['Play again', 'Level map'],
+      levelId: 30, story: LEVEL_STORY[30].reply, actClose: '', complete: 'Campaign complete!', nextId: null, buttons: ['Play again', 'Level map'],
+    });
+  });
+
+  it('closes level 20 with the act close and offers level 21', () => {
+    const state = createGame({ level: LEVELS.at(-1)! });
+    state.phase = 'won';
+    expect(campaignResultText(state, { ...Object.fromEntries(LEVELS.map(level => [level.id, 2])) })).toMatchObject({
+      levelId: 20, actClose: STORY_TEXT.secondActClose, complete: '', nextId: 21, buttons: ['Next level', 'Play again', 'Level map'],
     });
   });
 
@@ -131,7 +140,7 @@ describe('campaign result', () => {
     expect(campaignResultText(state, { 1: 0 })).toMatchObject({
       stars: 0, slots: '0 of 3 stars', hint: CAMPAIGN_END.cheated, nextId: 2, buttons: ['Next level', 'Play again', 'Level map'],
     });
-    const last = { ...state, level: LEVELS.at(-1)! };
+    const last = { ...state, level: ACT_THREE_LEVELS.at(-1)! };
     expect(campaignResultText(last, {})).toMatchObject({ hint: CAMPAIGN_END.cheatedLast, nextId: null, complete: CAMPAIGN_END.complete });
   });
 

@@ -50,7 +50,7 @@ import type { ButtonOptions } from './ui/button';
 // score.
 
 import Phaser from 'phaser';
-import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, LEVELS, MAP_IDS, MAPS, type Difficulty, type FieldMapId, type MapId, type LevelDef } from '../sim';
+import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, MAP_IDS, MAPS, type Difficulty, type FieldMapId, type MapId, type LevelDef } from '../sim';
 import { loadEnemySheets } from './anim/enemySprites';
 import { drawMapThumbnail } from './draw/map';
 import { loadKeepThumbnails } from './draw/keepThumbnail';
@@ -218,7 +218,7 @@ export class TitleScene extends Phaser.Scene {
   private muteButton: MuteButton | null = null;
   private bestLine: Phaser.GameObjects.Text | null = null;
   private starting = false;
-  private readonly actThree = actThreeEnabled(window.location.search, ownerMode);
+  private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
   private enterKeep = keepSelection(window.location.search);
   /** Milestone 60: ?look=3d opens the spike's scenario once; the title after it is the usual one. */
   private enterLook3d = look3dRequested(window.location.search);
@@ -232,7 +232,7 @@ export class TitleScene extends Phaser.Scene {
   /** Enemy sprite sheets load once at boot, so GameScene (and its restarts) start with them. */
   preload(): void {
     loadEnemySheets(this);
-    if (this.actThree || newInterface() && this.enterKeep?.level) {
+    if (this.actFour || newInterface() && this.enterKeep?.level) {
       const level = this.enterKeep?.level ?? this.card;
       loadSiegeActors(this, this.page === 'siegeEnding' || !!(level?.windows?.length || level?.wallSiteTax));
       if (this.page === 'levelCard' && this.card?.map === 'keep') loadKeepThumbnails(this);
@@ -260,16 +260,16 @@ export class TitleScene extends Phaser.Scene {
     this.replayLevel = (this.page === 'ending' || this.page === 'siegeEnding') && !!visit?.replayLevel;
     this.focusId = visit?.focusId;
     if (this.card?.id !== visit?.levelId) this.scouting = false;
-    this.card = campaignLevels(this.actThree).find(level => level.id === visit?.levelId);
+    this.card = campaignLevels(this.actFour).find(level => level.id === visit?.levelId);
     if ((this.page === 'levelCard' || this.page === 'levelTips') && !this.card) this.page = 'levelMap';
     if (this.page === 'levelMap' || this.page === 'levelCard') {
       const progress = campaignProgress.table();
-      this.act = this.card ? levelAct(this.card.id) : visit?.act ?? openingAct(progress, this.actThree);
+      this.act = this.card ? levelAct(this.card.id) : visit?.act ?? openingAct(progress, this.actFour);
       if (this.act > 1) {
         const first = actLevels(this.act)[0].id;
         const broadside = ACT_BROADSIDES[this.act];
-        if (!campaignOpen(progress, first, this.actThree, ownerMode)) {
-          this.act = this.act === 2 ? 1 : openingAct(progress, this.actThree);
+        if (!campaignOpen(progress, first, this.actFour, ownerMode)) {
+          this.act = this.act === 2 ? 1 : openingAct(progress, this.actFour);
           this.page = 'levelMap';
           this.card = undefined;
         } else if (broadside && !broadsideStore(broadside).has(broadside)) this.page = broadside;
@@ -352,7 +352,7 @@ export class TitleScene extends Phaser.Scene {
     if (printed) this.preparePaper(portrait);
 
     if (this.page === 'owner') {
-      const keys = (printed ? drawPaperOwner : drawOwnerPage)(this, portrait, campaignLevels(this.actThree), this.action, which => {
+      const keys = (printed ? drawPaperOwner : drawOwnerPage)(this, portrait, campaignLevels(this.actFour), this.action, which => {
         if (which === 'firstClose' || which === 'secondClose') {
           this.visit('ownerClose', which === 'firstClose' ? ACT_ONE_LAST_LEVEL : ACT_TWO_LAST_LEVEL, undefined, undefined, true);
         } else this.visit(which, undefined, undefined, undefined, true);
@@ -374,7 +374,7 @@ export class TitleScene extends Phaser.Scene {
       const which = this.page;
       if (!this.ownerPreview) this.events.once(Phaser.Scenes.Events.RENDER, () => {
         const store = broadsideStore(which);
-        if (which === 'siegeEnding' && !store.has(which)) sound.playSiege('siege.ending', this.actThree);
+        if (which === 'siegeEnding' && !store.has(which)) sound.playSiege('siege.ending', this.actFour);
         store.mark(which);
       });
       const opensAct = CAMPAIGN_ACTS.find(act => ACT_BROADSIDES[act] === which);
@@ -382,8 +382,8 @@ export class TitleScene extends Phaser.Scene {
         if (this.ownerPreview) return toOwner();
         if (which === 'siegeEnding') sound.endSessionMute();
         if (which === 'ending' && this.replayLevel) {
-          const level = LEVELS[LEVELS.length - 1];
-          this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
+          const level = campaignLevels(false).at(-1)!;
+          if (level.map !== 'keep') this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
         } else if (which === 'siegeEnding' && this.replayLevel) {
           this.playKeep(campaignLevels(true).at(-1)!);
         } else if (opensAct && this.card) {
@@ -392,7 +392,7 @@ export class TitleScene extends Phaser.Scene {
       };
       const frozen = isTestMode() || this.ownerPreview;
       this.playButton = printed ? drawPaperStory(this, portrait, which, this.action, proceed, frozen)
-        : drawStoryBroadside(this, portrait, which, this.action, proceed, this.actThree && which === 'siegeEnding', frozen);
+        : drawStoryBroadside(this, portrait, which, this.action, proceed, this.actFour && which === 'siegeEnding', frozen);
       this.bindMenuKeys(['continue']);
       this.input.keyboard?.on('keydown-ESC', proceed);
       if (this.progress !== null) this.refreshLoading();
@@ -400,12 +400,12 @@ export class TitleScene extends Phaser.Scene {
     }
     if (this.page === 'levelMap') {
       const progress = campaignProgress.table();
-      this.mapStops = campaignStops(portrait, progress, this.act, this.actThree, ownerMode ? campaignProgress.table(true) : undefined);
-      // Without the switch the campaign is two acts and the sheet keeps its single act button.
-      const lastAct: CampaignAct = this.actThree ? CAMPAIGN_ACTS[CAMPAIGN_ACTS.length - 1] : 2;
+      this.mapStops = campaignStops(portrait, progress, this.act, this.actFour, ownerMode ? campaignProgress.table(true) : undefined);
+      // Three acts are open to everyone; the switch adds the fourth.
+      const lastAct: CampaignAct = this.actFour ? 4 : 3;
       const lastOf = (act: CampaignAct) => actLevels(act).at(-1)!.id;
       const actOpen = (act: CampaignAct) => act === 1 ||
-        (act <= lastAct && campaignOpen(progress, actLevels(act)[0].id, this.actThree, ownerMode));
+        (act <= lastAct && campaignOpen(progress, actLevels(act)[0].id, this.actFour, ownerMode));
       const secondActOpen = actOpen(2);
       const showLock = (id: number) => {
         this.lockedMessage = lockedLevelText(id);
@@ -421,7 +421,7 @@ export class TitleScene extends Phaser.Scene {
           const next = this.mapStops.find(candidate => candidate.next);
           if (next) showLock(next.id);
         }
-      }, switchAct, () => this.visit('first'), this.actThree ? CAMPAIGN_ACTS.map(actOpen) : undefined);
+      }, switchAct, () => this.visit('first'), CAMPAIGN_ACTS.filter(act => act <= lastAct).map(actOpen));
       const open = this.mapStops.filter(stop => stop.open);
       const focus = open.find(stop => stop.id === this.focusId) ?? open.find(stop => stop.next) ?? open[open.length - 1];
       this.bindMenuKeys(open.map(stop => `stop:${stop.id}`), open.indexOf(focus), direction => {
@@ -768,7 +768,7 @@ export class TitleScene extends Phaser.Scene {
 
   private async startKeep(level?: LevelDef, campaignKeep = false): Promise<void> {
     const density = paintedDensity(this.game.canvas.getBoundingClientRect().width / this.scale.gameSize.width, window.devicePixelRatio);
-    const siege = this.actThree || newInterface() ? level : undefined;
+    const siege = this.actFour || newInterface() ? level : undefined;
     const sharp = newInterface();
     if (siege || sharp) releasePaintedTextures(this.textures);
     const data = await duringKeepLoad(async (signal, update) => {
@@ -783,7 +783,7 @@ export class TitleScene extends Phaser.Scene {
           const keepAssets = await keep.loadKeep(this.game, currentLayout().turned, signal, fraction => {
             plates = fraction;
             progress();
-          }, level, this.actThree || !!siege, sharp);
+          }, level, this.actFour || !!siege, sharp);
           if (signal.aborted) {
             keepAssets.release();
             signal.throwIfAborted();

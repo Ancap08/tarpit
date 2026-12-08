@@ -9,7 +9,7 @@ import { recipeLength } from '../audio/recipes';
 import { SiegeAudio } from '../audio/siegeAudio';
 import { SIEGE_RECIPES, type SiegeSound } from '../audio/siegeRecipes';
 import { siegeStance } from '../draw/siegeFormation';
-import { campaignOpen, campaignStops } from './campaignMap';
+import { campaignOpen, campaignStops, nextLevelId } from './campaignMap';
 import { campaignResultText } from './endText';
 
 // Verifier (Claude Sonnet), milestone 52c: the switch, saved progress, the end
@@ -31,8 +31,18 @@ function won(levelId: number) {
 }
 
 describe('the Act Three switch', () => {
-  it('opens nothing past level 20 with the switch off, even for a full save', () => {
-    for (const id of [21, 25, 26, 30, 31, 35]) expect(campaignOpen(allThrough(35), id, false)).toBe(false);
+  it('opens Act Three after level 20 with no switch, and nothing past level 30, even for a full save', () => {
+    for (const id of [21, 25, 26, 30]) expect(campaignOpen(allThrough(35), id, false)).toBe(true);
+    for (const id of [31, 35, 36]) expect(campaignOpen(allThrough(35), id, false)).toBe(false);
+    expect(campaignOpen(allThrough(30), 31, false)).toBe(false);
+    expect(campaignOpen(allThrough(20), 21, false)).toBe(true);
+    expect(campaignOpen(allThrough(19), 21, false)).toBe(false);
+    expect(campaignOpen(allThrough(24), 26, false)).toBe(false);
+    expect(campaignOpen({}, 1, false)).toBe(true);
+    expect(campaignOpen({}, 21, false)).toBe(false);
+    expect(nextLevelId(30, false)).toBeUndefined();
+    expect(nextLevelId(20, false)).toBe(21);
+    expect(campaignOpen(allThrough(20), 22, false)).toBe(false);
     expect(campaignOpen(allThrough(20), 21, true)).toBe(true);
     expect(campaignOpen(allThrough(19), 21, true)).toBe(false);
     expect(campaignOpen(allThrough(24), 25, true)).toBe(true);
@@ -45,25 +55,47 @@ describe('the Act Three switch', () => {
     expect(campaignOpen(allThrough(35), 36, true)).toBe(false);
   });
 
-  it('shows no Act Three stop and no new "next" with the switch off, whatever the save holds', () => {
+  it('opens level 21 for a save that finished level 20 before Act Three existed, in every save form', () => {
+    const twenty = Object.fromEntries(ordered.filter(id => id <= 20).map(id => [id, 2]));
+    for (const save of [{ v: 1, stars: twenty }, { v: 2, stars: twenty }, { v: 2, keepFrom: 31, stars: twenty }]) {
+      const progress = parseProgress(JSON.stringify(save));
+      expect(progress).toEqual(twenty);
+      expect(campaignOpen(progress, 21, false)).toBe(true);
+      expect(campaignOpen(progress, 22, false)).toBe(false);
+      expect(campaignStops(false, progress, 3, false).find(stop => stop.next)?.id).toBe(21);
+    }
+    // An old save that holds Keep stars under 21 to 25 keeps them for the Keep, not for Act Three.
+    const withKeep = parseProgress(JSON.stringify({ v: 2, stars: { ...twenty, 21: 3 } }));
+    expect(campaignOpen(withKeep, 21, false)).toBe(true);
+    expect(withKeep[21]).toBeUndefined();
+    expect(withKeep[31]).toBe(3);
+  });
+
+  it('shows Act Three and no Old Keep stop with the switch off, whatever the save holds', () => {
     const save = allThrough(35);
     for (const portrait of [true, false]) {
-      expect(campaignStops(portrait, save, 3, false)).toEqual([]);
       expect(campaignStops(portrait, save, 4, false)).toEqual([]);
-      const ids = [1, 2].flatMap(act => campaignStops(portrait, save, act as 1 | 2, false)).map(s => s.id);
-      expect(ids).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
-      expect([1, 2].flatMap(act => campaignStops(portrait, save, act as 1 | 2, false)).some(s => s.next)).toBe(false);
+      const ids = [1, 2, 3].flatMap(act => campaignStops(portrait, save, act as 1 | 2 | 3, false)).map(s => s.id);
+      expect(ids).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+      expect([1, 2, 3].flatMap(act => campaignStops(portrait, save, act as 1 | 2 | 3, false)).some(s => s.next)).toBe(false);
+      expect(campaignStops(portrait, allThrough(20), 3, false).find(s => s.next)?.id).toBe(21);
     }
   });
 
-  it('closes level 20 with the old ending when off and the new line when on', () => {
-    const off = campaignResultText(won(20), allThrough(20), false)!;
+  it('closes level 20 with the act close and level 30 with the old ending when off', () => {
+    for (const actFour of [false, true]) {
+      const twenty = campaignResultText(won(20), allThrough(20), actFour)!;
+      expect(twenty.nextId).toBe(21);
+      expect(twenty.actClose).toBe('He will be back, and he is bringing the army.');
+      expect(twenty.complete).toBe('');
+    }
+    const off = campaignResultText(won(30), allThrough(30), false)!;
     expect(off.nextId).toBeNull();
     expect(off.actClose).toBe('');
     expect(off.complete).not.toBe('');
-    const on = campaignResultText(won(20), allThrough(20), true)!;
-    expect(on.nextId).toBe(21);
-    expect(on.actClose).toBe('He will be back, and he is bringing the army.');
+    const on = campaignResultText(won(30), allThrough(30), true)!;
+    expect(on.nextId).toBe(31);
+    expect(on.actClose).not.toBe('');
     expect(on.complete).toBe('');
   });
 

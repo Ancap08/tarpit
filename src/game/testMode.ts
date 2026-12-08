@@ -10,6 +10,7 @@ import { sound } from './audio/engine';
 import { audioLab } from './audio/lab';
 import {
   bestUnlockedSpecial,
+  ACT_THREE_LEVELS,
   LEVELS,
   levelStars,
   unlockedLevel,
@@ -264,7 +265,7 @@ export function installGlobal(game: Phaser.Game): void {
         titleScene(game).play(difficulty, map);
       }),
     startLevel: (id) => {
-      const level = LEVELS.find(entry => entry.id === id);
+      const level = [...LEVELS, ...ACT_THREE_LEVELS].find(entry => entry.id === id);
       if (!level) throw new RangeError(`Unknown campaign level ${id}`);
       return new Promise<void>(resolve => {
         const target = game.scene.getScene('game');

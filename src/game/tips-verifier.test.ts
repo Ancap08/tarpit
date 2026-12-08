@@ -1,14 +1,14 @@
 // Milestone 42 verifier probes for the campaign result text and the tips table.
 import { describe, expect, it } from 'vitest';
-import { LEVELS, createGame } from '../sim';
+import { ACT_THREE_LEVELS, LEVELS, createGame } from '../sim';
 import { allowedTowers, availableSpecials, maxTowerLevel } from '../sim';
 import { levelTips } from './names';
 import { campaignResultText } from './ui/endText';
 
-const level = (id: number) => LEVELS.find(l => l.id === id)!;
+const level = (id: number) => [...LEVELS, ...ACT_THREE_LEVELS].find(l => l.id === id)!;
 
 describe('milestone 42 result text', () => {
-  it('the result of a cheated win offers Next level only when unlocked; level 20 says complete', () => {
+  it('the result of a cheated win offers Next level only when unlocked; level 30 says complete', () => {
     const result = (id: number, phase: 'won' | 'lost', progress = {}) => {
       const state = createGame({ level: level(id) });
       state.phase = phase;
@@ -21,7 +21,8 @@ describe('milestone 42 result text', () => {
     expect(result(1, 'lost')).toMatchObject({ stars: 0, nextId: null });
     expect(result(10, 'won', { 10: 0 })).toMatchObject({ stars: 0, nextId: null });
     expect(result(10, 'won', { 10: 0 })!.complete).toBe('');
-    expect(result(20, 'won')!.complete).toBe('Campaign complete!');
+    expect(result(20, 'won')!.complete).toBe('');
+    expect(result(30, 'won')!.complete).toBe('Campaign complete!');
   });
 });
 
