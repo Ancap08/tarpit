@@ -166,6 +166,46 @@ test('the Home Screen start address opens the 3D look', async ({ page, baseURL }
   expect(await playing(page)).toMatchObject({ look3d: true, newInterface: true, floating: true });
 });
 
+// The 3D files are not precached (scripts/sw-build.ts, on demand), but the service worker keeps each hashed file
+// it fetches (cache first). So a 3D game played once online is in the cache, and an offline Home Screen launch
+// plays in 3D, not the Classic fallback ("Painted art could not load. Playing Classic.") of a player who never played 3D.
+test('after one 3D game online, an offline Home Screen launch plays in 3D from the cache', async ({ page, context, baseURL }) => {
+  test.setTimeout(240_000);
+  const start = new URL('./', `${baseURL}/manifest.webmanifest`).pathname;
+  await open(page, start);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 });
+  await startFreePlay(page);
+  await page.waitForFunction(() => (window.__tarpit!.look3d?.()?.frames ?? 0) > 2, undefined, { timeout: 90_000 });
+  const cached = await page.evaluate(async () => {
+    const files: string[] = [];
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) files.push(new URL(request.url).pathname);
+    }
+    return files.filter((path) => path.includes('/assets/look3d/')).sort();
+  });
+  expect(cached.some((path) => /\/look3d-[^/]+\.js$/.test(path))).toBe(true);
+  expect(cached.some((path) => path.endsWith('.glb'))).toBe(true);
+  test.info().annotations.push({ type: '3D files cached after one game', description: cached.map((path) => path.split('/').pop()).join(' ') });
+  await page.close();
+
+  await context.setOffline(true);
+  try {
+    const offline = await context.newPage();
+    const warnings: string[] = [];
+    offline.on('console', (message) => {
+      if (message.type() === 'warning') warnings.push(message.text());
+    });
+    await open(offline, start);
+    expect(await titleLook(offline)).toBe('3d');
+    await startFreePlay(offline);
+    await offline.waitForFunction(() => (window.__tarpit!.look3d?.()?.frames ?? 0) > 2, undefined, { timeout: 90_000 });
+    expect(await playing(offline)).toMatchObject({ look3d: true, painted: false, newInterface: true, floating: true, canvas3d: true });
+    expect(warnings.filter((text) => text.includes('could not start'))).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test('a 3D player\'s campaign Keep level plays in Painted under the new interface and records its stars', async ({ page }) => {
   // The coordinator's ruling (milestone 65): the Old Keep in the campaign takes the new interface's Keep path, no reload.
   // ?test=1 for the full test API; the stored 3D choice makes this a 3D visit all the same.
