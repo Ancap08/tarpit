@@ -12,6 +12,8 @@ test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch
 
 for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
   test(`portrait taps reach their cells in ${name}`, async ({ page }) => {
+    // Slow in software (each tap a frame or two at 780 x 1688 device px): 1.2 to 1.7 min on CI (2026-12-08).
+    test.setTimeout(240_000);
     await openLook3d(page, query);
     const layout = await page.evaluate(() => {
       const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { boardLayout: { kind: string; map: { width: number; height: number } } };

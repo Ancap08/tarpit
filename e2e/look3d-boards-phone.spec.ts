@@ -15,10 +15,11 @@ const order = (a: { col: number; row: number }, b: { col: number; row: number })
 for (const board of ['riverbend', 'switchback', 'pass'] as const) {
   for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
     test(`${board} in portrait: it draws, taps reach their cells and it ticks, in ${name}`, async ({ page }) => {
-      // The Pass takes 28 taps (14 cells), the others 12, each a frame or two at 780 x 1688 device px in software:
-      // 41 to 43 s on a Mac's software drawing against 23 to 30 s for the others, which took 57 to 84 s on CI
-      // (2026-12-08). At CI's 2.5 to 3 times the Pass needs 100 to 130 s, over the project's 120.
-      if (board === 'pass') test.setTimeout(240_000);
+      // Slow in software, as the floating layout's tap tests are: each tap waits a frame or two at 780 x 1688
+      // device px. The Pass takes 28 taps (14 cells), the others 12. On a Mac's software drawing the Pass
+      // takes 41 to 43 s and the others 23 to 30 s; on CI (2026-12-08) the others took 57 s to over 120 s
+      // and the Pass 3.7 to 4.0 min, the runners differing by nearly two times from run to run.
+      test.setTimeout(board === 'pass' ? 480_000 : 360_000);
       await openLook3d(page, `${query}&board=${board}`);
       const opened = await page.evaluate(() => {
         const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { boardLayout: { kind: string; map: { width: number; height: number } } };
@@ -59,6 +60,8 @@ for (const board of ['riverbend', 'switchback', 'pass'] as const) {
 
 // Milestone 70: the Pass on a phone on its side (844 x 390, the letterboxed layout), each kind of cell tapped.
 test('pass on its side: taps reach each kind of cell, the raised crest\'s included', async ({ page }) => {
+  // Slow in software (each tap a frame or two): 34 s on a Mac's software drawing, 1.8 min to over 2 min on CI (2026-12-08).
+  test.setTimeout(360_000);
   await page.setViewportSize({ width: 844, height: 390 });
   await openLook3d(page, 'test=1&ui=new&board=pass');
   expect(await page.evaluate(() => window.__tarpit!.layout())).toBe('landscape');

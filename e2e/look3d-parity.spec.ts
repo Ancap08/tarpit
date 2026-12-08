@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { castLevel } from '../src/game/look3d/castScenario';
 import { paradeLevel } from '../src/game/look3d/paradeScenario';
-import { BOARD_CELLS, BOARDS_3D, openClassicSpike, openLook3d, placeLongbow } from './look3d';
+import { BOARD_CELLS, BOARDS_3D, finishDrawing, openClassicSpike, openLook3d, placeLongbow } from './look3d';
 
 // Milestone 60: the 3D look only draws. The same inputs (six Longbows placed
 // by clicks through each look's own cellToPage, an upgrade, a sale and three
@@ -60,6 +60,7 @@ for (const board of BOARDS_3D) {
     const page3d = await browser.newPage();
     await openLook3d(page3d, `test=1&board=${board}`);
     const look3d = await play(page3d, BOARD_CELLS[board]);
+    await finishDrawing(page3d);
     await page3d.close();
     expect(classic.map).toBe(board);
     expect(look3d.map).toBe(board);
@@ -146,6 +147,7 @@ for (const board of BOARDS_3D) {
     const page3d = await browser.newPage();
     await openLook3d(page3d, `test=1&towers=all&board=${board}`);
     const look3d = await playCast(page3d, BOARD_CELLS[board]);
+    await finishDrawing(page3d);
     await page3d.close();
     // Every tower fired, in both looks (on Switchback and the Pass the Goblins do not live to reach the Cannon, last along the road).
     expect(classic.fired).toEqual([...CAST].filter((type) => (board !== 'switchback' && board !== 'pass') || type !== 'cannon').sort());
@@ -211,6 +213,7 @@ test('Classic and the 3D look play every enemy kind and all five Specials on the
   const page3d = await browser.newPage();
   await openLook3d(page3d, 'test=1&enemies=all&board=meadow');
   const look3d = await playParade(page3d, BOARD_CELLS.meadow);
+  await finishDrawing(page3d);
   await page3d.close();
   expect(classic.kinds).toEqual(['boss', 'goblin', 'grumblemaw', 'harpy', 'shieldbearer', 'troll', 'wolf']);
   expect(classic.used).toEqual([...SPECIALS]);

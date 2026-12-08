@@ -99,6 +99,8 @@ for (const board of BOARDS_3D) {
     const cells = BEHIND_THE_COTTAGE[board];
     const title = cells.length ? 'the cottage steps aside for the cells behind it, and a click on each builds there' : 'nothing stands in front of a build cell, so nothing fades';
     test(`${board}: ${title}, in ${name}`, async ({ page }) => {
+      // Slow in software (a click a frame or two): up to 1.1 min on CI (2026-12-08), the runners differing nearly two times.
+      test.setTimeout(240_000);
       await openLook3d(page, `${query}&board=${board}`);
       const idle = await page.evaluate(() => window.__tarpit!.look3d!()!);
       if (!cells.length) {
@@ -142,6 +144,8 @@ for (const board of BOARDS_3D) {
 // Milestone 70: a click reaches every kind of cell on the Pass, the raised crest's included, in both interfaces.
 for (const [name, query] of [['the old interface', 'test=1'], ['the new interface', 'test=1&ui=new']] as const) {
   test(`pass: a click on each kind of cell builds there, in ${name}`, async ({ page }) => {
+    // Slow in software (14 cells, a click a frame or two): 43 s to 1.5 min on CI (2026-12-08).
+    test.setTimeout(240_000);
     await openLook3d(page, `${query}&board=pass`);
     const cells = [...BOARD_CELLS.pass, ...PASS_TAPS];
     await page.evaluate(() => window.__tarpit!.cheatGold!());

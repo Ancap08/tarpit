@@ -9,6 +9,8 @@ import { openLook3d } from './look3d';
 const view = (page: import('@playwright/test').Page) => page.evaluate(() => window.__tarpit!.look3d!()!);
 
 test('the world as it stands: tufts on the ground, smoke over the town, bloom and the grade', async ({ page }) => {
+  // Slow in software: 1.8 min of the project's 2 on CI in both runs of 2026-12-08.
+  test.setTimeout(240_000);
   await openLook3d(page);
   const now = await view(page);
   expect(now.tufts).toBeGreaterThan(300);

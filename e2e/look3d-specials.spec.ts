@@ -124,9 +124,9 @@ test('aiming the Fire Arrows: the archers raise their arrows and the sky dims; a
 });
 
 test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on those wading, then the sack of feathers, nothing after', async ({ page }) => {
-  // Slow in software, not waiting on time: 13 to 30 s on a Mac's software drawing, and CI's runner takes 2.5 to 5 times as
-  // long as that across this project (2026-12-08), so up to 150 s against the project's 120.
-  test.setTimeout(240_000);
+  // Slow in software, not waiting on time: 13 to 30 s on a Mac's software drawing; on CI over 2 min and then
+  // 2.3 min (2026-12-08), the runners differing nearly two times from run to run.
+  test.setTimeout(300_000);
   await open(page);
   const seen = await cast(page, 'tarBarrel', 5);
   expect(seen.ok).toBe(true);
@@ -159,9 +159,9 @@ test('the Tar Barrel: the barrel in the air, a pool to the true radius, tar on t
 });
 
 test('every Special\'s shader is ready before play: using all three makes no new one', async ({ page }) => {
-  // 143 drawn frames at the full setting: 40 s on a Mac's software drawing, and CI's runner takes 2.5 to 5 times as
-  // long as that across this project (2026-12-08), so up to 200 s against the project's 120.
-  test.setTimeout(300_000);
+  // 143 drawn frames at the full setting: 40 s on a Mac's software drawing; on CI over 2 min and then 3.1 min
+  // (2026-12-08), the runners differing nearly two times from run to run.
+  test.setTimeout(420_000);
   await open(page);
   const seen = await page.evaluate(() => {
     const api = window.__tarpit!;

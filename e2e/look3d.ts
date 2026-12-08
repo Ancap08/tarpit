@@ -45,6 +45,19 @@ export async function openLook3d(page: Page, query = 'test=1'): Promise<void> {
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
 }
 
+/**
+ * Let a 3D page's drawing finish before the page is closed: gl.finish() on each WebGL 2 canvas waits until
+ * every drawing command the page queued has run. In software (CI) a long test can leave minutes of queued
+ * work behind its page, and the next test in the same worker then waited on it: its first navigation did
+ * not even reach DOMContentLoaded in 120 s, twice, right after the every-enemy parity test (look3d-part-a,
+ * CI runs 48009755756 and 48113925712), while its retry in a fresh browser passed.
+ */
+export async function finishDrawing(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const canvas of document.querySelectorAll('canvas')) canvas.getContext('webgl2')?.finish();
+  });
+}
+
 /** Open Classic on the same scenario (or `fixture`) and board, started with the fixture itself. */
 export async function openClassicSpike(page: Page, board: Board3d = 'meadow', fixture: LevelDef = SPIKE_LEVEL): Promise<void> {
   await page.goto('/?test=1&look=classic');
