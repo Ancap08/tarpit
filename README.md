@@ -4,15 +4,15 @@
 
 **Play it: https://ancap08.github.io/tarpit/**
 
-A small browser tower defense game, built by AI agents under human direction.
+A small browser tower defense game by Kyle O'Hara. Hold the road with muskets, longbows, cannon and tar.
 
 ![Tarpit on Meadow, Normal: the title menu with its map row, a Longbow dragged from the build bar and moved in the planning phase, a Tar Pit, waves 1 and 2 at 2x, a Powder Keg fired on four Goblin Collectors, a Fire Pot built beside the Tar Pit, Call next pressed once, and the Longbow's panel showing its kills (GIF sped up about 2.4x)](docs/media/tarpit.gif)
 
 ## What this is
 
-A portfolio project. The point is how a human steered AI agents to build a
-real game from an empty folder; the playable game is the proof. It was made
-for Kyle and younger family members.
+A game I designed and directed, made for me and younger family members to
+play. It was built with AI coding agents working to my scope and review;
+how that worked is described further down.
 
 The game has three maps, twenty campaign waves and then endless waves, six
 towers you can build on any free grass cell (not on the path, the river or
