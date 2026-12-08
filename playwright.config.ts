@@ -34,7 +34,10 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // CI retries a failure once only to record a trace (trace: 'on-first-retry');
+  // a test that then passes is flaky and still fails the run.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // Baselines have no platform suffix: they are generated on CI (Linux) by
   // .github/workflows/update-snapshots.yml. Local runs skip pixel comparisons

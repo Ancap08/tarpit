@@ -16,7 +16,8 @@ const ENEMIES = Object.keys(ENEMY_KINDS) as (keyof typeof ENEMY_KINDS)[];
 const ON_THE_ROAD = ['guard', 'barricade'] as const;
 
 for (const sky of ['day', 'night'] as const) {
-  test(`every tower and enemy stands out from grass and road, ${sky}`, async ({ page }) => {
+  // A measurement of the art (it changes when a model or the light does): the nightly workflow runs it (@nightly).
+  test(`every tower and enemy stands out from grass and road, ${sky}`, { tag: '@nightly' }, async ({ page }) => {
     await openLook3d(page, `test=1&enemies=all${sky === 'night' ? '&sky=night' : ''}`);
     const table = await page.evaluate(({ towers, enemies, blockers, cell }) => {
       const api = window.__tarpit!;
@@ -62,7 +63,7 @@ const FOR_TOWERS = ['turf', 'rock', 'crest'] as const;
 const FOR_ENEMIES = ['turf', 'rock', 'road', 'goat'] as const;
 
 for (const sky of ['day', 'night'] as const) {
-  test(`pass: every tower and enemy stands out from turf, rock, crest, road and goat track, ${sky}`, async ({ page }) => {
+  test(`pass: every tower and enemy stands out from turf, rock, crest, road and goat track, ${sky}`, { tag: '@nightly' }, async ({ page }) => {
     await openLook3d(page, `test=1&enemies=all&board=pass${sky === 'night' ? '&sky=night' : ''}`);
     const table = await page.evaluate(({ towers, enemies, blockers, grounds, forTowers, forEnemies }) => {
       const api = window.__tarpit!;

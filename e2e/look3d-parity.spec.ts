@@ -44,8 +44,11 @@ async function play(page: Page, cells: { col: number; row: number }[]): Promise<
   return { hash: createHash('sha256').update(record.log).digest('hex'), ticks: record.ticks, events: record.events, kills: record.kills, state: record.state, map: record.map };
 }
 
+/** One board (the Meadow) in the default run; every board in the nightly workflow (@nightly). */
+const nightlyBoard = (board: string) => (board === 'meadow' ? {} : { tag: '@nightly' });
+
 for (const board of BOARDS_3D) {
-  test(`Classic and the 3D look play the spike scenario on ${board} to the same sim event record`, async ({ browser }) => {
+  test(`Classic and the 3D look play the spike scenario on ${board} to the same sim event record`, nightlyBoard(board), async ({ browser }) => {
     test.setTimeout(240_000);
     const classicPage = await browser.newPage();
     await openClassicSpike(classicPage, board);
@@ -130,7 +133,7 @@ async function playCast(page: Page, cells: readonly { col: number; row: number }
 }
 
 for (const board of BOARDS_3D) {
-  test(`Classic and the 3D look play all six towers on ${board} to the same sim event record`, async ({ browser }) => {
+  test(`Classic and the 3D look play all six towers on ${board} to the same sim event record`, nightlyBoard(board), async ({ browser }) => {
     test.setTimeout(480_000);
     const classicPage = await browser.newPage();
     // The 3D look's own scenario for the board (on the Pass its second file takes the goat track).

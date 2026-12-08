@@ -14,6 +14,11 @@ import { waitForFirstScreen } from './title';
 type PaperPane = 'title' | 'pause' | 'fallback' | 'result';
 type Clearance = { key: string; text: string; px: number; labelWidth: number; controlWidth: number; size: number };
 const sweepFactors = [1.00, 1.03, 1.06, 1.09, 1.12];
+/**
+ * The width sweep runs in full in the nightly workflow (@nightly). The default
+ * run keeps its widest step, the hardest for text to fit (docs/review/test-audit).
+ */
+const sweepTag = (factor: number | undefined) => (factor !== undefined && factor < Math.max(...sweepFactors) ? { tag: '@nightly' } : {});
 
 async function reportPaperClearance(info: TestInfo, detail: string, items: Clearance[]) {
   items.sort((a, b) => a.px - b.px);
@@ -143,7 +148,7 @@ async function checkPaper(page: Page, info: TestInfo, margin: boolean, pane: Pap
 for (const metrics of ['normal', 'fixed Caslon', 'fixed fallback', 'wide Caslon', ...sweepFactors] as const) {
   const wide = metrics === 'wide Caslon' || typeof metrics === 'number';
   const description = typeof metrics === 'number' ? `Caslon width sweep ${metrics.toFixed(2)}` : metrics;
-  test(`paper pages have usable type and spacing with ${description}`, async ({ page, hasTouch }, info) => {
+  test(`paper pages have usable type and spacing with ${description}`, sweepTag(typeof metrics === 'number' ? metrics : undefined), async ({ page, hasTouch }, info) => {
     test.setTimeout(150_000);
     if (metrics === 'fixed Caslon' || metrics === 'fixed fallback') await useTallFontMetrics(page, metrics === 'fixed fallback');
     if (wide) await useWideFontMetrics(page, typeof metrics === 'number' ? metrics : platformWideFactor, CASLON);
@@ -324,7 +329,7 @@ test('Caslon width sweep reproduces the Linux restart width at 960×580', async 
   await checkPaper(page, test.info(), true, 'pause', 'Confirm restart (Linux width)');
 });
 
-for (const factor of [undefined, ...sweepFactors]) test(`boot, Painted progress and fallback, and Keep failure keep their recovery routes on paper${factor === undefined ? '' : ` at ${factor.toFixed(2)}`}`, async ({ page, hasTouch }, info) => {
+for (const factor of [undefined, ...sweepFactors]) test(`boot, Painted progress and fallback, and Keep failure keep their recovery routes on paper${factor === undefined ? '' : ` at ${factor.toFixed(2)}`}`, sweepTag(factor), async ({ page, hasTouch }, info) => {
   test.setTimeout(90_000);
   await useWideFontMetrics(page, factor ?? platformWideFactor, CASLON);
   for (const viewport of info.project.name === 'phone' ? NEW_PHONE_VIEWPORTS : [page.viewportSize()!]) {

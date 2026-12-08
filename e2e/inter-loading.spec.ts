@@ -107,8 +107,10 @@ test('a font arriving after the one-second deadline leaves the first session in 
   }
 });
 
-test('renders both variable weights in WebKit', async ({ baseURL }) => {
-  test.skip(!existsSync(webkit.executablePath()), 'Playwright WebKit is not installed');
+// CI runs this in its own job with WebKit installed (@webkit) and PW_REQUIRE_WEBKIT=1, so a
+// missing WebKit fails there instead of skipping. Elsewhere it skips without WebKit.
+test('renders both variable weights in WebKit', { tag: '@webkit' }, async ({ baseURL }) => {
+  test.skip(process.env.PW_REQUIRE_WEBKIT !== '1' && !existsSync(webkit.executablePath()), 'Playwright WebKit is not installed');
   const browser = await webkit.launch();
   try {
     const page = await browser.newPage({ baseURL, viewport: { width: 960, height: 580 } });

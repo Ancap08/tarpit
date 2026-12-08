@@ -6,7 +6,8 @@ const tMove = (c: import('@playwright/test').CDPSession, p: { x: number; y: numb
 const tEnd = (c: import('@playwright/test').CDPSession) => c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
 // Milestone 35 verifier: frames in 5 s of a continuous touch drag (prints; asserts nothing).
-test('perf probe: frames in 5 s of a continuous drag', async ({ page }, info) => {
+// A probe, not a check: the nightly workflow runs it (@nightly) and its log keeps the numbers.
+test('perf probe: frames in 5 s of a continuous drag', { tag: '@nightly' }, async ({ page }, info) => {
   await startGame(page);
   const client = await page.context().newCDPSession(page);
   for (const rate of [1, 6, 20]) {
