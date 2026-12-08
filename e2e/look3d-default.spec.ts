@@ -4,7 +4,10 @@
 // where 3D cannot be drawn the game plays in Painted; the Old Keep plays;
 // the Home Screen start address opens 3D. These pages are live (no
 // ?test=1, which stays Classic), so the 3D look draws in software here.
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { serializeProgress } from '../src/sim';
 import { api, press } from './campaign';
 import { countThrough, KEEP_IDS, LAST_BEFORE_KEEP, wonThrough } from './campaignOrder';
 import { onScreen } from './campaignScreens';
@@ -166,45 +169,115 @@ test('the Home Screen start address opens the 3D look', async ({ page, baseURL }
   expect(await playing(page)).toMatchObject({ look3d: true, newInterface: true, floating: true });
 });
 
-// The 3D files are not precached (scripts/sw-build.ts, on demand), but the service worker keeps each hashed file
-// it fetches (cache first). So a 3D game played once online is in the cache, and an offline Home Screen launch
-// plays in 3D, not the Classic fallback ("Painted art could not load. Playing Classic.") of a player who never played 3D.
-test('after one 3D game online, an offline Home Screen launch plays in 3D from the cache', async ({ page, context, baseURL }) => {
-  test.setTimeout(240_000);
+// Milestone 65, "Offline" (Kyle, 2026-12-08): once the title shows, a 3D player's service worker fetches the 3D
+// chunk and every board's 3D files into its on-demand cache (src/sw/prefetch3d.ts, sw.ts). The files are not precached.
+const LOOK3D_FILES = readdirSync(fileURLToPath(new URL('../dist/assets/look3d/', import.meta.url))).filter((name) => !name.startsWith('.')).sort();
+
+/** The 3D files in this page's caches, by file name. */
+function cached3d(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const files: string[] = [];
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) {
+        const path = new URL(request.url).pathname;
+        if (path.includes('/assets/look3d/')) files.push(path.split('/').pop()!);
+      }
+    }
+    return files.sort();
+  });
+}
+
+/** Every 3D request the context makes (the page's and the service worker's). */
+function watch3dRequests(page: Page): string[] {
+  const seen: string[] = [];
+  page.context().on('request', (request) => {
+    if (request.url().includes('/assets/look3d/')) seen.push(request.url());
+  });
+  return seen;
+}
+
+const titleScreen = (page: Page) => page.evaluate(() => (window.__tarpit!.game.scene.getScene('title') as unknown as Title).uiState().screen);
+
+test('installed from the title with no game played, an offline launch plays in 3D on the Meadow, Riverbend and the Pass', async ({ page, context, baseURL }) => {
+  test.setTimeout(300_000);
+  expect(LOOK3D_FILES.filter((name) => name.endsWith('.js'))).toHaveLength(1);
+  expect(LOOK3D_FILES).toEqual(expect.arrayContaining([expect.stringMatching(/^pass-kit-/), expect.stringMatching(/^riverbend-kit-/)]));
+  // The Home Screen start address; the title only, no game.
   const start = new URL('./', `${baseURL}/manifest.webmanifest`).pathname;
   await open(page, start);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 });
-  await startFreePlay(page);
-  await page.waitForFunction(() => (window.__tarpit!.look3d?.()?.frames ?? 0) > 2, undefined, { timeout: 90_000 });
-  const cached = await page.evaluate(async () => {
-    const files: string[] = [];
-    for (const name of await caches.keys()) {
-      for (const request of await (await caches.open(name)).keys()) files.push(new URL(request.url).pathname);
-    }
-    return files.filter((path) => path.includes('/assets/look3d/')).sort();
-  });
-  expect(cached.some((path) => /\/look3d-[^/]+\.js$/.test(path))).toBe(true);
-  expect(cached.some((path) => path.endsWith('.glb'))).toBe(true);
-  test.info().annotations.push({ type: '3D files cached after one game', description: cached.map((path) => path.split('/').pop()).join(' ') });
+  await expect.poll(() => cached3d(page), { timeout: 120_000 }).toEqual(LOOK3D_FILES);
+  expect(await page.evaluate(() => window.__tarpit!.game.scene.isActive('game'))).toBe(false);
+  // For the Pass: Kyle's owner mode (Act Three) and the campaign won up to it, as the game stores them.
+  await page.evaluate((save) => {
+    localStorage.setItem('tarpit.ownerMode', '1');
+    localStorage.setItem('tarpit.campaign', save);
+    localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
+    localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct"]');
+  }, serializeProgress(wonThrough(countThrough(25), () => 3 as const)));
   await page.close();
 
   await context.setOffline(true);
   try {
-    const offline = await context.newPage();
     const warnings: string[] = [];
-    offline.on('console', (message) => {
-      if (message.type() === 'warning') warnings.push(message.text());
-    });
-    await open(offline, start);
-    expect(await titleLook(offline)).toBe('3d');
-    await startFreePlay(offline);
-    await offline.waitForFunction(() => (window.__tarpit!.look3d?.()?.frames ?? 0) > 2, undefined, { timeout: 90_000 });
-    expect(await playing(offline)).toMatchObject({ look3d: true, painted: false, newInterface: true, floating: true, canvas3d: true });
-    expect(warnings.filter((text) => text.includes('could not start'))).toEqual([]);
+    const offlinePage = async () => {
+      const offline = await context.newPage();
+      offline.on('console', (message) => {
+        if (message.type() === 'warning' || message.type() === 'error') warnings.push(message.text());
+      });
+      await open(offline, start);
+      expect(await titleLook(offline)).toBe('3d');
+      return offline;
+    };
+    const in3d = async (offline: Page) => {
+      await offline.waitForFunction(() => (window.__tarpit!.look3d?.()?.frames ?? 0) > 2, undefined, { timeout: 90_000 });
+      expect(await playing(offline)).toMatchObject({ look3d: true, painted: false, newInterface: true, canvas3d: true });
+      return offline.evaluate(() => {
+        const state = (window.__tarpit!.game.scene.getScene('game') as unknown as { state: { map: { id: string }; level?: { id: number } } }).state;
+        return { map: state.map.id, level: state.level?.id ?? null };
+      });
+    };
+    for (const map of ['meadow', 'riverbend'] as const) {
+      const offline = await offlinePage();
+      await offline.evaluate((m) => (window.__tarpit!.game.scene.getScene('title') as unknown as { play(d: string, m: string): void }).play('normal', m), map);
+      expect((await in3d(offline)).map).toBe(map);
+      await offline.close();
+    }
+    // The Pass: level 26 from the campaign map.
+    const offline = await offlinePage();
+    await press(offline, 'title:campaign');
+    await offline.waitForFunction(() => !!window.__tarpit!.uiRects()['title:stop:26'], undefined, { timeout: 30_000 });
+    await press(offline, 'title:stop:26');
+    await offline.waitForFunction(() => !!window.__tarpit!.uiRects()['title:play'], undefined, { timeout: 30_000 });
+    expect(await titleScreen(offline)).toBe('levelCard');
+    await press(offline, 'title:play');
+    await offline.waitForFunction(() => window.__tarpit!.game.scene.isActive('game') || !!window.__tarpit!.uiRects()['title:gotIt'], undefined, { timeout: 90_000 });
+    if (await titleScreen(offline) === 'levelTips') await press(offline, 'title:gotIt');
+    expect(await in3d(offline)).toEqual({ map: 'pass', level: 26 });
+    await offline.close();
+    expect(warnings.filter((text) => /could not (start|load)/.test(text))).toEqual([]);
   } finally {
     await context.setOffline(false);
   }
 });
+
+for (const [name, setUp] of [
+  ['a stored Painted choice', (page: Page) => page.addInitScript(() => localStorage.setItem('tarpit.look', 'painted'))],
+  ['a stored Classic choice', (page: Page) => page.addInitScript(() => localStorage.setItem('tarpit.look', 'classic'))],
+  ['save-data set', (page: Page) => page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }))],
+] as const) {
+  test(`no 3D prefetch with ${name}`, async ({ page }) => {
+    const requests = watch3dRequests(page);
+    await setUp(page);
+    await open(page, '/');
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 });
+    // Past the idle wait (at most 5 s) after the title, when a 3D player's page asks.
+    await page.waitForTimeout(7_000);
+    expect(await titleLook(page)).toBe(name === 'save-data set' ? '3d' : name.includes('Painted') ? 'painted' : 'classic');
+    expect(requests).toEqual([]);
+    expect(await cached3d(page)).toEqual([]);
+  });
+}
 
 test('a 3D player\'s campaign Keep level plays in Painted under the new interface and records its stars', async ({ page }) => {
   // The coordinator's ruling (milestone 65): the Old Keep in the campaign takes the new interface's Keep path, no reload.

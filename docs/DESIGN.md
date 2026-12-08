@@ -2227,6 +2227,16 @@ only and never under `?test=1` or `?perf=1`. Cache rules:
   after an opted-in visit. If its initial request precedes worker control,
   the page primes the worker from the HTTP cache once claimed. Inter and
   its separate licence are excluded from the install precache.
+- The 3D look's files (`assets/look3d/`, milestone 65, "Offline"): on
+  demand, not precached. Once the title is drawn, a page that plays in 3D
+  (stored choice or default), with WebGL 2, a controlling worker and no
+  `navigator.connection.saveData`, posts `tarpit:prefetch-3d` in idle time
+  (`src/sw/prefetch3d.ts`). The worker then fetches every file in its build's
+  3D list (`scripts/sw-build.ts`, from the build output: the chunk first,
+  then every board's models) one at a time into this build's cache, skipping
+  files already there; a failure is skipped silently. A page request for a
+  file still downloading waits for that download instead of starting another.
+  Classic and Painted players fetch nothing.
 - Other files in scope (manifest, icons): as the page, with their own
   cached copies as the fallback.
 - Anything else (not GET, another origin, outside the scope, `sw.js`) is

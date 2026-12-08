@@ -4,7 +4,9 @@
 // to make a second version. The version is a hash of every built file, so
 // any change to the site makes a new cache name, and the precache list is
 // every core file except sw.js, with the page as './' (relative to the scope).
-// Painted files use the on-demand cache-first route for hashed assets.
+// Painted files use the on-demand cache-first route for hashed assets. The 3D
+// files (assets/look3d/) are on demand too; their list goes into the worker,
+// which fetches them in the background when a 3D player's page asks.
 //
 // Kill switch: with TARPIT_SW=off (swEnabled() false) it writes RETIRE_SW
 // instead, a worker that removes itself; the page built with the same switch
@@ -14,7 +16,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { ACT_THREE_ASSET_DIR, INTER_ASSET_PREFIX, INTER_LICENSE_PATH, KEEP_ASSET_DIR, LOOK3D_ASSET_DIR, PAINTED_ASSET_DIR, SHOWPIECE_ASSET_DIR } from '../src/sw/rules.ts';
+import { ACT_THREE_ASSET_DIR, INTER_ASSET_PREFIX, INTER_LICENSE_PATH, KEEP_ASSET_DIR, LOOK3D_ASSET_DIR, look3dPrefetchList, PAINTED_ASSET_DIR, SHOWPIECE_ASSET_DIR } from '../src/sw/rules.ts';
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -49,8 +51,12 @@ self.addEventListener('activate', (event) => {
 });
 `;
 
-/** The version and precache list for the site in `outDir`. */
-export function swManifest(outDir: string): { version: string; precache: string[] } {
+/**
+ * The version and precache list for the site in `outDir`, and (milestone 65,
+ * "Offline") the 3D files a 3D player's worker fetches in the background,
+ * which stay out of the precache.
+ */
+export function swManifest(outDir: string): { version: string; precache: string[]; look3d: string[] } {
   const files = walk(outDir)
     .map((p) => relative(outDir, p).split(sep).join('/'))
     .filter((p) => p !== 'sw.js' && !p.endsWith('.DS_Store'))
@@ -61,7 +67,7 @@ export function swManifest(outDir: string): { version: string; precache: string[
   const precache = files
     .filter(f => f !== INTER_LICENSE_PATH && !onDemand.some(prefix => f.startsWith(prefix)))
     .map((f) => (f === 'index.html' ? './' : f));
-  return { version: hash.digest('hex').slice(0, 12), precache };
+  return { version: hash.digest('hex').slice(0, 12), precache, look3d: look3dPrefetchList(files) };
 }
 
 /**
@@ -74,13 +80,13 @@ export async function writeServiceWorker(outDir: string, enabled = swEnabled()):
     return 'off';
   }
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const { version, precache } = swManifest(outDir);
+  const { version, precache, look3d } = swManifest(outDir);
   await build({
     configFile: false,
     root,
     logLevel: 'warn',
     publicDir: false,
-    define: { __SW_VERSION__: JSON.stringify(version), __SW_PRECACHE__: JSON.stringify(precache) },
+    define: { __SW_VERSION__: JSON.stringify(version), __SW_PRECACHE__: JSON.stringify(precache), __SW_LOOK3D__: JSON.stringify(look3d) },
     build: {
       outDir: resolve(outDir),
       emptyOutDir: false,

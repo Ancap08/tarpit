@@ -20,10 +20,12 @@
 // always means the same bytes, so a cache hit is never a wrong file. A
 // hashed file in no cache (an old tab after an update) goes to the network,
 // and whatever it answers is returned.
-import { cacheName, isOldCache, PAGE_TIMEOUT_MS, requestKind } from './rules';
+import { cacheName, isOldCache, PAGE_TIMEOUT_MS, PREFETCH_3D, requestKind } from './rules';
 
 declare const __SW_VERSION__: string;
 declare const __SW_PRECACHE__: string[];
+/** Milestone 65, "Offline": this build's 3D files (scripts/sw-build.ts), fetched in the background when a 3D player's page asks. */
+declare const __SW_LOOK3D__: string[];
 
 // Minimal worker types: the project's lib is DOM, which lacks them, and the
 // WebWorker lib cannot be mixed into the same program.
@@ -34,12 +36,16 @@ interface FetchEvent extends ExtendableEvent {
   readonly request: Request;
   respondWith(r: Response | Promise<Response>): void;
 }
+interface ExtendableMessageEvent extends ExtendableEvent {
+  readonly data: unknown;
+}
 interface WorkerScope {
   registration: { scope: string; active: ServiceWorker | null };
   skipWaiting(): Promise<void>;
   clients: { claim(): Promise<void> };
   addEventListener(type: 'install' | 'activate', fn: (e: ExtendableEvent) => void): void;
   addEventListener(type: 'fetch', fn: (e: FetchEvent) => void): void;
+  addEventListener(type: 'message', fn: (e: ExtendableMessageEvent) => void): void;
 }
 
 const sw = self as unknown as WorkerScope;
@@ -94,6 +100,9 @@ async function networkFirst(req: Request, fallbackUrl: string): Promise<Response
   }
 }
 
+/** 3D files the background fetch is downloading now, by URL: a page request for one waits for it instead of downloading it again. */
+const prefetching = new Map<string, Promise<boolean>>();
+
 async function cacheFirst(req: Request): Promise<Response> {
   const cache = await caches.open(CACHE);
   // A module request can carry a different Origin header than install's
@@ -101,10 +110,48 @@ async function cacheFirst(req: Request): Promise<Response> {
   // files are identified by their full, content-hashed URL.
   const hit = await cache.match(req, { ignoreVary: true });
   if (hit) return hit;
+  if (await prefetching.get(req.url)) {
+    const fetched = await cache.match(req, { ignoreVary: true });
+    if (fetched) return fetched;
+  }
   const res = await fetch(req);
   if (res.ok) await cache.put(req, res.clone());
   return res;
 }
+
+let prefetch3d: Promise<void> | undefined;
+
+/**
+ * Milestone 65, "Offline" (Kyle, 2026-12-08): fetch this build's 3D files
+ * into the cache one at a time, skipping those already there, so a 3D
+ * player's Home Screen app plays every board offline. Once per worker; a
+ * failed file is skipped without a word (the game's fallback still holds).
+ */
+function prefetchLook3d(): Promise<void> {
+  prefetch3d ??= (async () => {
+    const cache = await caches.open(CACHE);
+    for (const path of __SW_LOOK3D__) {
+      const url = new URL(path, scope).href;
+      if (await cache.match(url, { ignoreVary: true })) continue;
+      const done = fetch(url, { credentials: 'same-origin' })
+        .then(async (res) => {
+          if (!res.ok) return false;
+          await cache.put(url, res);
+          return true;
+        })
+        .catch(() => false);
+      prefetching.set(url, done);
+      await done;
+      prefetching.delete(url);
+    }
+  })().catch(() => undefined);
+  return prefetch3d;
+}
+
+sw.addEventListener('message', (event) => {
+  const data = event.data as { type?: unknown } | null;
+  if (data?.type === PREFETCH_3D) event.waitUntil(prefetchLook3d());
+});
 
 sw.addEventListener('fetch', (event) => {
   const req = event.request;

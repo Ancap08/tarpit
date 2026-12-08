@@ -27,4 +27,11 @@ describe('the service worker precache list', () => {
     writeFileSync(join(site, `${LOOK3D_ASSET_DIR}goblin-abc.glb`), 'changed');
     expect(swManifest(site).version).not.toBe(before);
   });
+
+  it('lists every 3D file for the background fetch, the chunk first, and nothing else', () => {
+    put('assets/painted/meadow-abc.png');
+    expect(swManifest(site).look3d).toEqual([
+      `${LOOK3D_ASSET_DIR}look3d-abc.js`, `${LOOK3D_ASSET_DIR}goblin-abc.glb`, `${LOOK3D_ASSET_DIR}night/kit-abc.glb`,
+    ]);
+  });
 });

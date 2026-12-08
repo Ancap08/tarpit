@@ -76,6 +76,7 @@ import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type Classi
 import { duringKeepLoad } from './keep/status';
 import { actThreeEnabled, keepSelection } from './keep/switch';
 import { look3dChosen, look3dRequested, playsIn3d } from './look3d/switch';
+import { prefetch3dAfterTitle } from '../sw/prefetch3d';
 import { ownerMode } from './ownerMode';
 import { isTestMode } from './testMode';
 
@@ -331,6 +332,8 @@ export class TitleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.RENDER, () => {
       this.ready = true;
       if (newInterface()) document.getElementById('loading')?.remove();
+      // Milestone 65, "Offline": a 3D player's worker fetches the 3D files in the background (once per page).
+      prefetch3dAfterTitle(playsIn3d());
     });
 
     this.campaignButtons.clear();
