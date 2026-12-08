@@ -58,9 +58,10 @@ async function playAgain(page: Page): Promise<void> {
   await page.waitForFunction((n) => (window.__tarpit!.look3d?.()?.frames ?? 0) > n, frames, { timeout: 90_000 });
 }
 
-// Timeout: the first 3D frame, a few thousand ticks with no drawing, then two more frames.
+// Timeout: the first 3D frame (up to 90 s), a few thousand ticks with no drawing, then two more frames (30 s and 90 s
+// waits at most). 18 s in software on a Mac; 240 s is over 4x that, and over the waits' sum (210 s), for CI's slow runners.
 test('with no towers the 3D look loses, shows the lost screen and plays again', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await openLook3d(page);
   expect(await playOut(page, false)).toBe('lost');
   expect(await api(page, (t) => t.state())).toMatchObject({ phase: 'lost', lives: 0 });
@@ -73,9 +74,11 @@ test('with no towers the 3D look loses, shows the lost screen and plays again', 
   await expectFresh(page);
 });
 
-// Timeout: as above, with the gold spent between waves: about 20 more drawn frames (one per tower placed), 33 s in software.
+// Timeout: as above, plus one drawn frame for each of about 20 towers placed (buildAt draws a frame; the loop stops
+// at the first call the gold cannot pay, so no call is wasted). 32 s in software on a Mac; CI's slow runner took over
+// 120 s, so 480 s (15x) like the neighbours that draw many frames.
 test('Longbows bought between waves win the 3D look, show the won screen and play again', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(480_000);
   await openLook3d(page);
   expect(await playOut(page, true)).toBe('won');
   expect(await api(page, (t) => t.endScreen())).toBe('won');
