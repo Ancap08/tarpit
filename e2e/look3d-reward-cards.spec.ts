@@ -151,6 +151,39 @@ test.describe('keyboard', () => {
   }
 });
 
+/** The overlay the new interface draws its controls on, read at page point (x, y). */
+function inkAt(page: Page, x: number, y: number) {
+  return page.evaluate(({ x, y }) => {
+    const ink = document.querySelector<HTMLCanvasElement>('canvas[data-interface-ink]')!;
+    const box = ink.getBoundingClientRect();
+    const px = ink.getContext('2d')!.getImageData(Math.round((x - box.left) * ink.width / box.width), Math.round((y - box.top) * ink.height / box.height), 1, 1).data;
+    return [px[0], px[1], px[2]];
+  }, { x, y });
+}
+
+for (const style of ['a', 'b'] as const) {
+  test(`version ${style.toUpperCase()}: a card held down looks pressed, and picks its reward when let go`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 } });
+    const page = await context.newPage();
+    await openLook3d(page, `test=1&ui=new&layout=a&rewards=${style}`);
+    const card = (await readPanel(page, OFFERS[0])).cards[1];
+    const points = await page.evaluate((r) => {
+      const t = window.__tarpit!;
+      // The middle of the card, and a point on its parchment near its lower right corner.
+      return { press: t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2), sheet: t.canvasToPage(r.x + r.width - 34, r.y + r.height - 24) };
+    }, card.rect);
+    await page.mouse.move(points.press.x, points.press.y);
+    const up = await inkAt(page, points.sheet.x, points.sheet.y);
+    await page.mouse.down();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    const down = await inkAt(page, points.sheet.x, points.sheet.y);
+    expect(Math.max(...up.map((c, i) => Math.abs(c - down[i]))), `parchment ${up} pressed ${down}`).toBeGreaterThan(8);
+    await page.mouse.up();
+    expect(await page.evaluate(() => window.__tarpit!.state!().boons)).toEqual([card.id]);
+    await context.close();
+  });
+}
+
 test('a touch device shows the keys once a key is pressed', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();

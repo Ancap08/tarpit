@@ -12,6 +12,7 @@ import { CLEAN, battleFont, battleWeight, pressFeel, skinFor, textMetrics } from
 import { PanelMotion } from './panelMotion';
 import { heldBoonLayout, rewardLayout } from './boonLayout';
 import { minimumTextSize } from './deviceText';
+import { invalidateUi } from './devicePixels';
 import { rewardArea, rewardCardsLayout, rewardStyle, type CardSlots, type Measure, type RewardStyle } from './rewardCards';
 import {
   DETAIL_INK, drawRewardCard, drawRewardChip, drawRewardDetail, drawRewardKey, drawRewardTitle,
@@ -144,6 +145,8 @@ export class BoonReward {
       if (!slots) return;
       const sink = state === 'press' ? PRESS_DEPTH : 0;
       drawRewardCard(print.clear(), this.style, slots, state);
+      // The new interface's overlay repaints an object only when told it changed (devicePixels.ts).
+      invalidateUi(print);
       icon.setPosition(slots.icon.x, slots.icon.y + sink);
       name.setPosition(slots.name.x, slots.name.y + sink);
       effect.setPosition(slots.effect.x, slots.effect.y + sink);
@@ -441,6 +444,7 @@ export class HeldBoons {
     this.icons.forEach(({ backing }, i) => {
       const r = this.geo.slots[i];
       drawRewardChip(backing!.clear(), this.style, { ...r, x: 0, y: 0 }, shown !== null && shown === this.ids[i]);
+      invalidateUi(backing!);
     });
   }
 
@@ -491,5 +495,6 @@ export class HeldBoons {
     this.geo.tooltip = box;
     this.detail.setPosition(box.x, box.y);
     drawRewardDetail(this.detailBacking.clear(), style, { ...box, x: 0, y: 0 }, split);
+    invalidateUi(this.detailBacking);
   }
 }
