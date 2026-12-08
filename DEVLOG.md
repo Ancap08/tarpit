@@ -11786,3 +11786,20 @@ going. Machine load reached 12 to 17 and the full run collected about 77
 failures, mostly 30 s timeouts, which say nothing about the code. Rule
 from here: one browser job of any size at a time on this Mac, targeted
 runs included, not only one full run.
+
+## 2026-12-08: the 3D look in CI's software renderer
+
+CI's runners have no GPU: the 3D look is drawn in software at under one
+frame a second, and runner speed varied by nearly two times between runs.
+A 3D test therefore waits on state (never on the clock), counts few frames
+and carries an explicit timeout with a comment saying what it waits for.
+
+## 2026-12-08: two slow ways to reach the 3D result screen
+
+The 3D result-screen tests (milestone 72) first took 47 s on the GPU and
+over four minutes in software. Two causes. After [Play again] the wait was
+for the frame count to pass the number read before, but the new game has a
+view of its own and its count starts again. And in the 3D look every
+`buildAt` call draws a frame, even a refused one: a scan of all 450 cells
+drew 450 frames per wave. The count is now read after the restart, and the
+spending loop stops when the gold is spent.
