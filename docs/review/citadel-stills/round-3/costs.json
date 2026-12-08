@@ -1,0 +1,48 @@
+{
+  "tier1_tris": 13646,
+  "tier1_glb_bytes": 928088,
+  "above_tris": 10012,
+  "above_glb_bytes": 609704,
+  "tufts_tris": 3500,
+  "spray_and_mist_tris": 252,
+  "ground_picture_px": [
+    3600,
+    2550
+  ],
+  "brazier_lights": 9,
+  "enemies_shown": 13,
+  "road_to_gate_px": 1364,
+  "bridge_px": 182,
+  "yard_px": 284,
+  "wall_spot_to_road_px": {
+    "(12, 6)": 112.8,
+    "(17, 1)": 112.7,
+    "(29, 6)": 77.3,
+    "(14, 12)": 93.4
+  },
+  "cell_to_road_min_px": 40.0,
+  "sight": {
+    "landscape": {
+      "cells_not_wholly_seen": [],
+      "road_to_gate_seen": 0.97,
+      "bridge_deck_seen": 1.0,
+      "bridge_side_seen": {
+        "south_west": 0.77,
+        "north_east": 0.0
+      },
+      "yard_seen": 0.75,
+      "gate_seen": 1.0
+    },
+    "portrait": {
+      "cells_not_wholly_seen": [],
+      "road_to_gate_seen": 0.97,
+      "bridge_deck_seen": 1.0,
+      "bridge_side_seen": {
+        "south_west": 0.0,
+        "north_east": 0.7
+      },
+      "yard_seen": 0.65,
+      "gate_seen": 1.0
+    }
+  }
+}
