@@ -1844,7 +1844,7 @@ a small change, it becomes a tax-pair level and the implementer says so.
 | 66 | Campaign frame (four acts, Keep renumbered, save migration, title paging, tips) and levels 21 to 25 with their words | `checkCampaign` rules over 21 to 25; Act Three harder than Act Two; W8 tests unchanged and green; migration tests; `npm run sim`; browser run with the switch off unchanged |
 | 67 | The Pass in the rules and in Classic | Map, grid and touch tests; Classic stills in three layouts, shown to Kyle |
 | 68 | Levels 26 to 30 | `checkCampaign` over 21 to 30; a roads test for the Pass |
-| 69 | The Pass in Painted | `check:assets`, `check:size`, stills beside Classic |
+| 69 | ~~The Pass in Painted~~ Dropped (Kyle, 2026-12-08): a Painted player's Pass levels keep the Classic drawing | none |
 | 70 | The Pass in 3D, after the 3D branches are merged | Camera and sight tests, Mac and iPhone frame times, bytes |
 
 ### Limits
@@ -1966,3 +1966,29 @@ difficulty, tower unlocks, a pause button and an enemy card.
 
 New towers, enemies or maps; a second upgrade tier; sound and new art;
 saving a game in progress; any change to waves, call early or endless.
+
+## Milestone 72: after the 3D default (Kyle, 2026-12-08)
+
+Small follow-ups to milestone 65, approved by Kyle after pull request 76
+merged.
+
+- **The Look row on an upright phone.** With three look buttons the word
+  "Look" sits against the left edge and nearly touches "Classic". On an
+  upright phone the word is not drawn; the buttons keep their sizes and
+  the 44 px tap minimum. Sideways and desktop are unchanged.
+- **Browser tests the 3D look lacks:** sound and mute, pause, the horde
+  caps, the tick rate, and the result screens (won and lost). Tests only;
+  a fault they find is reported, and fixed here only if it is small.
+
+Evidence: the paper-pages width sweep and the phone title picture; the
+new 3D tests green on the Mac's GPU and on CI.
+
+## The castle finale: pictures first (Kyle, 2026-12-08)
+
+Direction already chosen: a tiered mountain citadel, one tier per level
+(levels 31 to 35), in the 3D look. This step is pictures only: two or
+three rough stills of one tier from the game's camera, sideways and
+upright, built on `docs/review/finale-citadel/`. Kyle picks before
+anything is built into the game. No game code, no new dependency, no
+downloaded art.
+
