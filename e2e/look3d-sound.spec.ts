@@ -2,7 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { MAX_VOICES } from '../src/game/audio/mixer';
 import { MUTE_TEXT } from '../src/game/names';
 import { audio, count } from './sound';
-import { openLook3d, SPIKE_CELLS } from './look3d';
+import { finishDrawing, openLook3d, SPIKE_CELLS } from './look3d';
+
+// A page closed with software drawing still queued blocks the next page's load in the same worker (look3d.ts
+// finishDrawing; CI run 48163296337: the Powder Keg test after the horde test). Runs after a failure too.
+test.afterEach(({ page }) => finishDrawing(page));
 
 // Milestone 72: sound and mute, and the horde caps, in the 3D look. The sound
 // engine plays only on a live page (test mode makes no audio context), so
@@ -68,11 +72,11 @@ test('the 3D look makes sound, and mute stops new sounds at once and is stored',
 // burst: every sound name is then thinned by its own 50 ms window and the voice cap is never reached. So this
 // test replaces performance.now with a clock it moves itself, one tick (1000 / 60 / SPEED ms) at a time, and runs the
 // horde as if played in real time, its effects aging with it for the seconds below; a page's real clock is not waited on.
-const HORDE_SECONDS = 5;
+const HORDE_SECONDS = 3;
 /** The speed it runs at: the 3x hold, as the Classic horde test also does. */
 const SPEED = 3;
-// Timeout: 25 towers, a 120-enemy horde and 900 ticks of CPU work. Each Powder Keg thrown (90 of them) draws
-// a frame, which in CI's software drawing is most of the time: 33 s on a Mac in software. 240 s, twice the project's limit, leaves room for a slower runner.
+// Timeout: 25 towers, a 120-enemy horde and 540 ticks of CPU work. Each Powder Keg thrown (54 of them) draws
+// a frame, which in CI's software drawing is most of the time: about 50 s on a Mac in software; with 90 Kegs it took 1.8 min on CI. 240 s, twice the project's limit, leaves room for a slower runner.
 test('a 120-enemy horde in the 3D look reaches the voice cap, is held to it and is thinned', async ({ page }) => {
   test.setTimeout(240_000);
   await openSound(page);

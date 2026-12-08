@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { STEP_MS } from '../src/game/loop';
-import { openLook3d } from './look3d';
+import { finishDrawing, openLook3d } from './look3d';
+
+// A page closed with software drawing still queued blocks the next page's load in the same worker (look3d.ts
+// finishDrawing; CI run 48163296337: the Powder Keg test after the horde test). Runs after a failure too.
+test.afterEach(({ page }) => finishDrawing(page));
 
 // Milestone 72: the 3D look runs the same fixed 60 Hz ticks as the other
 // looks, at 1x, 2x and 3x, and a paused game stands still and then resumes.

@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { TarpitTestApi } from '../src/game/testGlobal';
-import { openLook3d } from './look3d';
+import { finishDrawing, openLook3d } from './look3d';
+
+// A page closed with software drawing still queued blocks the next page's load in the same worker (look3d.ts
+// finishDrawing; CI run 48163296337: the Powder Keg test after the horde test). Runs after a failure too.
+test.afterEach(({ page }) => finishDrawing(page));
 
 // Milestone 72: the won and lost result screens in the 3D look, reached by
 // playing the spike's six waves through the real simulation (test mode: time
