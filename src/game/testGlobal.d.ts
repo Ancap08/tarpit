@@ -231,7 +231,7 @@ export interface TarpitTestApi {
   look3d?: () => import('./look3d/index').ViewState | null;
   /** Milestone 61a: pin the 3D look's setting, or hand it back to the measured speed. */
   look3dQuality?: (choice: 'full' | 'light' | 'auto') => void;
-  /** The 3D look's speed gauge sees every drawn frame as `ms` long; null for the real clock. Live play only steps down. */
+  /** The 3D look's speed gauge sees every drawn frame as `ms` long; null for the real clock. Only with ?test=1 or ?perf=1; live play only steps down. */
   look3dFrameGap?: (ms: number | null) => void;
   /** Milestone 61a: where the 3D look hangs an enemy's health bar, in canvas px. */
   look3dBar?: (id: number) => { x: number; y: number } | null;

@@ -249,9 +249,9 @@ test('the old interface, and portrait, are not floated by ?layout=a', async ({ p
 });
 
 test('floating: a slow device loses bloom and the grade before the full setting', async ({ page }) => {
-  // Live play (no test mode), the speed gauge fed slow frames, as look3d-part-a.spec.ts does for the letterboxed layout.
+  // Live play (perf mode, not test mode), the speed gauge fed slow frames, as look3d-part-a.spec.ts does for the letterboxed layout.
   await page.setViewportSize(PHONES[1].viewport);
-  await page.goto('/?look=3d&ui=new&layout=a');
+  await page.goto('/?look=3d&ui=new&layout=a&perf=1');
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
   await fastFrames(page);
   expect(await page.evaluate(() => window.__tarpit!.look3d!()!)).toMatchObject({ quality: 'full', graded: true });

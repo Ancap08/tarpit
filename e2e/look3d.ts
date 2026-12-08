@@ -67,7 +67,7 @@ export async function placeLongbow(page: Page, cell: { col: number; row: number 
 }
 
 /**
- * In live play (no test mode), make the 3D look's speed gauge see every drawn
+ * In live play with ?perf=1 (no test mode), make the 3D look's speed gauge see every drawn
  * frame as 10 ms long: a fast device, whatever renders this test. Call it at
  * the first frame, inside the gauge's warm-up, so a slow test runner cannot
  * step the look down on its own.
@@ -77,7 +77,7 @@ export async function fastFrames(page: Page): Promise<void> {
 }
 
 /**
- * In live play (no test mode), make the 3D look's speed gauge see every drawn
+ * In live play with ?perf=1 (no test mode), make the 3D look's speed gauge see every drawn
  * frame as 400 ms long, far past its slowest limit (57 ms) and short of a
  * page coming back from the background (1 s), and wait for the light setting.
  * A gauge window is 2 s, so the two steps take about 30 drawn frames. Returns

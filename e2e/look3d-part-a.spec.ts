@@ -202,9 +202,14 @@ test.describe('on a screen with two device pixels to one', () => {
 });
 
 test('a device measured too slow is given the light setting, and keeps it', async ({ page }) => {
-  // Live play (no test mode). The speed gauge is fed slow frames (stepDownBySlowFrames), so the
-  // steps are the same on any renderer: no device name and no test machine speed is involved.
+  // A player's page (no ?perf=1) has no readout and no frame-gap hook.
   await page.goto('/?look=3d');
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
+  expect(await page.locator('[data-look3d-perf]').count()).toBe(0);
+  expect(await page.evaluate(() => 'look3dFrameGap' in window.__tarpit!)).toBe(false);
+  // Live play (perf mode, not test mode). The speed gauge is fed slow frames (stepDownBySlowFrames), so the
+  // steps are the same on any renderer: no device name and no test machine speed is involved.
+  await page.goto('/?look=3d&perf=1');
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 60_000 });
   await fastFrames(page);
   expect(await page.evaluate(() => window.__tarpit!.look3d!()!)).toMatchObject({ quality: 'full', graded: true });
@@ -215,7 +220,6 @@ test('a device measured too slow is given the light setting, and keeps it', asyn
   await page.waitForFunction((from) => window.__tarpit!.look3d!()!.frames > from + 30, frames, { timeout: 60_000 });
   const after = await page.evaluate(() => window.__tarpit!.look3d!()!);
   expect(after).toMatchObject({ quality: 'light', auto: true, graded: false });
-  expect(await page.locator('[data-look3d-perf]').count()).toBe(0);
 });
 
 test('?perf=1 shows the frame time on the device and can load 40 enemies and 6 towers', async ({ page }) => {

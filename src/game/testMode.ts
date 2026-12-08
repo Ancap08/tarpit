@@ -182,7 +182,8 @@ export function installGlobal(game: Phaser.Game): void {
     ...(look3dRequested(location.search) || playsIn3d() ? {
       look3d: () => activeGame()?.look3dState() ?? null,
       look3dQuality: (choice: 'full' | 'light' | 'auto') => activeGame()?.look3dQuality(choice),
-      look3dFrameGap: (ms: number | null) => activeGame()?.look3dFrameGap(ms),
+      // Test-only, like spawnHorde: frame gaps for the speed gauge, with ?test=1 or ?perf=1 only.
+      ...(isTestMode() || isPerfMode() ? { look3dFrameGap: (ms: number | null) => activeGame()?.look3dFrameGap(ms) } : {}),
       look3dBar: (id: number) => activeGame()?.look3dBar(id) ?? null,
       look3dRings: () => activeGame()?.look3dRings() ?? [],
       look3dCast: () => activeGame()?.look3dCast() ?? null,
