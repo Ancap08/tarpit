@@ -3004,4 +3004,18 @@ can change it; "Kyle" means Kyle decided.
   five citadel tiers. Corrected the same day: after pull request 76 the
   public site still showed only levels 1 to 20; Act Three needs
   `?act3=1` or owner mode (`src/game/keep/switch.ts`).
+- **Measured (Kyle's iPhone), 2026-12-08, brazier glow:** the grey
+  citadel test with real lights, glow patches and flames only all read
+  median 17.0 ms, 95th 20.0 ms on the full setting (no enemies loaded;
+  the display's pace is 16 ms). No difference seen, so the plan's choice
+  stands: glow patches, no real lights, which also avoids the shader
+  rebuild measured on the Mac when a light count changes.
+- **Accepted by the coordinator, open to Kyle, 2026-12-08:** level 31's
+  layout gains two tower spots at the foot of the wall beside the bridge
+  (variant V2 of `docs/review/citadel-c0/balance.md`, branch
+  `spike-citadel-balance`), so four spots reach the gate. They go into
+  the next picture round before anything is built.
+- **Decided (Kyle), 2026-12-08:** the Act Three opening (milestone 73)
+  may be pushed once pull request 77 is green. The wave reward cards are
+  to look better (milestone 74).
 
