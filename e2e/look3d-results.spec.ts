@@ -49,7 +49,7 @@ async function expectFresh(page: Page): Promise<void> {
 async function playAgain(page: Page): Promise<void> {
   const point = await api(page, (t) => { const r = t.uiRects().playAgain; return t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2); });
   await page.mouse.click(point.x, point.y);
-  await page.waitForFunction(() => { const t = window.__tarpit!; return t.endScreen!() === null && t.state!().tick === 0; });
+  await page.waitForFunction(() => { const t = window.__tarpit!; return t.endScreen!() === null && t.state!().tick === 0; }, undefined, { timeout: 30_000 });
   const frames = await page.evaluate(() => window.__tarpit!.look3d!()!.frames);
   await page.waitForFunction((n) => (window.__tarpit!.look3d?.()?.frames ?? 0) > n, frames, { timeout: 90_000 });
 }

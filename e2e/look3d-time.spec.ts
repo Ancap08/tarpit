@@ -44,7 +44,7 @@ test('a paused 3D game stands still, makes no sound, and resumes where it was', 
   await page.waitForFunction(() => (window.__tarpit!.game.scene.getScene('game') as unknown as Scene).state.tick > 30, undefined, { timeout: 90_000 });
   await page.evaluate(() => window.__tarpit!.pause());
   expect(await page.evaluate(() => window.__tarpit!.paused())).toBe(true);
-  await page.waitForFunction(() => window.__tarpit!.audio().context === 'suspended');
+  await page.waitForFunction(() => window.__tarpit!.audio().context === 'suspended', undefined, { timeout: 30_000 });
   const snapshot = () => page.evaluate(() => {
     const scene = window.__tarpit!.game.scene.getScene('game') as unknown as Scene;
     return { tick: scene.state.tick, enemies: scene.state.enemies.map((e) => [e.id, e.distance]), view: window.__tarpit!.look3d!()!.enemies};
@@ -58,5 +58,5 @@ test('a paused 3D game stands still, makes no sound, and resumes where it was', 
   await page.evaluate(() => window.__tarpit!.resume());
   await page.waitForFunction((tick) => (window.__tarpit!.game.scene.getScene('game') as unknown as Scene).state.tick > tick, still.tick, { timeout: 90_000 });
   expect(await page.evaluate(() => window.__tarpit!.paused())).toBe(false);
-  await page.waitForFunction(() => window.__tarpit!.audio().context === 'running');
+  await page.waitForFunction(() => window.__tarpit!.audio().context === 'running', undefined, { timeout: 30_000 });
 });
