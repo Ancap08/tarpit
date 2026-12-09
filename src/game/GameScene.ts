@@ -976,7 +976,7 @@ export class GameScene extends Phaser.Scene {
     this.confirmMotion = this.buildConfirm
       ? new PanelMotion(this, pressFeel(this), () => [this.buildConfirm!], () => undefined, () => this.buildConfirm?.setShown(false)) : undefined;
     this.held = new HeldBoons(this, this.layout);
-    this.reward = new BoonReward(this, this.layout, (id) => this.pickBoon(id), this.siegeScreens);
+    this.reward = new BoonReward(this, this.layout, (id) => this.pickBoon(id), this.siegeScreens, () => Object.values(this.held.rects()));
     this.endScreen = new EndScreen(
       this,
       this.layout,
@@ -2318,8 +2318,9 @@ export class GameScene extends Phaser.Scene {
       this.panel.update(this.state, { reserved, quartering });
     }
     this.roadBanners?.update(this.state, covered, this.siegeView?.verticalScale, this.siegeView?.displayed);
-    this.reward.update(this.paused ? null : this.state.pendingBoon);
+    // The held-reward chips first: the reward panel is laid out clear of them.
     this.held.update(this.state.boons);
+    this.reward.update(this.paused ? null : this.state.pendingBoon);
     this.drawBanner();
     if (this.view3d) {
       const drag = this.press?.active ? this.press : null;
