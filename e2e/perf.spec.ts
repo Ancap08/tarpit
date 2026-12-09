@@ -38,7 +38,7 @@ for (const [name, span, usePainted] of [
   ['packed into the first 120 px', 120, false],
   ['packed into the first 120 px, Painted Meadow', 120, true],
 ] as const) {
-  test(`120 enemies (${name}) and 25 towers keep the median frame under 33 ms`, async ({ page }, testInfo) => {
+  test(`120 enemies (${name}) and 25 towers keep the median frame under 33 ms`, { tag: '@nightly' }, async ({ page }, testInfo) => {
     // Milestone 32b: the phone project (portrait) runs the packed case only.
     test.skip(testInfo.project.name === 'phone' && span === undefined, 'the phone project runs the packed case only');
     test.setTimeout(60_000);

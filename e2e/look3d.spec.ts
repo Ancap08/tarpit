@@ -5,7 +5,7 @@ import { openLook3d, placeLongbow, SPIKE_CELLS } from './look3d';
 // the same pixels on every machine, so there are no pixel baselines: these
 // checks prove it loads, draws, ticks and takes a tower through cellToPage.
 
-test('the 3D look loads its own canvas under a transparent game canvas and draws a frame', async ({ page }) => {
+test('the 3D look loads its own canvas under a transparent game canvas and draws a frame', { tag: '@smoke3d' }, async ({ page }) => {
   await openLook3d(page);
   const view = await page.evaluate(() => window.__tarpit!.look3d!()!);
   expect(view.webgl2).toBe(true);
@@ -53,7 +53,7 @@ test('a Longbow placed through cellToPage stands on that cell, and the game tick
   expect(after.view.triangles).toBeGreaterThan(before.triangles);
 });
 
-test('a tap on the far row and on the near row reaches the cell under it', async ({ page }) => {
+test('a tap on the far row and on the near row reaches the cell under it', { tag: '@smoke3d' }, async ({ page }) => {
   await openLook3d(page);
   const cells = await page.evaluate(() => {
     const api = window.__tarpit!;

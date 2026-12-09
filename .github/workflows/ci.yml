@@ -87,14 +87,14 @@ jobs:
             test-results/
           retention-days: 14
 
-  # The 3D look in software (SwiftShader): one test at a time per job.
+  # The 3D look's smoke set (@smoke3d): the page loads and draws a frame, a tap
+  # builds on a cell, one portrait tap, one Special, and a fresh player's boot.
+  # CI draws the 3D look in software (SwiftShader), which is slow and varies
+  # run to run, so the rest of the look3d project runs in the nightly workflow
+  # (all of it, in software) and on the Mac's GPU before a push (npm run test:3d).
   e2e-3d:
-    name: e2e 3D ${{ matrix.shard }}/4
+    name: e2e 3D smoke
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -103,21 +103,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=look3d --grep-invert "@nightly" --shard=${{ matrix.shard }}/4
+      - run: npm run test:e2e:smoke3d
       - name: Upload Playwright report and results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-3d-${{ matrix.shard }}
+          name: e2e-3d-smoke
           path: |
             playwright-report/
             test-results/
           retention-days: 14
 
-  # Tests that need a runner to themselves or another browser: Safari's engine
-  # (WebKit), and the Old Keep's main-thread cost, sampled with one worker.
+  # Safari's engine (WebKit). The Old Keep's main-thread cost (@keep-cost) and
+  # the other wall-clock comparisons run in the nightly workflow.
   e2e-alone:
-    name: e2e WebKit and keep cost
+    name: e2e WebKit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -130,7 +130,6 @@ jobs:
       - run: npx playwright test --project=chromium --grep @webkit
         env:
           PW_REQUIRE_WEBKIT: '1'
-      - run: npm run test:e2e:keep-cost
       - name: Upload Playwright report and results
         if: failure()
         uses: actions/upload-artifact@v7
