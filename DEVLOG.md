@@ -11835,3 +11835,41 @@ does not change and the test fails.
 Lesson: on the new interface, a control that redraws a Graphics inside a
 container must call `invalidateUi`; check a state change in the drawn
 pixels, not in the object's properties.
+
+## 2026-12-09: citadel step C1, level 31 on its own board
+
+Level 31 moved from the Old Keep to the citadel (`src/sim/citadel.ts`, drawn
+in Classic by `src/game/draw/citadel.ts`). What went wrong on the way:
+
+- The balance spike said (17,1) is 127.2 px from the gate. The rules put it
+  at 121.9 px. The spike placed the gate with the Old Keep's 275 px yard;
+  with the citadel's 284 px yard the gate stands at (451.6, 103.8), about
+  9 px further back along the road. `src/sim/citadel.test.ts` now pins the
+  distance and the reach table from the rules' own coordinates.
+- Several tests and screens asked "is this the Old Keep?" when they meant
+  "does this level have a gate?". They now ask `isSiegeLevel` (bots, game,
+  checkLevel, HUD preview, campaign card, print card). Places that mean the
+  Old Keep's art still ask for the map `keep`.
+- The new interface crashed on entering level 31: its gate plate always
+  draws a health bar, but the bar was only made for the painted siege
+  screens. The Classic e2e tests used the old interface and did not see it;
+  a default-look (3D, new interface) test found it. The bar is now made for
+  every new-interface plate, and the citadel uses the siege plate.
+- The gate plate sat over the yard and the town in landscape, where the
+  citadel's road ends. It moves to the bottom-left corner when the road's
+  end is under it.
+- On touch the first tap on a cell arms it and the second builds; the first
+  touch e2e draft tapped once and built nothing.
+- `?keep=31` would have opened the painted Rent Overdue keep with the
+  citadel's rules. The exhibition link now opens Old Keep levels only, and
+  the Rent Overdue art checks are skipped with a reason until that art has
+  a place again.
+- A Playwright filter of `citadel` matched the checkout's own folder name
+  (`tarpit-citadel-c1`) and started the whole browser suite. Use the file
+  path, `e2e/citadel`, as the filter.
+
+Balance (step C2, measuring only): with today's numbers the citadel misses
+W1, W5 and W7 as well as the Old Keep's W2, W3 and W9. About 5,000
+settings of start gold, gate HP, repair and wave makeup were tried; none
+passed every check, so the numbers were left as they are and the misses are
+listed in `src/sim/checkKeep-verifier.test.ts`.
