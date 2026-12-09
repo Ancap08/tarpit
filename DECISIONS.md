@@ -3101,3 +3101,10 @@ can change it; "Kyle" means Kyle decided.
   enemies and 6 towers, 234k triangles, setting full (auto): median
   frame 17.0 ms, 95th 25.0 ms, display 16.0 ms. Idle: median 17.0 ms,
   95th 19.0 ms.
+- **Decided (Kyle), 2026-12-09:** "Go with the tuned C." Level 31's
+  upright camera is camera d (49 degrees above the horizon, 20 degree
+  lens, position (2277, 2075, 397), target (480, 0, 240)). This replaces
+  the earlier reading that his rule gave b. Known: no camera at 50
+  degrees or less shows the whole yard; d shows the last 114 px of the
+  284 px yard road (c showed 25 px, b about 150 px). The gatehouse is
+  not made shorter. The `&cam=` review switch is removed.
