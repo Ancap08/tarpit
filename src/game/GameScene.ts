@@ -230,7 +230,7 @@ import { PANEL_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
 import { HitGate } from './draw/barThin';
 import { uiBounds, uiObject } from './ui/devicePixels';
-import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, pressFeel, roundPoints, rounded, skinFor, textMetrics, useInterface } from './ui/newTheme';
+import { BakedPaint, CLEAN, PRINT, battleFont, battleWeight, newInterface, pressFeel, roundPoints, rounded, skinFor, textMetrics, useInterface, woodFor } from './ui/newTheme';
 import { DeviceTextFit, textSlot } from './ui/deviceText';
 import { AIM_BANNER, aimBannerText, BARRICADE_AIM_REASONS, PAINTED_FALLBACK, REWARD_KEYS } from './names';
 import {
@@ -245,7 +245,7 @@ import {
   type Rect,
 } from './input';
 import { DetailGovernor } from './showpiece/governor';
-import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, type Layout, type LayoutKind } from './layout';
+import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, uprightPhone, type Layout, type LayoutKind } from './layout';
 import { guardSpot } from './look3d/guardFile';
 import { HUSH, VOLLEY, hushFactor } from './look3d/volley';
 import { floatingRequested } from './look3d/switch';
@@ -664,6 +664,14 @@ export class GameScene extends Phaser.Scene {
     return !!this.look3d && this.modernInterface && !this.siegeScreens && floatingRequested(location.search) && landscapePhone(this.pageSize());
   }
 
+  /**
+   * Milestone 76 (Kyle's pick): an upright phone's controls are drawn in timber, brass and parchment, as the sideways
+   * ones are. A tablet held upright and the Old Keep's siege screens keep the dark glass.
+   */
+  private uprightTimber(): boolean {
+    return this.modernInterface && !this.siegeScreens && uprightPhone(this.pageSize());
+  }
+
   relayout(): void {
     if (!this.dynamic || this.keepLoading) return;
     // Follow-up (verifier): requests coalesce. The game to carry is refreshed on every
@@ -729,7 +737,7 @@ export class GameScene extends Phaser.Scene {
     setFieldArtDensity(this, this.paintedAssets?.sharp ? this.keepModule ? 3 : 2 : undefined);
     if (clean) {
       useInterface(this, 'battle', () => this.clock.nowMs,
-        this.siegeScreens && this.layout.turned ? SIEGE_HUD_CAMERA : undefined, !!flat.frame);
+        this.siegeScreens && this.layout.turned ? SIEGE_HUD_CAMERA : undefined, !!flat.frame || this.layout.turned && this.uprightTimber());
       if (this.layout.turned && !this.siegeScreens) {
         const { y } = this.layout.map;
         const matte = uiObject(this.add.graphics()).fillStyle(CLEAN.ground);
@@ -1096,8 +1104,8 @@ export class GameScene extends Phaser.Scene {
     window.addEventListener('pagehide', pageAway);
     document.addEventListener('visibilitychange', hidden);
     const refitClean = () => {
-      if (this.clean && this.layout.turned && currentLayout().turned &&
-        cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens).width !== this.layout.width) this.relayout();
+      if (this.clean && this.layout.turned && currentLayout().turned && (woodFor(this) !== this.uprightTimber() ||
+        cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens).width !== this.layout.width)) this.relayout();
       // The floating layout has its page's shape, so it is rebuilt when the page changes (Safari's bars), and taken up or left when the page starts or stops being a phone on its side.
       else if (this.clean && !this.layout.turned && !currentLayout().turned && !this.leaving) {
         const next = this.floats() ? floatingLandscape(this.pageSize()) : null;

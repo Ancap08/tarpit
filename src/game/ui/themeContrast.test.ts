@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { COLORS, TEXT } from '../palette';
 import { ink, THEME } from './theme';
+import { WOOD } from './timber';
 
 type Pair = [where: string, text: string, surface: number];
 
@@ -67,6 +68,22 @@ const pairs: Pair[] = [
   ['Special miss', TEXT.specialMiss, toast],
   ['Tower and barricade pill over the brightest terrain', TEXT.towerLabel, overWhite(pill, pillAlpha)],
   ['Floating gold on outline', TEXT.goldGain, toast],
+  // Milestone 76: the phone's timber controls. Words on parchment are in ink; on timber in cream.
+  ['Ink on parchment (stats, prices, panel buttons)', WOOD.ink, WOOD.parchment],
+  ['Ink on parchment, its shaded foot', WOOD.ink, WOOD.parchmentShade],
+  ['Upgrade choice description on parchment', WOOD.inkSoft, WOOD.parchment],
+  ['Upgrade choice description on its shaded foot', WOOD.inkSoft, WOOD.parchmentShade],
+  ['Upgrade choice description, cannot afford, on the dimmed parchment', WOOD.inkLocked, WOOD.parchmentDim],
+  ['Upgrade choice reason on the dimmed parchment', WOOD.inkRedDeep, WOOD.parchmentDim],
+  ['Unlit iron and forge label (Special, speed)', WOOD.ironInkDim, WOOD.ironOff],
+  ['Card: locked price on the dimmed tag', WOOD.inkLocked, WOOD.parchmentDim],
+  ['Card: price the gold cannot buy on the dimmed tag', WOOD.inkRedDeep, WOOD.parchmentDim],
+  ['Cream on timber (level name, panel title)', WOOD.cream, WOOD.timber],
+  ['Cream on the dark card window (tower names)', WOOD.cream, WOOD.backing],
+  ['Cream on the Start Wave banner', WOOD.cream, WOOD.banner],
+  ['Cream on the lit Start Wave banner', WOOD.cream, WOOD.bannerLit],
+  ['Dim cream on the unlit Start Wave banner (not yet)', WOOD.creamDim, WOOD.bannerOff],
+  ['Iron ink on the iron controls', WOOD.ironInk, WOOD.iron],
 ];
 
 for (const [where, text, surface] of pairs) {
@@ -83,4 +100,15 @@ it('keeps unavailable labels readable and at most half the contrast of a ready b
     expect(disabled).toBeGreaterThanOrEqual(3);
     expect(disabled).toBeLessThanOrEqual(enabled / 2);
   }
+});
+
+it('keeps a dimmed parchment button\'s title and price at least 3:1 and well under the lit one', () => {
+  const lit = contrast(WOOD.ink, WOOD.parchment);
+  const dim = contrast(WOOD.inkDim, WOOD.parchmentDim);
+  expect(dim).toBeGreaterThanOrEqual(3);
+  expect(dim).toBeLessThanOrEqual(lit / 2);
+});
+
+it('keeps an unlit iron label at least 4.5:1 and under the lit one', () => {
+  expect(contrast(WOOD.ironInkDim, WOOD.ironOff)).toBeLessThan(contrast(WOOD.ironInk, WOOD.iron));
 });

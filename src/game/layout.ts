@@ -271,6 +271,15 @@ export function landscapePhone(parent: { width: number; height: number }): boole
   return parent.height > 0 && parent.height <= 480 && parent.width >= 1.5 * parent.height;
 }
 
+/**
+ * Milestone 76: true for a page an upright phone gives: narrow, and much
+ * taller than it is wide (a tablet held upright is not one). Its controls are
+ * drawn in timber, brass and parchment (timber.ts), as a phone's on its side.
+ */
+export function uprightPhone(parent: { width: number; height: number }): boolean {
+  return parent.width > 0 && parent.width <= 480 && parent.height >= 1.5 * parent.width;
+}
+
 /** The floating layout for a parent of this size. */
 export function floatingLandscape(parent: { width: number; height: number }): Layout {
   const width = Math.max(MAP_WIDTH, Math.round(parent.width / FLOAT_CSS_PER_PX));

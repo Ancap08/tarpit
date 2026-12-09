@@ -2091,3 +2091,29 @@ The rule that a pull request's branch must be up to date with `main`
 before merging is turned off (repo setting; Kyle asked the coordinator
 to change it). The `ci` check is still required.
 
+## Milestone 76: the upright phone in timber and brass (Kyle, 2026-12-08)
+
+Sideways, the phone's controls are timber, brass and parchment (milestone
+63) and so are the reward cards (milestone 74). Upright, the header and
+the dock are still the plainer teal panels, so the reward cards sit
+between two styles. Kyle chose to restyle the upright screen to match.
+
+- **Upright phone, new interface, in play:** the header (level, gold,
+  lives, wave, next wave, sound, pause), the tower dock with whole-tower
+  pictures, Special, Start Wave and the speed button, the held-reward
+  chips, the tower's own panel (upgrade, sell, choices) and the pause
+  panel, in the timber, brass and parchment of the sideways controls.
+  Same controls, same places and sizes unless a size is below the 44 px
+  tap minimum; nothing moves between the top and the bottom.
+- **The held-reward detail box's text** goes from about 11 px to at
+  least 13 CSS px on every phone size, both ways up.
+- Pictures first: in-game pictures at 390 x 844, 360 x 640 and 430 x 932
+  (in play, a tower selected, paused, a reward held), beside the
+  sideways controls and beside today's upright screen, behind a review
+  switch (`&upright=timber`), go to Kyle before it becomes the default.
+- Not in this milestone: the title, the level map and the paper pages;
+  desktop and tablet layouts; the old interface. No rule changes.
+
+Evidence: the pictures; the existing upright tap, text-size and
+no-overlap tests green in the new style; the 3D project on the Mac's GPU.
+

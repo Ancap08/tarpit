@@ -11835,3 +11835,23 @@ does not change and the test fails.
 Lesson: on the new interface, a control that redraws a Graphics inside a
 container must call `invalidateUi`; check a state change in the drawn
 pixels, not in the object's properties.
+
+## 2026-12-08: milestone 76, a review switch hid the timber phone from the size checks
+
+The upright phone's timber look was first built behind `&upright=timber`.
+Its own browser test compared it with the teal screen and passed, but the
+older phone checks (device-font, the HUD label sizes, the tax HUD, the
+milestone 55c contrast audit, the feel tests) never opened the switch, so
+they kept testing teal. Removing the switch put them on timber, and four
+real problems showed: the card prices were 23 px (11.2 CSS px on a
+390 x 656 page, under the 12 the label test asks); a locked price on its
+dimmed tag was 2.2:1; the "Next" line in bold no longer fitted the longest
+previews. The first full phone run, with the usual retries, ended with
+exit 0 and "861 passed"; the header of a 38-test list above the counts was
+cut off by `tail`. Run again without retries, those tests failed. Fixed:
+prices back to 25 px on a taller tag, darker inks for dimmed tags, the
+"Next" line in the regular weight. Tests that pinned teal on purpose
+(Gold's rose warning, "Special" during a wave, Inter on lettered labels)
+now say why timber differs. Lesson: a look behind a switch needs the
+existing size and contrast checks run with the switch on before review;
+read a test run's whole summary, and rerun a suspect list without retries.

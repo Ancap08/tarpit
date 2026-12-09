@@ -303,6 +303,9 @@ interface RewardCard {
   keyText?: Phaser.GameObjects.Text;
 }
 
+/** Milestone 76: the held-reward detail box's text is at least this many CSS px on every page, both ways up. */
+export const REWARD_DETAIL_MIN_CSS = 13;
+
 /** Held boons stay in the HUD. Hover or tap an icon to briefly see its effect. */
 export class HeldBoons {
   private geo: ReturnType<typeof heldBoonLayout>;
@@ -489,7 +492,8 @@ export class HeldBoons {
   private sizeDetail(): void {
     const { name, effect, layout } = this;
     const base = this.detailBase;
-    const floor = minimumTextSize(name);
+    // Milestone 76: the detail box is read at a glance mid-wave, so its text is larger than the device's smallest.
+    const floor = minimumTextSize(name, REWARD_DETAIL_MIN_CSS);
     const font = (size: number) => Math.max(floor, size);
     const nameFont = font(layout.turned ? 24 : 20);
     const effectFont = font(layout.turned ? 23 : this.geo.descriptionFont);
@@ -497,7 +501,9 @@ export class HeldBoons {
     name.setStyle({ fontSize: nameFont, metrics: textMetrics(nameFont) }).setColor(REWARD_INK).setOrigin(0)
       .setWordWrapWidth(base.width - 2 * side, true).setPosition(side, 15);
     effect.setStyle({ fontSize: effectFont, metrics: textMetrics(effectFont) }).setColor(REWARD_INK).setOrigin(0)
-      .setWordWrapWidth(base.width - 2 * side, true).setPosition(side, name.y + name.height + 5);
+      .setPosition(side, name.y + name.height + 5);
+    // At the larger size an effect can take two lines; they are evened so no word is left alone.
+    balance(effect, base.width - 2 * side);
     const height = Math.ceil(Math.max(base.height, effect.y + effect.height + 15));
     const box = { ...base, height, y: layout.kind === 'landscape' ? base.y + base.height - height : base.y };
     this.geo.tooltip = box;
