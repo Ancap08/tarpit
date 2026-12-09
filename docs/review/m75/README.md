@@ -34,7 +34,7 @@ Sum 126 s, plus about 1.5 min for checkout, `npm ci`, browser install and build:
 
 Only the Keg and the portrait test carry the tag on one variant (the other query / the old interface stay in the full project).
 
-**Reward card test: not in the set yet.** `e2e/look3d-reward-cards.spec.ts` exists only on `m74-reward-cards`. This branch cannot tag a file it does not have. When m74 merges, add `{ tag: '@smoke3d' }` to one fast test in it (candidates by name: "a tapped held-reward chip lights on screen", "a touch device shows the keys once a key is pressed"; pick by its CI time). The gate then picks it up with no workflow change. Until then the gate has no reward-card test.
+**Reward card test:** after milestone 74 merged, "a card held down looks pressed, and picks its reward when let go" in `e2e/look3d-reward-cards.spec.ts` carries `@smoke3d` (added by the coordinator), so the smoke set has six tests.
 
 ## What moved to the nightly workflow
 
