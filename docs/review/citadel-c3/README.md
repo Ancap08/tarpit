@@ -30,6 +30,7 @@ Four switch.
 |---|---|
 | `sideways-844x390.jpg` | A phone on its side (layout A), all ten cells built, wave 1 on the road. |
 | `upright-abc-390x844.jpg` | The upright phone under the three cameras, side by side, all ten cells built: a, b, c. |
+| `upright-b-c-d-390x844.jpg` | The upright phone under b, c and d, all ten cells built, the gate fallen and five goblins in the yard (42, 94, 146, 198 and 250 px past the gate). |
 | `desktop-960x580.jpg` | The desktop, wave 1 on the road. |
 | `gate-fallen-sideways-844x390.jpg` | The gate fallen during a wave (the "Gate fallen" plate, enemies through). |
 | `gate-whole-broken-fallen.jpg` | The gate close up: whole, broken (leaning, darker) and fallen (lying in the passage). |
@@ -58,6 +59,40 @@ stretch of road after the gate): 6 of the test's 9 sample points there
 are behind the wall, against 4 for a and b and 3 on the desktop and
 sideways. No build cell
 and no part of the road before the gate is hidden.
+
+### Camera d (`&cam=d`): c tuned to show more of the yard
+
+Camera d: position (2277, 2075, 397), target (480, 0, 240), lens 20
+degrees: 49 degrees above the horizon, turned 5 degrees. Found by the same
+kind of search around c (angle 44 to 50, turn 0 to 12, distance and aim),
+keeping the same conditions plus every cell's whole top inside the view's
+sides, and taking the camera that hides least of the yard.
+
+No camera that looks up the road at 50 degrees or less sees the whole yard.
+The gatehouse stands 116 px over the plateau (its drums 144), and the road
+leaves its back face straight away from such a camera, so the first stretch
+behind it is always hidden: from 65 px past the gate to 100 px or more.
+A camera looking along the wall from the north-east sees all of it, but no
+such camera in the search fitted the road and the cells into the upright
+frame. A camera from the south comes closest that does fit (hiding 65 to
+100 px), and it draws the cells at about 20 px, smaller than a's 28.
+
+The yard's road sampled every 2 px from the gate to its end (284 px; the
+first 63 px run through the gatehouse's passage, under the arch):
+
+| | Hidden | Open yard seen | Passage seen | Smallest cell |
+|---|---|---|---|---|
+| a (60 degrees) | 57 of 147 | from 130 px | to 18 px | 28 px |
+| b (60 degrees) | 57 of 147 | from 134 px | to 22 px | 27 px |
+| c (42 degrees) | 102 of 147 | from 261 px | nearly all | 35 px |
+| d (49 degrees) | 66 of 147 | from 170 px | to 40 px | 32 px |
+
+So d sees the last 114 px of the yard, where c sees the last 25 px, but
+less of the passage than c, and its cells are a tenth smaller. The whole
+picture is a little smaller: more empty plateau under the header, and the
+lowest road point or cell 61 canvas px above the dock against c's 43.
+The gate plate and Repair still go in the top-left corner, clear of every cell, tower and the road, at 360 x 640, 390 x 844
+and 430 x 932 (`relief.test.ts`, `e2e/look3d-citadel.spec.ts`).
 
 The phone on its side and the desktop keep the standard camera: no cell
 and not the gate is hidden there.

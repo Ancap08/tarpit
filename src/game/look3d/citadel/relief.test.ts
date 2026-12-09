@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELL, CITADEL, CITADEL_PATH, type Cell, type Point } from '../../../sim';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingControls, floatingLandscape, type Layout } from '../../layout';
-import { gateClashes, gateSizes } from '../../ui/gatePlace';
+import { gateClashes, gateObstacles, gateRoom, gateSizes, placeGate } from '../../ui/gatePlace';
 import { BOARD_CAMERA, Layout3d, type CameraSpec } from '../camera';
 import { CITADEL_UPRIGHT, uprightChoice } from './board';
 import {
@@ -21,11 +21,13 @@ const isBuild = (c: Cell | null) => !!c && CITADEL_CELLS.some((k) => same(c, k.c
 const mound = (c: Cell) => BLOCKS.find((b) => b.cell && same(b.cell, c));
 
 const portrait = cleanPortrait({ width: 390, height: 844 }, false);
+/** The other upright phones camera d is checked on (the map box is the same; the canvas is wider or narrower). */
+const PHONES = [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 430, height: 932 }];
 const sideways = floatingLandscape({ width: 844, height: 390 });
 const VIEWS: [string, Layout, CameraSpec][] = [
   ['desktop (new interface, 960 x 676)', CLEAN_LANDSCAPE, BOARD_CAMERA],
   ['phone sideways (layout A, 844 x 390)', sideways, BOARD_CAMERA],
-  ...(['a', 'b', 'c'] as const).map((k): [string, Layout, CameraSpec] => [`phone upright, camera ${k} (390 x 844)`, portrait, CITADEL_UPRIGHT[k]]),
+  ...(['a', 'b', 'c', 'd'] as const).map((k): [string, Layout, CameraSpec] => [`phone upright, camera ${k} (390 x 844)`, portrait, CITADEL_UPRIGHT[k]]),
 ];
 const layoutOf = (base: Layout, spec: CameraSpec) => new Layout3d(base, base.map, spec, undefined, CITADEL_RELIEF);
 
@@ -89,8 +91,52 @@ describe('the citadel ground (step C3)', () => {
   it('reads the upright camera from &cam=, a by default', () => {
     expect(uprightChoice('?cam=c')).toBe('c');
     expect(uprightChoice('?cam=b')).toBe('b');
+    expect(uprightChoice('?cam=d')).toBe('d');
     expect(uprightChoice('?cam=x')).toBe('a');
     expect(uprightChoice('')).toBe('a');
+  });
+
+  it('camera d sees the yard from 170 px past the gate to the road\'s end, where c sees only its last 25 px', () => {
+    // The yard's road every 2 px from the gate, with its distance from the gate.
+    const yard: { p: Point; d: number }[] = [];
+    let run = 0;
+    for (let i = CITADEL_PATH.findIndex((q) => q.x === GATE.x && q.y === GATE.y) + 1; i < CITADEL_PATH.length; i++) {
+      const a = CITADEL_PATH[i - 1], b = CITADEL_PATH[i], len = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(len / 2);
+      for (let k = 0; k < n; k++) yard.push({ p: { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, d: run + (len * k) / n });
+      run += len;
+    }
+    expect(run).toBeCloseTo(284, 0);
+    const hidden = (spec: CameraSpec) => yard.filter(({ p }) => !seen(layoutOf(portrait, spec), p)).map(({ d }) => d);
+    const c = hidden(CITADEL_UPRIGHT.c), d = hidden(CITADEL_UPRIGHT.d);
+    expect(Math.max(...d)).toBeLessThan(170);
+    expect(Math.max(...c)).toBeGreaterThan(255);
+    expect(d.length).toBeLessThan(c.length);
+    // What no camera looking up the road at 50 degrees or less can see: the road just behind the gatehouse.
+    expect(d.filter((x) => x > 65).length).toBeGreaterThan(0);
+  });
+
+  it.each(PHONES)('camera d at $width x $height: the gate plate and Repair clear every cell, every tower, the road\'s ends and the road', (phone) => {
+    const layout = layoutOf(cleanPortrait(phone, false), CITADEL_UPRIGHT.d);
+    // The space each tower is drawn in, as GameScene.citadelGateAvoid() keeps it clear.
+    const towers = CITADEL.buildSites!.map((cell) => {
+      const foot = layout.cellRect(cell), centre = { x: (cell.col + 0.5) * CELL, y: (cell.row + 0.5) * CELL };
+      const top = layout.camera.project(centre, heightAt(centre.x, centre.y) + 75);
+      return { x: foot.x - foot.width * 0.2, y: top.y, width: foot.width * 1.4, height: foot.y + foot.height - top.y };
+    });
+    const avoid = { ends: [CITADEL_PATH[0], CITADEL_PATH.at(-1)!], cells: CITADEL.buildSites!, others: towers, road: CITADEL_PATH };
+    expect(gateClashes(layout, gateSizes(layout, true, true), avoid)).toEqual([]);
+    const room = gateRoom(placeGate(layout, gateSizes(layout, true, true), avoid));
+    const touches = gateObstacles(layout, avoid, true).filter((b) => room.x < b.x + b.width && b.x < room.x + room.width && room.y < b.y + b.height && b.y < room.y + room.height);
+    expect(touches).toEqual([]);
+    // Everything the player needs is between the header (the map box's top) and the dock (its bottom).
+    const m = layout.map;
+    for (const p of CITADEL_PATH) expect(layout.toScreen(p).y, JSON.stringify(p)).toBeGreaterThan(m.y);
+    for (const p of CITADEL_PATH) expect(layout.toScreen(p).y, JSON.stringify(p)).toBeLessThan(m.y + m.height);
+    for (const { cell, height } of CITADEL_CELLS) {
+      const c = { x: (cell.col + 0.5) * CELL, y: (cell.row + 0.5) * CELL };
+      expect(layout.camera.project(c, height + 60).y, JSON.stringify(cell)).toBeGreaterThan(m.y);
+      expect(layout.camera.project(c, height).y, JSON.stringify(cell)).toBeLessThan(m.y + m.height);
+    }
   });
 
   for (const [name, base, spec] of VIEWS) {
@@ -154,7 +200,7 @@ describe('the citadel ground (step C3)', () => {
             expect(isBuild(tapAt(layout, p)), JSON.stringify(p)).toBe(false);
           }
         }
-        // Of the yard's 9 sample points, 3 to 4 are out of sight from a, b, the desktop and sideways, 6 under the low camera c.
+        // Of the yard's 9 sample points, 3 to 4 are out of sight from a, b, d, the desktop and sideways, 6 under the low camera c.
         if (process.env.C3_REPORT) console.log(`${name}: ${hidden} road samples hidden`);
         expect(hidden).toBeLessThanOrEqual(6);
       });

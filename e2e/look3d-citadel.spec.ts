@@ -9,7 +9,7 @@ import { finishDrawing } from './look3d';
 // Citadel step C3 (docs/SCOPE-v5.md): level 31 played in grey in the 3D look.
 // A player whose stored look is 3D reaches level 31 through the campaign, as
 // a player would; on a phone sideways (layout A), upright under each of the
-// three cameras under review (&cam=a|b|c), and on the desktop, the test
+// four cameras under review (&cam=a|b|c|d), and on the desktop, the test
 // builds on all ten cells by tap or click, checks the gate plate and Repair
 // cover none of them, starts a wave, checks every enemy's bar hangs over its
 // figure at the ground's own height, sees the gate fall in the picture and
@@ -173,7 +173,7 @@ test.describe('level 31 in grey in the 3D look', () => {
     });
   });
 
-  for (const cam of ['a', 'b', 'c'] as const) {
+  for (const cam of ['a', 'b', 'c', 'd'] as const) {
     test.describe(`on a phone upright, camera ${cam} (touch)`, () => {
       test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
       test('builds on every cell by tap and plays to the result', async ({ page }) => {
@@ -181,6 +181,23 @@ test.describe('level 31 in grey in the 3D look', () => {
         await openCitadel3d(page, true, cam);
         expect(await api(page, t => t.layout())).toBe('portrait');
         await playThrough(page, true, `upright-${cam}-390x844`);
+      });
+    });
+  }
+
+  // Camera d on a short and a tall phone: the same picture in the map box, a narrower or wider canvas around it.
+  for (const viewport of [{ width: 360, height: 640 }, { width: 430, height: 932 }]) {
+    test.describe(`on a phone upright, camera d, ${viewport.width} x ${viewport.height} (touch)`, () => {
+      test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+      test('builds on every cell by tap, with the gate plate and Repair clear', async ({ page }) => {
+        test.setTimeout(180_000);
+        const errors = watch(page);
+        await openCitadel3d(page, true, 'd');
+        expect(await api(page, t => t.layout())).toBe('portrait');
+        await expectGateClear(page);
+        await buildEverywhere(page, true);
+        expect(errors).toEqual([]);
+        await finishDrawing(page);
       });
     });
   }

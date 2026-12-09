@@ -15,7 +15,7 @@ const VIEWS: Record<'desktop' | 'sideways' | 'upright', Layout> = {
   sideways: floatingLandscape({ width: 844, height: 390 }),
   upright: cleanPortrait({ width: 390, height: 844 }, false, true),
 };
-const ASKED = ['', '?cam=a', '?cam=b', '?cam=c', '?cam=zzz', '?cam=', '?cam=C', '?level=31&cam=c&test=1'];
+const ASKED = ['', '?cam=a', '?cam=b', '?cam=c', '?cam=d', '?cam=zzz', '?cam=', '?cam=C', '?cam=D', '?cam=e', '?level=31&cam=c&test=1', '?level=31&cam=d&test=1'];
 
 /** The camera a layout gets, as index.ts gives it. */
 const seen = (id: string, layout: Layout, search: string, camera: string | null = null): CameraSpec => cameraOf(id, layout.kind === 'landscape', camera, search);
@@ -38,14 +38,18 @@ describe('citadel C3: &cam= changes the upright camera on level 31 and nothing e
     expect(seen('citadel', layout, '?cam=c', 'low')).toEqual(seen('citadel', layout, '', 'low'));
   });
 
-  it('upright: a by default and for a bad value; b and c only when asked for', () => {
+  it('upright: a by default and for a bad value; b, c and d only when asked for', () => {
     const layout = VIEWS.upright;
     expect(layout.kind).toBe('portrait');
-    for (const search of ['', '?cam=a', '?cam=zzz', '?cam=', '?cam=C']) expect(seen('citadel', layout, search), search).toBe(CITADEL_UPRIGHT.a);
+    for (const search of ['', '?cam=a', '?cam=zzz', '?cam=', '?cam=C', '?cam=D', '?cam=e']) expect(seen('citadel', layout, search), search).toBe(CITADEL_UPRIGHT.a);
     expect(seen('citadel', layout, '?cam=b')).toBe(CITADEL_UPRIGHT.b);
     expect(seen('citadel', layout, '?level=31&cam=c&test=1')).toBe(CITADEL_UPRIGHT.c);
-    // The test can fail: c is a different picture from a.
+    expect(seen('citadel', layout, '?cam=d')).toBe(CITADEL_UPRIGHT.d);
+    expect(seen('citadel', layout, '?level=31&cam=d&test=1')).toBe(CITADEL_UPRIGHT.d);
+    // The test can fail: c and d are different pictures from a and from each other.
     expect(picture(layout, CITADEL_UPRIGHT.c)).not.toEqual(picture(layout, CITADEL_UPRIGHT.a));
+    expect(picture(layout, CITADEL_UPRIGHT.d)).not.toEqual(picture(layout, CITADEL_UPRIGHT.a));
+    expect(picture(layout, CITADEL_UPRIGHT.d)).not.toEqual(picture(layout, CITADEL_UPRIGHT.c));
   });
 
   it.each(Object.keys(BOARDS))('%s: every view is the board\'s own camera, whatever &cam= says', (id) => {
