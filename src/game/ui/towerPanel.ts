@@ -17,7 +17,8 @@ import { placeBeside, type Rect } from '../input';
 import { cleanBattlefield, fontPx, type Layout } from '../layout';
 import { killsLabel, PANEL_TEXT, PATH_NAMES, TOWER_NAMES, targetingButtonText, towerPanelTitle } from '../names';
 import { FONT, TEXT } from '../palette';
-import { CLEAN, battleFont, battleWeight, interLoaded, motionClock, pressFeel, rounded, skinFor, textMetrics } from './newTheme';
+import { CLEAN, battleFont, battleWeight, interLoaded, motionClock, pressFeel, rounded, skinFor, textMetrics, woodFor } from './newTheme';
+import { WOOD } from './timber';
 import { PANEL } from './feel';
 import { PanelMotion } from './panelMotion';
 import { uiObject } from './devicePixels';
@@ -44,6 +45,9 @@ interface Row {
   button: Button;
   path?: PathChoice;
 }
+
+/** Milestone 76: an upgrade choice's description, on its parchment button (the special menu's caption ink). */
+const TIMBER_DESCRIPTION = '#5a4a30';
 
 /** The room kept under the panel beside the siege controls (the travel of the arrival before milestone 64; the rise is now PANEL.risePx in feel.ts). */
 const ARRIVAL_OFFSET = 17;
@@ -100,6 +104,8 @@ export class TowerPanel {
   private activeRows: Row[] = [];
   private placed: Rect | null = null;
   private readonly clean: boolean;
+  /** Milestone 76 (?upright=timber): upright, the panel's words are cream on its timber and ink on its parchment buttons. */
+  private readonly timber: boolean;
   private readonly paper?: Phaser.GameObjects.Graphics;
   private readonly illustration?: Phaser.GameObjects.Graphics;
   private readonly portraits?: Map<string, Phaser.GameObjects.Image>;
@@ -130,6 +136,7 @@ export class TowerPanel {
     private readonly towerIcon?: TowerIcon,
   ) {
     this.clean = skinFor(scene) === 'battle';
+    this.timber = this.clean && layout.turned && woodFor(scene);
     this.clock = motionClock(scene);
     const f = (px: number) => fontPx(layout, layout.kind === 'portrait' ? Math.max(this.clean ? 24 : 20, px) : px);
     const rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -159,6 +166,7 @@ export class TowerPanel {
       fontSize: portrait ? (this.clean ? '26px' : '22px') : '17px',
       icon: this.clean ? path === 'A' ? 'target' : 'volley' : undefined,
       upgradeRow: this.clean,
+      coinColor: this.timber ? WOOD.coin : undefined,
       grouped: this.clean, semibold: true,
       labelInset: this.clean ? (portrait ? 72 : 58) : undefined,
       labelY: this.pathTitleY,
@@ -174,13 +182,13 @@ export class TowerPanel {
       ...(this.clean ? { metrics: textMetrics(parseFloat(size)) } : {}),
     }).setOrigin(0, 0.5).setVisible(false);
     this.titleText = caption(portrait ? (this.clean ? '29px' : '22px') : this.clean ? '23px' : '17px',
-      this.clean ? CLEAN.ink : ink, true);
-    if (this.clean) this.pathHeading = caption(f(14), CLEAN.subdued, true, false).setText(PANEL_TEXT.chooseUpgrade);
-    this.killsText = caption(f(14), this.clean ? CLEAN.subdued : ink, true, false);
+      this.timber ? WOOD.cream : this.clean ? CLEAN.ink : ink, true);
+    if (this.clean) this.pathHeading = caption(f(14), this.timber ? WOOD.cream : CLEAN.subdued, true, false).setText(PANEL_TEXT.chooseUpgrade);
+    this.killsText = caption(f(14), this.timber ? WOOD.cream : this.clean ? CLEAN.subdued : ink, true, false);
     const pathCaption = () => ({
       description: caption(portrait ? (this.clean ? '23px' : '20px') : '15px', this.clean ? CLEAN.subdued : TEXT.button).setOrigin(0).setWordWrapCallback((line, label) =>
         label.basicWordWrap(line.replace('. ', '.\n'), label.context, label.style.wordWrapWidth ?? Infinity)),
-      reason: caption(portrait ? (this.clean ? '23px' : '20px') : '14px', this.clean ? CLEAN.gold : TEXT.buttonDisabled).setOrigin(0),
+      reason: caption(portrait ? (this.clean ? '23px' : '20px') : '14px', this.timber ? WOOD.inkRed : this.clean ? CLEAN.gold : TEXT.buttonDisabled).setOrigin(0),
     });
     this.pathText = { A: pathCaption(), B: pathCaption() };
     this.motion = new PanelMotion(scene, this.clean ? pressFeel(scene) : 'none',
@@ -369,7 +377,7 @@ export class TowerPanel {
         this.paintKey = key;
         const g = this.paper.clear();
         rounded(g, this.placed, CLEAN.panel, CLEAN.edge, 29);
-        g.fillStyle(0x72918a).fillRect(x + width / 2 - 26, y + 7, 52, 3);
+        g.fillStyle(this.timber ? WOOD.brass : 0x72918a).fillRect(x + width / 2 - 26, y + 7, 52, 3);
         const tile = { x: left, y: y + 24, width: portrait ? 71 : 54, height: portrait ? 62 : 48 };
         const art = this.illustration!.clear();
         rounded(art, tile, CLEAN.raised, CLEAN.raised, 13);
@@ -434,7 +442,7 @@ export class TowerPanel {
       if (path) {
         const { description, reason } = this.pathText[path.path];
         const hint = path.disabledReason ?? '';
-        const color = this.clean ? CLEAN.subdued : button.isEnabled ? TEXT.button : TEXT.buttonDisabled;
+        const color = this.timber ? TIMBER_DESCRIPTION : this.clean ? CLEAN.subdued : button.isEnabled ? TEXT.button : TEXT.buttonDisabled;
         if (description.style.color !== color) description.setColor(color);
         if (reason.text !== hint) reason.setText(hint);
         description.setPosition(left + (this.clean ? (portrait ? 72 : 58) : 10), top + descriptionTop + offset);

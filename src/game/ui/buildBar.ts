@@ -17,7 +17,7 @@ import { CARD_STRIP, WOOD } from './timber';
 import { BAR_TYPES, canPick } from './buildBarModel';
 import { Button } from './button';
 import { DeviceTextFit, minimumTextSize, textSlot } from './deviceText';
-import { CLEAN, battleFont, battleWeight, controlPaint, glyph, interLoaded, rounded, skinFor, textMetrics, type ControlPaint } from './newTheme';
+import { CLEAN, battleFont, battleWeight, controlPaint, glyph, interLoaded, rounded, skinFor, textMetrics, woodFor, type ControlPaint } from './newTheme';
 
 /** Keep the six full-size landscape plaques inside the pause column. */
 export const BAR_BUTTON_WIDTH = 132;
@@ -42,6 +42,17 @@ const CLEAN_PRICE_Y = 91;
 const FLOAT_ART_Y = 28;
 const FLOAT_PRICE_Y = (CARD_STRIP.top + CARD_STRIP.bottom) / 2;
 const FLOAT_ART = { width: 72, height: 42 };
+/**
+ * Milestone 76, the upright phone in timber (?upright=timber): the floating
+ * layout's cards, 110 px tall. The tower stands whole in the window with its
+ * name under it, and its price is on the parchment strip below.
+ */
+const TIMBER_STRIP = { top: 79, bottom: 105 } as const;
+const TIMBER_ART_Y = 31;
+const TIMBER_NAME_Y = 64;
+const TIMBER_PRICE_Y = (TIMBER_STRIP.top + TIMBER_STRIP.bottom) / 2;
+/** The price's size: as large as the strip holds with the device's text margin above and below it. */
+const TIMBER_PRICE = '23px';
 
 /** The bar's button rectangles for `layout`, in BAR_TYPES order. */
 export function barRects(layout: Layout, top: number): Rect[] {
@@ -61,6 +72,8 @@ export class BuildBar {
   private readonly clean: boolean;
   /** Milestone 63, the floating layout: larger cards with the tower's picture and price, no name. */
   private readonly floating: boolean;
+  /** Milestone 76: the upright phone's cards in timber, brass and parchment. */
+  private readonly timber: boolean;
   private readonly names?: Phaser.GameObjects.Text[];
   private readonly icons?: ControlPaint;
   private readonly portraits?: Phaser.GameObjects.Image[];
@@ -83,6 +96,7 @@ export class BuildBar {
     let nextX = 8;
     const float = this.clean && layout.frame ? floatingControls(layout).cards : null;
     this.floating = !!float;
+    this.timber = this.clean && portrait && woodFor(scene);
     const rects = float ?? (this.clean ? BAR_TYPES.map((_, i) => {
       const width = portrait ? buttonWidth + nameRoom[i] : 93;
       const x = portrait ? nextX : 16 + i * 98;
@@ -93,9 +107,9 @@ export class BuildBar {
     this.buttons = BAR_TYPES.map((type, i) =>
       this.clean
         ? new Button(scene, rects[i], String(TOWER_DEFS[type].cost), () => onClick(type), {
-          fontSize: portrait ? '25px' : float ? '20px' : '15px',
-          labelY: portrait ? CLEAN_PRICE_Y : float ? FLOAT_PRICE_Y : 53, grouped: true, semibold: true,
-          material: float ? 'card' : undefined,
+          fontSize: this.timber ? TIMBER_PRICE : portrait ? '25px' : float ? '20px' : '15px',
+          labelY: this.timber ? TIMBER_PRICE_Y : portrait ? CLEAN_PRICE_Y : float ? FLOAT_PRICE_Y : 53, grouped: true, semibold: true,
+          material: float || this.timber ? 'card' : undefined, strip: this.timber ? TIMBER_STRIP : undefined,
           // Milestone 64: a press on a card greyed for want of gold shakes the Gold number too.
           onDenied: () => { if (this.short[i]) onShort?.(); },
         })
@@ -121,7 +135,7 @@ export class BuildBar {
       this.icons.image.setName('clean-build-icons');
       const nameSize = this.nameSize(scene);
       this.names = BAR_TYPES.map((type, i) =>
-        scene.add.text(rects[i].x + rects[i].width / 2, top + (portrait ? CLEAN_NAME_Y : 33), TOWER_NAMES[type], {
+        scene.add.text(rects[i].x + rects[i].width / 2, top + (this.timber ? TIMBER_NAME_Y : portrait ? CLEAN_NAME_Y : 33), TOWER_NAMES[type], {
           fontFamily: battleFont(), fontSize: nameSize, fontStyle: battleWeight(true, 'normal'), color: CLEAN.subdued, metrics: textMetrics(nameSize),
         }).setOrigin(.5).setName(`bar-name:${type}`).setVisible(!float));
       this.portraits = towerIcon ? BAR_TYPES.map(type => float ? towerIcon(type, FLOAT_ART.width, FLOAT_ART.height)
@@ -139,7 +153,7 @@ export class BuildBar {
     const countSize = this.clean ? (portrait ? 26 : 14) : layout === TAXED_PORTRAIT ? 23 : portrait ? 22 : 14;
     this.count = scene.add.text(0, 0, '', {
       fontFamily: this.clean ? battleFont() : HUD_FONT, fontSize: countSize, fontStyle: this.clean ? battleWeight(true) : 'bold', color: TEXT.hud,
-      ...(this.clean ? { color: CLEAN.subdued, stroke: '#11292b', strokeThickness: interLoaded && portrait ? 1 : 2, metrics: textMetrics(countSize) }
+      ...(this.clean ? { color: this.timber ? WOOD.cream : CLEAN.subdued, stroke: this.timber ? '#2a1c0c' : '#11292b', strokeThickness: interLoaded && portrait ? 1 : 2, metrics: textMetrics(countSize) }
         : { fixedHeight: countSize + 4, metrics: { ascent: countSize, descent: 4, fontSize: countSize + 4 } }),
     }).setOrigin(0.5).setName('build-bar-count').setVisible(false);
     this.locks = BAR_TYPES.map(type => makeLock(scene)
@@ -236,7 +250,7 @@ export class BuildBar {
       b.setPicked(pick === type);
       if (portrait || this.floating) {
         const price = b.labelObjects[0];
-        const priceColor = this.floating ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRed : WOOD.inkDim
+        const priceColor = this.floating || this.timber ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRed : WOOD.inkDim
           : enabled ? CLEAN.gold : !locked && cost > state.gold ? '#ffb5a0' : CLEAN.subdued;
         if (price.style.color !== priceColor) price.setColor(priceColor);
       }
@@ -253,9 +267,9 @@ export class BuildBar {
         image?.setX(x + shake);
       }
       if (!redraw) continue;
-      const color = enabled ? CLEAN.ink : CLEAN.subdued;
+      const color = this.timber ? enabled ? WOOD.cream : WOOD.creamDim : enabled ? CLEAN.ink : CLEAN.subdued;
       if (label.style.color !== color) label.setColor(color);
-      const y = r.y + (portrait ? CLEAN_ART_Y : this.floating ? FLOAT_ART_Y : 13);
+      const y = r.y + (this.timber ? TIMBER_ART_Y : portrait ? CLEAN_ART_Y : this.floating ? FLOAT_ART_Y : 13);
       const g = paint!;
       const alpha = locked ? .38 : enabled ? 1 : .62;
       if (image) image.setPosition(x + shake, y).setAlpha(alpha);
@@ -265,7 +279,12 @@ export class BuildBar {
         drawTowerShape(g, type, { x: 0, y: 0 }, -Math.PI / 2, false, alpha);
         g.restore();
       }
-      if (locked && portrait) {
+      if (locked && this.timber) {
+        // An iron boss ringed in brass, as the sideways controls' discs.
+        const cx = r.x + r.width - 19, cy = r.y + 21;
+        g.fillStyle(WOOD.shadow, 0.9).fillCircle(cx, cy + 1, 15).fillStyle(WOOD.brass).fillCircle(cx, cy, 13.5).fillStyle(WOOD.iron).fillCircle(cx, cy, 11.5);
+        glyph(g, 'lock', cx, cy, 15, 0xf0dfb4);
+      } else if (locked && portrait) {
         const badge = { x: r.x + r.width - 35, y: r.y + 14, width: 29, height: 29 };
         rounded(g, badge, CLEAN.ground, CLEAN.edge, 9);
         glyph(g, 'lock', badge.x + badge.width / 2, badge.y + badge.height / 2, 18, 0xe0eee6);

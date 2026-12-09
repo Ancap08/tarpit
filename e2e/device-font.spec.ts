@@ -251,7 +251,8 @@ newInterfaceChecks(() => {
             if (!groupsInState.has(label.group)) groupsInState.set(label.group, new Set());
             groupsInState.get(label.group)!.add(label.size);
             expect.soft(label.padding, detail + ' CSS px clearance').toBeGreaterThanOrEqual(2 - .001);
-            expect.soft(label.size, detail + ' CSS px size').toBeGreaterThanOrEqual(11.1);
+            // Milestone 76: the held reward's detail box is read mid-wave, at 13 CSS px or more.
+            expect.soft(label.size, detail + ' CSS px size').toBeGreaterThanOrEqual(label.group.startsWith('boon ') ? 13 : 11.1);
             expect.soft(label.uniform, detail + ' preserves proportions').toBe(true);
           }
           for (const [group, variants] of groupsInState) expect.soft(variants.size, state + ' ' + group + ' uniform visible size').toBe(1);

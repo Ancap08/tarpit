@@ -12,9 +12,10 @@ export function textInset(label: Text): number {
   return DEVICE_TEXT_GUTTER_CSS * Math.max(label.scene.scale.displayScale.x, label.scene.scale.displayScale.y);
 }
 
-export function minimumTextSize(label: Text): number {
+/** The canvas px size that shows `label` at `css` CSS px (by default the device's smallest text). */
+export function minimumTextSize(label: Text, css = DEVICE_TEXT_MIN_CSS): number {
   const { x, y } = label.scene.scale.displayScale;
-  return Math.ceil(100 * DEVICE_TEXT_MIN_CSS * Math.max(x, y)) / 100;
+  return Math.ceil(100 * css * Math.max(x, y)) / 100;
 }
 
 /** The largest box around the label's anchor that stays inside the panel. */

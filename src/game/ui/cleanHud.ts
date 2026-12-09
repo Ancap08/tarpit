@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { Rect } from '../input';
 import type { HudMetrics } from '../hud';
 import { CLEAN_ACTION_H, CLEAN_BUILD_H, CLEAN_DOCK_GAP, CLEAN_HEADER_INSET, cleanBattlefield, floatingControls, type Layout } from '../layout';
 import { HUD_STAT_LABELS } from '../names';
@@ -12,6 +13,26 @@ const PHONE_PAD = 15;
 const PHONE_CAPTION = 21;
 const PHONE_TITLE = 23;
 export const PHONE_TOP_CONTROL_CENTER = 27;
+
+/**
+ * Milestone 76, the upright phone in timber (?upright=timber): mute and pause
+ * are iron discs this large on the header's top row, centred this far down
+ * their tap boxes (which reach down over the stats row); the Special
+ * button's label sits under its jewel.
+ */
+const UPRIGHT_DISC = { y: 23, r: 21 } as const;
+export const UPRIGHT_SPECIAL_LABEL_Y = 69;
+/** The parchment behind each upright stat: its height, and how far it starts left of its caption's icon. */
+export const UPRIGHT_CHIP_H = 32;
+const UPRIGHT_CHIP_LEAD = 5;
+/** How far short of the next column each strip ends: the gap between two strips is this less the lead. */
+const UPRIGHT_CHIP_TAIL = 9;
+
+/** Milestone 76: the disc a top control of the upright header is drawn in, from its box's top left. */
+export function uprightTopPlate(box: Rect): Rect {
+  const { y, r } = UPRIGHT_DISC;
+  return { x: box.width / 2 - r, y: y - r, width: 2 * r, height: 2 * r };
+}
 
 /** The floating layout's stats plate: the Lives number's place from the plate's left edge, and the two rows' centres from its top. */
 const FLOAT_GOLD_X = 44;
@@ -128,6 +149,18 @@ export function statColumns(m: HudMetrics): number[] {
   return [m.goldX, m.goldX + Math.floor(width * .30), m.goldX + Math.floor(width * .60)];
 }
 
+/** A stud for each wave: brass once fought, a green one for this wave, an empty hole for those to come. */
+function studRow(g: Phaser.GameObjects.Graphics, left: number, cy: number, pitch: number, radius: number, current: number, total: number): void {
+  for (let i = 0; i < total; i++) {
+    const cx = left + (i + .5) * pitch;
+    if (i + 1 < current) stud(g, cx, cy, radius);
+    else if (i + 1 === current) {
+      g.fillStyle(WOOD.shadow).fillCircle(cx, cy, radius + 2.2).fillStyle(WOOD.brassBright).fillCircle(cx, cy, radius + 1.2)
+        .fillStyle(WOOD.flagLit).fillCircle(cx, cy, radius);
+    } else g.fillStyle(WOOD.shadow, 0.75).fillCircle(cx, cy, radius).fillStyle(WOOD.timberDark).fillCircle(cx, cy + 0.6, radius - 0.9);
+  }
+}
+
 /** Milestone 64: the Gold number while it counts up, and while it counts down or was refused. */
 const GOLD_RISING = '#fff3c9';
 const GOLD_FALLING = '#ff8d8f';
@@ -191,6 +224,20 @@ export class CleanReadouts {
     const small = phone ? PHONE_CAPTION : 14;
     const labelY = phone ? m.statY : y + 29;
     const columns = phoneColumns(m.bands[0]);
+    if (m.timber) {
+      // Milestone 76: the level's name in cream on the timber; each stat on its own strip of parchment, its icon in the sideways plate's coin, heart and pennant.
+      this.name.setColor(WOOD.cream);
+      this.captions = columns.map(({ left, width }, i) => {
+        parchment(paint, { x: left - UPRIGHT_CHIP_LEAD, y: m.statY - UPRIGHT_CHIP_H / 2, width: width + UPRIGHT_CHIP_LEAD - UPRIGHT_CHIP_TAIL, height: UPRIGHT_CHIP_H }, 6);
+        const cx = left + 24 * .35, cy = m.statY;
+        if (i === 0) coin(paint, cx, cy, 10);
+        else if (i === 1) heart(paint, cx, cy - 1, 8);
+        else pennant(paint, cx - 4, cy, 20);
+        return sans(scene, left + 24, labelY, HUD_STAT_LABELS[i], small, WOOD.ink)
+          .setOrigin(0, .5).setName(`hud-stat:${i}`);
+      });
+      return;
+    }
     this.captions = statColumns(m).map((valueX, i) => {
       const icon = (['coin', 'heart', 'wave'] as const)[i];
       const color = ([0xffda92, CLEAN.rose, CLEAN.mint] as const)[i];
@@ -314,7 +361,7 @@ export class CleanReadouts {
     const figure = String(this.feel === 'full' ? goldShown(this.goldFrom, this.goldTo, age) : this.goldTo);
     if (label.text !== figure) label.setText(figure);
     // On the floating layout's parchment: green while rising, red while falling, ink at rest.
-    const wood = !!this.m.float;
+    const wood = !!this.m.float || !!this.m.timber;
     const color = denyShown(now - this.shortAt) ? wood ? WOOD.inkRed : GOLD_FALLING
       : counting ? this.goldTo > this.goldFrom ? wood ? WOOD.inkGreen : GOLD_RISING : wood ? WOOD.inkRed : GOLD_FALLING : wood ? WOOD.ink : CLEAN.gold;
     if (label.style.color !== color) label.setColor(color);
@@ -345,17 +392,18 @@ export class CleanReadouts {
       // A stud for each wave: brass once fought, a green one for this wave, an empty hole for those to come.
       const left = x + FLOAT_PIPS_X, room = x + width - 8 - left;
       const pitch = Math.min(11, room / total), radius = Math.max(1.5, Math.min(3.4, pitch * 0.36));
-      for (let i = 0; i < total; i++) {
-        const cx = left + (i + .5) * pitch, cy = y + FLOAT_ROW_2;
-        if (i + 1 < current) stud(this.pips, cx, cy, radius);
-        else if (i + 1 === current) {
-          this.pips.fillStyle(WOOD.shadow).fillCircle(cx, cy, radius + 2.2).fillStyle(WOOD.brassBright).fillCircle(cx, cy, radius + 1.2)
-            .fillStyle(WOOD.flagLit).fillCircle(cx, cy, radius);
-        } else this.pips.fillStyle(WOOD.shadow, 0.75).fillCircle(cx, cy, radius).fillStyle(WOOD.timberDark).fillCircle(cx, cy + 0.6, radius - 0.9);
-      }
+      studRow(this.pips, left, y + FLOAT_ROW_2, pitch, radius, current, total);
       return;
     }
     const phone = this.m.portrait;
+    if (this.m.timber) {
+      // Milestone 76: the floating plate's studs, in the phone's row after the wave.
+      const column = phoneColumns(this.m.bands[0])[2];
+      const left = column.left + column.width + 4;
+      const pitch = Math.min(17, (x + width - PHONE_PAD - left) / total), radius = Math.max(1.5, Math.min(4.6, pitch * 0.34));
+      studRow(this.pips, left, this.m.statY, pitch, radius, current, total);
+      return;
+    }
     const stat = statColumns(this.m)[2];
     const waveColumn = phoneColumns(this.m.bands[0])[2];
     const left = phone ? waveColumn.left + waveColumn.width + 4 : stat;

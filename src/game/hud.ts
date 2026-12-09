@@ -97,10 +97,10 @@ import {
 import { SpecialMenu } from './ui/specialMenu';
 import { uiBounds } from './ui/devicePixels';
 import { MuteButton } from './ui/muteButton';
-import { CLEAN, battleFont, battleWeight, controlPaint, feelClock, glyph, pressFeel, roundPoints, rounded, sans, skinFor, textMetrics } from './ui/newTheme';
+import { CLEAN, battleFont, battleWeight, controlPaint, feelClock, glyph, pressFeel, roundPoints, rounded, sans, skinFor, textMetrics, woodFor } from './ui/newTheme';
 import { CHARGE, PULSE, chargeFlash, chargePop, clipLeft, pulseRing, type PressFeel } from './ui/feel';
 import { DeviceTextFit, minimumTextSize, textInset, textSlot } from './ui/deviceText';
-import { CleanReadouts, PHONE_TOP_CONTROL_CENTER, cleanHudMetrics, permitSlot, statColumns } from './ui/cleanHud';
+import { CleanReadouts, PHONE_TOP_CONTROL_CENTER, UPRIGHT_SPECIAL_LABEL_Y, cleanHudMetrics, permitSlot, statColumns, uprightTopPlate } from './ui/cleanHud';
 
 export type { Rect };
 
@@ -258,17 +258,19 @@ const BOLT = [2, -11, -7, 2, -1, 2, -4, 11, 7, -3, 1, -3, 5, -11];
  * rays leave the jewel. Redrawn only when one of these changes.
  */
 function specialJewel(g: Phaser.GameObjects.Graphics, box: Rect, s: { ready: boolean; progress: number | null; flash: number; pop: number; clock: boolean }): void {
-  const cx = box.x + GEM.x, cy = box.y + GEM.y, r = GEM.r;
+  // Milestone 76: the upright button is larger than the floating one (112 x 80); the jewel keeps its place and grows with it.
+  const k = box.height / 80;
+  const cx = box.x + GEM.x * box.width / 112, cy = box.y + GEM.y * k, r = GEM.r * k, socket = GEM.socket * k;
   const circle = (radius: number, from = 0, to = 1) => Array.from({ length: 33 }, (_, i) => {
     const a = -Math.PI / 2 + 2 * Math.PI * (from + (to - from) * i / 32);
     return { x: cx + radius * Math.cos(a), y: cy + radius * Math.sin(a) };
   });
   if (s.ready) {
     // A soft glow over the collar, then the lit jewel.
-    g.fillStyle(WOOD.gem, 0.22).fillCircle(cx, cy, GEM.socket + 3);
+    g.fillStyle(WOOD.gem, 0.22).fillCircle(cx, cy, socket + 3);
     g.fillStyle(WOOD.gemDeep).fillCircle(cx, cy, r);
     g.fillStyle(WOOD.gem).fillCircle(cx, cy, r - 2);
-    g.fillStyle(WOOD.gemLit, 0.55).fillEllipse(cx - 3, cy - 5, r * 1.15, r * 0.8);
+    g.fillStyle(WOOD.gemLit, 0.55).fillEllipse(cx - 3 * k, cy - 5 * k, r * 1.15, r * 0.8);
   } else {
     g.fillStyle(s.progress === null ? WOOD.gemOff : WOOD.gemWell).fillCircle(cx, cy, r);
     if (s.progress !== null) {
@@ -279,28 +281,28 @@ function specialJewel(g: Phaser.GameObjects.Graphics, box: Rect, s: { ready: boo
       if (lit.length > 1) g.fillStyle(WOOD.gemDeep, 0.95).fillPoints([{ x: cx + half, y: level }, ...lit, { x: cx - half, y: level }], true);
       g.lineStyle(1.5, WOOD.gem, 0.9).lineBetween(cx - half, level, cx + half, level);
       // And a bright ring goes round the socket.
-      g.lineStyle(3, WOOD.gem, 0.95).strokePoints(circle(GEM.socket - 1.5, 0, s.progress));
+      g.lineStyle(3, WOOD.gem, 0.95).strokePoints(circle(socket - 1.5, 0, s.progress));
     }
   }
   // Facets: a few fine lines from the rim.
   g.lineStyle(1, s.ready ? WOOD.gemLit : 0x4d6a6c, s.ready ? 0.6 : 0.45);
   for (const a of [-2.5, -1.2, 0.4, 2.2]) g.lineBetween(cx + r * Math.cos(a), cy + r * Math.sin(a), cx + r * 0.45 * Math.cos(a + 0.5), cy + r * 0.45 * Math.sin(a + 0.5));
   g.lineStyle(1.5, 0xffffff, s.ready ? 0.75 : 0.25).strokePoints(circle(r - 3, 0.80, 0.94));
-  if (s.clock) glyph(g, 'clock', cx, cy, 22, WOOD.bolt, 0.85);
+  if (s.clock) glyph(g, 'clock', cx, cy, 22 * k, WOOD.bolt, 0.85);
   else {
-    const k = 1.25 * s.pop;
+    const b = 1.25 * s.pop * k;
     const bolt = (grow: number, color: number, alpha = 1) => g.fillStyle(color, alpha).fillPoints(
-      Array.from({ length: BOLT.length / 2 }, (_, i) => ({ x: cx + BOLT[2 * i] * k * grow, y: cy + BOLT[2 * i + 1] * k * grow })), true);
+      Array.from({ length: BOLT.length / 2 }, (_, i) => ({ x: cx + BOLT[2 * i] * b * grow, y: cy + BOLT[2 * i + 1] * b * grow })), true);
     if (s.ready) bolt(1.28, WOOD.gemDeep, 0.9);
     bolt(1, s.ready ? WOOD.bolt : WOOD.boltOff, s.ready ? 1 : s.progress === null ? 0.55 : 0.8);
   }
   if (s.flash > 0) {
     // The charge is back: a ring and eight rays leave the jewel and fade.
-    const out = 1 - s.flash, reach = Math.min(GEM.y - 2, GEM.socket + 2 + 8 * out);
+    const out = 1 - s.flash, reach = Math.min(GEM.y * k - 2, socket + 2 + 8 * out);
     g.lineStyle(2.5, WOOD.gemLit, s.flash).strokePoints(circle(reach), true);
     g.lineStyle(2, WOOD.bolt, s.flash);
     for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4 + Math.PI / 8, from = r + 2 + 4 * out, to = Math.min(GEM.y - 2, from + 6);
+      const a = i * Math.PI / 4 + Math.PI / 8, from = r + 2 + 4 * out, to = Math.min(GEM.y * k - 2, from + 6);
       g.lineBetween(cx + from * Math.cos(a), cy + from * Math.sin(a), cx + to * Math.cos(a), cy + to * Math.sin(a));
     }
     g.fillStyle(0xffffff, 0.5 * s.flash).fillCircle(cx, cy, r);
@@ -394,6 +396,8 @@ export interface HudMetrics {
   barTop: number;
   /** Milestone 63, the floating landscape-phone layout (layout.ts floatingControls): translucent plates in the four corners. */
   float?: ReturnType<typeof floatingControls>;
+  /** Milestone 76 (?upright=timber): the upright phone's header and dock in the floating layout's timber, brass and parchment. */
+  timber?: boolean;
 }
 
 export const LANDSCAPE_HUD: HudMetrics = {
@@ -522,6 +526,9 @@ export class Hud {
     this.feelNow = modern ? feelClock(scene) : undefined;
     const m = modern ? cleanHudMetrics(layout, hudMetrics(layout), siegeScreens) : { ...hudMetrics(layout) };
     if (this.siegeScreens && m.portrait && !modern) m.statY = 20;
+    if (modern && m.portrait && !siegeScreens && woodFor(scene)) m.timber = true;
+    // The controls drawn in the world's materials: the floating layout's, and the upright phone's behind its switch.
+    const wood = !!m.float || !!m.timber;
     this.m = m;
     const counter = scene.add.graphics();
     const backing = modern ? controlPaint(scene, counter) : undefined;
@@ -533,7 +540,7 @@ export class Hud {
         continue;
       }
       if (modern) {
-        if (i === 0 && m.float) timberPlate(counter, band);
+        if (i === 0 && wood) timberPlate(counter, band);
         else if (i === 0) rounded(counter, band, CLEAN.panel, CLEAN.edge, 22);
         else {
           const dock = controlPaint(scene, scene.add.graphics());
@@ -541,6 +548,8 @@ export class Hud {
           // The floating layout has no strip: scenery shows between and behind its two plates.
           // Its tower cards are on a timber plate; the wave controls stand on their own.
           if (m.float) timberPlate(g, m.float.cardsPlate);
+          // Upright, the whole dock is one timber plate the cards and the wave controls stand on.
+          else if (m.timber) timberPlate(g, band);
           else {
             g.fillStyle(CLEAN.ground).fillRect(band.x, band.y, band.width, band.height);
             rounded(g, m.portrait
@@ -595,9 +604,9 @@ export class Hud {
     this.next.setName('wave-preview');
     if (modern) {
       const [, livesX, waveX] = statColumns(m);
-      this.gold.setColor(m.float ? WOOD.ink : CLEAN.gold);
-      this.lives.setX(livesX).setColor(m.float ? WOOD.ink : CLEAN.ink);
-      this.wave.setX(waveX).setColor(m.float ? WOOD.ink : CLEAN.ink);
+      this.gold.setColor(wood ? WOOD.ink : CLEAN.gold);
+      this.lives.setX(livesX).setColor(wood ? WOOD.ink : CLEAN.ink);
+      this.wave.setX(waveX).setColor(wood ? WOOD.ink : CLEAN.ink);
       this.tag.setVisible(false);
       const size = m.portrait ? 25 : 14;
       this.taxLine.setPosition(m.preview.x + (m.float ? 24 : m.portrait ? 25 : 17), m.float ? m.float.middle.y + 5 : m.portrait ? m.preview.y - 30 : m.bands[0].y + 16)
@@ -607,6 +616,8 @@ export class Hud {
         .setStyle({ fontSize: m.portrait ? 24 : 14, metrics: textMetrics(m.portrait ? 24 : 14), color: CLEAN.subdued, fontStyle: battleWeight(false) });
       // The floating layout: both lines are written on parchment.
       if (m.float) for (const label of [this.next, this.taxLine]) label.setColor(WOOD.ink).setFontStyle(battleWeight(true));
+      // Upright in timber: written in cream on the header's timber, as the cards' names are on theirs.
+      if (m.timber) for (const label of [this.next, this.taxLine]) label.setColor(WOOD.cream);
       if (siegeScreens) {
         // Preview above the rules on a phone. The desktop puts the rules alongside the crest and stats.
         this.taxLine.setPosition(m.preview.x + (m.portrait ? 28 : 18), m.portrait ? 137 : 10);
@@ -624,9 +635,9 @@ export class Hud {
       labelInset: m.portrait ? 4 : undefined,
       right: modern ? undefined : '',
       // The floating layout: a forged plaque with a jewel over its label (drawn below, with the recharge).
-      icon: modern && !m.float ? 'bolt' : undefined,
-      material: m.float ? 'forge' : undefined,
-      labelY: m.float ? FLOAT_SPECIAL_LABEL_Y : undefined,
+      icon: modern && !wood ? 'bolt' : undefined,
+      material: wood ? 'forge' : undefined,
+      labelY: m.float ? FLOAT_SPECIAL_LABEL_Y : m.timber ? UPRIGHT_SPECIAL_LABEL_Y : undefined,
     });
     // The recharge fill sits over the button's box and under its label.
     const sb = m.special;
@@ -653,7 +664,7 @@ export class Hud {
     }
     // Milestone 33: Start Wave's own sound is the horn (or Call next's), so its click plays no tap.
     this.startButton = new Button(scene, m.start, START_WAVE_TEXT, handlers.onStartWave,
-      modern ? { fontSize: m.startFont, primary: true, icon: 'play', sound: null, material: m.float ? 'banner' : undefined }
+      modern ? { fontSize: m.startFont, primary: true, icon: 'play', sound: null, material: wood ? 'banner' : undefined }
         : m.portrait ? { fontSize: m.startFont, sound: null } : { sound: null });
     if (m.portrait) {
       // Stack the boss warning by word and give the taxed last-wave notice the same room.
@@ -676,19 +687,21 @@ export class Hud {
       for (const down of downs) scene.input.on(down, touched);
       scene.events.once('shutdown', () => downs.forEach(down => scene.input.off(down, touched)));
     }
-    this.speedButton = new Button(scene, m.speed, '1x', handlers.onToggleSpeed, { onPress: handlers.onSpeedPress, semibold: true, material: m.float ? 'iron' : undefined, fontSize: modern && m.portrait ? '26px' : modern || m.portrait ? m.startFont : undefined });
+    this.speedButton = new Button(scene, m.speed, '1x', handlers.onToggleSpeed, { onPress: handlers.onSpeedPress, semibold: true, material: wood ? 'iron' : undefined, fontSize: modern && m.portrait ? '26px' : modern || m.portrait ? m.startFont : undefined });
     this.specialMenu = new SpecialMenu(scene, m.menu.left, m.menu.top, handlers.onSpecialPick, layout.map.y, m.menu.size, m.menu.font);
     this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined, () => this.goldShort());
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
     if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens);
-    this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined, m.float ? 'iron' : undefined);
+    // Upright in timber, mute and pause are iron discs on the header's top row; the whole box is still tapped.
+    const topPlate = m.timber ? uprightTopPlate(m.mute) : undefined;
+    this.muteButton = new MuteButton(scene, m.mute, topPlate ? topPlate.y + topPlate.height / 2 : modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined, wood ? 'iron' : undefined, topPlate);
     this.pauseButton = new Button(scene, m.pause, m.portrait || m.float ? '' : PAUSE_TEXT.button, handlers.onPause, {
-      bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null, material: m.float ? 'iron' : undefined,
+      bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null, material: wood ? 'iron' : undefined, plate: topPlate,
     });
     this.pauseIcon = scene.add.graphics().fillStyle(COLORS.buttonEdgePicked);
     const iconHeight = m.portrait ? 26 : 21;
     if (modern) uiBounds(this.pauseIcon, m.pause);
-    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait || m.float ? 0 : 4, m.float ? 34 : m.portrait ? 29 : 20, m.float ? 0xf0dfb4 : 0xe2f5ee);
+    if (modern) glyph(this.pauseIcon, 'pause', 0, m.portrait || m.float ? 0 : 4, m.float ? 34 : m.portrait ? 29 : 20, wood ? 0xf0dfb4 : 0xe2f5ee);
     else for (const x of [-11, 4]) this.pauseIcon.fillRect(x, 0, 7, iconHeight);
     // Put the native accessibility target over the plaque. Phaser handles pointer input.
     this.pauseAction = document.createElement('button');
@@ -710,7 +723,7 @@ export class Hud {
         }
       }
       this.pauseIcon.setPosition(m.pause.x + m.pause.width / 2,
-        m.pause.y + (m.float ? m.pause.height / 2 : modern ? m.portrait ? PHONE_TOP_CONTROL_CENTER : 10 : m.portrait ? (m.pause.height - iconHeight) / 2 : 16));
+        m.pause.y + (m.float ? m.pause.height / 2 : topPlate ? topPlate.y + topPlate.height / 2 : modern ? m.portrait ? PHONE_TOP_CONTROL_CENTER : 10 : m.portrait ? (m.pause.height - iconHeight) / 2 : 16));
       Object.assign(this.pauseAction.style, {
         left: (b.x + m.pause.x / s.x) + 'px', top: (b.y + m.pause.y / s.y) + 'px',
         width: (m.pause.width / s.x) + 'px', height: (m.pause.height / s.y) + 'px',
@@ -914,8 +927,8 @@ export class Hud {
     const ready = specialReady(state);
     const recharge = specialRecharge(state);
     // Milestone 30 follow-up: while the charge refills the label is the countdown ("Wait 15s").
-    this.specialButton.set(recharge ? rechargeText(state.specialRechargeTicks, TICKS_PER_SECOND, m.portrait) : ready && m.float ? PANEL_TEXT.ready : SPECIAL_BUTTON_TEXT, ready);
-    if (this.clean && !m.float) this.specialButton.setIcon(recharge && state.barrelRecharge ? 'clock' : 'bolt');
+    this.specialButton.set(recharge ? rechargeText(state.specialRechargeTicks, TICKS_PER_SECOND, m.portrait) : ready && (m.float || m.timber) ? PANEL_TEXT.ready : SPECIAL_BUTTON_TEXT, ready);
+    if (this.clean && !m.float && !m.timber) this.specialButton.setIcon(recharge && state.barrelRecharge ? 'clock' : 'bolt');
     if (m.portrait && !this.clean) {
       const specialLabel = this.specialButton.labelObjects[0];
       // On the taxed plaque the label can use the space up to the status dot.
@@ -923,7 +936,7 @@ export class Hud {
       const fit = Math.min(1, (m.special.width - (recharge ? 7 : reserved)) / specialLabel.width);
       specialLabel.setScale(fit, this.layout === TAXED_PORTRAIT ? fit : 1);
     }
-    if (this.readyState && !m.float) {
+    if (this.readyState && !m.float && !m.timber) {
       const { x, y, width, height } = m.special;
       this.readyState.setVisible(ready && this.readyFit.fit(m.portrait ? 25 : 14,
         [textSlot(this.readyState, { x, y: y + height * .5, width, height: height * .5 })]));
@@ -943,14 +956,14 @@ export class Hud {
     const pop = smooth && ready && this.feel === 'full' ? chargePop(feelNow - this.chargedAt) : 1;
     if (smooth) this.specialButton.setIconScale(pop);
     const fillKey = !smooth ? recharge ? fillWidth : -1 : recharge ? Math.round(4 * sb.width * recharge.progress) : flash ? `f${flash.toFixed(3)}` : -1;
-    const key = m.float ? `${ready}:${fillKey}:${pop.toFixed(2)}:${!!recharge && !!state.barrelRecharge}` : `${ready}:${fillKey}:${pulse}`;
+    const key = m.float || m.timber ? `${ready}:${fillKey}:${pop.toFixed(2)}:${!!recharge && !!state.barrelRecharge}` : `${ready}:${fillKey}:${pulse}`;
     if (this.pipKey !== key) {
       this.pipKey = key;
       const cx = sb.x + sb.width - (m.portrait ? 10 : PIP_INSET);
       const cy = sb.y + sb.height / 2;
       this.pip.clear();
       this.rechargeFill.clear();
-      if (m.float) {
+      if (m.float || m.timber) {
         specialJewel(this.rechargeFill, sb, { ready, progress: recharge ? recharge.progress : null, flash, pop, clock: !!recharge && !!state.barrelRecharge });
       } else if (this.clean) {
         if (ready) this.pip.lineStyle(1.5, CLEAN.mint).strokePoints(roundPoints({

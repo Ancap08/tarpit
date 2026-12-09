@@ -130,8 +130,18 @@ export function parchment(g: Graphics, r: Rect, radius = 4, dim = false): void {
 /** Where a tower card's price strip is, from the card's top, and the picture's window over it. */
 export const CARD_STRIP = { top: 52, bottom: 76 } as const;
 
+/**
+ * Milestone 76, the upright phone: where a tower card's price strip is, in px
+ * from the card's top, when not CARD_STRIP scaled to the card's height (the
+ * upright card also carries the tower's name over its picture).
+ */
+export interface CardStrip {
+  top: number;
+  bottom: number;
+}
+
 /** A control in a world material, in its state. `r` is the control's box, already pressed in or shaken. */
-export function drawMaterial(g: Graphics, material: Material, r: Rect, s: MaterialState): void {
+export function drawMaterial(g: Graphics, material: Material, r: Rect, s: MaterialState, cardStrip?: CardStrip): void {
   const brass = s.refused ? WOOD.refused : s.picked ? WOOD.brassBright : WOOD.brass;
   if (material === 'card') {
     // A timber frame that stands proud, a sunk window lit from the middle for the tower's picture, a price tag on parchment.
@@ -140,7 +150,7 @@ export function drawMaterial(g: Graphics, material: Material, r: Rect, s: Materi
     fill(g, face, 5, s.picked ? WOOD.timber : WOOD.timberDark);
     bevel(g, face, WOOD.timberLight, WOOD.shadow, s.available ? 0.8 : 0.4);
     const scale = r.height / 80;
-    const tagTop = r.y + CARD_STRIP.top * scale, tagBottom = r.y + CARD_STRIP.bottom * scale;
+    const tagTop = r.y + (cardStrip ? cardStrip.top : CARD_STRIP.top * scale), tagBottom = r.y + (cardStrip ? cardStrip.bottom : CARD_STRIP.bottom * scale);
     const well = { x: face.x + 3, y: face.y + 3, width: face.width - 6, height: tagTop - face.y - 5 };
     fill(g, inset(well, -1), 5, WOOD.shadow);
     fill(g, well, 4, !s.available ? WOOD.backingOff : s.down ? WOOD.backingDown : lit ? WOOD.backingLit : WOOD.backing);
