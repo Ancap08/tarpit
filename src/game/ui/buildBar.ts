@@ -250,9 +250,8 @@ export class BuildBar {
       b.setPicked(pick === type);
       if (portrait || this.floating) {
         const price = b.labelObjects[0];
-        // Upright in timber the dimmed tag is darker, so its words are too: at least 4.5:1 (themeContrast.test.ts).
-        const priceColor = this.timber ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRedDeep : WOOD.inkLocked
-          : this.floating ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRed : WOOD.inkDim
+        // On a dimmed tag the price is in a darker ink, at least 4.5:1, both ways up (themeContrast.test.ts).
+        const priceColor = this.floating || this.timber ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRedDeep : WOOD.inkLocked
           : enabled ? CLEAN.gold : !locked && cost > state.gold ? '#ffb5a0' : CLEAN.subdued;
         if (price.style.color !== priceColor) price.setColor(priceColor);
       }

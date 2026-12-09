@@ -183,12 +183,13 @@ export class TowerPanel {
     }).setOrigin(0, 0.5).setVisible(false);
     this.titleText = caption(portrait ? (this.clean ? '29px' : '22px') : this.clean ? '23px' : '17px',
       this.timber ? WOOD.cream : this.clean ? CLEAN.ink : ink, true);
-    if (this.clean) this.pathHeading = caption(f(14), this.timber ? WOOD.cream : CLEAN.subdued, true, false).setText(PANEL_TEXT.chooseUpgrade);
-    this.killsText = caption(f(14), this.timber ? WOOD.cream : this.clean ? CLEAN.subdued : ink, true, false);
+    // On the timber plate (both ways up) the small captions are cream: the dark glass's mint was 4.3:1 on timber.
+    if (this.clean) this.pathHeading = caption(f(14), this.parchment ? WOOD.cream : CLEAN.subdued, true, false).setText(PANEL_TEXT.chooseUpgrade);
+    this.killsText = caption(f(14), this.parchment ? WOOD.cream : this.clean ? CLEAN.subdued : ink, true, false);
     const pathCaption = () => ({
       description: caption(portrait ? (this.clean ? '23px' : '20px') : '15px', this.clean ? CLEAN.subdued : TEXT.button).setOrigin(0).setWordWrapCallback((line, label) =>
         label.basicWordWrap(line.replace('. ', '.\n'), label.context, label.style.wordWrapWidth ?? Infinity)),
-      reason: caption(portrait ? (this.clean ? '23px' : '20px') : '14px', this.parchment ? WOOD.inkRed : this.clean ? CLEAN.gold : TEXT.buttonDisabled).setOrigin(0),
+      reason: caption(portrait ? (this.clean ? '23px' : '20px') : '14px', this.parchment ? WOOD.inkRedDeep : this.clean ? CLEAN.gold : TEXT.buttonDisabled).setOrigin(0),
     });
     this.pathText = { A: pathCaption(), B: pathCaption() };
     this.motion = new PanelMotion(scene, this.clean ? pressFeel(scene) : 'none',
@@ -442,7 +443,8 @@ export class TowerPanel {
       if (path) {
         const { description, reason } = this.pathText[path.path];
         const hint = path.disabledReason ?? '';
-        const color = this.parchment ? WOOD.inkSoft : this.clean ? CLEAN.subdued : button.isEnabled ? TEXT.button : TEXT.buttonDisabled;
+        // On parchment: the soft ink on a choice you can take, a darker ink on the dimmed one you cannot (4.8:1).
+        const color = this.parchment ? button.isEnabled ? WOOD.inkSoft : WOOD.inkLocked : this.clean ? CLEAN.subdued : button.isEnabled ? TEXT.button : TEXT.buttonDisabled;
         if (description.style.color !== color) description.setColor(color);
         if (reason.text !== hint) reason.setText(hint);
         description.setPosition(left + (this.clean ? (portrait ? 72 : 58) : 10), top + descriptionTop + offset);
