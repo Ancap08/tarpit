@@ -1,0 +1,112 @@
+# Citadel step C3: level 31 in grey in the 3D look
+
+Date: 2026-12-09. Branch `citadel-c1`. Pictures taken in the game (headless
+Chrome on this Mac, GPU drawing), from `e2e/look3d-citadel.spec.ts` with
+`CITADEL_REVIEW=1`; the upright sheet and the gate strip were put together
+from those stills. The test gives itself gold for all ten cells, so the
+pictures show 4,600 gold; the level starts with 290.
+
+## What you are looking at
+
+Level 31 played on the citadel in the 3D look, drawn in plain grey blocks:
+the low ground, the two road terraces (24 and 48 px up), the ravine
+(115 px deep), the bridge, the castle plateau (48 px), the wall (walk at
+112 px), the two bastions (118 px), the two wall-foot platforms, the crag,
+the knoll, the gatehouse and a stub of the stair to tier two. No art, no
+textures, no water and no glow yet. The heights are round four's.
+
+Towers, enemies, health bars, shots and effects stand on that ground: one
+height module (`src/game/look3d/citadel/relief.ts`) serves the drawing,
+the figures, the bars, the shots, the effects and the taps. The rules still
+see no heights, only the high-ground flag.
+
+Classic and Painted players keep the Classic drawing of the citadel.
+Levels 32 to 35 are unchanged. Level 31 is still reached only with the Act
+Four switch.
+
+## The pictures
+
+| File | What it shows |
+|---|---|
+| `sideways-844x390.jpg` | A phone on its side (layout A), all ten cells built, wave 1 on the road. |
+| `upright-abc-390x844.jpg` | The upright phone under the three cameras, side by side, all ten cells built: a, b, c. |
+| `desktop-960x580.jpg` | The desktop, wave 1 on the road. |
+| `gate-fallen-sideways-844x390.jpg` | The gate fallen during a wave (the "Gate fallen" plate, enemies through). |
+| `gate-whole-broken-fallen.jpg` | The gate close up: whole, broken (leaning, darker) and fallen (lying in the passage). |
+
+## The three upright cameras (`&cam=a|b|c`, level 31 upright only)
+
+Kyle found both earlier stills too far overhead. Pick one on the phone:
+open level 31 upright and add `&cam=b` or `&cam=c` to the address. Without
+`&cam=`, or with any other value, the game uses a.
+
+| | Angle above the ground | Lens | Notes |
+|---|---|---|---|
+| a | 60 degrees | 26 | The game's standard upright camera. The citadel sits in the lower two thirds; the top third is empty plateau. |
+| b | 60 degrees | 26 | Round four's camera: a moved 120 px east. Same height, board a little lower on screen. |
+| c | 42 degrees | 20 | Lower and turned 16 degrees to look up the road from the south-east toward the gate. Cells are drawn larger (about 35 px against 28). |
+
+Camera c: position (2250, 1639, 722), target (500, 0, 220), lens 20
+degrees. It was found by a search over angle (40 to 48 degrees), turn (0 to
+20 degrees), lens, distance and aim, keeping only cameras where the whole
+road, every cell with a tower on it and the gatehouse are on screen, every
+cell top can be tapped, and the gate plate and Repair fit above every tower
+and the road. Of those, 42 degrees and 16 degrees drew the smallest cell
+largest. Being lower, it sees less of the yard behind the wall (the last
+stretch of road after the gate): 6 of the test's 9 sample points there
+are behind the wall, against 4 for a and b and 3 on the desktop and
+sideways. No build cell
+and no part of the road before the gate is hidden.
+
+The phone on its side and the desktop keep the standard camera: no cell
+and not the gate is hidden there.
+
+## Taps
+
+A tap meets the first thing in its line of sight (`relief.ts` `hit()` and
+`cellOfHit()`). A bastion, platform, crag or knoll counts as its cell; a
+wall, drum or the gatehouse counts as no cell. `relief.test.ts` checks, for
+each of the ten cells under all five views (desktop, sideways, upright a,
+b, c): the centre taps to the cell; points 3 px inside each edge and corner
+do too; points 3 px outside do not; no point on the road finds a build
+cell. What the walls hide, sampling each cell top 8 x 8:
+
+- Desktop and sideways: one sample at the far corner of bastion (12, 6) and
+  one of platform (13, 5), behind the west wall.
+- Upright b: two samples at the far corner of bastion (17, 1), behind the
+  short wall to the gatehouse.
+- Upright a and c: none.
+
+## The gate plate and Repair
+
+They no longer cover any cell or either end of the road in any layout
+(`src/game/ui/gatePlace.ts`). They try the corners of the board in turn,
+Repair beside the plate and then under it, first keeping the whole road
+clear too. In 3D the space a tower stands up into is kept clear as well.
+
+## Frame times (this Mac, `&perf=1`, GPU drawing, headless Chrome)
+
+Idle, then with the readout's load (40 enemies, 6 towers), 12 s each:
+
+| View | Idle median / 95th | Loaded median / 95th |
+|---|---|---|
+| Desktop 960 x 580 | 16.6 / 17.8 ms | 16.6 / 17.8 ms |
+| Sideways 844 x 390 | 16.6 / 17.8 ms | 16.5 / 17.9 ms |
+| Upright a | 16.8 / 17.5 ms | 16.6 / 17.8 ms |
+| Upright b | 16.7 / 17.6 ms | 16.7 / 17.4 ms |
+| Upright c | 16.8 / 18.1 ms | 16.5 / 17.6 ms |
+
+Every case holds the display's 60 frames a second (16.6 ms); the readout
+cannot show how much room is left under that. The grey citadel is about
+3,000 triangles in one draw. The iPhone reading is Kyle's.
+
+## Size
+
+About 20 KB more code in the 3D chunk (8 KB compressed), no new files to
+download (`npm run check:size`).
+
+## Not checked
+
+- How it looks and runs on a real iPhone (Kyle).
+- Shots and effects are placed by the same height function as the figures,
+  and they look right in the stills, but no test measures a shot's height.

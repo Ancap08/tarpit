@@ -11873,3 +11873,36 @@ W1, W5 and W7 as well as the Old Keep's W2, W3 and W9. About 5,000
 settings of start gold, gate HP, repair and wave makeup were tried; none
 passed every check, so the numbers were left as they are and the misses are
 listed in `src/sim/checkKeep-verifier.test.ts`.
+
+## 2026-12-09: citadel C1 fixes, C2 retune, step C3 (level 31 in grey in 3D)
+
+Kyle chose the retune for level 31 (start gold 290, gate 4,800, repair
+1,300 for 45, trolls 4/8/10); `checkKeep` now misses W2, W3, W7 and W9,
+recorded in `MISSES` and in `docs/review/citadel-c1/balance.md`. Step C3
+draws the citadel in grey blocks in the 3D look. What went wrong:
+
+- The C1 rule for the gate plate (move to the bottom left when the road's
+  end is under it) only looked at the end, and only sideways. The verifier
+  found Repair over cell (14, 12) and over the road's end upright. The plate
+  is now placed by `src/game/ui/gatePlace.ts` against every cell, both road
+  ends and the floating plates. Its first version tried the four corners
+  with Repair beside the plate only; its own unit test showed no corner is
+  clear in the new interface, so Repair may also sit under the plate.
+- The C1 fix commit (61d2da1) carried a typecheck error in `e2e/citadel.ts`
+  (`t.state` may be undefined on the page's API); it was caught by the next
+  `tsc` run and fixed in the C3 commit. Run `npm run typecheck`, not a file
+  subset, before each commit.
+- The wall-foot platforms are flush with the plateau. A first tap rule that
+  let a platform own its whole disc took samples from bastion (12, 6), whose
+  cell the disc overlaps. Reverted: where a platform is flush with the
+  ground, the ground's own grid cells stand, as in the spike.
+- The first upright camera c was framed so tightly that no corner was left
+  for the gate plate except over the road's first stretch, where enemies
+  enter. The camera search was rerun with room for the plate above every
+  tower and the road.
+- The e2e bar check first saw only the low road: ten towers stopped the
+  wave there. The walkers are now kept alive in that test, so every height
+  of the road is walked.
+- The grey gate was a dark slab in the passage's shade, unreadable from the
+  landscape camera. It is now drawn in a flat unlit tone, warmer than the
+  stone, darker as it breaks.

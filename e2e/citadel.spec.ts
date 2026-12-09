@@ -24,7 +24,7 @@ test('a Painted player sees level 31 in the Classic drawing', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test('a player on the default look (3D, new interface) gets level 31 in Classic without a crash', async ({ page }) => {
+test('level 31 in the Classic drawing under the new interface, without a crash', async ({ page }) => {
   const errors = watch(page);
   await openCitadel(page, false, '&ui=new');
   expect(await api(page, t => ({ painted: t.painted().active, map: t.state().map.id }))).toEqual({ painted: false, map: 'citadel' });
