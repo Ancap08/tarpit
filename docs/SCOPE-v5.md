@@ -2063,3 +2063,57 @@ Evidence: pictures at 844 x 390, 667 x 375, 390 x 844 and 1280 x 800; a
 browser test that every offered reward's effect text is visible and
 inside its card at those sizes; no key box on a touch device.
 
+## Milestone 75: a faster merge gate (Kyle, 2026-12-08)
+
+Two days went to waiting on test runs. CI's runners have no GPU: 3D
+tests that take seconds on the Mac take minutes there, vary nearly two
+times between runs, and caused almost every failed run on pull requests
+76 to 79 with no game fault found.
+
+- **The 3D look's browser tests leave the merge gate**, except a small
+  smoke set (the page loads and draws a frame; a tap builds on a cell;
+  one reward card test; one Special; one portrait tap): chosen to finish
+  in a few minutes on CI. The whole 3D project runs every night on CI and
+  on demand, as the sweeps already do.
+- **Before a push**, the whole 3D project is run on the Mac's GPU
+  (`npm run` script for it; a few minutes). `AGENTS.md` says so.
+- **Wall-clock comparisons leave the merge gate** for the nightly run:
+  `e2e/keep-cost-phone.spec.ts` and any other test that compares measured
+  times.
+- A nightly failure is reported, not silent: the nightly workflow fails
+  visibly, as today.
+- No test is deleted and no assertion changed.
+
+Evidence: the gate's jobs and their times on one CI run, before and
+after; the nightly workflow run once by hand, with its result.
+
+The rule that a pull request's branch must be up to date with `main`
+before merging is turned off (repo setting; Kyle asked the coordinator
+to change it). The `ci` check is still required.
+
+## Milestone 76: the upright phone in timber and brass (Kyle, 2026-12-08)
+
+Sideways, the phone's controls are timber, brass and parchment (milestone
+63) and so are the reward cards (milestone 74). Upright, the header and
+the dock are still the plainer teal panels, so the reward cards sit
+between two styles. Kyle chose to restyle the upright screen to match.
+
+- **Upright phone, new interface, in play:** the header (level, gold,
+  lives, wave, next wave, sound, pause), the tower dock with whole-tower
+  pictures, Special, Start Wave and the speed button, the held-reward
+  chips, the tower's own panel (upgrade, sell, choices) and the pause
+  panel, in the timber, brass and parchment of the sideways controls.
+  Same controls, same places and sizes unless a size is below the 44 px
+  tap minimum; nothing moves between the top and the bottom.
+- **The held-reward detail box's text** goes from about 11 px to at
+  least 13 CSS px on every phone size, both ways up.
+- Pictures first: in-game pictures at 390 x 844, 360 x 640 and 430 x 932
+  (in play, a tower selected, paused, a reward held), beside the
+  sideways controls and beside today's upright screen, behind a review
+  switch (`&upright=timber`), go to Kyle before it becomes the default.
+- Not in this milestone: the title, the level map and the paper pages;
+  desktop and tablet layouts; the old interface. No rule changes.
+
+Evidence: the pictures; the existing upright tap, text-size and
+no-overlap tests green in the new style; the 3D project on the Mac's GPU.
+
