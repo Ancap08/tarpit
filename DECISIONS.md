@@ -3076,4 +3076,12 @@ can change it; "Kyle" means Kyle decided.
 - **Observed, 2026-12-08:** the new gate's first run on pull request 80
   took 18 minutes (was 38 to 41), all green; the nightly workflow, run
   once by hand on the branch, passed (slowest 3D shard 40 minutes).
+- **Decided (Kyle), 2026-12-09:** "Yes, go with the retune." Level 31 on
+  the citadel takes the balance spike's numbers (start gold 290, gate
+  4,800 HP, repair 1,300 HP for 45 gold, trolls 4/8/10) for now. Known:
+  `checkKeep` still misses W2, W3 and W9 (as the shipped Old Keep does)
+  and W7 (the level is easy for the average test player). Coordinator:
+  Kyle plays it in the grey build before the numbers are final; the
+  across-level checks are re-set when all five tiers exist. The painted
+  Old Keep level 31 can no longer be reached; its checks are skipped.
 
