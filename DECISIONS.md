@@ -3018,4 +3018,13 @@ can change it; "Kyle" means Kyle decided.
 - **Decided (Kyle), 2026-12-08:** the Act Three opening (milestone 73)
   may be pushed once pull request 77 is green. The wave reward cards are
   to look better (milestone 74).
+- **Decided (Kyle), 2026-12-08:** "Merge 77, and go with A for the
+  reward cards." Pull request 77 (milestone 72) merged as 1bc3da8 after a
+  green run on d09c6d9. Reward cards: version A of
+  `docs/review/m74/` (branch `m74-reward-cards`): parchment cards side by
+  side in brass-cornered timber frames, the picture in a medallion, the
+  title on the red banner. Version B and the `?rewards=` switch are
+  removed. The new cards also replace the dark cards upright and on
+  desktop in the new interface (raised to Kyle with the pictures; he
+  picked A from sheets that show those sizes).
 
