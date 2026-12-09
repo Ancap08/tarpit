@@ -3048,4 +3048,12 @@ can change it; "Kyle" means Kyle decided.
   milestone 75. Not chosen for now: one pull request a day, verifying by
   risk. The accepted cost: a fault that shows only without a GPU is
   found the next morning, not before the merge.
+- **Decided (Kyle), 2026-12-08:** "Merge 79, go with A, and bump the
+  text." Pull request 79 (reward cards, milestone 74) merged as 5644723
+  after a green run on 818e4d2. Alongside the citadel, the upright phone
+  screen is restyled in timber and brass (milestone 76; option A of
+  three: that, the tips rewrite, or nothing extra), and the held-reward
+  detail box's text is made larger in the same change. The faster gate
+  (milestone 75) was pushed as pull request 80 on the coordinator's
+  reading of "let's do 1, 2 and 3"; said to Kyle.
 
