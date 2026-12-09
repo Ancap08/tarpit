@@ -267,7 +267,7 @@ test.describe('painted file failures (service worker blocked so page.route sees 
     expect(problems).toEqual([]);
   });
 
-  test('D6 worker and a hung sheet share a 25 s limit, with Play progress as files arrive', async ({ page }) => {
+  test('D6 worker and a hung sheet share a 25 s limit, with Play progress as files arrive', { tag: '@nightly' }, async ({ page }) => {
     test.setTimeout(60_000);
     await page.addInitScript(() => {
       ServiceWorkerContainer.prototype.register = async () => {
