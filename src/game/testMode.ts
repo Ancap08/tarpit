@@ -13,7 +13,6 @@ import {
   ACT_THREE_LEVELS,
   LEVELS,
   levelStars,
-  unlockedLevel,
   runBot,
   botGood,
   botBeginner,
@@ -45,6 +44,7 @@ import { currentLayout } from './layoutSwitch';
 import type { TarpitTestApi } from './testGlobal';
 import type { TitleScene } from './TitleScene';
 import { actThreeEnabled, keepSelection } from './keep/switch';
+import { campaignOpen } from './ui/campaignMap';
 import { ownerMode } from './ownerMode';
 import { look3dRequested, playsIn3d } from './look3d/switch';
 
@@ -308,7 +308,7 @@ export function installGlobal(game: Phaser.Game): void {
       if (game.scene.isActive('title')) titleScene(game).refreshProgress();
     },
     campaignResult: () => game.scene.isActive('game') ? scene().campaignResult() : null,
-    levelOpen: id => unlockedLevel(campaignProgress.table(), id),
+    levelOpen: id => campaignOpen(campaignProgress.table(), id, false),
     runBot: (name, throughWave) => {
       const current = scene();
       if (current.paused) return current.state.phase;
