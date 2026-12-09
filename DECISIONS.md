@@ -3111,3 +3111,9 @@ can change it; "Kyle" means Kyle decided.
 - **Decided (Kyle), 2026-12-09:** "Yes, merge 82." Pull request 82 (level 31
   on the citadel: rules, retune, grey 3D board, upright camera d) merged
   at de7d84d. Level 31 stays hidden from players.
+- **Decided (Kyle), 2026-12-09, after citadel picture round five:** "Go
+  with A, make the yard road clearer, then build it." Level 31's art is
+  round five's look with the four houses inside the wall (option A).
+  The yard road behind the gate is drawn as clearly as the road outside.
+  Step C5 (the art in the game) starts. Round five measured level 31 at
+  about 755 KB, inside the size budget; no budget raise is asked for.
