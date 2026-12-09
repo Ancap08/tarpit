@@ -27,7 +27,7 @@ async function clickTitlePlay(page: Page): Promise<void> {
   await page.mouse.click(r!.x + r!.width / 2, r!.y + r!.height / 2);
 }
 
-test('live loop ticks, spawns enemies, and 2x runs faster', async ({ page }) => {
+test('live loop ticks, spawns enemies, and 2x runs faster', { tag: '@nightly' }, async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/?renderer=canvas');
   await waitForTitle(page);

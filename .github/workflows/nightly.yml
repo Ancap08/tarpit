@@ -2,10 +2,14 @@ name: Nightly
 
 # Every night on main, and by hand on any branch (Actions tab, or
 # `gh workflow run nightly.yml --ref <branch>`): the merge gate (ci.yml) and
-# the tests kept out of it (@nightly): the font-width sweep below its widest
-# step, three of the four 3D parity boards, the 3D contrast measurement, the
-# phone drag probe and the ten-wave leak run (VERIFIER_LONG=1).
-# docs/review/test-audit lists what runs where.
+# the tests kept out of it. Desktop, tablet and phone: the @nightly tests (the
+# font-width sweep below its widest step, the wall-clock comparisons such as
+# the frame-time floor and the Painted load limit, the phone drag probe, the
+# ten-wave leak run with VERIFIER_LONG=1) and the Old Keep's main-thread cost
+# (@keep-cost, one worker). 3D: the whole look3d project, in software, in four
+# shards (the merge gate runs only its @smoke3d set). A failure in any job
+# fails the run, which shows red in the Actions tab.
+# docs/review/test-audit and docs/review/m75 list what runs where.
 
 on:
   schedule:
@@ -20,16 +24,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   nightly:
-    name: nightly tests (${{ matrix.part }})
+    name: nightly tests (desktop, tablet, phone)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: desktop, tablet, phone
-            projects: --project=chromium --project=tablet --project=phone
-          - part: 3D
-            projects: --project=look3d
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -38,14 +34,44 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test ${{ matrix.projects }} --grep @nightly
+      - run: npx playwright test --project=chromium --project=tablet --project=phone --grep @nightly
+        env:
+          VERIFIER_LONG: '1'
+      - run: npm run test:e2e:keep-cost
+      - name: Upload Playwright report and results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # The whole 3D look in software, as CI draws it: one test at a time per job.
+  nightly-3d:
+    name: nightly 3D ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=look3d --shard=${{ matrix.shard }}/4
         env:
           VERIFIER_LONG: '1'
       - name: Upload Playwright report and results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: nightly-${{ strategy.job-index }}
+          name: nightly-3d-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

@@ -42,6 +42,16 @@ sections of `DECISIONS.md`. Then read only the code your brief points at.
     npm run sim
     PW_PORT=4173 npm run test:e2e
 
+Before a push that touches `src/game/look3d`, the interface, or
+`e2e/look3d*`, also run the whole 3D project on the Mac's GPU (about 2
+minutes):
+
+    PW_PORT=4173 npm run test:3d
+
+CI runs only a small 3D smoke set (`@smoke3d`) on pull requests; the whole
+3D project runs on CI every night. A change to the 3D look is not checked
+on the merge gate beyond that, so this run is its check.
+
 Use `PW_PORT=4173` for every Playwright run and kill nothing on other
 ports. Browser specs that click a title button use `waitForTitle`
 (`e2e/title.ts`) and the `cellToPage` hook; phone specs end

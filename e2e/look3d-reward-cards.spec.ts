@@ -164,7 +164,7 @@ function inkAt(page: Page, x: number, y: number) {
   }, { x, y });
 }
 
-test('a card held down looks pressed, and picks its reward when let go', async ({ browser }) => {
+test('a card held down looks pressed, and picks its reward when let go', { tag: '@smoke3d' }, async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const page = await context.newPage();
   await openLook3d(page, 'test=1&ui=new&layout=a');

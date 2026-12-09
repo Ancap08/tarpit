@@ -14,6 +14,8 @@
     "test": "vitest run",
     "test:slow": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/slow-tests.ts",
     "test:e2e": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-e2e.ts",
+    "test:e2e:smoke3d": "playwright test --project=look3d --grep @smoke3d",
+    "test:3d": "PW_GPU=1 playwright test --project=look3d",
     "test:e2e:keep-cost": "playwright test --project=phone --workers=1 --grep @keep-cost",
     "test:e2e:nightly": "VERIFIER_LONG=1 playwright test --grep @nightly",
     "sim": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/simulate.ts",
