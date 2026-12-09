@@ -3085,3 +3085,19 @@ can change it; "Kyle" means Kyle decided.
   across-level checks are re-set when all five tiers exist. The painted
   Old Keep level 31 can no longer be reached; its checks are skipped.
 
+- **Decided (Kyle), 2026-12-09, after playing the grey level 31 build on
+  his iPhone:**
+  - Upright camera for level 31: "I like C the best unless the back area
+    is also in play. In that case, I like B better." The yard behind the
+    gate is in play (enemies walk 284 px of road there after the gate
+    breaks, and the bastion towers shoot into it), and camera c hides
+    part of it behind the gatehouse. By his rule the camera is b.
+    Coordinator: offered a variant of c that shows the yard; not built
+    unless he asks.
+  - "Yes to merge": pull request 81 (upright timber) merged at de40263.
+  - "Yes to push and open a pr": the level 31 work (`citadel-c1`) is
+    pushed and gets a pull request. Level 31 stays hidden from players.
+- **Observed (Kyle's iPhone, grey level 31 build, 2026-12-09):** with 40
+  enemies and 6 towers, 234k triangles, setting full (auto): median
+  frame 17.0 ms, 95th 25.0 ms, display 16.0 ms. Idle: median 17.0 ms,
+  95th 19.0 ms.
