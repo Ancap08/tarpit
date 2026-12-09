@@ -3027,4 +3027,53 @@ can change it; "Kyle" means Kyle decided.
   removed. The new cards also replace the dark cards upright and on
   desktop in the new interface (raised to Kyle with the pictures; he
   picked A from sheets that show those sizes).
+- **Decided (Kyle), 2026-12-08:** "Yes, merge 78." Pull request 78
+  (milestone 73) merged as 2c51553 after a green run on 8b003d4: levels
+  21 to 30 are open to every player; the Old Keep stays behind the
+  switch. Reward cards (milestone 74): Kyle tried them on his iPhone
+  ("The cards look good on my phone, push it once verified"); pushed as
+  pull request 79 after the Sonnet verifier's report.
+- **Observed, 2026-12-08:** `e2e/keep-cost-phone.spec.ts` (low detail at
+  least 10% cheaper than full on the Old Keep) passed only on retry on a
+  CI runner in pull request 78's run, which fails the run under the
+  flaky rule. It is a wall-clock comparison on a shared machine. Not yet
+  moved or changed; raised to Kyle.
+- **Decided (Kyle), 2026-12-08, a faster merge gate:** "Let's do 1, 2
+  and 3, and have you change the repo setting." (1) The slow 3D browser
+  tests leave the merge gate for a nightly run, a smoke set stays, and
+  the whole 3D project is run on the Mac's GPU before a push; (2) timing
+  tests move to nightly; (3) the "branch must be up to date" rule on
+  `main` is off: the coordinator set `strict` to false on the required
+  status checks the same day; the `ci` check is still required. Scope:
+  milestone 75. Not chosen for now: one pull request a day, verifying by
+  risk. The accepted cost: a fault that shows only without a GPU is
+  found the next morning, not before the merge.
+- **Decided (Kyle), 2026-12-08:** "Merge 79, go with A, and bump the
+  text." Pull request 79 (reward cards, milestone 74) merged as 5644723
+  after a green run on 818e4d2. Alongside the citadel, the upright phone
+  screen is restyled in timber and brass (milestone 76; option A of
+  three: that, the tips rewrite, or nothing extra), and the held-reward
+  detail box's text is made larger in the same change. The faster gate
+  (milestone 75) was pushed as pull request 80 on the coordinator's
+  reading of "let's do 1, 2 and 3"; said to Kyle.
+- **Decided (Kyle), 2026-12-08, after citadel picture round four and
+  the upright restyle pictures:**
+  - Citadel rocks and peaks: copy only the Pass kit pieces the citadel
+    uses. "I want this to look good so if we need to then we'll upgrade
+    the budget": the size budget may be raised for looks; bring him the
+    number when it is needed.
+  - "Yes, get started on the rules work": step C1 starts, on round
+    four's road and the V2 cells.
+  - Level 31's upright camera: not decided. Kyle finds the upright view
+    too far overhead in both versions. Coordinator: decide it in the
+    grey playable build (C3) on his phone, with a lower, more tilted
+    option beside the two shown; the stills are not a fair test.
+  - "Yes do the next merge": pull request 80 merges when its rerun is
+    green.
+  - "Yes we can make timber the upright default, I like the new look of
+    it." The sideways pause panel stays as it is for now. Fix the pale
+    upgrade-choice descriptions sideways.
+- **Observed, 2026-12-08:** the new gate's first run on pull request 80
+  took 18 minutes (was 38 to 41), all green; the nightly workflow, run
+  once by hand on the branch, passed (slowest 3D shard 40 minutes).
 
