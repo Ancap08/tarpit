@@ -43,10 +43,10 @@ async function openSound(page: Page): Promise<void> {
 const build = (page: Page, cell: { col: number; row: number }) => page.evaluate((c) =>
   (window.__tarpit!.game.scene.getScene('game') as unknown as Scene).build(c, 'longbow').ok, cell);
 
-// Timeout: the first frame can take a minute in CI's software drawing, and the
-// test then draws a handful more (one tower).
+// Timeout: the first frame can take a minute in CI's software drawing (up to 90 s), and the test then draws a
+// handful more (two towers); waits of 30 s at most. 12 s in software on a Mac; 240 s is 20x that.
 test('the 3D look makes sound, and mute stops new sounds at once and is stored', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await openSound(page);
   expect(await audio(page)).toMatchObject({ enabled: true, muted: false, label: MUTE_TEXT.on });
   expect(await build(page, SPIKE_CELLS[0])).toBe(true);
@@ -76,9 +76,9 @@ const HORDE_SECONDS = 3;
 /** The speed it runs at: the 3x hold, as the Classic horde test also does. */
 const SPEED = 3;
 // Timeout: 25 towers, a 120-enemy horde and 540 ticks of CPU work. Each Powder Keg thrown (54 of them) draws
-// a frame, which in CI's software drawing is most of the time: about 50 s on a Mac in software; with 90 Kegs it took 1.8 min on CI. 240 s, twice the project's limit, leaves room for a slower runner.
+// a frame, which in CI's software drawing is most of the time: about 50 to 60 s on a Mac in software; with 90 Kegs it took 1.8 min on CI. 480 s (4x the 60 to 80 s it took on the Mac in software) leaves room for a slower runner.
 test('a 120-enemy horde in the 3D look reaches the voice cap, is held to it and is thinned', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   await openSound(page);
   const result = await page.evaluate(({ seconds, speed }) => {
     const scene = window.__tarpit!.game.scene.getScene('game') as unknown as Scene;
