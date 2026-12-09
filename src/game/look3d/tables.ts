@@ -35,7 +35,8 @@ export type KitName =
   | 'meadowKit'
   | 'riverbendKit'
   | 'switchbackKit'
-  | 'passKit';
+  | 'passKit'
+  | 'citadelKit';
 
 /** A tower drawn as a figure that turns to its target, readies, fires and reloads. Lengths are in model units. */
 export interface TowerKind {

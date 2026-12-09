@@ -20,7 +20,7 @@ import { BOARDS, ENEMY_KINDS, laidUnit, type BoardKind, type KitName, type Laid 
 import { raisedGround } from '../rise';
 import { buildCells, cellsBehind, cellsBehindSlabs, cellSights, hides, slabHides, stand, type Shape, type Standing } from './sight';
 
-const KIT_FILES: Record<KitName, string> = { meadowKit: 'meadow-kit.glb', riverbendKit: 'riverbend-kit.glb', switchbackKit: 'switchback-kit.glb', passKit: 'pass-kit.glb' };
+const KIT_FILES: Record<KitName, string> = { meadowKit: 'meadow-kit.glb', riverbendKit: 'riverbend-kit.glb', switchbackKit: 'switchback-kit.glb', passKit: 'pass-kit.glb', citadelKit: 'citadel-kit.glb' };
 const LAYOUTS: LayoutKind[] = ['landscape', 'portrait'];
 /** The maps a player can pick, and (milestone 70) the campaign's Mountain Pass, with its goat track shut and open. */
 const picked = MAP_IDS.map((id) => [id, BOARDS[id]!, MAPS[id]] as const);

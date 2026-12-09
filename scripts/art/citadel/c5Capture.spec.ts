@@ -1,0 +1,184 @@
+// Citadel step C5: level 31's art in the running game, for the review
+// (docs/review/citadel-c5/README.md). Not part of the game's test suite; run
+// by hand (c5-capture.config.ts). Writes into OUT (default
+// docs/review/citadel-c5/capture):
+//   art-<view>-<W>x<H>-<setting>.png  round five's mid-game set-up (six towers,
+//     18 enemies, the gate fallen), at twice phone size, upright and sideways,
+//     on the full and the light setting; desktop at 1280 x 800
+//   bare-<view>-<W>x<H>.png          the board before the first wave, no figures
+//   gate-<stage>-<view>.png          the gate whole, broken and fallen
+//   frames.json                      per view: the camera, its view rect on the
+//     page, the 3D canvas's rect, the interface's rects
+//   busy.json                        (MODE=busy) triangles, draw calls and frame
+//     times with 40 enemies and 6 towers, on each setting, upright and sideways
+// Reads the game only through window.__tarpit (test mode).
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { api } from '../../../e2e/campaign';
+import { openCitadel } from '../../../e2e/citadel';
+
+const OUT = process.env.OUT ?? 'docs/review/citadel-c5/capture';
+const MODE = process.env.MODE ?? 'stills';
+
+/** Round five's set-up (docs/review/citadel-stills/round-5, grey_capture.spec.ts): six towers. */
+const TOWERS: [number, number, 'musketeer' | 'cannon' | 'tarpit' | 'longbow' | 'mortar' | 'firepot'][] = [
+  [12, 6, 'longbow'], [29, 6, 'mortar'], [13, 5, 'musketeer'], [19, 8, 'cannon'], [20, 11, 'tarpit'], [24, 8, 'firepot'],
+];
+/** And 18 enemies by distance along the road (the gate is 1324.4 px in, the road ends at 1608.8). */
+const ENEMIES: [number, 'goblin' | 'wolf' | 'troll' | 'shieldbearer'][] = [
+  [70, 'goblin'], [150, 'wolf'], [250, 'goblin'], [340, 'troll'],
+  [470, 'goblin'], [600, 'shieldbearer'], [720, 'goblin'],
+  [880, 'wolf'], [990, 'goblin'], [1090, 'troll'],
+  [1165, 'goblin'], [1215, 'shieldbearer'], [1260, 'goblin'], [1295, 'goblin'],
+  [1400, 'goblin'], [1470, 'wolf'], [1540, 'goblin'], [1590, 'shieldbearer'],
+];
+
+type View3d = { setQuality(q: 'full' | 'light'): void; snapshot(): { triangles: number; drawCalls: number; medianMs: number; p95Ms: number; quality: string; graded: boolean; frames: number } };
+const VIEW3D = `(window.__tarpit.game.scene.getScene('game').view3d)`;
+
+async function open3d(page: Page, touch = true): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
+  await openCitadel(page, touch, '');
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+}
+
+async function setQuality(page: Page, quality: 'full' | 'light'): Promise<void> {
+  await page.evaluate(`${VIEW3D}.setQuality('${quality}')`);
+  await api(page, t => t.step!(0));
+}
+
+async function setUp(page: Page): Promise<void> {
+  await page.evaluate(([towers, enemies]) => {
+    const t = window.__tarpit!;
+    t.state!().gold = 5000;
+    for (const [c, r, type] of towers as [number, number, never][]) if (!t.buildAt!(c, r, type).ok) throw new Error(`build ${c},${r}`);
+    if (!t.startWave!().ok) throw new Error('wave');
+    t.spawnHorde!((enemies as unknown[]).length);
+    const s = t.state!();
+    s.lives = 1000;
+    const list = s.enemies.slice(-(enemies as unknown[]).length);
+    s.enemies.length = 0;
+    (enemies as [number, never][]).forEach(([d, type], i) => {
+      const e = list[i];
+      e.distance = d;
+      e.type = type;
+      e.hp = 100_000;
+      e.id = 100_000 + i;
+      s.enemies.push(e);
+    });
+    s.gate!.hp = 0;
+    s.gate!.fallen = true;
+    t.step!(0);
+  }, [TOWERS, ENEMIES] as const);
+  // The gate's fall is drawn over 600 ms.
+  await page.waitForTimeout(1500);
+  await api(page, t => t.step!(0));
+  await page.waitForTimeout(300);
+}
+
+async function frame(page: Page) {
+  return page.evaluate(() => {
+    const t = window.__tarpit!;
+    const scene = t.game.scene.getScene('game') as unknown as {
+      boardLayout: { kind: string; width: number; height: number; scene: unknown; camera: { view: { x: number; y: number; width: number; height: number }; spec: unknown } };
+    };
+    const L = scene.boardLayout, v = L.camera.view;
+    const a = t.canvasToPage(v.x, v.y), b = t.canvasToPage(v.x + v.width, v.y + v.height);
+    const c3d = document.querySelector('canvas[data-look="3d"]')?.getBoundingClientRect();
+    const rects: Record<string, unknown> = {};
+    for (const [k, r] of Object.entries(t.uiRects())) {
+      const p = t.canvasToPage(r.x, r.y), q = t.canvasToPage(r.x + r.width, r.y + r.height);
+      rects[k] = { x: p.x, y: p.y, width: q.x - p.x, height: q.y - p.y };
+    }
+    return {
+      layout: L.kind, canvas: { width: L.width, height: L.height }, scene: L.scene, spec: JSON.parse(JSON.stringify(L.camera.spec)),
+      view: { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y },
+      canvas3d: c3d ? { x: c3d.x, y: c3d.y, width: c3d.width, height: c3d.height } : null,
+      page: { width: innerWidth, height: innerHeight }, ui: rects,
+    };
+  });
+}
+
+const VIEWS = [
+  ['upright', { width: 390, height: 844 }, 2],
+  ['sideways', { width: 844, height: 390 }, 2],
+  ['desktop', { width: 1280, height: 800 }, 1],
+] as const;
+const frames: Record<string, unknown> = {};
+const busy: Record<string, unknown> = {};
+
+for (const [name, viewport, scale] of VIEWS) {
+  test.describe(name, () => {
+    test.use({ viewport, deviceScaleFactor: scale, hasTouch: name !== 'desktop', isMobile: name !== 'desktop' });
+    const size = `${viewport.width * scale}x${viewport.height * scale}`;
+
+    test(`stills of level 31 ${name}`, async ({ page }) => {
+      test.skip(MODE !== 'stills');
+      mkdirSync(OUT, { recursive: true });
+      await open3d(page, name !== 'desktop');
+      await setQuality(page, 'full');
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${OUT}/bare-${name}-${size}.png` });
+      frames[name] = await frame(page);
+      writeFileSync(`${OUT}/frames.json`, JSON.stringify(frames, null, 2));
+      // The gate whole, then broken (a third of its HP); fallen is in the set-up below.
+      await page.screenshot({ path: `${OUT}/gate-1-whole-${name}.png` });
+      await api(page, t => { const gate = t.state!().gate!; gate.hp = gate.maxHp * 0.3; t.step!(0); });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/gate-2-broken-${name}.png` });
+      await setUp(page);
+      await page.screenshot({ path: `${OUT}/gate-3-fallen-${name}.png` });
+      for (const quality of ['full', 'light'] as const) {
+        await setQuality(page, quality);
+        await page.waitForTimeout(500);
+        await api(page, t => t.step!(0));
+        await page.screenshot({ path: `${OUT}/art-${name}-${size}-${quality}.png` });
+      }
+    });
+
+    test(`busy wave on level 31 ${name}: triangles and frame times`, async ({ page }) => {
+      test.skip(MODE !== 'busy' || name === 'desktop');
+      mkdirSync(OUT, { recursive: true });
+      await open3d(page);
+      // Six towers and 40 enemies kept on the road (the scope's measure), on the live loop.
+      await page.evaluate((towers) => {
+        const t = window.__tarpit!;
+        t.state!().gold = 5000;
+        for (const [c, r, type] of towers as [number, number, never][]) if (!t.buildAt!(c, r, type).ok) throw new Error(`build ${c},${r}`);
+        t.startWave!();
+      }, TOWERS);
+      const out: Record<string, unknown> = {};
+      for (const quality of ['full', 'light'] as const) {
+        await setQuality(page, quality);
+        const samples: { triangles: number; drawCalls: number; enemies: number }[] = [];
+        // Keep 40 walkers alive on the road for ten seconds of real time, then read the gauge.
+        await page.evaluate(`${VIEW3D}.frameGap(null)`);
+        const until = Date.now() + 10_000;
+        while (Date.now() < until) {
+          await page.evaluate(() => {
+            const t = window.__tarpit!, s = t.state!();
+            s.lives = 1000;
+            if (s.phase === 'setup') t.startWave!();
+            for (const e of s.enemies) e.hp = Math.max(e.hp, 100_000);
+            const missing = 40 - s.enemies.length;
+            if (missing > 0) t.spawnHorde!(missing);
+          });
+          const snap = await page.evaluate(`(() => { const s = ${VIEW3D}.snapshot(); return { triangles: s.triangles, drawCalls: s.drawCalls }; })()`) as { triangles: number; drawCalls: number };
+          samples.push({ ...snap, enemies: await api(page, t => t.state!().enemies.length) });
+          await page.waitForTimeout(500);
+        }
+        const snap = await page.evaluate(`${VIEW3D}.snapshot()`) as ReturnType<View3d['snapshot']>;
+        const tri = samples.map((s) => s.triangles).sort((a, b) => a - b);
+        out[quality] = {
+          medianMs: snap.medianMs, p95Ms: snap.p95Ms, graded: snap.graded, quality: snap.quality,
+          trianglesMedian: tri[Math.floor(tri.length / 2)], trianglesMax: tri.at(-1), drawCallsMax: Math.max(...samples.map((s) => s.drawCalls)),
+          enemiesMin: Math.min(...samples.map((s) => s.enemies)),
+        };
+        if (quality === 'full') await page.screenshot({ path: `${OUT}/busy-${name}-${size}.png` });
+      }
+      busy[name] = out;
+      writeFileSync(`${OUT}/busy.json`, JSON.stringify(busy, null, 2));
+      expect(Object.keys(out)).toHaveLength(2);
+    });
+  });
+}

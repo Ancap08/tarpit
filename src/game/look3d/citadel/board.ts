@@ -1,7 +1,9 @@
-// Citadel step C3: level 31's board in the 3D look, in grey. It is kept out of
-// tables.ts BOARDS: it has no kit pieces, no painted ground and no scenery,
-// and the rules every BOARDS entry is held to (boards.test.ts) are for boards
-// of that kind. index.ts and view.ts reach it through boardOf().
+// Citadel step C3: level 31's board in the 3D look. It is kept out of
+// tables.ts BOARDS: its ground stands at several heights (relief.ts) and, from
+// step C5, its art is laid from a layout file of its own (art.ts), not from
+// scenery() and the painted flat patch, so the rules every BOARDS entry is held
+// to (boards.test.ts) are not its rules; e2e/look3d-citadel-art.spec.ts holds
+// its own. index.ts and view.ts reach it through boardOf().
 import type { CameraSpec } from '../camera';
 import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../camera';
 import { MEADOW } from '../boards/meadow';
@@ -29,8 +31,8 @@ export const CITADEL_UPRIGHT: CameraSpec = {
 };
 
 export const CITADEL_BOARD: BoardKind = {
-  // A kit must be fetched for the look to load; Meadow's is the smallest. None of it is laid.
-  kit: 'meadowKit',
+  // Step C5: the citadel's shared kit, and with it tier one's layout (assets.ts LAYOUT_URLS).
+  kit: 'citadelKit',
   ground: MEADOW.ground,
   cameras: { landscape: BOARD_CAMERA, portrait: PORTRAIT_CAMERA },
   cells: CITADEL_CELLS.filter((c) => !c.high).map((c) => c.cell),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOOK3D_BUDGET_BYTES, SIZE_BUDGET_BYTES, sizeLines } from './size-budget.ts';
+import { CITADEL_ART_BUDGET_BYTES, LOOK3D_BUDGET_BYTES, SIZE_BUDGET_BYTES, sizeLines } from './size-budget.ts';
 
 const MB = 1024 * 1024;
 
@@ -39,5 +39,19 @@ describe('the size budgets', () => {
 
   it('a file beside the folder is not a 3D file', () => {
     expect(sizeLines([{ path: 'assets/look3d-notes.txt', bytes: 5 }]).look3d.bytes).toBe(0);
+  });
+
+  it('counts level 31\'s citadel art (step C5) on its own line, within the 3D look, at round five\'s 754,992 bytes', () => {
+    expect(CITADEL_ART_BUDGET_BYTES).toBe(754_992);
+    const lines = sizeLines([
+      { path: 'assets/look3d/citadel-kit-abc.glb', bytes: 400_000 },
+      { path: 'assets/look3d/citadel-t1-abc.glb', bytes: 200_000 },
+      { path: 'assets/look3d/pass-kit-abc.glb', bytes: 1_000_000 },
+      { path: 'assets/citadel-kit-abc.glb', bytes: 7 },
+    ]);
+    expect(lines.citadelArt.bytes).toBe(600_000);
+    expect(lines.citadelArt.over).toBe(false);
+    expect(lines.look3d.bytes).toBe(1_600_000);
+    expect(sizeLines([{ path: 'assets/look3d/citadel-kit-abc.glb', bytes: 754_993 }]).citadelArt.over).toBe(true);
   });
 });
