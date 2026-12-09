@@ -54,6 +54,18 @@ export const COLORS = {
   cragSnow: 0xeceee8,
   highTurf: 0x7c9a5c,
   highLip: 0xa7a493,
+  // The citadel (level 31, Classic drawing): the two terraces' drier turf, the
+  // paved ground inside the wall, the wall's stone and walk, and the ravine.
+  terraceLow: 0x6b8a50,
+  terraceHigh: 0x7a9658,
+  plateau: 0xb9ad92,
+  plateauShade: 0xa0947a,
+  wallStone: 0x8a857a,
+  wallWalk: 0xbdb7a8,
+  wallShadow: 0x3d3a34,
+  ravine: 0x2f3135,
+  ravineWall: 0x4a4a47,
+  roofSlate: 0x5d6470,
   treeShadow: 0x000000,
   treeDark: 0x2f5233,
   treeMid: 0x3b623b,

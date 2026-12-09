@@ -4,6 +4,7 @@ import { barricadePlacement, guardsPlacement } from './blockers';
 import { BOONS, type BoonId } from './boons';
 import { ENEMY_STATS, isBoss } from './enemies';
 import { repairStatus } from './gate';
+import { isSiegeLevel } from './levelTypes';
 import { tick } from './game';
 import { buildableCells, cellCenter, cellFromKey, cellKey, isWallSiteClosed, sameCell } from './grid';
 import { applyAction, densestCluster, trailCellOrder, type BuildAction, type HeadlessStepResult, type SpecialAction } from './headless';
@@ -135,7 +136,7 @@ function goodPurchase(state: GameState, rotate = false, buildLimit = Infinity, b
   const profile = threats(state);
   // A collector can sit at the gate longer than it spends in any one
   // stretch of the approach. Give that firing position extra weight.
-  const siegeGate = state.level?.keepRoads && !state.gate?.fallen ? state.gate : undefined;
+  const siegeGate = isSiegeLevel(state.level) && !state.gate?.fallen ? state.gate : undefined;
   const planForSiege = siegeGate !== undefined && !rotate;
   const traffic = new Map<string | undefined, number>();
   if (state.map.otherRoads?.length) {
@@ -504,7 +505,7 @@ function pursueFeat(player: BotPolicy, rotatePlacements: boolean): BotPolicy {
     },
     repair(state) {
       const feat = state.level?.feat ?? state.fixedFeat;
-      if (feat?.kind === 'unbroken' && state.level?.keepRoads && !rotatePlacements) return shouldRepair(state, 0.8, 70);
+      if (feat?.kind === 'unbroken' && isSiegeLevel(state.level) && !rotatePlacements) return shouldRepair(state, 0.8, 70);
       return feat?.kind !== 'noRepairs' && (player.repair?.(state) ?? false);
     },
   };
@@ -526,7 +527,7 @@ export function runBot(state: GameState, bot: BotPolicy, throughWave = Infinity,
   let peakAlive = state.enemies.length;
   let waveOneLives = state.lives;
   let setupTicks = 0;
-  const siege = state.level?.keepRoads && state.gate
+  const siege = isSiegeLevel(state.level) && state.gate
     ? { lowestHp: state.gate.hp, livesLostWithGate: 0, livesLostByWave: [] as number[] } : undefined;
   // Run the same clock on both sides of a tax trial, including the untaxed
   // control. Earlier campaigns and Free play retain their original setup.

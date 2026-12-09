@@ -1,5 +1,7 @@
 // The Old Keep is Act Four, the finale. It is a separate list behind its switch.
-// Each spawn group specifies the approach and its timing in seconds.
+// Each spawn group specifies the approach and its timing in seconds. Level 31
+// is played on the citadel's first tier (citadel.ts); 32 to 35 stay on the Old
+// Keep until each one's tier is built (docs/SCOPE-v5.md, "The citadel, tier one").
 import type { GateDef, KeepRoads, KeepSky, LevelDef } from './levelTypes';
 import { allSpecials, allTowers } from './levels';
 import type { GroupDef, WaveDef } from './types';
@@ -18,7 +20,7 @@ function harpyFlights(road: 'east' | 'west', flights: number, first: number, gap
 }
 
 export interface KeepLevel extends LevelDef {
-  readonly map: 'keep';
+  readonly map: 'keep' | 'citadel';
   readonly gate: GateDef;
   readonly keepRoads: KeepRoads;
   readonly keepSky: KeepSky;
@@ -46,8 +48,8 @@ export const KEEP_FIRST_LEVEL = 31;
 
 export const KEEP_LEVELS: readonly KeepLevel[] = [
   {
-    ...kit, id: KEEP_FIRST_LEVEL, keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
-    startGold: 295, gate: { maxHp: 9580, repairHp: 2600, repairCost: 90, yardLength: 275 },
+    ...kit, id: KEEP_FIRST_LEVEL, map: 'citadel', keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
+    startGold: 295, gate: { maxHp: 9580, repairHp: 2600, repairCost: 90, yardLength: 284 },
     waves: [
       w(e('goblin', 42, 0.9)),
       w(e('troll', 8, 5.6), e('harpy', 16, 2.2)),

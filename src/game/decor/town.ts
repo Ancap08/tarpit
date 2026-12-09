@@ -13,7 +13,8 @@ type Graphics = Phaser.GameObjects.Graphics;
 /** The last two columns above the road contain the four refused landmark cells on every map. */
 export function townBounds(map: MapDef, layout: Layout): Rect {
   const exit = map.path[map.path.length - 1];
-  const center = layout.toScreen({ x: exit.x - 32, y: exit.y - 43 });
+  // The citadel's road ends inside the wall near the board's top edge: its town stands just south of the yard's end.
+  const center = layout.toScreen(map.id === 'citadel' ? { x: exit.x - 40, y: exit.y + 50 } : { x: exit.x - 32, y: exit.y - 43 });
   const width = layout.turned ? 42 : 62;
   const height = layout.turned ? 62 : 42;
   return { x: center.x - width / 2, y: center.y - height / 2, width, height };

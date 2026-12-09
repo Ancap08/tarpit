@@ -1,4 +1,5 @@
 import keepSite from './keepSite.json' with { type: 'json' };
+import { CITADEL } from './citadel';
 import type { Cell } from './grid';
 import type { MapDef, Point, Rect, TrailPoint } from './types';
 import type { KeepRoads } from './levelTypes';
@@ -22,8 +23,12 @@ export function cottageFor(exit: Point): Rect {
 export type MapId = 'meadow' | 'switchback' | 'riverbend';
 /** The boards played as an open field: the Free play maps and the campaign's Mountain Pass. */
 export type FieldMapId = MapId | 'pass';
-/** Boards a campaign level can name: the Free play maps, the Old Keep and the Mountain Pass. */
-export type LevelMapId = FieldMapId | 'keep';
+/** Boards the game draws itself (the Classic drawing): the open fields and the citadel. */
+export type DrawnMapId = FieldMapId | 'citadel';
+/** Boards a campaign level can name: the Free play maps, the Mountain Pass, the Old Keep and the citadel. */
+export type LevelMapId = DrawnMapId | 'keep';
+/** The boards with a gate: a level on one is a siege level (levelTypes.ts `isSiegeLevel`). */
+export const SIEGE_BOARDS: readonly LevelMapId[] = ['keep', 'citadel'];
 
 const { otherRoads, ...keepGround } = keepSite;
 const keepMap: MapDef = { id: 'keep', width: MAP_WIDTH, height: MAP_HEIGHT, ...keepSite };
@@ -191,6 +196,7 @@ export function resolveMap(map: LevelMapId | MapDef | undefined, keepRoads?: Kee
   if (map === undefined) return MAPS[DEFAULT_MAP];
   if (map === 'keep') return keepRoads === 'east' ? eastKeep : keepRoads === 'west' ? westKeep : keepMap;
   if (map === 'pass') return PASS;
+  if (map === 'citadel') return CITADEL;
   return typeof map === 'string' ? MAPS[map] : map;
 }
 

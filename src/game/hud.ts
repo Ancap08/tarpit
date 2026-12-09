@@ -39,6 +39,7 @@ import {
   callEarlyStatus,
   hasNextWave,
   isBoss,
+  isSiegeLevel,
   ordinaryRechargeTicks,
   lastWave,
   TICKS_PER_SECOND,
@@ -516,7 +517,7 @@ export class Hud {
   private chargedAt = -Infinity;
   private goldTrue = 0;
 
-  constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }) {
+  constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }, citadelExit?: { x: number; y: number }) {
     const modern = skinFor(scene) === 'battle';
     this.feel = modern ? pressFeel(scene) : 'none';
     this.feelNow = modern ? feelClock(scene) : undefined;
@@ -680,7 +681,8 @@ export class Hud {
     this.specialMenu = new SpecialMenu(scene, m.menu.left, m.menu.top, handlers.onSpecialPick, layout.map.y, m.menu.size, m.menu.font);
     this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined, () => this.goldShort());
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
-    if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens);
+    // The citadel (step C1) has no painted siege screens but shows the siege gate plate: bar, label and countdown.
+    if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens || !!citadelExit, citadelExit);
     this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined, m.float ? 'iron' : undefined);
     this.pauseButton = new Button(scene, m.pause, m.portrait || m.float ? '' : PAUSE_TEXT.button, handlers.onPause, {
       bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null, material: m.float ? 'iron' : undefined,
@@ -847,8 +849,8 @@ export class Hud {
     this.drawSiegeCounter(aimText !== null);
     const preview = aimText ?? (state.phase === 'lost' || this.siegeScreens && !this.clean ? '' : this.clean ? this.cleanPreview(state) : previewText(state));
     if (this.next.text !== preview) {
-      // The Pass's goat track is a second road with no gate: it keeps the ordinary preview place.
-      const siege = state.map.id !== 'pass' && !!state.map.otherRoads?.length;
+      // A siege level with a second road moves the preview; the Pass's goat track has no gate and keeps the ordinary place.
+      const siege = isSiegeLevel(state) && !!state.map.otherRoads?.length;
       const previewX = siege && !m.portrait ? 328 : m.preview.x;
       const previewY = siege && m.portrait ? m.preview.y + 2 : m.preview.y;
       const width = m.preview.width + m.preview.x - previewX;

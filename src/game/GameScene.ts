@@ -172,6 +172,7 @@ import {
   upgradeTower,
   useSpecial,
   wavesCleared,
+  isSiegeLevel,
 } from '../sim';
 import type {
   BoonId,
@@ -182,7 +183,7 @@ import type {
   Difficulty,
   GameEvent,
   GameState,
-  FieldMapId,
+  DrawnMapId,
   LevelMapId,
   MoveResult,
   SellResult,
@@ -478,7 +479,7 @@ export class GameScene extends Phaser.Scene {
   /** The level this game runs on (set in init from the start data). */
   private difficulty: Difficulty = DEFAULT_DIFFICULTY;
   /** The map this game runs on (milestone 27; set in init from the start data). */
-  private currentMap: FieldMapId = DEFAULT_MAP;
+  private currentMap: DrawnMapId = DEFAULT_MAP;
   private campaignLevel?: GameState['level'];
   private clock = new GameClock();
   private clean = false;
@@ -716,7 +717,8 @@ export class GameScene extends Phaser.Scene {
       ? this.keepModule.createKeep(new URLSearchParams(location.search).get('survey') === '1')
       : createGame({ difficulty: this.difficulty, map: this.currentMap, level: this.campaignLevel }));
     const base = currentLayout();
-    const rentOverdue = this.state.level?.id === KEEP_FIRST_LEVEL;
+    // Level 31's Rent Overdue art belongs to the Painted Old Keep; on the citadel level 31 is drawn plainly.
+    const rentOverdue = this.state.level?.id === KEEP_FIRST_LEVEL && this.state.map.id === 'keep';
     this.siegeView = undefined;
     const clean = this.modernInterface && (this.state.map.id !== 'keep' || this.siegeScreens);
     const flat = clean ? (base.turned ? cleanPortrait(this.scale.parentSize, !!this.state.level?.taxes, this.siegeScreens)
@@ -917,7 +919,8 @@ export class GameScene extends Phaser.Scene {
       onPick: (type) => this.togglePick(type),
       onSpecial: () => this.onSpecialButton(),
       onSpecialPick: (type) => this.selectSpecial(type),
-    }, this.layout, towerIcon, this.pauseOnResult, this.siegeScreens, this.state.map.path[0]);
+    }, this.layout, towerIcon, this.pauseOnResult, this.siegeScreens, this.state.map.path[0],
+      this.state.map.id === 'citadel' ? this.state.map.path.at(-1) : undefined);
     this.roadBanners = this.siegeScreens ? new RoadBanners(this, this.layout, this.state) : undefined;
     const actorsStart = this.children.length;
     this.siegeActors = this.siegeScreens && (this.state.windows || this.state.wallSiteTax)
@@ -2227,7 +2230,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.keepModule) this.town.update(this.state, this.animationTime);
     this.living?.update(this.state, this.pick !== null || this.press?.active === true);
     this.ground.clear();
-    if (this.state.map.id === 'keep') {
+    if (isSiegeLevel(this.state)) {
       if (!this.keep?.outerGate) drawSiegeRoads(this.ground, this.state);
       drawGateMarker(this.ground, this.state.gate, this.layout, this.keep?.outerGate);
       if (this.siegeGate && this.keep?.outerGate) {

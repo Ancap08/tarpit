@@ -1,7 +1,7 @@
 // The 3D look's chunk. The main bundle imports this file only with
 // import(): for ?look=3d's review scenario, and (milestone 65) for a game in
 // the 3D look, the title's choice or the default.
-import { isMapId, levelMap, type Cell, type FieldMapId, type KeepSky, type LevelDef, type MapDef } from '../../sim';
+import { isMapId, levelMap, type Cell, type DrawnMapId, type FieldMapId, type KeepSky, type LevelDef, type MapDef } from '../../sim';
 import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
@@ -79,7 +79,7 @@ export function hasBoard(map: string): map is FieldMapId {
  * `map` (no level: every tower, enemy and special may appear, so all their
  * models are fetched). The review switches still apply (?camera=, ?was=, ...).
  */
-export async function loadLook3dGame(level: LevelDef | undefined, map: FieldMapId): Promise<Look3d> {
+export async function loadLook3dGame(level: LevelDef | undefined, map: DrawnMapId): Promise<Look3d> {
   const id = level && level.map !== 'keep' ? level.map : map;
   if (!hasBoard(id)) throw new Error(`The 3D look has no board for ${id}`);
   const models = level ? modelsFor(level) : [...new Set([...modelsFor(castLevel(id)), ...modelsFor(paradeLevel(id))])].sort();

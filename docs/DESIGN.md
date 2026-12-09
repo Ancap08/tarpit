@@ -3060,13 +3060,16 @@ or west road. The night storm and dawn prints show both approaches.
 
 | Level | Name | Roads | Sky | Gold | HP scale | Gate HP | Yard px | Repair HP | Gold per full repair | Third star | Wall-site rule |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| 21 | Rent Overdue | east | dusk | 295 | 1 | 9580 | 275 | 2600 | 90 | Unbroken | — |
+| 21 | Rent Overdue | east | dusk | 295 | 1 | 9580 | 284 | 2600 | 90 | Unbroken | — |
 | 22 | Feather Beds | west | dusk | 240 | 1.12 | 4800 | 160 | 1900 | 66 | Not a nail | — |
 | 23 | Both Roads | both | night storm | 275 | 1.08 | 16900 | 330 | 3700 | 72 | Unbroken | Royal Survey at (13, 7) and (23, 13) |
 | 24 | Quartering | both | night storm | 285 | 1 | 21000 | 290 | 4200 | 80 | Not a nail | Quartering, 80 gold at (22, 10) |
 | 25 | The Final Notice | both | dawn | 295 | 1.25 | 16900 | 295 | 4300 | 105 | Unbroken | — |
 
-Level 21 has no pillow windows. Level 22 has west windows at
+Level 21 (now level 31) is played on the citadel, not the Old Keep (citadel
+step C1): its road runs 1,608.8 px from the east edge, and the 284 px yard
+puts the gate at 1,324.8 px, at the bridge's gate end (452, 104). Its other
+numbers are unchanged. Level 21 has no pillow windows. Level 22 has west windows at
 (540, 325) covering 572–620 trail px and (564, 170) covering 690–751
 trail px. Levels 23 and 25 have west windows at the same screen positions
 covering 170–420 and 320–510 trail px. Level 24 covers 443–472 and

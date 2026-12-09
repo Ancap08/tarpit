@@ -50,7 +50,7 @@ import type { ButtonOptions } from './ui/button';
 // score.
 
 import Phaser from 'phaser';
-import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, MAP_IDS, MAPS, type Difficulty, type FieldMapId, type MapId, type LevelDef } from '../sim';
+import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, MAP_IDS, MAPS, type Difficulty, type DrawnMapId, type MapId, type LevelDef } from '../sim';
 import { loadEnemySheets } from './anim/enemySprites';
 import { drawMapThumbnail } from './draw/map';
 import { loadKeepThumbnails } from './draw/keepThumbnail';
@@ -170,8 +170,8 @@ export interface GameStartData {
   campaignKeep?: boolean;
   level?: LevelDef;
   difficulty: Difficulty;
-  /** The map (milestone 27); Meadow when left out. A campaign level may name the Mountain Pass. */
-  map?: FieldMapId;
+  /** The map (milestone 27); Meadow when left out. A campaign level may name the Mountain Pass or the citadel. */
+  map?: DrawnMapId;
   painted?: PaintedAssets;
   classicTowerIcons?: ClassicTowerIcons;
   paintedFallback?: boolean;
@@ -833,14 +833,15 @@ export class TitleScene extends Phaser.Scene {
   private startGame(data: GameStartData): void {
     if (this.starting || this.restartPending) return;
     this.starting = true;
-    // Milestone 65: the 3D look, where it can be drawn; Painted where it cannot.
+    // Milestone 65: the 3D look, where it can be drawn; Painted where it cannot. The citadel has no 3D board
+    // yet (step C3 of its scope): it plays in the Classic drawing, and the 3D look stays chosen for other levels.
     const chosen = this.lookStore.get(), look = chosen === '3d' && no3d ? 'painted' : chosen;
-    if (look === '3d') {
+    if (look === '3d' && data.map !== 'citadel') {
       void this.start3d(data);
       return;
     }
-    // The Mountain Pass has no painted board yet: it plays in Classic whatever look is chosen.
-    const paintedMap = look === 'painted' && data.map !== 'pass' ? data.map ?? DEFAULT_MAP : undefined;
+    // The Mountain Pass and the citadel have no painted board: they play in Classic whatever look is chosen.
+    const paintedMap = look === 'painted' && data.map !== 'pass' && data.map !== 'citadel' ? data.map ?? DEFAULT_MAP : undefined;
     if (!paintedMap) {
       if (newInterface()) void this.startClassic(data);
       else this.scene.start('game', data);

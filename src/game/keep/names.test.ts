@@ -29,7 +29,8 @@ describe('private Act Three words and route', () => {
       expect(tips.length).toBeLessThanOrEqual(3);
       expect(Math.max(...tips.map(tip => tip.length))).toBeLessThanOrEqual(61);
     }
-    expect(keepSelection(`?keep=${level.id}`)?.level).toBe(level);
+    // Level 31 is played on the citadel: the Keep exhibition link does not open it.
+    expect(keepSelection(`?keep=${level.id}`)?.level).toBe(level.map === 'keep' ? level : undefined);
   });
 
   it('uses the site count on the Survey card and has the exact window tips', () => {
