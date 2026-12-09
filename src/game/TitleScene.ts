@@ -406,7 +406,6 @@ export class TitleScene extends Phaser.Scene {
       const lastOf = (act: CampaignAct) => actLevels(act).at(-1)!.id;
       const actOpen = (act: CampaignAct) => act === 1 ||
         (act <= lastAct && campaignOpen(progress, actLevels(act)[0].id, this.actFour, ownerMode));
-      const secondActOpen = actOpen(2);
       const showLock = (id: number) => {
         this.lockedMessage = lockedLevelText(id);
         this.lockLabel?.setText(this.lockedMessage);
@@ -415,7 +414,7 @@ export class TitleScene extends Phaser.Scene {
         if (!actOpen(act)) showLock(lastOf((act - 1) as CampaignAct));
         else if (act !== this.act) this.visit('levelMap', undefined, act);
       };
-      this.lockLabel = (printed ? drawPaperMap : drawCampaignMap)(this, portrait, this.mapStops, this.lockedMessage, this.act, secondActOpen, this.action, stop => {
+      this.lockLabel = (printed ? drawPaperMap : drawCampaignMap)(this, portrait, this.mapStops, this.lockedMessage, this.act, this.action, stop => {
         if (stop.open) this.visit('levelCard', stop.id);
         else {
           const next = this.mapStops.find(candidate => candidate.next);

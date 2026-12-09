@@ -50,8 +50,8 @@ function backButton(portrait: boolean, action: Action, back: () => void) {
 
 export function drawCampaignMap(
   scene: Phaser.Scene, portrait: boolean, stops: CampaignStop[], lockedMessage: string | null,
-  act: CampaignAct, secondActOpen: boolean, action: Action, select: (stop: CampaignStop) => void,
-  switchAct: (act: CampaignAct) => void, back: () => void, actsOpen?: readonly boolean[],
+  act: CampaignAct, action: Action, select: (stop: CampaignStop) => void,
+  switchAct: (act: CampaignAct) => void, back: () => void, actsOpen: readonly boolean[],
 ): Phaser.GameObjects.Text {
   const width = scene.scale.width;
   const g = scene.add.graphics();
@@ -110,32 +110,21 @@ export function drawCampaignMap(
   }
   const y = portrait ? 1030 : 487;
   const height = portrait ? 82 : 55;
-  const buttonWidth = portrait ? 196 : 200;
-  const gap = portrait ? 16 : 24;
-  if (actsOpen === undefined) {
-    action('title:back', { x: width / 2 - gap / 2 - buttonWidth, y, width: buttonWidth, height }, CAMPAIGN_TEXT.back, back);
-    const target = { x: width / 2 + gap / 2, y, width: buttonWidth, height };
-    const other = action('title:act', target, act === 1 ? CAMPAIGN_TEXT.actTwo : CAMPAIGN_TEXT.actOne, () => switchAct(act === 1 ? 2 : 1), 24);
-    if (!secondActOpen) {
-      other.setLocked(true);
-      lock(scene.add.graphics(), target.x + 20, y + height / 2, 16);
-    }
-  } else {
-    // Back and one tab for each act share the row.
-    const count = actsOpen.length + 1;
-    const gap = portrait ? 6 : 8;
-    const w = portrait ? Math.floor((452 - gap * (count - 1)) / count) : 140;
-    const left = (width - count * w - (count - 1) * gap) / 2;
-    const size = portrait ? (count <= 4 ? 24 : 20) : 23;
-    action('title:back', { x: left, y, width: w, height }, CAMPAIGN_TEXT.back, back, size);
-    actsOpen.forEach((open, index) => {
-      const target = (index + 1) as CampaignAct;
-      const tab = action(`title:act:${target}`, { x: left + target * (w + gap), y, width: w, height },
-        CAMPAIGN_TEXT.actTabs[index], () => switchAct(target), size);
-      tab.setLocked(!open);
-      tab.setPicked(target === act);
-    });
-  }
+  // Back and one tab for each act share the row.
+  const count = actsOpen.length + 1;
+  const gap = portrait ? 6 : 8;
+  const w = portrait ? Math.floor((452 - gap * (count - 1)) / count) : 140;
+  const left = (width - count * w - (count - 1) * gap) / 2;
+  const size = portrait ? (count <= 4 ? 24 : 20) : 23;
+  action('title:back', { x: left, y, width: w, height }, CAMPAIGN_TEXT.back, back, size);
+  actsOpen.forEach((open, index) => {
+    const target = (index + 1) as CampaignAct;
+    const tab = action(`title:act:${target}`, { x: left + target * (w + gap), y, width: w, height },
+      CAMPAIGN_TEXT.actTabs[index], () => switchAct(target), size);
+    tab.setLocked(!open);
+    tab.setPicked(target === act);
+  });
+
   const legend = act > 1 ? CAMPAIGN_TEXT.featStar : '';
   return label(scene, width / 2, portrait ? 973 : 446, lockedMessage ?? legend, 22, ink);
 }

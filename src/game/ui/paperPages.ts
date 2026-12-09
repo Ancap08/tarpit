@@ -287,8 +287,8 @@ export function drawPaperTitle(scene: Scene, portrait: boolean, first: boolean, 
 
 export function drawPaperMap(
   scene: Scene, portrait: boolean, stops: CampaignStop[], lockedMessage: string | null,
-  act: CampaignAct, secondActOpen: boolean, action: CardAction, select: (stop: CampaignStop) => void,
-  switchAct: (act: CampaignAct) => void, back: () => void, actsOpen?: readonly boolean[],
+  act: CampaignAct, action: CardAction, select: (stop: CampaignStop) => void,
+  switchAct: (act: CampaignAct) => void, back: () => void, actsOpen: readonly boolean[],
 ): Text {
   const p = new PaperPage(scene, portrait, action, 872);
   p.back(back);
@@ -360,20 +360,14 @@ export function drawPaperMap(
   const status = p.label(lockedMessage ?? (act > 1 ? CAMPAIGN_TEXT.featStar : ''), portrait ? 22 : 14, p.inner, PRINT.muted);
   p.place(status, statusY);
   const tabY = statusY + (portrait ? 42 : 24);
-  if (actsOpen === undefined) {
-    const other = act === 1 ? 2 : 1;
-    const tab = p.button('act', p.row(0, 1, tabY), actNames[other - 1], () => switchAct(other),
-      { icon: act === 1 && !secondActOpen ? 'lock' : 'arrow' });
-    tab.setLocked(act === 1 && !secondActOpen);
-  } else {
-    actsOpen.forEach((open, index) => {
-      const target = (index + 1) as CampaignAct;
-      const tab = p.button(`act:${target}`, p.row(index, actsOpen.length, tabY), CAMPAIGN_TEXT.actTabs[index],
-        () => switchAct(target), { primary: target === act, icon: open ? undefined : 'lock' }, portrait ? 20 : 17);
-      tab.setLocked(!open);
-      tab.setPicked(target === act);
-    });
-  }
+  actsOpen.forEach((open, index) => {
+    const target = (index + 1) as CampaignAct;
+    const tab = p.button(`act:${target}`, p.row(index, actsOpen.length, tabY), CAMPAIGN_TEXT.actTabs[index],
+      () => switchAct(target), { primary: target === act, icon: open ? undefined : 'lock' }, portrait ? 20 : 17);
+    tab.setLocked(!open);
+    tab.setPicked(target === act);
+  });
+
   p.panel(top, tabY + p.tap + p.pad - top);
   p.arrive();
   return status;
