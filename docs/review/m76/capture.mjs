@@ -1,11 +1,13 @@
 // Milestone 76 pictures: `node docs/review/m76/capture.mjs [base-url]` against
 // a served build (default http://localhost:4176/). The real game in the 3D
-// look (?test=1&ui=new&look=3d, the review scenario) on the Mac's GPU, at
-// 390 x 844, 360 x 640 and 430 x 932, today's upright screen and the same
-// screen with &upright=timber, in play, with a tower's panel open, with its
-// upgrade choices, paused, with a reward held and its detail open, and with a
-// reward offered; and the sideways controls at 844 x 390 (layout A). Writes
-// the single pictures and the sheet into this folder.
+// look (?test=1&ui=new&look=3d, the review scenario) on the Mac's GPU: the
+// upright phone in timber at 390 x 844 in play, with a tower's panel open,
+// with its upgrade choices, paused, with a reward held and its detail open,
+// and with a reward offered; in play at 360 x 640 and 430 x 932; and the
+// sideways controls at 844 x 390 (layout A) in play and with the upgrade
+// choices. Writes them and the sheet into this folder. The teal "before"
+// pictures (before-teal-*.jpg) were taken at commit 37e09be, when the teal
+// upright screen was still drawn; this script does not retake them.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,39 +65,34 @@ async function shoot(size, query, state, file) {
   }
   // Panels slide in on the real clock; give them time to settle before the picture.
   await page.waitForTimeout(700);
-  await page.screenshot({ path: join(OUT, file), type: 'jpeg', quality: 80 });
+  await page.screenshot({ path: join(OUT, file), type: 'jpeg', quality: 72 });
   await context.close();
 }
 
 const name = (look, state, size) => `${look}-${state}-${size.width}x${size.height}.jpg`;
-for (const size of UPRIGHT) {
-  for (const state of STATES) {
-    await shoot(size, '', state, name('today', state, size));
-    await shoot(size, '&upright=timber', state, name('timber', state, size));
-  }
-}
-for (const state of STATES) await shoot(SIDEWAYS, '&layout=a', state, name('sideways', state, SIDEWAYS));
+for (const state of STATES) await shoot(UPRIGHT[0], '', state, name('timber', state, UPRIGHT[0]));
+for (const size of UPRIGHT.slice(1)) await shoot(size, '', 'play', name('timber', 'play', size));
+for (const state of ['play', 'choices']) await shoot(SIDEWAYS, '&layout=a', state, name('sideways', state, SIDEWAYS));
 
-// The sheet: one column a phone can scroll, each state today beside timber at 390 x 844, then the
-// other two sizes, then the sideways controls beside the upright ones.
+// The sheet: one column a phone can scroll, each state before (teal) beside after (timber) at 390 x 844,
+// then the other two sizes, then the sideways controls.
 const img = (file, width) => `<img src="data:image/jpeg;base64,${readFileSync(join(OUT, file)).toString('base64')}" style="width:${width}px">`;
-const pair = (state, size, width) => `<div class="row"><figure>${img(name('today', state, size), width)}<figcaption>Today</figcaption></figure>
+const pair = (state, size, width) => `<div class="row"><figure>${img(name('before-teal', state, size), width)}<figcaption>Before (teal)</figcaption></figure>
   <figure>${img(name('timber', state, size), width)}<figcaption>Timber</figcaption></figure></div>`;
 const sections = [
   ...STATES.map(state => `<h2>${CAPTIONS[state]}, 390 x 844</h2>${pair(state, UPRIGHT[0], 380)}`),
-  `<h2>In play, 360 x 640 and 430 x 932 (today, timber)</h2><div class="row">${UPRIGHT.slice(1).flatMap(size =>
-    ['today', 'timber'].map(look => `<figure>${img(name(look, 'play', size), 185)}<figcaption>${size.width} x ${size.height}, ${look}</figcaption></figure>`)).join('')}</div>`,
-  ...['play', 'choices'].map(state => `<h2>${CAPTIONS[state]}: sideways (844 x 390, as shipped) and upright in timber</h2>
-    <div class="row"><figure>${img(name('sideways', state, SIDEWAYS), 780)}</figure></div>
-    <div class="row" style="margin-top:10px"><figure>${img(name('timber', state, UPRIGHT[0]), 380)}</figure></div>`),
+  `<h2>In play, 360 x 640 and 430 x 932</h2><div class="row">${UPRIGHT.slice(1).map(size =>
+    `<figure>${img(name('timber', 'play', size), 380)}<figcaption>${size.width} x ${size.height}</figcaption></figure>`).join('')}</div>`,
+  ...['play', 'choices'].map(state => `<h2>${CAPTIONS[state]}, sideways (844 x 390)</h2>
+    <div class="row"><figure>${img(name('sideways', state, SIDEWAYS), 780)}</figure></div>`),
 ];
 const page = await browser.newPage({ deviceScaleFactor: 1, viewport: { width: 800, height: 800 } });
 await page.setContent(`<body style="margin:0;background:#1f1a14;color:#f7e7bd;font:22px system-ui">
   <div id="s" style="width:780px;padding:10px">
   <h1 style="font-size:30px;margin:6px 0 4px">Milestone 76: the upright phone in timber and brass</h1>
-  <p style="margin:0 0 10px;color:#cdbb9f">Left: today. Right: with the review switch &amp;upright=timber. Same controls, same places, same sizes.</p>
+  <p style="margin:0 0 10px;color:#cdbb9f">Left: before (teal). Right: timber, now the upright phone's only look. Same controls, same places, same sizes.</p>
   ${sections.join('\n')}</div>
   <style>h2{font-size:24px;margin:18px 0 6px}.row{display:flex;gap:10px}figure{margin:0}img{display:block;border:1px solid #7a5a2c}
   figcaption{font-size:18px;color:#cdbb9f;padding-top:3px}</style></body>`);
-await page.locator('#s').screenshot({ path: join(OUT, 'upright-timber-sheet.jpg'), type: 'jpeg', quality: 74 });
+await page.locator('#s').screenshot({ path: join(OUT, 'upright-timber-sheet.jpg'), type: 'jpeg', quality: 62 });
 await browser.close();
