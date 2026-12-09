@@ -113,7 +113,7 @@ function fields(): HTMLCanvasElement {
       const plateau = s < RAVINE[0] ? 1 : 0, top = onTopTerrace(x, y) ? 1 : 0;
       const north = smooth(-200, -520, y);
       const d = roadDistance(x, y), c = cellDistance(x, y);
-      lay(layers.deep, plateau * smooth(64, 30, d) * 0.9);
+      lay(layers.deep, plateau * smooth(70, 30, d));
       // Snow: little on the low ground, more on the terraces, most on the plateau and to the north; never on the road or a cell.
       const frac = 0.05 + 0.1 * top + 0.14 * plateau + 0.3 * north;
       // In the yard (the plateau, in the wall's shade) the snow keeps further off the road, and the turf
@@ -193,7 +193,7 @@ function road(ctx: CanvasRenderingContext2D): void {
   ctx.lineTo(GROUND_RECT.x, RAVINE[0] - GROUND_RECT.x);
   ctx.closePath();
   ctx.clip();
-  stroke(32, 'rgba(244, 240, 228, 0.4)', 2);
+  stroke(32, 'rgba(244, 240, 228, 0.55)', 2);
   ctx.restore();
   const rand = mulberry(3180);
   const points = along(line, 2);

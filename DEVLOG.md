@@ -11952,3 +11952,38 @@ prices back to 25 px on a taller tag, darker inks for dimmed tags, the
 now say why timber differs. Lesson: a look behind a switch needs the
 existing size and contrast checks run with the switch on before review;
 read a test run's whole summary, and rerun a suspect list without retries.
+
+## 2026-12-09: citadel step C5, tier one's art on level 31
+
+Round five's look A, exported from Blender (`scripts/art/c5_citadel_art.py`)
+and drawn in the 3D look (`src/game/look3d/citadel/art.ts`, `paint.ts`).
+What went wrong on the way:
+
+- The first export was 558 KB for the layout and 611 KB for the kit, over
+  round five's 755 KB for both: float vertex colours, a normal on every
+  corner and a JSON node for each of 514 placements. A small packer
+  (`scripts/art/citadel/glb_pack.py`) quantises colours, welds flat meshes
+  and folds placements into accessors: 408,532 and 190,524 bytes.
+- Blender named the kit's nodes `Wall.001` and so on, because the scene
+  held placed copies of the same names. The game found pieces by node name;
+  the new art test found the mismatch. The packer now names each node from
+  its mesh.
+- Some ground faces are wound clockwise seen from above. A one-sided ground
+  material left holes through which the sky showed on the plateau. The
+  ground is drawn from both sides, as the file's material says.
+- The first road contrast test passed `lab()` colours into `deltaE()`,
+  which converts again, and read about 17 where the road differs from the
+  turf by about 40. Comparing it with the same measure on the stills
+  (`road_contrast.py`) showed it. The test now passes sRGB colours.
+- The first busy wave drew 645k triangles, against 245k for the grey board
+  on this Mac (234k on the owner's iPhone). One instanced mesh for every
+  copy of a piece is never culled, and every tree and house cast a shadow
+  into a map that covers the mountainside. The copies are now drawn in
+  patches of 6 by 6 cells; only copies on the board or within a cell of it
+  cast shadows; the Pass kit's houses, trees and rocks cast them on the full
+  setting only. A busy wave is now 281k to 320k. The same test read 2 towers
+  for 6, because the view's count leaves out the machines; it now counts the
+  rules' towers.
+- Under the game's light the art came out about a third darker than in
+  round five's Blender stills. Its two materials are drawn 1.3 times
+  brighter; nothing else in the scene changed.

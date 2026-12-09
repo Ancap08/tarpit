@@ -14,7 +14,7 @@
 // Reads the game only through window.__tarpit (test mode).
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { api } from '../../../e2e/campaign';
+import { api, mapPress, press } from '../../../e2e/campaign';
 import { openCitadel } from '../../../e2e/citadel';
 
 const OUT = process.env.OUT ?? 'docs/review/citadel-c5/capture';
@@ -134,6 +134,18 @@ for (const [name, viewport, scale] of VIEWS) {
         await api(page, t => t.step!(0));
         await page.screenshot({ path: `${OUT}/art-${name}-${size}-${quality}.png` });
       }
+      // The marks on the art: a Longbow about to be placed on the knoll (its reach and the cell mark), then the
+      // Cannon on the top terrace selected (its reach and the selection ring).
+      const touch = name !== 'desktop';
+      await press(page, 'bar:longbow', touch);
+      await mapPress(page, 14, 12, touch);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${OUT}/marks-place-${name}.png` });
+      await page.keyboard.press('Escape');
+      await press(page, 'bar:longbow', touch);
+      await mapPress(page, 19, 8, touch);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${OUT}/marks-select-${name}.png` });
     });
 
     test(`busy wave on level 31 ${name}: triangles and frame times`, async ({ page }) => {
@@ -181,4 +193,24 @@ for (const [name, viewport, scale] of VIEWS) {
       expect(Object.keys(out)).toHaveLength(2);
     });
   });
+}
+
+// MODE=boards: every other 3D board, before the first wave, still (no wind), on the full setting, upright and
+// sideways; run against this checkout and against main's build to show they draw the same.
+for (const board of ['meadow', 'riverbend', 'switchback', 'pass'] as const) {
+  for (const [name, viewport] of [['upright', { width: 390, height: 844 }], ['sideways', { width: 844, height: 390 }]] as const) {
+    test.describe(`board ${board} ${name}`, () => {
+      test.use({ viewport, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      test(`still of ${board} ${name}`, async ({ page }) => {
+        test.skip(MODE !== 'boards');
+        mkdirSync(OUT, { recursive: true });
+        await page.goto(`/?test=1&board=${board}&was=motion&look=3d`, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+        await setQuality(page, 'full');
+        await page.waitForTimeout(1500);
+        await api(page, t => t.step!(0));
+        await page.screenshot({ path: `${OUT}/board-${board}-${name}.png` });
+      });
+    });
+  }
 }
