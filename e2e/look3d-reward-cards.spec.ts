@@ -169,8 +169,8 @@ test('a card held down looks pressed, and picks its reward when let go', async (
   const card = (await readPanel(page, OFFERS[0])).cards[1];
   const points = await page.evaluate((r) => {
     const t = window.__tarpit!;
-    // The middle of the card, and a point on its parchment near its lower right corner.
-    return { press: t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2), sheet: t.canvasToPage(r.x + r.width - 34, r.y + r.height - 24) };
+    // The middle of the card, and a point on its parchment beside the medallion, clear of the text and the corner plates.
+    return { press: t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2), sheet: t.canvasToPage(r.x + r.width - 40, r.y + r.height * 0.3) };
   }, card.rect);
   await page.mouse.move(points.press.x, points.press.y);
   const up = await inkAt(page, points.sheet.x, points.sheet.y);
