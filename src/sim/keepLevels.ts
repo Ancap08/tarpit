@@ -47,15 +47,17 @@ const quarteringWindows = [
 export const KEEP_FIRST_LEVEL = 31;
 
 export const KEEP_LEVELS: readonly KeepLevel[] = [
+  // Level 31's numbers are the citadel retune Kyle chose on 2026-12-09 (DECISIONS.md;
+  // before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8/14/10).
   {
     ...kit, id: KEEP_FIRST_LEVEL, map: 'citadel', keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
-    startGold: 295, gate: { maxHp: 9580, repairHp: 2600, repairCost: 90, yardLength: 284 },
+    startGold: 290, gate: { maxHp: 4800, repairHp: 1300, repairCost: 45, yardLength: 284 },
     waves: [
       w(e('goblin', 42, 0.9)),
-      w(e('troll', 8, 5.6), e('harpy', 16, 2.2)),
+      w(e('troll', 4, 5.6), e('harpy', 16, 2.2)),
       w(e('shieldbearer', 43, 0.95), ...harpyFlights('east', 3, 8, 8.2)),
       w(e('wolf', 45, 0.95), ...harpyFlights('east', 8, 5, 5.6)),
-      w(e('troll', 14, 3.5), e('goblin', 20, 2.4, 7), ...harpyFlights('east', 6, 8, 7)),
+      w(e('troll', 8, 3.5), e('goblin', 20, 2.4, 7), ...harpyFlights('east', 6, 8, 7)),
       w(e('shieldbearer', 52, 0.85), e('troll', 10, 1.2, 43), ...harpyFlights('east', 10, 5, 5.1)),
     ],
   },

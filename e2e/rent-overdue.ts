@@ -7,6 +7,10 @@ import { mapPress, press } from './campaign';
 import { keepId } from './campaignOrder';
 import { measureGateSockets, measureRentBattle } from './rent-battle-measure';
 
+/**
+ * The painted Rent Overdue keep, as it was opened before level 31 moved to the citadel.
+ * `?keep=31` now opens nothing, so every suite that calls this is skipped with a reason.
+ */
 export async function openRentOverdue(page: Page, ui: string) {
   await page.goto(`/?test=1&owner=1&keep=${keepId(1)}&ui=${ui}`);
   await page.waitForFunction(() => !!window.__tarpit?.keep?.());

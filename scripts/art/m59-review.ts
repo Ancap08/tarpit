@@ -1,4 +1,9 @@
 // Serve the production build on 4581, then run with Node's TypeScript stripping.
+//
+// Historical (milestone 59): its `?keep=21` links are the Old Keep's numbers before
+// milestone 66 moved the Keep to 31 to 35, and Rent Overdue (now level 31) is
+// played on the citadel, which has no `?keep=` link. It no longer reaches the
+// keep it reviewed; docs/review/m59 holds its results.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

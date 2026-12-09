@@ -1,5 +1,5 @@
 // Verifier (Claude Sonnet) for milestone 52b: the real Old Keep levels
-// (?keep=31 to ?keep=35 since Act Three took 21 to 25) at the sizes of each project. Plain controls only:
+// (?keep=32 to ?keep=35; level 31 is played on the citadel, which has no ?keep= link) at the sizes of each project. Plain controls only:
 // judge that they can be seen, hit and understood, not that they are pretty.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
@@ -218,7 +218,6 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
           return Object.keys(scene['roadBanners']!.rects()).sort();
         });
         expect(banners).toEqual(roads.map(road => `road:${road}`).sort());
-        if (checkCopy && level.id === keepId(1)) expect(texts.some(t => t.text === 'The gate holds walkers. Repair it between waves.')).toBe(true);
         const clearances: Awaited<ReturnType<typeof siegeClearances>> = [];
         for (let wave = 0; wave < level.waves.length; wave++) {
           const issues = await checkCleanSetup(page, wave, checkCopy);
