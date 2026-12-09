@@ -16,10 +16,11 @@ import { GUARD_KIND, UPGRADE_MARKS, type ShotKind } from './tables';
 import { BARRICADE_AIM_REASONS } from '../names';
 import { PATH_WIDTH } from '../draw/map';
 import { GUARD_FOOT } from './guardFile';
+import { Drape, type Ground } from './drape';
 
 const PUFFS = 1024;
-/** Numbers kept for each puff. */
-const ROW = 15;
+/** Numbers kept for each puff (the last: the ground's height where it was let go, under which it does not fall). */
+const ROW = 16;
 /** Soft-edged puffs of each kind (fire, smoke) at once. */
 const SOFT = 384;
 const MARKS = 40;
@@ -38,6 +39,8 @@ export interface EnemySpot {
   /** Radius of the ring under it, in sim px. */
   girth: number;
   height: number;
+  /** The ground's height under it (0 but on raised or uneven ground): `altitude` less this is how high it flies. */
+  ground: number;
 }
 
 /** A special being aimed: the circle shown on the ground. */
@@ -74,6 +77,10 @@ interface Mark {
   hold: number;
   /** It grows quick then slowing, not evenly. */
   ease: boolean;
+  /** On uneven ground (the citadel): its two laid shapes, made at load, and the one it wears now. */
+  disc: Drape | null;
+  band: Drape | null;
+  drape: Drape | null;
 }
 
 interface TowerMarks {
@@ -145,10 +152,19 @@ export class BoardFx implements Puffer {
   private frame = 0;
   private time = 0;
   private shows = true;
+  /** The aiming circle laid on uneven ground (made only there). */
+  private readonly aimDisc: Drape | null;
+  private readonly aimBand: Drape | null;
 
-  /** `lift` is the ground's height at a board point (milestone 70, rise.ts): what marks a tower on a high cell stands on its slab. */
-  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false, town?: { x: number; y: number; height: number }, private readonly lift: (x: number, z: number) => number = () => 0) {
-    this.specials = new Specials(scene, this, night, town);
+  /**
+   * `lift` is the ground's height at a board point (milestone 70, rise.ts): what marks a tower on a high cell stands on its slab.
+   * `ground` is given only on uneven ground (the citadel, step C3): every effect then stands on it and every mark on the
+   * ground is laid on it (drape.ts). Without it everything is drawn as on the flat boards.
+   */
+  constructor(private readonly scene: THREE.Scene, private readonly assets: Look3dAssets, night = false, town?: { x: number; y: number; height: number }, private readonly lift: (x: number, z: number) => number = () => 0, private readonly ground: Ground | null = null) {
+    this.specials = new Specials(scene, this, night, town, ground);
+    this.aimDisc = ground ? new Drape('disc', 48, 8) : null;
+    this.aimBand = ground ? new Drape('band', 72, 1, 0.9) : null;
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ fog: false }), PUFFS);
     this.puffs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.puffs.frustumCulled = false;
@@ -178,7 +194,8 @@ export class BoardFx implements Puffer {
       mesh.visible = false;
       mesh.frustumCulled = false;
       scene.add(mesh);
-      this.marks.push({ mesh, plain, mapped, born: -1e9, life: 0, from: 0, to: 0, grow: 1, opacity: 0, hold: 0, ease: false });
+      const disc = ground ? new Drape('disc', 48, 8) : null, band = ground ? new Drape('band', 72, 1, 0.95) : null;
+      this.marks.push({ mesh, plain, mapped, born: -1e9, life: 0, from: 0, to: 0, grow: 1, opacity: 0, hold: 0, ease: false, disc, band, drape: null });
     }
     this.warm();
     const rings = (color: number) => {
@@ -191,8 +208,9 @@ export class BoardFx implements Puffer {
     };
     this.tarRings = rings(TAR);
     this.burnRings = rings(BURN);
-    this.aimFill = new THREE.Mesh(this.discGeometry, flatMaterial(0xffffff, 0.22));
-    this.aimEdge = new THREE.Mesh(this.ringGeometry, flatMaterial(0xffffff, 0.95));
+    this.aimFill = new THREE.Mesh(this.aimDisc?.geometry ?? this.discGeometry, flatMaterial(0xffffff, 0.22));
+    this.aimEdge = new THREE.Mesh(this.aimBand?.geometry ?? this.ringGeometry, flatMaterial(0xffffff, 0.95));
+    if (ground) this.aimFill.frustumCulled = this.aimEdge.frustumCulled = false;
     const cross = this.aimCross;
     for (const turn of [0, Math.PI / 2]) {
       const bar = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.4).rotateX(-Math.PI / 2), flatMaterial(0xfff6d8, 0.95));
@@ -277,6 +295,12 @@ export class BoardFx implements Puffer {
     this.colour.set(to).multiplyScalar(gain);
     p[o + 11] = this.colour.r; p[o + 12] = this.colour.g; p[o + 13] = this.colour.b;
     p[o + 14] = soft;
+    p[o + 15] = this.ground ? this.ground(x, z) : 0;
+  }
+
+  /** The height of uneven ground at (x, z); 0 on the flat boards, where effects keep their own heights. */
+  private g(x: number, z: number): number {
+    return this.ground ? this.ground(x, z) : 0;
   }
 
   /** `count` puffs thrown out from a point, the same way every time for the same `seed`. */
@@ -308,9 +332,13 @@ export class BoardFx implements Puffer {
 
   private mark(geometry: THREE.BufferGeometry, x: number, z: number, colour: number, from: number, to: number, life: number, opacity: number, grow = 1, hold = 0, additive = false): Mark {
     const mark = this.marks.find((m) => this.time - m.born >= m.life || this.time < m.born) ?? this.marks.reduce((a, b) => (a.born < b.born ? a : b));
-    mark.mesh.geometry = geometry;
     // A soft spot carries the spot's picture; the rest are plain colour. Neither change needs a new shader.
     const map = geometry === this.softGeometry ? this.soft : geometry === this.stainGeometry ? this.dark : null;
+    // On uneven ground a disc or a spot is a laid disc, a ring a laid band (posed below).
+    const ring = geometry === this.ringGeometry || geometry === this.thinGeometry;
+    mark.drape = ring ? mark.band : mark.disc;
+    if (mark.drape === mark.band) mark.band?.setInner(geometry === this.ringGeometry ? 0.9 : 0.95);
+    mark.mesh.geometry = mark.drape?.geometry ?? geometry;
     const material = map ? mark.mapped : mark.plain;
     if (map) material.map = map;
     material.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
@@ -331,7 +359,7 @@ export class BoardFx implements Puffer {
       this.mark(this.discGeometry, x, z, 0xfff3c4, radius * 0.25, radius * 0.5, 7, 0.75);
       this.mark(this.discGeometry, x, z, kind.colour, radius * 0.35, radius, 23, 0.4, 0.55);
       this.mark(this.ringGeometry, x, z, kind.colour, radius * 0.35, radius, 23, 0.95, 0.55);
-      this.puffAt(x, 6, z, 0, 0.25, 0, 0xffd27a, radius * 0.3, 0, 9);
+      this.puffAt(x, 6 + this.g(x, z), z, 0, 0.25, 0, 0xffd27a, radius * 0.3, 0, 9);
     } else if (kind.impact === 'tar') {
       this.mark(this.discGeometry, x, z, kind.colour, 5, 9, 25, 0.85, 0.3, 0.4);
       this.burst(x, y, z, 4, seed, kind.colour, 0.5, 0.5, 2.2, 16, 0.05);
@@ -341,8 +369,8 @@ export class BoardFx implements Puffer {
     }
     const { dust, sparks, smoke } = kind.debris;
     if (dust) this.dust(x, z, dust);
-    if (sparks) this.burst(x, Math.max(3, y), z, sparks, seed + 9, 0xffd27a, 1.1, 1.3, 1.5, 16, 0.09);
-    for (let i = 0; i < smoke; i++) this.puffAt(x + (i - 1) * 6, 6, z, 0, 0.22 + i * 0.04, 0, 0x6e6a66, 5, 10, 50);
+    if (sparks) this.burst(x, Math.max(3 + this.g(x, z), y), z, sparks, seed + 9, 0xffd27a, 1.1, 1.3, 1.5, 16, 0.09);
+    for (let i = 0; i < smoke; i++) this.puffAt(x + (i - 1) * 6, 6 + this.g(x, z), z, 0, 0.22 + i * 0.04, 0, 0x6e6a66, 5, 10, 50);
   }
 
   /** A soft round spot on the ground: light thrown on it (additive) or a stain. It grows over the first sixth of its life. */
@@ -422,7 +450,7 @@ export class BoardFx implements Puffer {
         // A fan of five quills.
         for (let i = 0; i < 5; i++) {
           const a = -Math.PI / 2 + (i - 2) * 0.45;
-          this.puffAt(event.x, 14, event.y, Math.cos(a) * 0.7, 0.9, Math.sin(a) * 0.3, 0xf4efe2, 2.6, 1.2, 31, 0.035);
+          this.puffAt(event.x, 14 + this.g(event.x, event.y), event.y, Math.cos(a) * 0.7, 0.9, Math.sin(a) * 0.3, 0xf4efe2, 2.6, 1.2, 31, 0.035);
         }
       }
     }
@@ -514,7 +542,10 @@ export class BoardFx implements Puffer {
       }
       let grown = mark.grow <= 0 ? 1 : Math.min(1, u / mark.grow);
       if (mark.ease) grown = 1 - (1 - grown) ** 3;
-      mark.mesh.scale.setScalar(mark.from + (mark.to - mark.from) * grown);
+      const scale = mark.from + (mark.to - mark.from) * grown;
+      mark.mesh.scale.setScalar(scale);
+      // Laid on uneven ground: it stops at a step (a terrace's lip, the ravine's edge, a wall).
+      if (this.ground && mark.drape) mark.drape.lay(this.ground, mark.mesh.position.x, mark.mesh.position.z, scale, scale, 0, true, Math.max(mark.from, mark.to));
       mark.mesh.material.opacity = mark.opacity * (u < mark.hold ? 1 : 1 - (u - mark.hold) / (1 - mark.hold));
     }
 
@@ -533,7 +564,7 @@ export class BoardFx implements Puffer {
         const at = kind === 1 ? fire++ : smoke++, colours = kind === 1 ? fires : smokes;
         const size = (p[o + 8] + (p[o + 9] - p[o + 8]) * u) * (kind === 2 ? Math.min(1, u * 5, (1 - u) * 3) : 1);
         this.matrix.compose(
-          this.at.set(p[o] + p[o + 3] * age, Math.max(0.5, p[o + 1] + p[o + 4] * age - 0.5 * p[o + 10] * age * age), p[o + 2] + p[o + 5] * age),
+          this.at.set(p[o] + p[o + 3] * age, Math.max(0.5 + p[o + 15], p[o + 1] + p[o + 4] * age - 0.5 * p[o + 10] * age * age), p[o + 2] + p[o + 5] * age),
           facing, this.size.setScalar(Math.max(0.01, size)));
         (kind === 1 ? this.softFire : this.softSmoke).setMatrixAt(at, this.matrix);
         const out = kind === 1 ? Math.min(1, (1 - u) * 2.5) : 1;
@@ -545,7 +576,7 @@ export class BoardFx implements Puffer {
       // A puff that grows (smoke, dust) thins away over its last quarter, so it does not vanish at its largest.
       const size = (p[o + 8] + (p[o + 9] - p[o + 8]) * u) * (p[o + 9] > p[o + 8] ? Math.min(1, (1 - u) * 4) : 1);
       this.matrix.compose(
-        this.at.set(p[o] + p[o + 3] * age, Math.max(0.5, p[o + 1] + p[o + 4] * age - 0.5 * p[o + 10] * age * age), p[o + 2] + p[o + 5] * age),
+        this.at.set(p[o] + p[o + 3] * age, Math.max(0.5 + p[o + 15], p[o + 1] + p[o + 4] * age - 0.5 * p[o + 10] * age * age), p[o + 2] + p[o + 5] * age),
         this.still, this.size.setScalar(Math.max(0.01, size)));
       this.puffs.setMatrixAt(live, this.matrix);
       colours[live * 3] = this.puffColour[i * 3] + (p[o + 11] - this.puffColour[i * 3]) * u;
@@ -597,22 +628,22 @@ export class BoardFx implements Puffer {
     const guards = ok && mark.type === 'guards', wall = ok && mark.type === 'barricade' && places.length > 0;
     this.aimPlaces.forEach((place, i) => {
       place.visible = guards && i < places.length;
-      if (place.visible) place.position.set(places[i].x, 1.7, places[i].y);
+      if (place.visible) place.position.set(places[i].x, 1.7 + this.g(places[i].x, places[i].y), places[i].y);
     });
     this.aimWall.visible = wall;
     if (wall) {
-      this.aimWall.position.set(places[0].x, 0, places[0].y);
+      this.aimWall.position.set(places[0].x, this.g(places[0].x, places[0].y), places[0].y);
       // Across the road: the bar's length lies square to the road's direction.
       this.aimWall.rotation.y = Math.PI / 2 - (places[0].angle ?? 0);
     }
     const refused = placing && !ok;
     this.aimNo.visible = refused;
     const row = refused ? AIM_REASONS.indexOf((mark.reason ?? '') as (typeof AIM_REASONS)[number]) : -1;
-    if (refused) this.aimNo.position.set(mark.x, 1.8, mark.y);
+    if (refused) this.aimNo.position.set(mark.x, 1.8 + this.g(mark.x, mark.y), mark.y);
     if (this.aimWhy) {
       this.aimWhy.visible = refused && row >= 0;
       if (this.aimWhy.visible) {
-        this.aimWhy.position.set(mark!.x, 46, mark!.y);
+        this.aimWhy.position.set(mark!.x, 46 + this.g(mark!.x, mark!.y), mark!.y);
         // The picture's rows run top to bottom; a texture's v runs bottom to top.
         this.aimWhy.material.map!.offset.y = 1 - (row + 1) / AIM_REASONS.length;
       }
@@ -628,9 +659,15 @@ export class BoardFx implements Puffer {
     const colour = mark ? SPECIAL_COLOURS[mark.type] : undefined;
     this.aimGroup.visible = !!mark && colour !== undefined && mark.radius > 0;
     if (!mark || colour === undefined) return;
-    this.aimGroup.position.set(mark.x, 1.6 + this.lift(mark.x, mark.y), mark.y);
+    const lift = this.lift(mark.x, mark.y);
+    this.aimGroup.position.set(mark.x, 1.6 + lift, mark.y);
     this.aimFill.scale.setScalar(mark.radius);
     this.aimEdge.scale.setScalar(mark.radius);
+    // On uneven ground the circle is laid on it from its middle out, to the first step.
+    if (this.ground) {
+      this.aimDisc!.lay(this.ground, mark.x, mark.y, mark.radius, mark.radius, lift, true);
+      this.aimBand!.lay(this.ground, mark.x, mark.y, mark.radius, mark.radius, lift, true);
+    }
     this.aimFill.material.color.set(colour);
     this.aimEdge.material.color.set(colour).lerp(this.colour.set(0xffffff), 0.35);
   }

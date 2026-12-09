@@ -7,6 +7,10 @@ import { mapPress, press } from './campaign';
 import { keepId } from './campaignOrder';
 import { measureGateSockets, measureRentBattle } from './rent-battle-measure';
 
+/**
+ * The painted Rent Overdue keep, as it was opened before level 31 moved to the citadel.
+ * `?keep=31` now opens nothing, so every suite that calls this is skipped with a reason.
+ */
 export async function openRentOverdue(page: Page, ui: string) {
   await page.goto(`/?test=1&owner=1&keep=${keepId(1)}&ui=${ui}`);
   await page.waitForFunction(() => !!window.__tarpit?.keep?.());
@@ -137,6 +141,10 @@ export function rentOverdueSuite(width: number, height: number, touch: boolean) 
   for (const ui of ['new', 'old']) {
     test.describe(`Level ${keepId(1)} at ${width}×${height}, ${ui} interface`, () => {
       test.use({ viewport: { width, height } });
+      // Level 31 moved to the citadel (citadel step C1): its painted Rent Overdue keep
+      // can no longer be opened. The art and these checks stay until it is placed again.
+      test.skip(true, 'Level 31 is played on the citadel; the painted Rent Overdue keep is not reachable.');
+
       for (const wave of [1, 2, 3]) {
         test(`wave ${wave} leaves the full-health gate door readable`, async ({ page }) => {
           await openRentOverdue(page, ui);

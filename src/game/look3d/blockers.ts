@@ -10,6 +10,7 @@ import type { Look3dAssets } from './assets';
 import { contactPatch } from './contact';
 import { clipsFor, release, scrub, shadows, yawTo, type Clips } from './figures';
 import type { BoardFx } from './fx';
+import type { Ground } from './drape';
 import { GUARD_FOOT, guardSpot } from './guardFile';
 import { BARRIER_KIND, GUARD_KIND } from './tables';
 
@@ -174,6 +175,8 @@ export class Blockers {
     private readonly scene: THREE.Scene,
     private readonly assets: Look3dAssets,
     private readonly fx: BoardFx,
+    /** Uneven ground (the citadel): the guards, the barrier and its pieces stand on it. None on the flat boards. */
+    private readonly ground: Ground | null = null,
   ) {
     // Freshly split wood is pale: the splinters and the chips show against the road and the barrier's own timber.
     this.splinters = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.22, 0.2), new THREE.MeshLambertMaterial({ color: 0xe0bb84 }), BARRIER_SHOW.pieces);
@@ -330,11 +333,17 @@ export class Blockers {
     return figure;
   }
 
+  /** The height of uneven ground at (x, z); 0 on the flat boards. */
+  private g(x: number, z: number): number {
+    return this.ground ? this.ground(x, z) : 0;
+  }
+
   private place(figure: GuardFigure, at: Spot, map: GameState['map']): void {
     const spot = guardSpot(at, figure.id, this.spot, map);
     // He marches in from the town's side (down the road) to his place; the sim holds the road from the first tick.
     const back = this.calm ? 0 : guardMarch(this.now - figure.cameAt);
-    figure.root.position.set(spot.x + Math.cos(at.angle) * back, back > 0 ? Math.abs(Math.sin((back / GUARD_SHOW.stride) * Math.PI)) * 1.6 : 0, spot.y + Math.sin(at.angle) * back);
+    const x = spot.x + Math.cos(at.angle) * back, z = spot.y + Math.sin(at.angle) * back;
+    figure.root.position.set(x, (back > 0 ? Math.abs(Math.sin((back / GUARD_SHOW.stride) * Math.PI)) * 1.6 : 0) + this.g(x, z), z);
     // The road's tangent points downstream: a guard faces up it, at the enemy.
     figure.root.rotation.y = yawTo(-Math.cos(at.angle), -Math.sin(at.angle));
   }
@@ -387,7 +396,7 @@ export class Blockers {
         this.broke.z = event.y;
         this.broke.seed = event.x * 0.31 + event.y * 0.17 + state.tick * 0.013;
         if (this.wreck) {
-          this.wreck.position.set(event.x, 0, event.y);
+          this.wreck.position.set(event.x, this.g(event.x, event.y), event.y);
           this.wreck.rotation.y = yawTo(-Math.cos(event.angle), -Math.sin(event.angle));
           this.wreck.visible = true;
         }
@@ -473,7 +482,7 @@ export class Blockers {
       figure.mixer.update(0);
       const going = Math.max(0, (since - clip - stay) / kind.goTicks);
       // A fallen guard sinks into the ground; one who stood down shrinks away, as a sold tower does.
-      if (fell) figure.root.position.y = -going * 12;
+      if (fell) figure.root.position.y = this.g(figure.root.position.x, figure.root.position.z) - going * 12;
       else figure.root.scale.setScalar(kind.scale * (1 - going));
     }
 
@@ -494,7 +503,7 @@ export class Blockers {
       }
       if (this.barrier) {
         this.barrier.visible = true;
-        this.barrier.position.set(wall.x, barrierDrop(since), wall.y);
+        this.barrier.position.set(wall.x, barrierDrop(since) + this.g(wall.x, wall.y), wall.y);
         this.barrier.scale.set(1, barrierBeat(since), 1);
         const cracked = barrierCracks(wall.hp, wall.maxHp), wear = barrierWear(cracked);
         this.cracks.forEach((group, i) => (group.visible = cracked > i));
@@ -517,7 +526,7 @@ export class Blockers {
         // The splinters' box is 1 x 0.22 x 0.2: a chip is BARRIER_CHIPS.size px thick each way.
         const piece = chipPlace(burst.seed, i, since, this.top, this.piecePlace), long = (16 + 10 * jot(burst.seed + i * 2.3)) * piece.scale;
         this.turn.setFromAxisAngle(this.axis.set(Math.cos(i * 2.1), 1, Math.sin(i * 2.1)).normalize(), piece.spin + i);
-        this.matrix.compose(this.at.set(burst.x + piece.x, 1 + piece.y, burst.z + piece.z), this.turn, this.size.set(Math.max(0.0001, long), (BARRIER_CHIPS.size / 0.22) * piece.scale + 0.0001, (BARRIER_CHIPS.size / 0.2) * piece.scale + 0.0001));
+        this.matrix.compose(this.at.set(burst.x + piece.x, 1 + piece.y + this.g(burst.x, burst.z), burst.z + piece.z), this.turn, this.size.set(Math.max(0.0001, long), (BARRIER_CHIPS.size / 0.22) * piece.scale + 0.0001, (BARRIER_CHIPS.size / 0.2) * piece.scale + 0.0001));
         this.chips.setMatrixAt(chips++, this.matrix);
       }
     }
@@ -531,7 +540,7 @@ export class Blockers {
       for (let i = 0; i < BARRIER_SHOW.pieces; i++) {
         const piece = splinterPlace(this.broke.seed, i, broken, this.piecePlace), long = (7 + 9 * jot(this.broke.seed + i * 2.1)) * piece.scale;
         this.turn.setFromAxisAngle(this.axis.set(Math.cos(i * 1.7) * 0.4, 1, Math.sin(i * 1.7) * 0.4).normalize(), piece.spin + i);
-        this.matrix.compose(this.at.set(this.broke.x + piece.x, 1 + piece.y, this.broke.z + piece.z), this.turn, this.size.set(Math.max(0.0001, long), 7 * piece.scale + 0.0001, 7 * piece.scale + 0.0001));
+        this.matrix.compose(this.at.set(this.broke.x + piece.x, 1 + piece.y + this.g(this.broke.x, this.broke.z), this.broke.z + piece.z), this.turn, this.size.set(Math.max(0.0001, long), 7 * piece.scale + 0.0001, 7 * piece.scale + 0.0001));
         this.splinters.setMatrixAt(i, this.matrix);
       }
       this.splinters.instanceMatrix.needsUpdate = true;
@@ -539,7 +548,7 @@ export class Blockers {
     if (this.wreck?.visible) {
       const since = t - this.brokeAt;
       if (since < 0 || since > BARRIER_KIND.wreckTicks + 20) this.wreck.visible = false;
-      else this.wreck.position.y = -Math.max(0, since - BARRIER_KIND.wreckTicks) * 0.5;
+      else this.wreck.position.y = this.g(this.broke.x, this.broke.z) - Math.max(0, since - BARRIER_KIND.wreckTicks) * 0.5;
     }
     this.poseWarm();
   }

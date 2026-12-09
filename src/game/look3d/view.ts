@@ -45,6 +45,10 @@ import { between, Trails, type TrailSpot } from './trails';
 import { Water } from './water';
 import { slabMesh } from './slabs';
 import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
+import { boardOf } from './citadel/board';
+import { CitadelGate } from './citadel/gate';
+import { Drape } from './drape';
+import { citadelMeshes } from './citadel/mesh';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
 const BLEND_TICKS = 3;
@@ -132,6 +136,8 @@ export interface ViewState {
   town: ReturnType<Town['counts']>;
   /** Milestone 63: the enemy kinds drawn walking (or flying) and drawn falling since the view was made. */
   cast: { walked: EnemyType[]; fell: EnemyType[] };
+  /** Citadel step C3: the gate's damage stage drawn and how far over it has fallen (0 standing, 1 flat); null on other boards. */
+  gate: { stage: number; fallen: number } | null;
 }
 
 /** Milestone 61b: the machines and effects alone, read without drawing a frame. */
@@ -336,6 +342,8 @@ export class BoardView {
   /** The lights and the sky at full strength; the Fire Arrows dim them for a moment (dusk()). */
   private bright = { key: 1, above: 1, haze: new THREE.Color() };
   private dusked = 0;
+  /** Citadel step C3: the grey gate in the gatehouse. */
+  private citadelGate: CitadelGate | null = null;
   private water: Water | null = null;
   private tufts: THREE.InstancedMesh | null = null;
   private smoke: Smoke | null = null;
@@ -370,7 +378,7 @@ export class BoardView {
   private readonly machines: Machines;
   private readonly blockers: Blockers;
   private readonly town: Town;
-  private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0 };
+  private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0, ground: 0 };
   /** Where enemy `id` is drawn this frame, for what the effects hang on it. */
   private readonly spotOf = (id: number): EnemySpot | null => {
     const figure = this.enemies.get(id);
@@ -378,15 +386,19 @@ export class BoardView {
     const out = this.enemySpot, kind = figure.kind;
     out.x = figure.x;
     out.y = figure.y;
-    out.altitude = kind.altitude;
+    out.ground = this.lift(figure.x, figure.y);
+    out.altitude = kind.altitude + out.ground;
     out.girth = kind.chest * kind.scale * 0.62;
     out.height = kind.top * kind.scale;
     return out;
   };
   private readonly v1 = new THREE.Vector3();
   private readonly v2 = new THREE.Vector3();
-  /** The ground's height at board point (x, y): on a high cell, its slab's top (milestone 70, rise.ts); else 0. */
-  private readonly lift = (x: number, y: number): number => this.layout.raised?.heightAt(x, y) ?? 0;
+  /**
+   * The ground's height at board point (x, y): on a high cell, its slab's top (milestone 70, rise.ts); on the
+   * citadel (step C3) its ground at several heights (citadel/relief.ts); else 0. Figures, bars, shots and effects all stand on it.
+   */
+  private readonly lift = (x: number, y: number): number => this.layout.heightAtXY(x, y);
   /** The height of the ground a cell's tower stands on. */
   private readonly cellLift = (cell: Cell): number => this.lift(cell.col * CELL + CELL / 2, cell.row * CELL + CELL / 2);
 
@@ -437,9 +449,14 @@ export class BoardView {
     this.cellMark.visible = this.selectMark.visible = false;
 
     const exit = map.path[map.path.length - 1];
-    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', { x: MAP_WIDTH, y: exit.y, height: MAP_HEIGHT }, this.lift);
-    this.blockers = new Blockers(this.scene, assets, this.fx);
+    // Uneven ground (the citadel): every effect stands on it and every mark on the ground is laid on it (drape.ts).
+    const ground = layout.relief ? this.lift : null;
+    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', { x: MAP_WIDTH, y: exit.y, height: MAP_HEIGHT }, this.lift, ground);
+    this.blockers = new Blockers(this.scene, assets, this.fx, ground);
+    const before = this.scene.children.length;
     this.town = new Town(this.scene, assets, this.fx, map);
+    // The citadel's road ends in its yard: the town (its flag, folk and sacks at the board's east edge) is not drawn there.
+    if (layout.relief) for (const child of this.scene.children.slice(before)) child.visible = false;
     this.machines = new Machines(this.scene, assets, this.fx, {
       nearest: (x, y, range) => this.nearest(x, y, range),
       strike: (id, toX, toY, ground, out) => this.strike(id, toX, toY, ground, out),
@@ -486,6 +503,11 @@ export class BoardView {
   }
 
   private ground(): void {
+    // Citadel step C3: grey blocks at several heights (citadel/mesh.ts), and its gate.
+    if (this.layout.relief) {
+      this.scene.add(...citadelMeshes());
+      return;
+    }
     const board = BOARDS[this.map.id];
     if (!board) return;
     const tile = grassTile(board.ground);
@@ -537,7 +559,7 @@ export class BoardView {
 
   /** The board's scenery, each kit piece as one instanced mesh. */
   private lay(): void {
-    const board = BOARDS[this.map.id];
+    const board = boardOf(this.map.id);
     if (!board) return;
     const kit = this.assets.kit;
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -929,7 +951,8 @@ export class BoardView {
     const struck = target?.kind;
     const spot = this.trails.nearest(target?.road, toX, toY, this.spot);
     const side = struck ? lane(id, struck.spread) : 0;
-    return out.set(toX - Math.sin(spot.angle) * side, struck && !ground ? struck.altitude + struck.chest * struck.scale : 1, toY + Math.cos(spot.angle) * side);
+    const x = toX - Math.sin(spot.angle) * side, y = toY + Math.cos(spot.angle) * side;
+    return out.set(x, this.lift(x, y) + (struck && !ground ? struck.altitude + struck.chest * struck.scale : 1), y);
   }
 
   /** Which of the Guards and the Barricade this view draws itself, so the scene does not draw them flat over it. */
@@ -1077,6 +1100,12 @@ export class BoardView {
     this.blockers.calm = this.calm.matches;
     this.blockers.pose(state, t);
     this.town.pose(state, t, this.calm.matches);
+    if (this.layout.relief && state.gate && !this.citadelGate) {
+      // Made at the first pose, where the rules' gate stands.
+      this.citadelGate = new CitadelGate(state.gate);
+      this.scene.add(this.citadelGate.root);
+    }
+    this.citadelGate?.pose(state.gate, performance.now());
 
     // Enemies: walk by distance covered, so a slowed enemy's legs slow with it.
     for (const enemy of state.enemies) {
@@ -1089,7 +1118,8 @@ export class BoardView {
       figure.seen = frame;
       const kind = figure.kind;
       const distance = this.place(figure, alpha);
-      figure.root.position.set(figure.x, kind.altitude, figure.y);
+      const ground = this.lift(figure.x, figure.y);
+      figure.root.position.set(figure.x, kind.altitude + ground, figure.y);
       const heading = yawTo(Math.cos(this.spot.angle), Math.sin(this.spot.angle));
       figure.yaw = figure.fresh ? heading : turnToward(figure.yaw, heading, kind.turn * dt);
       figure.fresh = false;
@@ -1097,7 +1127,7 @@ export class BoardView {
       const panic = this.calm.matches ? 0 : this.fx.panic(figure.x, figure.y);
       if (panic > 0) {
         figure.root.rotation.y = figure.yaw + Math.sin(t * 0.55 + figure.id * 2.1) * 0.9 * panic;
-        figure.root.position.y = kind.altitude + Math.abs(Math.sin(t * 0.42 + figure.id * 1.3)) * 5 * panic;
+        figure.root.position.y = ground + kind.altitude + Math.abs(Math.sin(t * 0.42 + figure.id * 1.3)) * 5 * panic;
       } else figure.root.rotation.y = figure.yaw;
       const flinch = (t - figure.hitAt) / kind.hitTicks;
       const hit = flinch >= 0 && flinch < 1 ? Math.sin(Math.PI * flinch) * 0.85 : 0;
@@ -1107,7 +1137,7 @@ export class BoardView {
       scrub(figure, kind.clips.fall, 0, 0);
       figure.mixer.update(0);
       paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint, this.fx.lit(figure.x, figure.y)));
-      this.layout.camera.projectInto(figure.x, figure.y, kind.altitude + kind.top * kind.scale, figure.bar);
+      this.layout.camera.projectInto(figure.x, figure.y, ground + kind.altitude + kind.top * kind.scale, figure.bar);
     }
     for (const [id, figure] of this.enemies) {
       // Gone without a kill or an exit (a new game on the same view): put it away.
@@ -1134,7 +1164,7 @@ export class BoardView {
       // It lies a moment, then sinks into the ground.
       // A flyer drops first, gathering speed.
       const drop = kind.dropTicks ? Math.min(1, since / kind.dropTicks) : 1;
-      figure.root.position.y = since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : kind.altitude * (1 - drop * drop);
+      figure.root.position.y = this.lift(figure.x, figure.y) + (since > kind.lieTicks ? -(since - kind.lieTicks) * 0.22 : kind.altitude * (1 - drop * drop));
     }
 
     // Shots: a straight run with an arc on top, nose along the path.
@@ -1158,7 +1188,7 @@ export class BoardView {
       const rise = flight.from.distanceTo(flight.to) * flight.kind.arc;
       const spot = this.along(flight, f, rise, this.v1);
       // A miss ends nose down in the ground.
-      if (f >= 1 && !flight.hit) spot.y = 2;
+      if (f >= 1 && !flight.hit) spot.y = 2 + this.lift(spot.x, spot.z);
       flight.holder.position.copy(spot);
       if (f < 1) flight.holder.lookAt(this.along(flight, Math.min(1.02, f + 0.04), rise, this.v2));
       if (f < 1 && gun?.trail && t - flight.trailed >= gun.trail.every) {
@@ -1308,12 +1338,18 @@ export class BoardView {
     let ring = this.rings[i];
     if (!ring) {
       ring = new THREE.Group();
-      const edge = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96),
+      // On uneven ground (the citadel) the reach is laid on the ground, over every step (drape.ts); flat elsewhere.
+      const laid = this.layout.relief ? [new Drape('disc', 96, 24), new Drape('band', 96, 1, 0.985)] : null;
+      const edge = new THREE.Mesh(laid ? laid[1].geometry : new THREE.RingGeometry(0.985, 1, 96),
         new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-      const fill = new THREE.Mesh(new THREE.CircleGeometry(0.985, 96),
+      const fill = new THREE.Mesh(laid ? laid[0].geometry : new THREE.CircleGeometry(0.985, 96),
         new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, depthWrite: false, fog: false }));
       ring.add(fill, edge);
-      ring.rotation.x = -Math.PI / 2;
+      if (laid) {
+        ring.userData.laid = laid;
+        laid[0].setInner(0);
+        fill.frustumCulled = edge.frustumCulled = false;
+      } else ring.rotation.x = -Math.PI / 2;
       ring.position.y = 1;
       ring.renderOrder = 2;
       this.rings[i] = ring;
@@ -1367,8 +1403,18 @@ export class BoardView {
     for (let i = 0; i < marks.rings.length; i++) {
       const mark = marks.rings[i], ring = this.ring(i);
       ring.visible = true;
-      ring.position.set(mark.cell.col * CELL + CELL / 2, 1 + this.cellLift(mark.cell), mark.cell.row * CELL + CELL / 2);
-      ring.scale.setScalar(mark.range);
+      const laid = ring.userData.laid as Drape[] | undefined, rx = mark.cell.col * CELL + CELL / 2, rz = mark.cell.row * CELL + CELL / 2;
+      if (laid) {
+        // Laid on the ground: its own height is 1 over it everywhere, its fill a shade inside its edge.
+        ring.position.set(rx, 1, rz);
+        ring.scale.set(mark.range, 1, mark.range);
+        laid[0].lay(this.lift, rx, rz, mark.range * 0.985, 1, 0, false);
+        laid[1].lay(this.lift, rx, rz, mark.range, 1, 0, false);
+        ring.children[0].scale.set(0.985, 1, 0.985);
+      } else {
+        ring.position.set(rx, 1 + this.cellLift(mark.cell), rz);
+        ring.scale.setScalar(mark.range);
+      }
       // A least range is a muted red edge with nothing filled.
       const [fill, edge] = ring.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
       fill.visible = !mark.inner;
@@ -1558,6 +1604,7 @@ export class BoardView {
       blockers: this.blockers.counts(),
       town: this.town.counts(),
       cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() },
+      gate: this.citadelGate?.drawn ?? null,
     };
   }
 

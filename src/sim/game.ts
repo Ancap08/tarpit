@@ -79,7 +79,7 @@ import { burnEnemies, fireTowers, PACK_INTERVAL_TICKS, removeDead } from './comb
 import { ACT_TWO_HP_GROWTH, DEFAULT_DIFFICULTY, DIFFICULTY_DEFS, campaignHpFactor, enemyMaxHp, type Difficulty } from './difficulty';
 import { ENEMY_STATS, isBoss } from './enemies';
 import { createGate, LAST_STAND_TICKS } from './gate';
-import { CAMPAIGN_START_LIVES, type GateDef, type LevelDef, type SiegeDef } from './levelTypes';
+import { CAMPAIGN_START_LIVES, isSiegeLevel, type GateDef, type LevelDef, type SiegeDef } from './levelTypes';
 import { levelMap, pathLength, resolveMap, type LevelMapId } from './map';
 import { roadLength } from './roads';
 import { applyBurn, applySpecialSlow, enemyPosition } from './combat';
@@ -310,7 +310,7 @@ export function tick(state: GameState): void {
   const { gate } = state;
   const standingGate = gate && gate.hp > 0 ? gate : undefined;
   const blockers = standingGate ? [...state.blockers, standingGate] : state.blockers;
-  const guardsStruck = moveEnemies(state.enemies, state.events, blockers, 1 + (state.level?.taxes?.forcedMarch ?? 0), state.map.otherRoads?.length ? state.map : undefined, Boolean(state.level?.keepRoads));
+  const guardsStruck = moveEnemies(state.enemies, state.events, blockers, 1 + (state.level?.taxes?.forcedMarch ?? 0), state.map.otherRoads?.length ? state.map : undefined, isSiegeLevel(state.level));
   if (standingGate?.hp === 0 && !standingGate.fallen) {
     standingGate.fallen = true;
     standingGate.lastStandTicksLeft = LAST_STAND_TICKS;

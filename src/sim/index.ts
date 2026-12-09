@@ -3,6 +3,7 @@ export * from './boons';
 export * from './types';
 export * from './events';
 export * from './map';
+export * from './citadel';
 export * from './grid';
 export * from './enemies';
 export { FEATHERS } from './feathers';

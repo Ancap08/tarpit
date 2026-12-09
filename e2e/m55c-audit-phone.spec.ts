@@ -99,7 +99,8 @@ for (const id of [1, 11, 20]) {
   });
 }
 
-for (const id of [keepId(1), keepId(2), keepId(4), keepId(5)]) {
+// Level 31 is played on the citadel and the ?keep= link no longer opens it.
+for (const id of [keepId(2), keepId(4), keepId(5)]) {
   test(`Old Keep level ${id}: type, targets and contrast at 390x656`, async ({ page, context }) => {
     const decoder = context.pages().find(p => p !== page)!;
     await decoder.goto('about:blank');
@@ -120,12 +121,12 @@ test(`Old Keep level ${keepId(3)}: the CONDEMNED sign text is at least 11 CSS px
 });
 
 test('Old Keep road banners show the approaching groups without tap targets', async ({ page }) => {
-  for (const id of KEEP_IDS) {
+  for (const id of KEEP_IDS.slice(1)) {
     await page.goto(`/?test=1&ui=new&keep=${id}`);
     await onScreen(page, 'game');
     const { texts, targets } = await collectTexts(page);
     const headings = texts.filter(({ text }) => /^(East|West) road$/.test(text)).map(({ text }) => text);
-    expect(headings).toEqual(id === keepId(1) ? ['East road'] : id === keepId(2) ? ['West road'] : ['East road', 'West road']);
+    expect(headings).toEqual(id === keepId(2) ? ['West road'] : ['East road', 'West road']);
     expect(Object.keys(targets).filter(key => key.startsWith('road:'))).toEqual([]);
   }
 });

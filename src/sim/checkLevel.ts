@@ -5,8 +5,8 @@ import { levelStars } from './campaignProgress';
 import { botBeginner, botFeathers, botGood, botGoodFeat, botPerson, botPersonFeat, runBot, type BotPolicy } from './bots';
 import { ENEMY_STATS } from './enemies';
 import { createGame, spawnTick } from './game';
-import { CAMPAIGN_START_LIVES, TWO_STAR_LIVES, type LevelDef, type TaxKind } from './levelTypes';
-import { levelMap, MAP_IDS, resolveMap } from './map';
+import { CAMPAIGN_START_LIVES, isSiegeLevel, TWO_STAR_LIVES, type LevelDef, type TaxKind } from './levelTypes';
+import { levelMap, MAP_IDS, resolveMap, SIEGE_BOARDS } from './map';
 import { commonRoadStart, roadIds, roadLength } from './roads';
 import { SPECIAL_DEFS, type SpecialType } from './specials';
 import { TICKS_PER_SECOND } from './time';
@@ -153,10 +153,12 @@ function namedRoadsExist(level: LevelDef): boolean {
 }
 
 function validLevel(level: LevelDef): boolean {
-  const keep = level.map === 'keep';
-  const map = keep && resolveMap(level.map, level.keepRoads);
+  // A siege level stands on a board with a gate, and only a siege level does.
+  const siege = isSiegeLevel(level);
+  if (siege !== SIEGE_BOARDS.includes(level.map)) return false;
+  const map = siege && resolveMap(level.map, level.keepRoads);
   const gate = level.gate;
-  const validMap = map ? !!gate && !!level.keepRoads && !!level.keepSky &&
+  const validMap = map && gate ? !!level.keepRoads && !!level.keepSky &&
     whole(gate.maxHp, 1) && whole(gate.repairHp, 1, gate.maxHp) && whole(gate.repairCost, 1) &&
     whole(gate.yardLength, 1, Math.floor(roadLength(map))) && roadIds(map).every(road =>
       commonRoadStart(map, undefined, road) <= roadLength(map) - gate.yardLength) &&
@@ -291,7 +293,7 @@ export function checkLevel(level: LevelDef, context: LevelContext): LevelCheck {
   if (issue) return { ...structure, ok: false, failed: ['L5'], scheduleIssue: issue };
 
   const failed = new Set<GateLabel>();
-  const siege = level.map === 'keep';
+  const siege = isSiegeLevel(level);
   const siegePersonPasses = (score: LevelScore) => score.phase === 'won' && score.lives >= SIEGE_PERSON_MIN_LIVES;
   const [goodMin, personMin, beginnerMin, beginnerMax, needsNoSpecials] = BAND_RULES[context.band];
   const good = measure(level, level, botGood);
@@ -321,7 +323,7 @@ export function checkLevel(level: LevelDef, context: LevelContext): LevelCheck {
     runs.push(featPerson);
     if (beginner.stars === 3) failed.add('F1');
     // Act Three judges the number of Person feats across the act in W5/W13.
-    if (!level.keepRoads && (person.stars === 3 || featPerson.stars === 3)) failed.add('F2');
+    if (!siege && (person.stars === 3 || featPerson.stars === 3)) failed.add('F2');
     if (level.feat?.kind === 'noSpecials' && person.lives - featPerson.lives < GATE_LIMITS.featSpecialLives) failed.add('F3');
     if (level.feat?.kind === 'maxTowers' && person.towersBuilt - level.feat.limit < GATE_LIMITS.featExtraBuilds) failed.add('F3');
   }

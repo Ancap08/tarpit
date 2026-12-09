@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { uiBounds } from './devicePixels';
 import { repairStatus, TICKS_PER_SECOND, type GameState, type Rect } from '../../sim';
-import { CLEAN_SIEGE_PHONE_HEADER, type Layout } from '../layout';
+import type { Layout } from '../layout';
+import { gateSizes, placeGate, type GateAvoid } from './gatePlace';
 import { GATE_TEXT } from '../names';
 import { COLORS, HUD_FONT, TEXT } from '../palette';
 import { Button } from './button';
@@ -26,16 +27,15 @@ export class GateHud {
   private readonly warningFit = new DeviceTextFit();
   private readonly size: number;
 
-  constructor(scene: Phaser.Scene, layout: Layout, onRepair: () => void, private readonly siege = false) {
-    // Beside the boss readout in landscape. On phones its bottom edge
-    // stays above the wave banner, including when the Repair plaque opens.
+  constructor(scene: Phaser.Scene, layout: Layout, onRepair: () => void, private readonly siege = false, avoid?: GateAvoid) {
     const portrait = this.portrait = layout.turned;
     const clean = skinFor(scene) === 'battle';
-    const y = (clean && portrait ? CLEAN_SIEGE_PHONE_HEADER : layout.map.y) + (clean ? 10 : portrait ? siege ? 68 : 58 : 8);
-    const width = clean ? portrait ? 250 : 222 : portrait ? 214 : 196;
-    const height = clean ? portrait ? 96 : 63 : portrait ? siege ? 68 : 60 : 62;
-    const x = clean ? 12 : portrait ? 8 : 4;
-    const repairHeight = clean ? height : portrait ? 80 : height;
+    const sizes = gateSizes(layout, clean, siege);
+    const { width, height } = sizes;
+    // The citadel (step C1): the first corner of the map box where the plate and Repair cover no build cell,
+    // neither end of the road and no floating plate (gatePlace.ts).
+    const place = placeGate(layout, sizes, avoid);
+    const { x, y } = place.plate;
     this.bounds = { x, y, width, height };
     if (clean) {
       this.plate = scene.add.graphics();
@@ -46,7 +46,8 @@ export class GateHud {
       this.backing = scene.add.rectangle(x, y, width, height, COLORS.bossBarBg).setOrigin(0);
       this.backing.setStrokeStyle(1, COLORS.bossBarEdge);
     }
-    if (siege) this.health = scene.add.graphics().setName('gate-health');
+    // The new interface's plate always draws its bar.
+    if (siege || clean) this.health = scene.add.graphics().setName('gate-health');
     if (clean && this.health) uiBounds(this.health, this.bounds);
     const size = this.size = clean ? portrait ? 27 : 17 : portrait ? 22 : 20;
     const style = {
@@ -58,10 +59,7 @@ export class GateHud {
     this.status = make(x + width / 2, y + height / 2, '').setName('gate-status');
     this.lastStand = make(x + width / 2, y + height * 0.75, GATE_TEXT.lastStand)
       .setOrigin(0.5).setName('gate-last-stand').setColor(TEXT.livesFlash).setVisible(false);
-    this.repair = new Button(scene, {
-      x: x + width + (clean ? 8 : 4), y: y + height - repairHeight,
-      width: clean ? portrait ? 302 : 222 : portrait ? 212 : 176, height: repairHeight,
-    }, '', onRepair, {
+    this.repair = new Button(scene, { ...place.repair }, '', onRepair, {
       fontSize: `${size}px`, ...(clean ? { icon: 'repair', semibold: true } : {}),
     });
     if (!clean) this.repair.labelObjects[0].setStyle({ metrics: style.metrics });
@@ -101,7 +99,7 @@ export class GateHud {
     const text = gate.fallen ? GATE_TEXT.fallen : this.siege && !this.plate ? GATE_TEXT.label : GATE_TEXT.health(gate.hp, gate.maxHp);
     const { x, y, width, height } = this.bounds;
     const setup = state.phase === 'setup' && !gate.fallen && !paused;
-    const top = setup ? this.repair.rect.y : y;
+    const top = setup ? Math.min(this.repair.rect.y, y) : y;
     const panelHeight = height + y - top;
     if (this.status.text !== text) this.status.setText(text);
     const upper = active || (this.siege && !gate.fallen);

@@ -1,9 +1,13 @@
 import { KEEP_LEVELS } from '../../sim/keepLevels';
 
-/** The original exhibition is still used by the Keep art and rule checks. */
+/**
+ * The original exhibition is still used by the Keep art and rule checks. Only
+ * levels on the Old Keep open here: level 31 is played on the citadel, which
+ * has no Keep art (docs/SCOPE-v5.md, "The citadel, tier one").
+ */
 export function keepSelection(search: string) {
   const id = new URLSearchParams(search).get('keep');
-  const level = KEEP_LEVELS.find(level => String(level.id) === id);
+  const level = KEEP_LEVELS.find(level => level.map === 'keep' && String(level.id) === id);
   return id === '1' || level ? { level } : undefined;
 }
 

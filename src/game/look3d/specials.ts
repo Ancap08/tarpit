@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { MAP_HEIGHT, MAP_WIDTH, SPECIAL_DEFS, isTarred, type GameState, type Zone } from '../../sim';
 import type { EnemySpot } from './fx';
+import { DRAPE, Drape, type Ground } from './drape';
 import { FIRE_ARROWS_LOOSE_TEXT } from '../names';
 import { FEATHERS, featherPlace, sackPlace, type FeatherPlace } from './feathers';
 import { DUSK, VOLLEY, archerPlace, arrowPlace, blazeStands, duskAfter, hash, panicAt, raiseToward, volleyArrow, volleyShade, type VolleyArrow } from './volley';
@@ -167,6 +168,8 @@ interface ZoneView {
   edge?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** The volley's shadow crossing the board. */
   shade?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** On uneven ground (the citadel): the pool and its rim, or the burnt ground, its light and its edge, laid on it. */
+  drapes?: Drape[];
   arrows: number;
   wall: number;
   archers: number;
@@ -277,8 +280,11 @@ export class Specials {
   private warming = 0;
   private warmed = false;
 
-  /** `town`: where the road leaves the board (sim px) and the board's height: the archers line that edge. */
-  constructor(private readonly scene: THREE.Scene, private readonly puffs: Puffer, night: boolean, private readonly town = { x: MAP_WIDTH, y: MAP_HEIGHT / 2, height: MAP_HEIGHT }) {
+  /**
+   * `town`: where the road leaves the board (sim px) and the board's height: the archers line that edge.
+   * `ground`: uneven ground (the citadel), which everything here stands on and every mark is laid on; none on the flat boards.
+   */
+  constructor(private readonly scene: THREE.Scene, private readonly puffs: Puffer, night: boolean, private readonly town = { x: MAP_WIDTH, y: MAP_HEIGHT / 2, height: MAP_HEIGHT }, private readonly ground: Ground | null = null) {
     this.dim = night ? 0.5 : 1;
     const most = DETAIL.full.archers, lit = (color: number) => new THREE.MeshLambertMaterial({ color });
     this.tunics = instanced(new THREE.CylinderGeometry(2.6, 4.4, 13, 8).translate(0, 6.5, 0), lit(0x2f6b4a), most);
@@ -318,6 +324,11 @@ export class Specials {
   /** The setting changed: what is cast from now on is drawn with this much. */
   setDetail(detail: Detail): void {
     this.detail = detail;
+  }
+
+  /** The height of uneven ground at (x, z); 0 on the flat boards, where everything keeps its own heights. */
+  private g(x: number, z: number): number {
+    return this.ground ? this.ground(x, z) : 0;
   }
 
   private n(count: number): number {
@@ -411,12 +422,13 @@ export class Specials {
       // Each faces where the arrows are aimed; the arrow comes up from the ground to its angle.
       const dx = this.aimed.x - x, dz = this.aimed.z - z, d = Math.hypot(dx, dz) || 1;
       this.turn.setFromAxisAngle(UP, Math.atan2(dx, dz));
-      this.matrix.compose(this.at.set(x, 0, z), this.turn, this.size.setScalar(size));
+      const under = this.g(x, z);
+      this.matrix.compose(this.at.set(x, under, z), this.turn, this.size.setScalar(size));
       this.tunics.setMatrixAt(i, this.matrix);
       this.heads.setMatrixAt(i, this.matrix);
       const lift = -1 + 1.75 * (drawn ? raise : 1), cos = Math.cos(lift);
       this.to.set((dx / d) * cos, Math.sin(lift), (dz / d) * cos);
-      this.at.set(x + (dx / d) * 4 * size, 10 * size, z + (dz / d) * 4 * size);
+      this.at.set(x + (dx / d) * 4 * size, 10 * size + under, z + (dz / d) * 4 * size);
       this.matrix.compose(this.at, this.turn, this.size.setScalar(size));
       this.bows.setMatrixAt(i, this.matrix);
       this.turn.setFromUnitVectors(AHEAD, this.to);
@@ -434,11 +446,11 @@ export class Specials {
     // A banner either side of the road's end goes up with them.
     const flown = Math.min(1, up * 1.6);
     for (let i = 0; i < 2; i++) {
-      const z = this.town.y + (i === 0 ? -1 : 1) * 31, sway = 0.16 * Math.sin(t / 9 + i * 1.7);
-      this.matrix.compose(this.at.set(x - 6, 0, z), this.still, this.size.set(1.3, 70 * flown, 1.3));
+      const z = this.town.y + (i === 0 ? -1 : 1) * 31, sway = 0.16 * Math.sin(t / 9 + i * 1.7), under = this.g(x - 6, z);
+      this.matrix.compose(this.at.set(x - 6, under, z), this.still, this.size.set(1.3, 70 * flown, 1.3));
       this.poles.setMatrixAt(i, this.matrix);
       this.turn.setFromAxisAngle(UP, sway);
-      this.matrix.compose(this.at.set(x - 6, 69 * flown, z), this.turn, this.size.setScalar(Math.max(0.0001, flown)));
+      this.matrix.compose(this.at.set(x - 6, 69 * flown + under, z), this.turn, this.size.setScalar(Math.max(0.0001, flown)));
       this.cloths.setMatrixAt(i, this.matrix);
     }
     this.poles.count = this.cloths.count = count > 0 ? 2 : 0;
@@ -453,7 +465,7 @@ export class Specials {
       this.loose.visible = called;
       if (called) {
         const pop = Math.min(1, loosedFor / 5) * (1 + 0.25 * Math.max(0, 1 - loosedFor / 8));
-        this.loose.position.set(this.town.x - 40, 105, this.town.y);
+        this.loose.position.set(this.town.x - 40, 105 + this.g(this.town.x - 40, this.town.y), this.town.y);
         this.loose.scale.set(150 * pop, 50 * pop, 1);
         this.loose.material.opacity = clamp01((VOLLEY.looseShown - loosedFor) / 10);
       }
@@ -465,9 +477,9 @@ export class Specials {
 
   /** The Keg goes off at (x, z): everything it throws is let go here, some of it a little later. */
   keg(x: number, z: number, radius: number, t: number): void {
-    const seed = x * 0.41 + z * 0.17 + t * 0.013, f = this.puffs, dim = this.dim;
+    const seed = x * 0.41 + z * 0.17 + t * 0.013, f = this.puffs, dim = this.dim, g = this.g(x, z);
     // Flash: a white-hot core and light thrown on the ground, both gone in a sixth of a second.
-    f.emit(x, radius * 0.2, z, 0, 0.3, 0, 0xfffbe6, 0xffd27a, 1.7, radius * 0.5, radius * 0.16, 8, 0, 0);
+    f.emit(x, radius * 0.2 + g, z, 0, 0.3, 0, 0xfffbe6, 0xffd27a, 1.7, radius * 0.5, radius * 0.16, 8, 0, 0);
     f.glow(x, z, 0xffe2a0, radius * 0.7, radius * 1.25, KEG.flash, 0.85, true, 0.2);
     f.glow(x, z, 0xff8a2a, radius * 0.9, radius * 1.1, 34, 0.45, true, 0.1);
     // The shockwave: a ring along the ground out to the true radius.
@@ -477,27 +489,27 @@ export class Specials {
     // The fireball: yellow to red, rising and spreading, then the darker second swell.
     for (let i = 0, count = this.n(26); i < count; i++) {
       const a = hash(seed + i * 3.1) * TAU, s = (radius / 42) * (0.25 + 0.75 * hash(seed + i * 7.7)), up = 0.6 + 2 * hash(seed + i * 1.3);
-      f.emit(x + Math.cos(a) * radius * 0.1, radius * 0.14, z + Math.sin(a) * radius * 0.1, Math.cos(a) * s, up, Math.sin(a) * s, 0xfff0a8, 0xd6400c, 1.5,
+      f.emit(x + Math.cos(a) * radius * 0.1, radius * 0.14 + g, z + Math.sin(a) * radius * 0.1, Math.cos(a) * s, up, Math.sin(a) * s, 0xfff0a8, 0xd6400c, 1.5,
         radius * (0.2 + 0.14 * hash(seed + i)), radius * 0.05, 18 + 16 * hash(seed + i * 2.2), 0.012, 0, 1);
     }
     for (let i = 0, count = this.n(12); i < count; i++) {
       const a = hash(seed + 40 + i * 2.3) * TAU, s = (radius / 80) * hash(seed + i * 4.4);
-      f.emit(x, radius * 0.18, z, Math.cos(a) * s, 0.9 + 0.7 * hash(seed + i * 6.1), Math.sin(a) * s, 0xe8701c, 0x2a1a14, 1, radius * 0.13, radius * 0.2, 22 + 10 * hash(seed + i), 0, 5 + i * 0.6, 1);
+      f.emit(x, radius * 0.18 + g, z, Math.cos(a) * s, 0.9 + 0.7 * hash(seed + i * 6.1), Math.sin(a) * s, 0xe8701c, 0x2a1a14, 1, radius * 0.13, radius * 0.2, 22 + 10 * hash(seed + i), 0, 5 + i * 0.6, 1);
     }
     // The smoke column: let go over the next second, rising for two more.
     for (let i = 0, count = this.n(22); i < count; i++) {
       const a = hash(seed + 80 + i * 1.9) * TAU, off = radius * 0.3 * hash(seed + i * 8.3);
-      f.emit(x + Math.cos(a) * off, radius * 0.2, z + Math.sin(a) * off, 0.12 + 0.08 * hash(seed + i * 3.3), 0.55 + 0.4 * hash(seed + i * 5.9), -0.05, 0x2c2826, 0x8c8782, dim,
+      f.emit(x + Math.cos(a) * off, radius * 0.2 + g, z + Math.sin(a) * off, 0.12 + 0.08 * hash(seed + i * 3.3), 0.55 + 0.4 * hash(seed + i * 5.9), -0.05, 0x2c2826, 0x8c8782, dim,
         radius * 0.1, radius * (0.17 + 0.1 * hash(seed + i)), 95 + 55 * hash(seed + i * 2.7), -0.001, 6 + i * 2.6, 2);
     }
     // Dirt thrown along the ground to the edge of the blast, and sparks over it.
     for (let i = 0, count = this.n(20); i < count; i++) {
       const a = (i / count) * TAU + hash(seed + i) * 0.3, s = (radius / 24) * (0.7 + 0.3 * hash(seed + i * 2.9));
-      f.emit(x + Math.cos(a) * radius * 0.15, 2.5, z + Math.sin(a) * radius * 0.15, Math.cos(a) * s, 0.35, Math.sin(a) * s, 0xb9a47c, 0x8f7c5c, dim, radius * 0.07, radius * 0.13, 22 + 8 * hash(seed + i * 1.7), 0.02, 1, 2);
+      f.emit(x + Math.cos(a) * radius * 0.15, 2.5 + g, z + Math.sin(a) * radius * 0.15, Math.cos(a) * s, 0.35, Math.sin(a) * s, 0xb9a47c, 0x8f7c5c, dim, radius * 0.07, radius * 0.13, 22 + 8 * hash(seed + i * 1.7), 0.02, 1, 2);
     }
     for (let i = 0, count = this.n(18); i < count; i++) {
       const a = hash(seed + 120 + i * 3.3) * TAU, s = (radius / 30) * (0.4 + 0.6 * hash(seed + i * 9.7));
-      f.emit(x, 5, z, Math.cos(a) * s, 2.2 + 2.6 * hash(seed + i * 4.1), Math.sin(a) * s, 0xfff3c4, 0xff7a1a, 1.6, 2.6, 0.6, 24 + 16 * hash(seed + i), 0.13, 0);
+      f.emit(x, 5 + g, z, Math.cos(a) * s, 2.2 + 2.6 * hash(seed + i * 4.1), Math.sin(a) * s, 0xfff3c4, 0xff7a1a, 1.6, 2.6, 0.6, 24 + 16 * hash(seed + i), 0.13, 0);
     }
     // Flung pieces: earth, and staves and hoops of the keg.
     const blast = this.blasts[this.nextBlast], base = this.nextBlast * KEG.pieces;
@@ -527,7 +539,8 @@ export class Specials {
         const piece = debrisPlace(blast.seed, i, since, blast.radius, this.piece);
         const s = live && i < blast.count ? piece.scale * (3.6 + 4.4 * hash(blast.seed + i * 2.1)) : 0;
         this.turn.setFromAxisAngle(this.to.set(Math.cos(i * 1.7), 0.3, Math.sin(i * 1.7)).normalize(), piece.spin);
-        this.matrix.compose(this.at.set(blast.x + piece.x, piece.y + s * 0.35, blast.z + piece.z), this.turn, this.size.setScalar(Math.max(0.0001, s)));
+        const px = blast.x + piece.x, pz = blast.z + piece.z;
+        this.matrix.compose(this.at.set(px, piece.y + s * 0.35 + (live && s > 0 ? this.g(px, pz) : 0), pz), this.turn, this.size.setScalar(Math.max(0.0001, s)));
         this.debris.setMatrixAt(b * KEG.pieces + i, this.matrix);
       }
     }
@@ -591,7 +604,9 @@ export class Specials {
     view.group.visible = true;
     view.group.scale.setScalar(1);
     view.group.position.set(zone.x, 1.15, zone.y);
-    if (view.pool && view.rim) {
+    if (view.drapes) {
+      for (const drape of view.drapes) if (view.type === 'tarBarrel') drape.shape((a) => poolEdge(zone.id, a));
+    } else if (view.pool && view.rim) {
       this.poolShape(view.pool.geometry, zone.id, 0, 1);
       this.poolShape(view.rim.geometry, zone.id, 0.93, 1);
     }
@@ -621,6 +636,13 @@ export class Specials {
       this.scene.add(view.sack);
       group.add(view.pool, view.rim, ...view.sheen);
       this.scene.add(view.barrel);
+      if (this.ground) {
+        view.drapes = [new Drape('disc', EDGE_STEPS, 8), new Drape('band', EDGE_STEPS, 1, 0.93)];
+        view.pool.geometry.dispose();
+        view.rim.geometry.dispose();
+        view.pool.geometry = view.drapes[0].geometry;
+        view.rim.geometry = view.drapes[1].geometry;
+      }
     } else {
       view.char = new THREE.Mesh(this.spotGeometry, flat(SOOT, 0, this.stain));
       view.light = new THREE.Mesh(this.spotGeometry, flat(FIRE, 0, this.spot, true));
@@ -632,6 +654,13 @@ export class Specials {
       view.light.renderOrder = 3;
       view.light.position.y = 0.2;
       group.add(view.char, view.light, view.edge, view.shade);
+      if (this.ground) {
+        view.drapes = [new Drape('disc', 48, 8), new Drape('disc', 48, 8), new Drape('band', 72, 1, 0.955)];
+        view.char.geometry = view.drapes[0].geometry;
+        view.light.geometry = view.drapes[1].geometry;
+        view.edge.geometry = view.drapes[2].geometry;
+        view.char.frustumCulled = view.light.frustumCulled = view.edge.frustumCulled = false;
+      }
     }
     group.visible = false;
     this.scene.add(group);
@@ -690,6 +719,9 @@ export class Specials {
     const r = zone.radius, f = this.puffs, fade = zoneFade(zone.ticksLeft), wet = poolWet(zone.ticksLeft), spread = poolSpread(age), dim = this.dim;
     view.group.scale.set(Math.max(0.001, r * spread), 1, Math.max(0.001, r * spread));
     view.pool!.visible = view.rim!.visible = spread > 0;
+    const g = this.g(zone.x, zone.y);
+    // On uneven ground the pool is laid on it, out to the first step: it neither hangs over the ravine nor climbs a wall.
+    if (view.drapes && spread > 0) for (const drape of view.drapes) drape.lay(this.ground!, zone.x, zone.y, r * spread, 1, 0, true, r);
     view.pool!.material.color.set(TAR).lerp(this.colour.set(TAR_DRY), 1 - wet).multiplyScalar(dim);
     view.pool!.material.opacity = 0.94 * fade;
     view.rim!.material.color.set(0x3a2a1e).lerp(this.colour.set(0x5a4c40), 1 - wet).multiplyScalar(dim);
@@ -697,8 +729,9 @@ export class Specials {
     // The shine: three pale streaks that drift and breathe, gone as the tar dries.
     for (let i = 0; i < view.sheen!.length; i++) {
       const mesh = view.sheen![i], a = hash(zone.id * 3.1 + i) * TAU + Math.sin(t / 140 + i) * 0.25, d = 0.28 + 0.2 * hash(zone.id + i * 4.7);
-      mesh.visible = this.detail.sheen && spread > 0.5;
-      mesh.position.set(Math.cos(a) * d, 0.2, Math.sin(a) * d);
+      const under = this.ground ? this.g(zone.x + Math.cos(a) * d * r * spread, zone.y + Math.sin(a) * d * r * spread) : 0;
+      mesh.visible = this.detail.sheen && spread > 0.5 && Math.abs(under - g) <= DRAPE.edge;
+      mesh.position.set(Math.cos(a) * d, 0.2 + under, Math.sin(a) * d);
       mesh.rotation.y = a + 0.6;
       mesh.scale.set(0.42, 1, 0.11 + 0.03 * Math.sin(t / 37 + i * 2.1));
       mesh.material.opacity = (0.34 + 0.12 * Math.sin(t / 23 + i * 1.9)) * wet * fade * (0.6 + 0.4 * dim);
@@ -708,7 +741,7 @@ export class Specials {
     view.barrel!.visible = flying;
     view.barrel!.scale.setScalar(1.5);
     if (flying) {
-      view.barrel!.position.set(zone.x + this.p.x, this.p.y, zone.y + this.p.z);
+      view.barrel!.position.set(zone.x + this.p.x, this.p.y + g, zone.y + this.p.z);
       view.barrel!.rotation.set(age * 0.45, 0.6, age * 0.2);
     }
     // Tar and feather: a sack follows the barrel and bursts over the pool; its feathers drift down, sink, or lie on the edge until the tar dries.
@@ -716,7 +749,7 @@ export class Specials {
     view.sack!.visible = sacked;
     view.sack!.scale.setScalar(1.7);
     if (sacked) {
-      view.sack!.position.set(zone.x + this.p.x, this.p.y, zone.y + this.p.z);
+      view.sack!.position.set(zone.x + this.p.x, this.p.y + g, zone.y + this.p.z);
       view.sack!.rotation.set(age * 0.3, 0.4, age * 0.17);
     }
     const lie = clamp01(wet * 6) * fade, one = this.feather;
@@ -725,7 +758,7 @@ export class Specials {
       const size = 5 * one.size * (one.lying ? lie : 1);
       if (size <= 0.01) continue;
       this.turn.setFromEuler(this.euler.set(one.spin, one.turn, 0.25));
-      this.matrix.compose(this.at.set(zone.x + one.x, one.y, zone.y + one.z), this.turn, this.size.setScalar(size));
+      this.matrix.compose(this.at.set(zone.x + one.x, one.y + (this.ground ? this.g(zone.x + one.x, zone.y + one.z) : 0), zone.y + one.z), this.turn, this.size.setScalar(size));
       this.feathers.setMatrixAt(this.plumes++, this.matrix);
     }
     const { from, to } = this.ticks(view, age);
@@ -735,11 +768,11 @@ export class Specials {
         // The sack bursts: a white puff and a few scraps of cloth.
         for (let i = 0, count = this.n(12); i < count; i++) {
           const a = hash(seed + i * 3.1) * TAU, s = 0.5 + 1.1 * hash(seed + i * 7.7);
-          f.emit(zone.x, FEATHERS.high, zone.y, Math.cos(a) * s, 0.5 * hash(seed + i * 1.3), Math.sin(a) * s, 0xffffff, 0xe8e4d8, 0.62 + 0.38 * dim, 8, 14, 20 + 8 * hash(seed + i), 0.01, 0);
+          f.emit(zone.x, FEATHERS.high + g, zone.y, Math.cos(a) * s, 0.5 * hash(seed + i * 1.3), Math.sin(a) * s, 0xffffff, 0xe8e4d8, 0.62 + 0.38 * dim, 8, 14, 20 + 8 * hash(seed + i), 0.01, 0);
         }
         for (let i = 0, count = this.n(5); i < count; i++) {
           const a = hash(seed + 40 + i * 2.9) * TAU;
-          f.emit(zone.x, FEATHERS.high, zone.y, Math.cos(a) * 1.1, 1.2 + hash(seed + i), Math.sin(a) * 1.1, 0xd9cdb0, 0xb9ad92, dim, 2.4, 1.2, 30, 0.1, 0);
+          f.emit(zone.x, FEATHERS.high + g, zone.y, Math.cos(a) * 1.1, 1.2 + hash(seed + i), Math.sin(a) * 1.1, 0xd9cdb0, 0xb9ad92, dim, 2.4, 1.2, 30, 0.1, 0);
         }
       }
       if (k === TAR_POOL.flight) {
@@ -747,16 +780,17 @@ export class Specials {
         f.ring(zone.x, zone.y, 0x241a14, r * 0.2, r, 22, 0.9);
         for (let i = 0, count = this.n(26); i < count; i++) {
           const a = hash(seed + i * 3.1) * TAU, s = (r / 34) * (0.3 + 0.7 * hash(seed + i * 7.7));
-          f.emit(zone.x, 4, zone.y, Math.cos(a) * s, 1.2 + 2 * hash(seed + i * 1.3), Math.sin(a) * s, 0x1c1512, 0x1c1512, dim, 3 + 3 * hash(seed + i), 1, 20 + 12 * hash(seed + i * 2.1), 0.11, 0);
+          f.emit(zone.x, 4 + g, zone.y, Math.cos(a) * s, 1.2 + 2 * hash(seed + i * 1.3), Math.sin(a) * s, 0x1c1512, 0x1c1512, dim, 3 + 3 * hash(seed + i), 1, 20 + 12 * hash(seed + i * 2.1), 0.11, 0);
         }
         for (let i = 0, count = this.n(8); i < count; i++) {
           const a = hash(seed + 50 + i * 2.9) * TAU;
-          f.emit(zone.x, 6, zone.y, Math.cos(a) * 1.3, 2.6 + hash(seed + i), Math.sin(a) * 1.3, 0x6a4a2c, 0x4a3420, dim, 2.6, 1.4, 34, 0.13, 0);
+          f.emit(zone.x, 6 + g, zone.y, Math.cos(a) * 1.3, 2.6 + hash(seed + i), Math.sin(a) * 1.3, 0x6a4a2c, 0x4a3420, dim, 2.6, 1.4, 34, 0.13, 0);
         }
       } else if (k > TAR_POOL.flight + TAR_POOL.spread && wet > 0 && k % 16 === 0) {
         // A bubble rises and bursts.
-        const a = hash(seed) * TAU, d = r * 0.75 * Math.sqrt(hash(seed + 1.9));
-        f.emit(zone.x + Math.cos(a) * d, 1.4, zone.y + Math.sin(a) * d, 0, 0.02, 0, 0x30241c, 0x4a3a2e, dim, 0.8, 3.4, 14, 0, 0);
+        const a = hash(seed) * TAU, d = r * 0.75 * Math.sqrt(hash(seed + 1.9)), bx = zone.x + Math.cos(a) * d, bz = zone.y + Math.sin(a) * d, under = this.g(bx, bz);
+        // Only in the pool: on uneven ground the spot may lie past a step, where there is no tar.
+        if (Math.abs(under - g) <= DRAPE.edge) f.emit(bx, 1.4 + under, bz, 0, 0.02, 0, 0x30241c, 0x4a3a2e, dim, 0.8, 3.4, 14, 0, 0);
       }
     }
   }
@@ -768,9 +802,10 @@ export class Specials {
     // The great flame (full setting) stands in the middle; the ordinary flames burn low under it until it settles.
     const stands = view.show ? blazeStands(age) : 0;
     // The volley's shadow crosses the board under the arrows, from the town side to the point hit.
-    const shade = volleyShade(age, this.shadeAt), wayX = this.town.x - zone.x, wayZ = this.town.y - zone.y;
+    const shade = volleyShade(age, this.shadeAt), wayX = this.town.x - zone.x, wayZ = this.town.y - zone.y, g = this.g(zone.x, zone.y);
     view.shade!.visible = shade.dark > 0;
-    view.shade!.position.set(wayX * (1 - shade.along), 0.1, wayZ * (1 - shade.along));
+    // Drawn over whatever it crosses (no depth test): on uneven ground it is carried at the ground's height under its middle.
+    view.shade!.position.set(wayX * (1 - shade.along), 0.1 + (this.ground ? this.g(zone.x + wayX * (1 - shade.along), zone.y + wayZ * (1 - shade.along)) : 0), wayZ * (1 - shade.along));
     view.shade!.rotation.y = Math.atan2(-wayZ, wayX);
     view.shade!.scale.set(r * (1.1 + 1.3 * (1 - shade.along)), 1, r * (0.95 + 0.5 * (1 - shade.along)));
     view.shade!.material.opacity = 0.6 * shade.dark;
@@ -779,16 +814,16 @@ export class Specials {
       const arrow = volleyArrow(zone.id * 1.7 + 3, i, view.wall, r, this.arrow);
       const fromX = wayX, fromZ = archerPlace((i * 5 + 3) % view.archers, this.town.y, this.town.height) - zone.y;
       if (!arrowPlace(arrow, age, fromX, fromZ, this.p)) continue;
-      const down = age >= arrow.land;
+      const down = age >= arrow.land, landG = this.ground ? this.g(zone.x + arrow.x, zone.y + arrow.z) : 0;
       arrowPlace(arrow, Math.min(age, arrow.land) - 1.5, fromX, fromZ, this.q);
       this.to.set(this.p.x - this.q.x, this.p.y - this.q.y, this.p.z - this.q.z).normalize();
       this.turn.setFromUnitVectors(AHEAD, this.to);
-      this.matrix.compose(this.at.set(zone.x + this.p.x, this.p.y + (down ? -2 : 0), zone.y + this.p.z), this.turn, this.size.setScalar(down ? fade * 0.8 : 2.2));
+      this.matrix.compose(this.at.set(zone.x + this.p.x, this.p.y + (down ? -2 : 0) + landG, zone.y + this.p.z), this.turn, this.size.setScalar(down ? fade * 0.8 : 2.2));
       this.wall.setMatrixAt(this.walled++, this.matrix);
       for (let k = from; k <= to; k++) {
         if (k > arrow.start && k < arrow.land && (k + i) % 4 === 0) {
           arrowPlace(arrow, k, fromX, fromZ, this.q);
-          f.emit(zone.x + this.q.x, this.q.y, zone.y + this.q.z, 0, 0.08, 0, 0xffe9a0, 0xff5a12, 1.3, 2.8, 0.6, 9, 0, 0);
+          f.emit(zone.x + this.q.x, this.q.y + landG, zone.y + this.q.z, 0, 0.08, 0, 0xffe9a0, 0xff5a12, 1.3, 2.8, 0.6, 9, 0, 0);
         }
       }
     }
@@ -797,22 +832,22 @@ export class Specials {
       // It leaves the bow of one of the archers on the town side.
       const fromX = this.town.x - zone.x, fromZ = archerPlace(i % view.archers, this.town.y, this.town.height) - zone.y;
       if (!arrowPlace(arrow, age, fromX, fromZ, this.p)) continue;
-      const down = age >= arrow.land;
+      const down = age >= arrow.land, landG = this.ground ? this.g(zone.x + arrow.x, zone.y + arrow.z) : 0;
       // The shaft points the way it flies; one that has struck stays as it came in.
       arrowPlace(arrow, Math.min(age, arrow.land) - 1.5, fromX, fromZ, this.q);
       this.to.set(this.p.x - this.q.x, this.p.y - this.q.y, this.p.z - this.q.z).normalize();
       this.turn.setFromUnitVectors(AHEAD, this.to);
       const x = zone.x + this.p.x, z = zone.y + this.p.z;
-      this.matrix.compose(this.at.set(x, this.p.y + (down ? -2 : 0), z), this.turn, this.size.setScalar(down ? fade : 2.2));
+      this.matrix.compose(this.at.set(x, this.p.y + (down ? -2 : 0) + landG, z), this.turn, this.size.setScalar(down ? fade : 2.2));
       this.arrows.setMatrixAt(used, this.matrix);
       // The flame it leaves: up in a sixth of a second, flickering, down with the zone.
       const lit = (down ? clamp01((age - arrow.land) / VOLLEY.light) * fade : 0) * (1 - 0.45 * stands), fx = x + 2, fz = z - 1;
       const flicker = (0.78 + 0.22 * Math.sin(t / 5.4 + i * 1.7)) * (0.9 + 0.1 * Math.sin(t / 2.3 + i * 0.9));
       const lean = Math.sin(t / 11 + i) * 1.2;
-      this.matrix.compose(this.at.set(fx, 1, fz), this.still, this.size.set(12 * lit, Math.max(0.001, 27 * flicker * lit), 12 * lit));
+      this.matrix.compose(this.at.set(fx, 1 + landG, fz), this.still, this.size.set(12 * lit, Math.max(0.001, 27 * flicker * lit), 12 * lit));
       this.flames.setMatrixAt(used, this.matrix);
       // The pale heart of the flame stands a little nearer the camera, so the outer flame does not hide it.
-      this.matrix.compose(this.at.set(fx + lean * 0.3, 1, fz + 4.5), this.still, this.size.set(7 * lit, Math.max(0.001, 17 * flicker * lit), 7 * lit));
+      this.matrix.compose(this.at.set(fx + lean * 0.3, 1 + landG, fz + 4.5), this.still, this.size.set(7 * lit, Math.max(0.001, 17 * flicker * lit), 7 * lit));
       this.cores.setMatrixAt(used, this.matrix);
       used++;
       if (down) landed++;
@@ -821,15 +856,15 @@ export class Specials {
         if (k > arrow.start && k < arrow.land && (k + i) % 3 === 0) {
           // The flame it trails in flight.
           arrowPlace(arrow, k, fromX, fromZ, this.q);
-          f.emit(zone.x + this.q.x, this.q.y, zone.y + this.q.z, 0, 0.08, 0, 0xffe9a0, 0xff5a12, 1.3, 2.8, 0.6, 9, 0, 0);
+          f.emit(zone.x + this.q.x, this.q.y + landG, zone.y + this.q.z, 0, 0.08, 0, 0xffe9a0, 0xff5a12, 1.3, 2.8, 0.6, 9, 0, 0);
         } else if (k === arrow.land) {
           // It strikes: a flash, sparks, a kick of dirt.
-          f.emit(x, 5, z, 0, 0.3, 0, 0xfff3c4, 0xff8a2a, 1.6, 11, 2, 8, 0, 0);
+          f.emit(x, 5 + landG, z, 0, 0.3, 0, 0xfff3c4, 0xff8a2a, 1.6, 11, 2, 8, 0, 0);
           for (let s = 0, sparks = this.n(3); s < sparks; s++) {
             const a = hash(seed + s * 3.3) * TAU;
-            f.emit(x, 3, z, Math.cos(a) * 0.8, 1.2 + 1.4 * hash(seed + s), Math.sin(a) * 0.8, 0xffe08a, 0xff6a1a, 1.5, 2, 0.4, 16 + 8 * hash(seed + s * 2), 0.1, 0);
+            f.emit(x, 3 + landG, z, Math.cos(a) * 0.8, 1.2 + 1.4 * hash(seed + s), Math.sin(a) * 0.8, 0xffe08a, 0xff6a1a, 1.5, 2, 0.4, 16 + 8 * hash(seed + s * 2), 0.1, 0);
           }
-          if (i % 3 === 0) f.emit(x, 2, z, 0.2, 0.25, 0, 0xb9a47c, 0x8f7c5c, this.dim, 2.5, 5, 20, 0, 0);
+          if (i % 3 === 0) f.emit(x, 2 + landG, z, 0.2, 0.25, 0, 0xb9a47c, 0x8f7c5c, this.dim, 2.5, 5, 20, 0, 0);
         }
       }
     }
@@ -840,16 +875,16 @@ export class Specials {
         const side = n === 0 ? 0 : n === 1 ? -1 : 1, part = n === 0 ? 1 : 0.66;
         const flicker = 0.86 + 0.14 * Math.sin(t / 3.7 + n * 2.1) * Math.sin(t / 1.9 + n);
         const bx = zone.x + side * r * 0.2 + Math.sin(t / 6 + n) * 1.5, wideAt = r * 0.44 * part * stands, tallAt = r * 1.5 * part * stands * flicker;
-        this.matrix.compose(this.at.set(bx, 1, zone.y + (n === 0 ? 0 : 3)), this.still, this.size.set(wideAt, Math.max(0.001, tallAt), wideAt));
+        this.matrix.compose(this.at.set(bx, 1 + g, zone.y + (n === 0 ? 0 : 3)), this.still, this.size.set(wideAt, Math.max(0.001, tallAt), wideAt));
         this.blaze.setMatrixAt(this.blazes, this.matrix);
-        this.matrix.compose(this.at.set(bx, 1, zone.y + 7), this.still, this.size.set(wideAt * 0.62, Math.max(0.001, tallAt * 0.66), wideAt * 0.62));
+        this.matrix.compose(this.at.set(bx, 1 + g, zone.y + 7), this.still, this.size.set(wideAt * 0.62, Math.max(0.001, tallAt * 0.66), wideAt * 0.62));
         this.blazeCore.setMatrixAt(this.blazes++, this.matrix);
       }
       for (let k = from; k <= to; k++) {
         if (k === VOLLEY.blaze || k === VOLLEY.blaze + 5) f.ring(zone.x, zone.y, 0xffd070, r * 0.15, r, 18, 1);
         if (k >= VOLLEY.blaze && k < VOLLEY.blazeEnd && k % 3 === 0) {
           const a = hash(zone.id + k * 0.61);
-          f.emit(zone.x + (a - 0.5) * r * 0.4, r * (0.3 + 0.5 * a), zone.y + 4, 0, 0.7 + 0.5 * a, 0, 0xfff0b0, 0xff7a1a, 1.4, r * 0.16, r * 0.05, 16, 0, 0, 1);
+          f.emit(zone.x + (a - 0.5) * r * 0.4, r * (0.3 + 0.5 * a) + g, zone.y + 4, 0, 0.7 + 0.5 * a, 0, 0xfff0b0, 0xff7a1a, 1.4, r * 0.16, r * 0.05, 16, 0, 0, 1);
         }
       }
     }
@@ -860,16 +895,23 @@ export class Specials {
     view.light!.material.opacity = burning * (0.5 + 0.07 * Math.sin(t / 4.1) + 0.05 * Math.sin(t / 1.7 + 2));
     view.edge!.scale.setScalar(r);
     view.edge!.material.opacity = 0.55 * fade * clamp01(age / 12) * (0.8 + 0.2 * Math.sin(t / 9));
+    // On uneven ground the burnt ground, its light and its edge are laid on it, out to the first step.
+    if (view.drapes) {
+      const [char, light, edge] = view.drapes;
+      char.lay(this.ground!, zone.x, zone.y, r * 1.02, r * 1.02, 0, true);
+      light.lay(this.ground!, zone.x, zone.y, r * 1.3, r * 1.3, 0, true);
+      edge.lay(this.ground!, zone.x, zone.y, r, r, 0, true);
+    }
     for (let k = from; k <= to; k++) {
       if (landed === 0 || fade < 1) break;
       const seed = zone.id * 7.9 + k * 1.37;
       if (k % this.detail.emberEvery === 0) {
         const a = hash(seed) * TAU, d = r * 0.9 * Math.sqrt(hash(seed + 2.2));
-        f.emit(zone.x + Math.cos(a) * d, 4, zone.y + Math.sin(a) * d, 0.12 * (hash(seed + 3) - 0.3), 0.45 + 0.5 * hash(seed + 4), -0.04, 0xffd070, 0xff3a08, 1.6, 2.2, 0.4, 44 + 30 * hash(seed + 5), -0.002, 0);
+        f.emit(zone.x + Math.cos(a) * d, 4 + this.g(zone.x + Math.cos(a) * d, zone.y + Math.sin(a) * d), zone.y + Math.sin(a) * d, 0.12 * (hash(seed + 3) - 0.3), 0.45 + 0.5 * hash(seed + 4), -0.04, 0xffd070, 0xff3a08, 1.6, 2.2, 0.4, 44 + 30 * hash(seed + 5), -0.002, 0);
       }
       if (k % 22 === 0) {
         const a = hash(seed + 9) * TAU, d = r * 0.6 * Math.sqrt(hash(seed + 8));
-        f.emit(zone.x + Math.cos(a) * d, 14, zone.y + Math.sin(a) * d, 0.1, 0.4, -0.04, 0x2a2624, 0x77726c, this.dim, 4, 9, 80, 0, 0);
+        f.emit(zone.x + Math.cos(a) * d, 14 + this.g(zone.x + Math.cos(a) * d, zone.y + Math.sin(a) * d), zone.y + Math.sin(a) * d, 0.1, 0.4, -0.04, 0x2a2624, 0x77726c, this.dim, 4, 9, 80, 0, 0);
       }
     }
     return used;
@@ -889,7 +931,7 @@ export class Specials {
         continue;
       }
       const at = spot(enemy.id);
-      if (!at || at.altitude > 0) continue;
+      if (!at || at.altitude - at.ground > 0) continue;
       let inside = false;
       for (const zone of state.zones) {
         if (zone.type !== 'tarBarrel') continue;
@@ -904,15 +946,15 @@ export class Specials {
         for (let k = 0, cap = this.feathers.instanceMatrix.count; k < this.detail.stuck && this.plumes < cap; k++) {
           const a = hash(enemy.id * 5.3 + k * 2.9) * TAU, up = at.height * (0.34 + 0.58 * hash(enemy.id * 1.7 + k * 7.1)), out = at.girth * 0.82;
           this.turn.setFromEuler(this.euler.set(a * 2, -a, 0.9 + 0.25 * Math.sin(t / 5 + enemy.id + k * 2.1)));
-          this.matrix.compose(this.at.set(at.x + Math.cos(a) * out, up, at.y + Math.sin(a) * out), this.turn, this.size.setScalar(Math.max(3.4, at.girth * 0.62) * coat));
+          this.matrix.compose(this.at.set(at.x + Math.cos(a) * out, up + at.ground, at.y + Math.sin(a) * out), this.turn, this.size.setScalar(Math.max(3.4, at.girth * 0.62) * coat));
           this.feathers.setMatrixAt(this.plumes++, this.matrix);
         }
         // A few are shed as it walks (full setting).
-        if (this.detail.shed && (this.frame + enemy.id * 7) % 23 === 0) this.puffs.emit(at.x, at.height * 0.6, at.y, 0.25 * (hash(enemy.id + this.frame) - 0.5), 0.3, 0.25 * (hash(enemy.id * 3 + this.frame) - 0.5), 0xffffff, 0xf2eee2, 0.62 + 0.38 * this.dim, 1.5, 1.1, 46, 0.012, 0);
+        if (this.detail.shed && (this.frame + enemy.id * 7) % 23 === 0) this.puffs.emit(at.x, at.height * 0.6 + at.ground, at.y, 0.25 * (hash(enemy.id + this.frame) - 0.5), 0.3, 0.25 * (hash(enemy.id * 3 + this.frame) - 0.5), 0xffffff, 0xf2eee2, 0.62 + 0.38 * this.dim, 1.5, 1.1, 46, 0.012, 0);
       }
       // Tar to the shins, in the pool and for as long as it clings after; strings of it pulled up as each foot lifts in the pool.
       const girth = at.girth, deep = at.height * 0.17 * coat;
-      this.matrix.compose(this.at.set(at.x, 0.8, at.y), this.still, this.size.set(girth * 0.95, deep, girth * 0.95));
+      this.matrix.compose(this.at.set(at.x, 0.8 + at.ground, at.y), this.still, this.size.set(girth * 0.95, deep, girth * 0.95));
       this.boots.setMatrixAt(boots++, this.matrix);
       if (!this.detail.sheen || !inside) continue;
       for (let k = 0; k < 2 && strands < strandCap; k++) {
@@ -923,10 +965,10 @@ export class Specials {
         const length = this.to.length();
         this.turn.setFromUnitVectors(UP, this.to.normalize());
         const thick = girth * (0.2 - 0.11 * pull);
-        this.matrix.compose(this.at.set(footX, 1, footZ), this.turn, this.size.set(thick, length, thick));
+        this.matrix.compose(this.at.set(footX, 1 + at.ground, footZ), this.turn, this.size.set(thick, length, thick));
         this.strands.setMatrixAt(strands++, this.matrix);
       }
-      if ((this.frame + enemy.id) % 11 === 0) this.puffs.emit(at.x + (hash(enemy.id + this.frame) - 0.5) * girth, deep * 2.2, at.y, 0, 0, 0, 0x1c1512, 0x1c1512, this.dim, 1.5, 0.8, 16, 0.05, 0);
+      if ((this.frame + enemy.id) % 11 === 0) this.puffs.emit(at.x + (hash(enemy.id + this.frame) - 0.5) * girth, deep * 2.2 + at.ground, at.y, 0, 0, 0, 0x1c1512, 0x1c1512, this.dim, 1.5, 0.8, 16, 0.05, 0);
     }
     // Ids of enemies gone from the board are let go now and then.
     if (this.feathered.size > 0 && this.frame % 240 === 0) {

@@ -2910,9 +2910,9 @@ Right connect the last stop of one sheet and the first of the next. The
 opening sheet follows the next unwon stop. The Keep's
 sheet follows five stops up a crag, all with a four-point feat slot.
 The shared best-stars record keeps its existing format. Direct
-`?keep=31` through `?keep=35` sessions display their run's result and
-save no progress. The exhibition remains at `?keep=1` for art and rule
-checks.
+`?keep=32` through `?keep=35` sessions display their run's result and
+save no progress; level 31 is played on the citadel and has no direct
+link. The exhibition remains at `?keep=1` for art and rule checks.
 
 With the campaign switch on, level 20 closes Act Two and advances to
 Act Three, and Act Three's last level advances to the Keep. Each act's
@@ -3060,13 +3060,37 @@ or west road. The night storm and dawn prints show both approaches.
 
 | Level | Name | Roads | Sky | Gold | HP scale | Gate HP | Yard px | Repair HP | Gold per full repair | Third star | Wall-site rule |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| 21 | Rent Overdue | east | dusk | 295 | 1 | 9580 | 275 | 2600 | 90 | Unbroken | — |
+| 21 | Rent Overdue | east | dusk | 290 | 1 | 4800 | 284 | 1300 | 45 | Unbroken | — |
 | 22 | Feather Beds | west | dusk | 240 | 1.12 | 4800 | 160 | 1900 | 66 | Not a nail | — |
 | 23 | Both Roads | both | night storm | 275 | 1.08 | 16900 | 330 | 3700 | 72 | Unbroken | Royal Survey at (13, 7) and (23, 13) |
 | 24 | Quartering | both | night storm | 285 | 1 | 21000 | 290 | 4200 | 80 | Not a nail | Quartering, 80 gold at (22, 10) |
 | 25 | The Final Notice | both | dawn | 295 | 1.25 | 16900 | 295 | 4300 | 105 | Unbroken | — |
 
-Level 21 has no pillow windows. Level 22 has west windows at
+Level 21 (now level 31) is played on the citadel, not the Old Keep (citadel
+step C1): its road runs 1,608.8 px from the east edge, and the 284 px yard
+puts the gate at 1,324.8 px, at (451.6, 103.8), the bridge's gate end. Its
+gold, gate, repair and troll counts are the citadel retune Kyle chose on
+2026-12-09 (before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8 in
+wave 2 and 14 in wave 5; `docs/review/citadel-c1/balance.md`). Level 21 has
+no pillow windows.
+
+The citadel board (`src/sim/citadel.ts`), 960 × 480 px, one road named
+east. Road points, in order: (960, 424), (600, 424), (566, 410),
+(556, 384), (560, 344), (596, 320), (842, 320), (872, 302), (880, 276),
+(872, 236), (848, 222), (590, 222), (452, 104), (384, 68), (290, 44),
+(180, 34). Only ten cells take towers. High ground (×1.1 range): (12, 6)
+and (17, 1), the bastions; (29, 6), the crag; (14, 12), the knoll. Ground:
+(20, 11), (19, 8), (24, 8), (28, 14), and the two wall-foot platforms
+(13, 5) and (16, 2). The rules see only the high-ground flag, no heights.
+
+| Cell | Gate px | Reaches the gate at level 1 |
+|---|---:|---|
+| (12, 6) high | 116.3 | Musketeer, Longbow, Mortar |
+| (17, 1) high | 121.9 | Longbow, Mortar (Musketeer from level 2) |
+| (13, 5) | 74.8 | all six |
+| (16, 2) | 80.0 | all six |
+
+The other six cells are 240 px or more from the gate. Level 22 has west windows at
 (540, 325) covering 572–620 trail px and (564, 170) covering 690–751
 trail px. Levels 23 and 25 have west windows at the same screen positions
 covering 170–420 and 320–510 trail px. Level 24 covers 443–472 and
@@ -3083,10 +3107,10 @@ groups of the same enemy type on the same road.
 | Level | Wave | Groups |
 |---:|---:|---|
 | 21 | 1 | E Collector, 42, 0.9, 0 |
-| 21 | 2 | E Troll, 8, 5.6, 0 · E Harpy, 16, 2.2, 0 |
+| 21 | 2 | E Troll, 4, 5.6, 0 · E Harpy, 16, 2.2, 0 |
 | 21 | 3 | E Redcoat, 43, 0.95, 0 · E Harpy flights ×3, first 8, every 8.2 |
 | 21 | 4 | E Hound, 45, 0.95, 0 · E Harpy flights ×8, first 5, every 5.6 |
-| 21 | 5 | E Troll, 14, 3.5, 0 · E Collector, 20, 2.4, 7 · E Harpy flights ×6, first 8, every 7 |
+| 21 | 5 | E Troll, 8, 3.5, 0 · E Collector, 20, 2.4, 7 · E Harpy flights ×6, first 8, every 7 |
 | 21 | 6 | E Redcoat, 52, 0.85, 0 · E Troll, 10, 1.2, 43 · E Harpy flights ×10, first 5, every 5.1 |
 | 22 | 1 | W Collector, 28, 1.3, 0 |
 | 22 | 2 | W Redcoat, 34, 1.26, 0 · W Harpy flights ×9, first 7, every 4.45 |

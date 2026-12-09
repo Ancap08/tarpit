@@ -326,7 +326,7 @@ for (const [name, setUp] of [
   });
 }
 
-test('a 3D player\'s campaign Keep level plays in Painted under the new interface and records its stars', async ({ page }) => {
+test('a 3D player\'s first Act Four level (31, on the citadel) plays in 3D under the new interface and records its stars', async ({ page }) => {
   // The coordinator's ruling (milestone 65): the Old Keep in the campaign takes the new interface's Keep path, no reload.
   // ?test=1 for the full test API; the stored 3D choice makes this a 3D visit all the same.
   await page.setViewportSize(PHONE);
@@ -347,8 +347,10 @@ test('a 3D player\'s campaign Keep level plays in Painted under the new interfac
   await onScreen(page, 'levelCard');
   await press(page, 'title:play');
   await onScreen(page, 'game');
-  expect(await api(page, (t) => [t.state().level!.id, t.state().map.id])).toEqual([first, 'keep']);
-  expect(await playing(page)).toMatchObject({ look3d: false, newInterface: true, canvas3d: false });
+  // Level 31 is played on the citadel, drawn in grey in the 3D look (citadel step C3).
+  expect(await api(page, (t) => [t.state().level!.id, t.state().map.id])).toEqual([first, 'citadel']);
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+  expect(await playing(page)).toMatchObject({ look3d: true, newInterface: true, canvas3d: true });
   await page.evaluate(() => {
     const t = window.__tarpit!, s = t.state!();
     s.wave = s.level!.waves.length;

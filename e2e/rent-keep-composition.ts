@@ -270,6 +270,9 @@ export function rentKeepComposition(width: number, height: number) {
   for (const ui of ['new', 'old']) {
     test.describe(`C2 keep at ${width}×${height}, ${ui} interface`, () => {
       test.use({ viewport: { width, height }, deviceScaleFactor: width === 390 ? 2 : 1 });
+      // Level 31 moved to the citadel (citadel step C1): its painted Rent Overdue keep
+      // can no longer be opened. The art and these checks stay until it is placed again.
+      test.skip(true, 'Level 31 is played on the citadel; the painted Rent Overdue keep is not reachable.');
       test.beforeEach(async ({ page }) => openRentOverdue(page, ui));
 
       test('the keep fills the head of the board and clears the phone status', async ({ page }) => {

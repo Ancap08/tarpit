@@ -39,6 +39,7 @@ import {
   callEarlyStatus,
   hasNextWave,
   isBoss,
+  isSiegeLevel,
   ordinaryRechargeTicks,
   lastWave,
   TICKS_PER_SECOND,
@@ -82,6 +83,7 @@ import { BuildBar } from './ui/buildBar';
 import { GEM, parchment, timberPlate, WOOD } from './ui/timber';
 import { Button } from './ui/button';
 import { GateHud } from './ui/gateHud';
+import type { GateAvoid } from './ui/gatePlace';
 import { PORTRAIT_STACK, portraitRow2, STACK_SIZE, stripAimText, type StackSize } from './ui/geometry';
 import {
   CLEAN_BUILD_H,
@@ -520,7 +522,7 @@ export class Hud {
   private chargedAt = -Infinity;
   private goldTrue = 0;
 
-  constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }) {
+  constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }, citadel?: GateAvoid) {
     const modern = skinFor(scene) === 'battle';
     this.feel = modern ? pressFeel(scene) : 'none';
     this.feelNow = modern ? feelClock(scene) : undefined;
@@ -695,7 +697,11 @@ export class Hud {
     this.specialMenu = new SpecialMenu(scene, m.menu.left, m.menu.top, handlers.onSpecialPick, layout.map.y, m.menu.size, m.menu.font);
     this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined, () => this.goldShort());
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
-    if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens);
+    // The citadel (step C1) has no painted siege screens but shows the siege gate plate: bar, label and countdown.
+    // On the citadel it keeps clear of the build cells, the road's ends and the floating layout's plates (gatePlace.ts).
+    const plates = m.float ? [m.float.stats, m.float.topPlate, m.float.cardsPlate, m.float.controlsPlate] : [];
+    if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens || !!citadel,
+      citadel && { ...citadel, others: [...(citadel.others ?? []), ...plates] });
     // Upright in timber, mute and pause are iron discs on the header's top row; the whole box is still tapped.
     const topPlate = m.timber ? uprightTopPlate(m.mute) : undefined;
     this.muteButton = new MuteButton(scene, m.mute, topPlate ? topPlate.y + topPlate.height / 2 : modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined, wood ? 'iron' : undefined, topPlate);
@@ -864,8 +870,8 @@ export class Hud {
     this.drawSiegeCounter(aimText !== null);
     const preview = aimText ?? (state.phase === 'lost' || this.siegeScreens && !this.clean ? '' : this.clean ? this.cleanPreview(state) : previewText(state));
     if (this.next.text !== preview) {
-      // The Pass's goat track is a second road with no gate: it keeps the ordinary preview place.
-      const siege = state.map.id !== 'pass' && !!state.map.otherRoads?.length;
+      // A siege level with a second road moves the preview; the Pass's goat track has no gate and keeps the ordinary place.
+      const siege = isSiegeLevel(state) && !!state.map.otherRoads?.length;
       const previewX = siege && !m.portrait ? 328 : m.preview.x;
       const previewY = siege && m.portrait ? m.preview.y + 2 : m.preview.y;
       const width = m.preview.width + m.preview.x - previewX;

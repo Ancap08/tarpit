@@ -180,7 +180,7 @@ test('a save finished through Act Three meets the Keep broadside once and stars 
   await onScreen(page, 'levelCard');
   await press(page, 'title:play');
   await onScreen(page, 'game');
-  expect(await api(page, t => t.state().map.id)).toBe('keep');
+  expect(await api(page, t => t.state().map.id)).toBe('citadel');
   await win(page);
   const data = await storage(page);
   expect(data['tarpit.seenBroadsides']).toBe(OLD_SEEN);

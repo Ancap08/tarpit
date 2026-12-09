@@ -1,0 +1,55 @@
+// Citadel step C3: level 31's board in the 3D look, in grey. It is kept out of
+// tables.ts BOARDS: it has no kit pieces, no painted ground and no scenery,
+// and the rules every BOARDS entry is held to (boards.test.ts) are for boards
+// of that kind. index.ts and view.ts reach it through boardOf().
+import type { CameraSpec } from '../camera';
+import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../camera';
+import { MEADOW } from '../boards/meadow';
+import { landscapeCamera } from '../candidates';
+import { BOARDS, type BoardKind } from '../tables';
+import { CITADEL_CELLS } from './relief';
+
+/**
+ * Level 31's upright (portrait phone) camera, chosen by the owner on 2026-12-09
+ * from four that were under review (a, the standard portrait camera; b, round
+ * four's, the standard one panned east; c; and d). The `&cam=` review switch is
+ * gone: this is the only one. The history is in docs/review/citadel-c3/README.md.
+ *
+ * Found by a search around c, which looked up the road from the south-east
+ * toward the gate: 49 degrees above the horizon (the standard camera is 60),
+ * turned 5 degrees, through a 20 degree lens; framed so the gate plate and
+ * Repair fit above every tower and the road. No camera that looks up the road
+ * at 50 degrees or less sees the whole yard: the gatehouse (116 px over the
+ * plateau, its drums 144) hides about 100 px of road behind it. This one sees
+ * the yard from 170 px past the gate to its end. relief.test.ts holds every
+ * cell's taps and the gate's view under it.
+ */
+export const CITADEL_UPRIGHT: CameraSpec = {
+  fov: 20, position: { x: 2277, y: 2075, z: 397 }, target: { x: 480, y: 0, z: 240 }, haze: PORTRAIT_CAMERA.haze,
+};
+
+export const CITADEL_BOARD: BoardKind = {
+  // A kit must be fetched for the look to load; Meadow's is the smallest. None of it is laid.
+  kit: 'meadowKit',
+  ground: MEADOW.ground,
+  cameras: { landscape: BOARD_CAMERA, portrait: PORTRAIT_CAMERA },
+  cells: CITADEL_CELLS.filter((c) => !c.high).map((c) => c.cell),
+  scenery: () => [],
+};
+
+/** The 3D look's board for a map: a BOARDS entry, or the citadel's. */
+export function boardOf(id: string): BoardKind | undefined {
+  return id === 'citadel' ? CITADEL_BOARD : BOARDS[id];
+}
+
+/**
+ * The camera board `id` is seen through: `landscape` (the desktop and a phone
+ * sideways) or upright. `camera` is ?camera= (the landscape review candidates,
+ * candidates.ts). Upright, the citadel has its own camera; every other board
+ * keeps its portrait one.
+ */
+export function cameraOf(id: string, landscape: boolean, camera: string | null): CameraSpec {
+  const board = boardOf(id)!;
+  if (landscape) return landscapeCamera(camera, board.cameras.landscape);
+  return id === 'citadel' ? CITADEL_UPRIGHT : board.cameras.portrait;
+}

@@ -25,6 +25,7 @@ import {
   endlessIdle,
   lazyBuild,
   isBoss,
+  isMapId,
   soundBuild,
   WAVES,
   type Archetype,
@@ -350,8 +351,9 @@ export function installGlobal(game: Phaser.Game): void {
     runScript: (name, untilWave, boons) => {
       const gameScene = scene();
       if (gameScene.paused) return gameScene.state.phase;
-      if (gameScene.mapId === 'keep' || gameScene.mapId === 'pass') throw new Error('Free play scripts require a Free play map');
-      const script = SCRIPTS[name](gameScene.state.difficulty, gameScene.mapId, boons);
+      const map = gameScene.mapId;
+      if (!isMapId(map)) throw new Error('Free play scripts require a Free play map');
+      const script = SCRIPTS[name](gameScene.state.difficulty, map, boons);
       return runScript(gameScene, script, untilWave);
     },
   };

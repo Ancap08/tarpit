@@ -4,8 +4,17 @@ import { checkKeep } from './checkKeep';
 import { createGame } from './game';
 import { LEVELS } from './levels';
 
-/** W17: the only expected-miss list. W8 is locked by the public parity tests. */
-const MISSES = ['W2', 'W3', 'W9'];
+/**
+ * W17: the only expected-miss list. W8 is locked by the public parity tests.
+ *
+ * W2, W3 and W9 are the Old Keep's measured misses. W7 is new with the
+ * citadel: level 31 there takes the retune Kyle chose on 2026-12-09
+ * (DECISIONS.md; 290 gold, gate 4,800, repair 1,300 for 45, trolls 4/8/10),
+ * and the Person bot keeps 17 lives, so Act Four's mean drops from 13.80
+ * only to 13.20 (W7 needs 12.30). The across-level checks are re-set when
+ * all five tiers exist. Before and after: docs/review/citadel-c1/balance.md.
+ */
+const MISSES = ['W2', 'W3', 'W7', 'W9'];
 
 describe('Act Three targets (W17)', () => {
   it('matches the measured misses and pins the bot scores on all five levels', () => {
@@ -19,7 +28,8 @@ describe('Act Three targets (W17)', () => {
     // Level, Good stars/lives and gate low, Person stars/lives, Beginner stars.
     expect(report.rows.map(({ level, good, person, beginner }) =>
       [level.id, good.stars, good.lives, good.lowestHp, person.stars, person.lives, beginner.stars])).toEqual([
-      [31, 3, 20, 1969, 2, 12, 0],
+      // On the Old Keep this row was [31, 3, 20, 1969, 2, 12, 0]; on the citadel with the old numbers [31, 2, 18, 0, 2, 16, 0].
+      [31, 3, 20, 2397, 2, 17, 0],
       [32, 2, 13, 437, 2, 17, 0],
       [33, 2, 20, 0, 2, 14, 0],
       [34, 2, 19, 4539, 1, 8, 0],

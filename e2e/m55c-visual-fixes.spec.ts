@@ -24,7 +24,7 @@ for (const viewport of viewports) {
 
     for (const keep of [false, true]) {
       test(`reward, pause and result cover the field on ${keep ? 'Old Keep' : 'Meadow'}`, async ({ page }) => {
-        await page.goto('/?test=1&ui=new' + (keep ? `&keep=${keepId(1)}` : ''));
+        await page.goto('/?test=1&ui=new' + (keep ? `&keep=${keepId(2)}` : ''));
         if (!keep) {
           await waitForTitle(page);
           await press(page, 'title:play', touch);
@@ -140,7 +140,8 @@ for (const viewport of viewports) {
       }
     });
 
-    for (const id of KEEP_IDS) {
+    // The Keep link opens the Old Keep levels; level 31 is played on the citadel.
+    for (const id of KEEP_IDS.slice(1)) {
       test(`level ${id}: tower drawers clear siege controls at every wall site`, async ({ page }) => {
         await page.goto(`/?test=1&ui=new&keep=${id}`);
         await onScreen(page, 'game');

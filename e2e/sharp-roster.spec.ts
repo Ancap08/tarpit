@@ -18,9 +18,10 @@ import { waitForFirstScreen, waitForTitle } from './title';
 // Campaign order: the Old Keep opens after Act Three.
 const levels = [...LEVELS, ...ACT_THREE_LEVELS, ...KEEP_LEVELS];
 // The Mountain Pass has no Painted board until milestone 69: its levels
-// (26 to 30) play in Classic under ?look=painted and are left out here.
+// (26 to 30) play in Classic under ?look=painted and are left out here, and so
+// does level 31 on the citadel (citadel step C1).
 const cases = [
-  ...levels.filter(level => level.map !== 'pass').map(level => ({ name: 'level ' + level.id, options: { level } })),
+  ...levels.filter(level => level.map !== 'pass' && level.map !== 'citadel').map(level => ({ name: 'level ' + level.id, options: { level } })),
   ...MAP_IDS.flatMap(map => DIFFICULTIES.map(difficulty => ({ name: map + ' ' + difficulty, options: { map, difficulty } }))),
   { name: 'Showpiece', options: { map: 'meadow' }, showpiece: true },
   { name: 'Old Keep exhibition', options: {}, exhibition: true },

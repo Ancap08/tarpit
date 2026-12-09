@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
-import { CAMPAIGN_TEXT, ENEMY_SHORT_NAMES, GATE_TEXT, LEVEL_STORY, STORY_TEXT, cardFeatText, lockedLevelText, siegeRuleLines, levelTips } from '../src/game/names';
+import { CAMPAIGN_TEXT, ENEMY_SHORT_NAMES, GATE_TEXT, LEVEL_STORY, MAP_NAMES, STORY_TEXT, cardFeatText, lockedLevelText, siegeRuleLines, levelTips } from '../src/game/names';
 import { ACT_TWO_LAST_LEVEL } from '../src/game/ui/campaignMap';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import type { CampaignProgress, EnemyType, Rect, Stars } from '../src/sim';
@@ -73,7 +73,11 @@ async function checkPrint(page: Page) {
   for (const label of print) expect(label.size, label.text + ' CSS size').toBeGreaterThanOrEqual(11);
 }
 
-async function expectThumbnail(page: Page, frame: number) {
+async function expectNoKeepThumbnail(page: Page) {
+  expect(await page.evaluate(() => !!window.__tarpit!.game.scene.getScene('title').children.getByName('keep-thumbnail'))).toBe(false);
+}
+
+async function expectKeepThumbnail(page: Page, frame: number) {
   expect(await page.evaluate(() => {
     const image = window.__tarpit!.game.scene.getScene('title').children.getByName('keep-thumbnail') as Phaser.GameObjects.Image;
     return image && [image.texture.key, Number(image.frame.name), image.displayWidth / image.displayHeight];
@@ -183,10 +187,13 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
             await checkPrint(page);
             if ([1, 3, 5].includes(nth)) await capture(`card-${level.id}`);
             const frame = [0, 1, 2, 2, 3][index];
+            // Level 31 is played on the citadel: its card names that board and draws its own thumbnail.
+            const board = level.map === 'citadel' ? MAP_NAMES.citadel : 'Old Keep';
+            const expectThumbnail = (page: Page, frame: number) => level.map === 'citadel' ? expectNoKeepThumbnail(page) : expectKeepThumbnail(page, frame);
             if (await api(page, t => !!t.uiRects()['title:cardPage'])) {
               await press(page, 'title:cardPage', touch);
               await onScreen(page, 'levelCard');
-              expect(await words(page)).toContain('Old Keep');
+              expect(await words(page)).toContain(board);
               await expectThumbnail(page, frame);
               await checkPrint(page);
               if (nth === 3) {
@@ -198,7 +205,7 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
               await press(page, 'title:cardPage', touch);
               await onScreen(page, 'levelCard');
             } else {
-              expect(await words(page)).toContain('Old Keep');
+              expect(await words(page)).toContain(board);
               await expectThumbnail(page, frame);
             }
             await api(page, t => t.setTipsEnabled(true));
@@ -223,7 +230,8 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
                 const key = group.road + ':' + group.type;
                 tally.set(key, (tally.get(key) ?? 0) + group.count);
               }
-              expect(view.roads.map(([name]) => name)).toEqual(level.keepRoads === 'both'
+              // The citadel plays in Classic, which keeps the ordinary next-wave line instead of road signs.
+              expect(view.roads.map(([name]) => name)).toEqual(level.map === 'citadel' ? [] : level.keepRoads === 'both'
                 ? ['road:east', 'road:west'] : ['road:' + level.keepRoads]);
               for (const road of view.roads.map(([key]) => key.split(':')[1])) {
                 const counts = [...tally].filter(([key]) => key.startsWith(road + ':')).map(([key, count]) =>
@@ -405,7 +413,7 @@ export function actThreeFlow(touch: boolean) {
     await onScreen(page, 'levelCard');
     await play(page, touch);
     expect(await api(page, t => t.state().level!.id)).toBe(first);
-    expect(await api(page, t => t.state().map.id)).toBe('keep');
+    expect(await api(page, t => t.state().map.id)).toBe('citadel');
     await finish(page, 'earned');
     expect(await api(page, t => t.progress())).toEqual({ ...through(LAST_BEFORE_KEEP), [first]: 3 });
     expect(await page.evaluate(() => localStorage.getItem('tarpit.seenBroadsides'))).toBe('["opening","secondAct","ending"]');

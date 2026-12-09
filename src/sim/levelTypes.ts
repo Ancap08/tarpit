@@ -33,6 +33,16 @@ export interface GateDef {
   readonly ramGateDps?: number;
 }
 
+/**
+ * A siege level: one with a gate to hold, on the Old Keep or the citadel. Takes
+ * a level or a game (a game carries its gate, so the Old Keep exhibition, which
+ * has no level, counts too). This is the one test for "a level with a gate";
+ * a test of a board's name means that board's own drawing or roads.
+ */
+export function isSiegeLevel(level: { readonly gate?: unknown } | undefined): boolean {
+  return level?.gate !== undefined;
+}
+
 export type KeepRoads = 'east' | 'west' | 'both';
 export type KeepSky = 'dusk' | 'night storm' | 'dawn';
 

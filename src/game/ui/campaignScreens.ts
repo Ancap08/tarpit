@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { LevelDef } from '../../sim';
+import { isSiegeLevel, type LevelDef } from '../../sim';
 import { drawMapThumbnail } from '../draw/map';
 import { drawKeepThumbnail } from '../draw/keepThumbnail';
 import { drawSiegeCarriage } from '../draw/siegeActors';
@@ -266,7 +266,7 @@ function drawTaxCard(
   const rulesX = portrait ? cx : 319;
   const rulesWidth = portrait ? printWidth : 480;
   const heading = label(scene, rulesX, 0, CAMPAIGN_TEXT.inForce, bodySize, ink);
-  const siege = level.map === 'keep';
+  const siege = isSiegeLevel(level);
   const siegeRules = siege ? siegeRuleLines(level) : [];
   const answer = level.windows?.length ? siegeRules.pop() : level.featherBarrels ? CAMPAIGN_TEXT.townAnswer : undefined;
   const ruleLines = siege ? [CAMPAIGN_TEXT.gateRule, ...siegeRules] : levelRuleLines(level);
@@ -320,7 +320,7 @@ function drawTaxCard(
     const x = paged ? cx : noteX;
     const notesTop = notesOnly ? top : portrait ? bodyTop + rulesHeight + 22 : bodyTop;
     let y = notesTop + (printBottom - notesTop - (mapWidth / 2 + 13 + mapName.height + twist.height)) / 2;
-    if (siege) drawKeepThumbnail(scene, level, x, y, mapWidth);
+    if (level.map === 'keep') drawKeepThumbnail(scene, level, x, y, mapWidth);
     else drawMapThumbnail(g, cardBoard(level), x - mapWidth / 2, y, mapWidth, mapWidth / 2);
     g.lineStyle(1, THEME.ink).strokeRect(x - mapWidth / 2, y, mapWidth, mapWidth / 2);
     y += mapWidth / 2 + 5;

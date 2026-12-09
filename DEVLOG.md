@@ -11836,6 +11836,103 @@ Lesson: on the new interface, a control that redraws a Graphics inside a
 container must call `invalidateUi`; check a state change in the drawn
 pixels, not in the object's properties.
 
+## 2026-12-09: citadel step C1, level 31 on its own board
+
+Level 31 moved from the Old Keep to the citadel (`src/sim/citadel.ts`, drawn
+in Classic by `src/game/draw/citadel.ts`). What went wrong on the way:
+
+- The balance spike said (17,1) is 127.2 px from the gate. The rules put it
+  at 121.9 px. The spike placed the gate with the Old Keep's 275 px yard;
+  with the citadel's 284 px yard the gate stands at (451.6, 103.8), about
+  9 px further back along the road. `src/sim/citadel.test.ts` now pins the
+  distance and the reach table from the rules' own coordinates.
+- Several tests and screens asked "is this the Old Keep?" when they meant
+  "does this level have a gate?". They now ask `isSiegeLevel` (bots, game,
+  checkLevel, HUD preview, campaign card, print card). Places that mean the
+  Old Keep's art still ask for the map `keep`.
+- The new interface crashed on entering level 31: its gate plate always
+  draws a health bar, but the bar was only made for the painted siege
+  screens. The Classic e2e tests used the old interface and did not see it;
+  a default-look (3D, new interface) test found it. The bar is now made for
+  every new-interface plate, and the citadel uses the siege plate.
+- The gate plate sat over the yard and the town in landscape, where the
+  citadel's road ends. It moves to the bottom-left corner when the road's
+  end is under it.
+- On touch the first tap on a cell arms it and the second builds; the first
+  touch e2e draft tapped once and built nothing.
+- `?keep=31` would have opened the painted Rent Overdue keep with the
+  citadel's rules. The exhibition link now opens Old Keep levels only, and
+  the Rent Overdue art checks are skipped with a reason until that art has
+  a place again.
+- A Playwright filter of `citadel` matched the checkout's own folder name
+  (`tarpit-citadel-c1`) and started the whole browser suite. Use the file
+  path, `e2e/citadel`, as the filter.
+
+Balance (step C2, measuring only): with today's numbers the citadel misses
+W1, W5 and W7 as well as the Old Keep's W2, W3 and W9. About 5,000
+settings of start gold, gate HP, repair and wave makeup were tried; none
+passed every check, so the numbers were left as they are and the misses are
+listed in `src/sim/checkKeep-verifier.test.ts`.
+
+## 2026-12-09: citadel C1 fixes, C2 retune, step C3 (level 31 in grey in 3D)
+
+Kyle chose the retune for level 31 (start gold 290, gate 4,800, repair
+1,300 for 45, trolls 4/8/10); `checkKeep` now misses W2, W3, W7 and W9,
+recorded in `MISSES` and in `docs/review/citadel-c1/balance.md`. Step C3
+draws the citadel in grey blocks in the 3D look. What went wrong:
+
+- The C1 rule for the gate plate (move to the bottom left when the road's
+  end is under it) only looked at the end, and only sideways. The verifier
+  found Repair over cell (14, 12) and over the road's end upright. The plate
+  is now placed by `src/game/ui/gatePlace.ts` against every cell, both road
+  ends and the floating plates. Its first version tried the four corners
+  with Repair beside the plate only; its own unit test showed no corner is
+  clear in the new interface, so Repair may also sit under the plate.
+- The C1 fix commit (61d2da1) carried a typecheck error in `e2e/citadel.ts`
+  (`t.state` may be undefined on the page's API); it was caught by the next
+  `tsc` run and fixed in the C3 commit. Run `npm run typecheck`, not a file
+  subset, before each commit.
+- The wall-foot platforms are flush with the plateau. A first tap rule that
+  let a platform own its whole disc took samples from bastion (12, 6), whose
+  cell the disc overlaps. Reverted: where a platform is flush with the
+  ground, the ground's own grid cells stand, as in the spike.
+- The first upright camera c was framed so tightly that no corner was left
+  for the gate plate except over the road's first stretch, where enemies
+  enter. The camera search was rerun with room for the plate above every
+  tower and the road.
+- The e2e bar check first saw only the low road: ten towers stopped the
+  wave there. The walkers are now kept alive in that test, so every height
+  of the road is walked.
+- The grey gate was a dark slab in the passage's shade, unreadable from the
+  landscape camera. It is now drawn in a flat unlit tone, warmer than the
+  stone, darker as it breaks.
+
+## 2026-12-09: citadel C3, effects on the citadel's ground (verifier's must-fix)
+
+The independent verifier (`docs/review/citadel-c3/verify-sonnet-c3-2026-12-09.md`)
+found the Specials drawn at height 0 on level 31: the Keg's ring in the
+moat about 25 px under the bridge it was aimed at, the Tar Barrel's pool and
+the Fire Arrows' burning ground buried under the terraces. What went wrong:
+
+- C3 lifted figures, bars, shots and the effects in `fx.ts` that already read
+  the milestone 70 `lift`, and the C3 report said "shots and effects stand
+  on the ground". No one searched the 3D code for fixed heights. The
+  Specials (`specials.ts`), the shots' impact marks and puffs (`fx.ts`),
+  the guards, the barrier and its pieces (`blockers.ts`), the tar on the
+  feet of those wading (it skipped every walker on raised ground: its
+  "flying" test read the lifted altitude), a miss from a machine
+  (`machines.ts`) and the archers on the town side all kept their flat
+  boards' heights. The C3 tests sampled only figures and bars.
+- A flat mark only lifted to the ground under its middle would have hung
+  over the ravine from the bridge. Marks on the ground are now laid on it
+  (`src/game/look3d/drape.ts`) and stop at the first step from their middle.
+- `&cam=` reached only the upright camera by reading, but no test held it;
+  the verifier's mutation (camera c applied sideways) survived. The camera
+  choice is now one function (`cameraOf`) with its own test.
+- The first effects test checked steps with the drape's own threshold, so a
+  mutation that turned step detection off still passed most cases. It now
+  uses its own numbers.
+
 ## 2026-12-08: milestone 76, a review switch hid the timber phone from the size checks
 
 The upright phone's timber look was first built behind `&upright=timber`.

@@ -101,18 +101,18 @@ export function repairedFeatForfeited(level: LevelDef): boolean {
 }
 
 const introductions = [
-  [31, 'east', 'dusk', false, undefined, 'unbroken'],
-  [32, 'west', 'dusk', true, undefined, 'noRepairs'],
-  [33, 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
-  [34, 'both', 'night storm', true, 'quartering', 'noRepairs'],
-  [35, 'both', 'dawn', true, undefined, 'unbroken'],
+  [31, 'citadel', 'east', 'dusk', false, undefined, 'unbroken'],
+  [32, 'keep', 'west', 'dusk', true, undefined, 'noRepairs'],
+  [33, 'keep', 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
+  [34, 'keep', 'both', 'night storm', true, 'quartering', 'noRepairs'],
+  [35, 'keep', 'both', 'dawn', true, undefined, 'unbroken'],
 ] as const;
 
 export function introductionMatches(level: LevelDef, index: number): boolean {
   const expected = introductions[index];
   if (!expected) return false;
-  const [id, roads, sky, windows, tax, feat] = expected;
-  if (level.id !== id || level.map !== 'keep' || level.keepRoads !== roads || level.keepSky !== sky ||
+  const [id, board, roads, sky, windows, tax, feat] = expected;
+  if (level.id !== id || level.map !== board || level.keepRoads !== roads || level.keepSky !== sky ||
       !level.gate || !level.featherBarrels || !!level.windows?.length !== windows ||
       level.wallSiteTax?.kind !== tax || level.feat?.kind !== feat || Object.keys(level.taxes ?? {}).length) return false;
   const priorKit = LEVELS.at(-1)!;

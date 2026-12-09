@@ -11,6 +11,7 @@ import type { MapDef, Point, Rect } from '../../sim';
 import { COLORS } from '../palette';
 import { CELL, sameCell, type Cell } from '../../sim';
 import { cragsOf, decorFor, hash01, type Decor } from '../decor/recipe';
+import { drawCitadelGround, drawCitadelRoad, drawCitadelThumbnail, drawCitadelWorks } from './citadel';
 
 export const PATH_WIDTH = 40;
 
@@ -221,6 +222,7 @@ export function drawMapThumbnail(g: Phaser.GameObjects.Graphics, map: MapDef, x:
   const px = (p: Point) => ({ x: x + p.x * s, y: y + p.y * s });
   g.fillStyle(COLORS.grass, 1);
   g.fillRect(x, y, map.width * s, map.height * s);
+  if (map.id === 'citadel') drawCitadelThumbnail(g, px);
   g.fillStyle(COLORS.highTurf, 1);
   for (const site of highGround(map)) g.fillRect(x + site.col * CELL * s, y + site.row * CELL * s, CELL * s, CELL * s);
   for (const rock of cragsOf(map)) {
@@ -277,6 +279,15 @@ export function drawMap(g: Phaser.GameObjects.Graphics, map: MapDef, decor: Deco
   highTurf(g, highGround(map));
   grassTexture(g, decor);
   crags(g, cragsOf(map));
+  if (map.id === 'citadel') {
+    // The citadel's road runs at angles and over a bridge: its own drawing (draw/citadel.ts).
+    drawCitadelGround(g);
+    drawCitadelRoad(g, map, PATH_WIDTH);
+    trailTexture(g, decor);
+    spawnMarker(g, map.path[0]);
+    drawCitadelWorks(g);
+    return;
+  }
 
   for (const box of map.water ?? []) water(g, box, map.height);
   // Milestone 34: a soft darker margin outside the trail's edge, then the edge and the strip.
