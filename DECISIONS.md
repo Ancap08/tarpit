@@ -3038,4 +3038,14 @@ can change it; "Kyle" means Kyle decided.
   CI runner in pull request 78's run, which fails the run under the
   flaky rule. It is a wall-clock comparison on a shared machine. Not yet
   moved or changed; raised to Kyle.
+- **Decided (Kyle), 2026-12-08, a faster merge gate:** "Let's do 1, 2
+  and 3, and have you change the repo setting." (1) The slow 3D browser
+  tests leave the merge gate for a nightly run, a smoke set stays, and
+  the whole 3D project is run on the Mac's GPU before a push; (2) timing
+  tests move to nightly; (3) the "branch must be up to date" rule on
+  `main` is off: the coordinator set `strict` to false on the required
+  status checks the same day; the `ci` check is still required. Scope:
+  milestone 75. Not chosen for now: one pull request a day, verifying by
+  risk. The accepted cost: a fault that shows only without a GPU is
+  found the next morning, not before the merge.
 
