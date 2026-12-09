@@ -83,6 +83,7 @@ import { BuildBar } from './ui/buildBar';
 import { GEM, parchment, timberPlate, WOOD } from './ui/timber';
 import { Button } from './ui/button';
 import { GateHud } from './ui/gateHud';
+import type { GateAvoid } from './ui/gatePlace';
 import { PORTRAIT_STACK, portraitRow2, STACK_SIZE, stripAimText, type StackSize } from './ui/geometry';
 import {
   CLEAN_BUILD_H,
@@ -517,7 +518,7 @@ export class Hud {
   private chargedAt = -Infinity;
   private goldTrue = 0;
 
-  constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }, citadelExit?: { x: number; y: number }) {
+  constructor(scene: Phaser.Scene, handlers: HudHandlers, private readonly layout: Layout = LANDSCAPE, towerIcon?: TowerIcon, private readonly pauseOnResult = false, private readonly siegeScreens = false, spawn?: { x: number; y: number }, citadel?: GateAvoid) {
     const modern = skinFor(scene) === 'battle';
     this.feel = modern ? pressFeel(scene) : 'none';
     this.feelNow = modern ? feelClock(scene) : undefined;
@@ -682,7 +683,10 @@ export class Hud {
     this.bar = new BuildBar(scene, m.barTop, handlers.onPick, layout, towerIcon, modern && m.portrait ? permitSlot(m) : undefined, () => this.goldShort());
     this.bossBar = new BossBar(scene, layout, spawn, siegeScreens);
     // The citadel (step C1) has no painted siege screens but shows the siege gate plate: bar, label and countdown.
-    if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens || !!citadelExit, citadelExit);
+    // On the citadel it keeps clear of the build cells, the road's ends and the floating layout's plates (gatePlace.ts).
+    const plates = m.float ? [m.float.stats, m.float.topPlate, m.float.cardsPlate, m.float.controlsPlate] : [];
+    if (handlers.onRepair) this.gate = new GateHud(scene, layout, handlers.onRepair, siegeScreens || !!citadel,
+      citadel && { ...citadel, others: [...(citadel.others ?? []), ...plates] });
     this.muteButton = new MuteButton(scene, m.mute, modern && m.portrait ? PHONE_TOP_CONTROL_CENTER : undefined, m.float ? 'iron' : undefined);
     this.pauseButton = new Button(scene, m.pause, m.portrait || m.float ? '' : PAUSE_TEXT.button, handlers.onPause, {
       bare: modern, fontSize: modern ? '14px' : '18px', labelY: modern ? 34 : 57, sound: null, material: m.float ? 'iron' : undefined,

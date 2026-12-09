@@ -920,7 +920,8 @@ export class GameScene extends Phaser.Scene {
       onSpecial: () => this.onSpecialButton(),
       onSpecialPick: (type) => this.selectSpecial(type),
     }, this.layout, towerIcon, this.pauseOnResult, this.siegeScreens, this.state.map.path[0],
-      this.state.map.id === 'citadel' ? this.state.map.path.at(-1) : undefined);
+      this.state.map.id === 'citadel'
+        ? { ends: [this.state.map.path[0], this.state.map.path.at(-1)!], cells: this.state.map.buildSites ?? [] } : undefined);
     this.roadBanners = this.siegeScreens ? new RoadBanners(this, this.layout, this.state) : undefined;
     const actorsStart = this.children.length;
     this.siegeActors = this.siegeScreens && (this.state.windows || this.state.wallSiteTax)

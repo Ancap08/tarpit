@@ -35,6 +35,47 @@ export async function openCitadel(page: Page, touch = false, query = '&look=clas
   })).toEqual({ id: 31, map: 'citadel', gate: true, cells: 10, gold: CITADEL_LEVEL.startGold });
 }
 
+/**
+ * The C1 verification found Repair over cell (14, 12) sideways and over the road's end upright:
+ * on the page, the gate plate and Repair cover no build cell's centre square (half a cell each
+ * way) and neither end of the road. Call in setup, when Repair shows.
+ */
+export async function expectGateClear(page: Page): Promise<void> {
+  const clashes = await page.evaluate(() => {
+    const t = window.__tarpit!;
+    const rects = t.uiRects();
+    const s = t.state();
+    const out: string[] = [];
+    if (!rects.repair || !rects.gate) out.push(`missing: ${Object.keys(rects).filter(k => k === 'gate' || k === 'repair').join()}`);
+    const page = (r: { x: number; y: number; width: number; height: number }) => {
+      const a = t.canvasToPage(r.x, r.y), b = t.canvasToPage(r.x + r.width, r.y + r.height);
+      return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+    };
+    // Half a cell on the page, measured where the cell is (the 3D look draws far cells smaller).
+    const near = (c: { x: number; y: number }, other: { x: number; y: number }) => Math.max(4, Math.hypot(other.x - c.x, other.y - c.y) / 2);
+    const spots = [
+      ...s.map.buildSites!.map(cell => {
+        const c = t.cellToPage(cell.col, cell.row), next = t.cellToPage(cell.col + 1, cell.row);
+        return { name: `cell ${cell.col},${cell.row}`, c, r: near(c, next) };
+      }),
+      ...[s.map.path[0], s.map.path.at(-1)!].map((p, i) => {
+        const c = t.worldToPage(p.x, p.y), next = t.worldToPage(p.x + 16, p.y);
+        return { name: i ? 'road end' : 'road start', c, r: Math.hypot(next.x - c.x, next.y - c.y) };
+      }),
+    ];
+    for (const key of ['gate', 'repair'] as const) {
+      const r = rects[key];
+      if (!r) continue;
+      const box = page(r);
+      for (const spot of spots) {
+        if (spot.c.x + spot.r > box.x0 && spot.c.x - spot.r < box.x1 && spot.c.y + spot.r > box.y0 && spot.c.y - spot.r < box.y1) out.push(`${key} covers ${spot.name}`);
+      }
+    }
+    return out;
+  });
+  expect(clashes).toEqual([]);
+}
+
 /** Build on one ground cell and one high cell with the pointer, then start wave 1 and let it walk. */
 export async function buildAndStart(page: Page, touch = false): Promise<void> {
   await press(page, 'bar:longbow', touch);
