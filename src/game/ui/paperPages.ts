@@ -189,11 +189,12 @@ export function drawPaperTitle(scene: Scene, portrait: boolean, first: boolean, 
   const rowWidth = slots.reduce((sum, slot) => sum + slot, 0) + (LOOKS.length - 1) * lookGap;
   const mute = new MuteButton(scene, { x: p.x + p.width - p.tap, y: settingsY, width: p.tap, height: p.tap });
   const lookX = p.x + p.width - p.tap - settingsGap - rowWidth;
-  const lookLabel = p.label(TITLE_TEXT.look, portrait ? p.inner < 500 ? 20 : 23 : 16, 76, PRINT.muted);
-  const lookCaptionX = lookX - settingsGap - lookLabel.width / 2;
-  if (portrait && lookCaptionX - lookLabel.width / 2 < p.x + navRoom + settingsGap) {
-    p.place(lookLabel, settingsY + p.tap + settingsGap, lookX + rowWidth / 2);
-  } else p.place(lookLabel, settingsY + (p.tap - lookLabel.height) / 2, lookCaptionX);
+  // Milestone 72: upright, the row has no caption (the word sat against the page edge, nearly touching "Classic");
+  // the buttons keep their sizes and the row stays in the room between the nav link and the mute button.
+  if (!portrait) {
+    const lookLabel = p.label(TITLE_TEXT.look, 16, 76, PRINT.muted);
+    p.place(lookLabel, settingsY + (p.tap - lookLabel.height) / 2, lookX - settingsGap - lookLabel.width / 2);
+  }
   const looks = new Map<Look, Button>();
   let slotX = lookX;
   LOOKS.forEach((look, i) => {

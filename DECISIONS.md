@@ -2956,3 +2956,18 @@ can change it; "Kyle" means Kyle decided.
   Classic offline), and precaching for every visitor (install download
   from about 1.8 to 8.6 MB, Classic players included). Scope amended in
   `docs/SCOPE-v5.md`, milestone 65, "Offline".
+- **Decided (Kyle), 2026-12-08, pull request 76 merged:** after a green
+  CI run on the updated branch, Kyle said "Merge it". Merge commit
+  bc0f47a; the public site now opens in the 3D look. He chose to fix the
+  crowded "Look" label on an upright phone after the merge, not before.
+- **Decided (Kyle), 2026-12-08, milestone 69 dropped:** the Mountain Pass
+  gets no Painted art. Painted was the better look before 3D existed; with
+  3D the default, a player who picks Painted sees levels 26 to 30 in the
+  Classic drawing, as today (`TitleScene.ts`, `paintedMap`). Painted stays
+  a choice on the other boards and is what the Old Keep plays in until
+  the citadel is built.
+- **Decided (Kyle), 2026-12-08, next work:** the Look label fix and the
+  missing 3D browser tests (milestone 72), and rough stills of the citadel
+  for him to pick from. Old worktrees were removed with his approval; the
+  castle concept folders are kept on branch `citadel-concepts`.
+

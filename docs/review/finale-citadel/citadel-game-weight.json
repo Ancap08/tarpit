@@ -1,0 +1,14 @@
+{
+  "file": "citadel-game-weight.glb",
+  "bytes": 1512568,
+  "bytes_gzip": 286660,
+  "triangles": {
+    "CitadelStone": 8422,
+    "CitadelRock": 1120,
+    "CitadelFlat": 10400
+  },
+  "triangles_total": 19942,
+  "textures": "two 256x256 JPEG (stone courses, rock), quality 78",
+  "draco": false,
+  "note": "static citadel only: no figures, trees, field ground or field roads (the game draws those or already has models for them)"
+}
