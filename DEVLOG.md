@@ -11803,3 +11803,35 @@ view of its own and its count starts again. And in the 3D look every
 `buildAt` call draws a frame, even a refused one: a scan of all 450 cells
 drew 450 frames per wave. The count is now read after the restart, and the
 spending loop stops when the gold is spent.
+
+## 2026-12-08: milestone 74, reward cards that hid their effects and never looked pressed
+
+Kyle's iPhone, sideways: the three reward cards showed a picture and a
+name, no effect, and an empty box in each corner. Cause: on the floating
+layout one canvas px is 0.56 CSS px, so the device's 11.1 CSS px text
+floor is about 20 canvas px. The cards were a fixed 168 px tall, two lines
+of effect at that size did not fit, and `fitLabels()` (in `boons.ts`) hid
+every card's effect rather than make room. With Inter loaded,
+`DeviceTextFit` does not shrink text at all, so it was always hidden on a
+phone. The key letters (1, 2, 3) were hidden by the same check while their
+boxes stayed drawn, and they were drawn on touch devices too. The cards
+are now laid out from the measured text and grow rather than hide it, and
+key marks show only with a keyboard, always with their letter.
+
+Found while capturing the review pictures: a pressed reward card never
+showed pressed, and a tapped held-reward chip never lit. The new interface
+draws its controls on a retained overlay (`devicePixels.ts`) that repaints
+a top-level object only when its own position or size changes or it is
+marked changed. Text marks its container on every change, but a Graphics
+redrawn inside a container does not, so the redrawn card stayed as it
+was. The earlier dark-glass cards repainted the same way, so they most
+likely had the same gap (not checked). The card, chip and detail
+box now call `invalidateUi` when they repaint. Unit tests could not see
+this, and a screenshot only showed it when compared against the unpressed
+picture. `e2e/look3d-reward-cards.spec.ts` now holds the mouse down on a
+card and reads the overlay canvas's pixels: without the fix the parchment
+does not change and the test fails.
+
+Lesson: on the new interface, a control that redraws a Graphics inside a
+container must call `invalidateUi`; check a state change in the drawn
+pixels, not in the object's properties.
