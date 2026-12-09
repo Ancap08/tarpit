@@ -33,17 +33,20 @@ Special, Start Wave, speed, tower panel and pause panel.
   open), `choices` (its upgrade choices), `paused`, `held` (a reward held,
   its detail open), `offer` (a reward offered).
 - `timber-play-360x640.jpg` and `timber-play-430x932.jpg`.
-- `sideways-play-844x390.jpg` and `sideways-choices-844x390.jpg` (the
-  upgrade descriptions now in ink).
+- `sideways-choices-844x390.jpg` (the upgrade descriptions and the
+  panel's captions now readable).
+- `verify/` and `verify-sonnet-m76-2026-12-08.md`: the verifier's report
+  and pictures (taken before the fixes below).
 
-The other sizes and states of the first round were dropped to keep the
-folder under 4 MB; they added nothing the 390 x 844 pictures do not show.
+The other sizes and states of the first round, and the sideways picture in
+play, were dropped to keep the folder under 4 MB; they added nothing the
+pictures above do not show. Pictures are JPEG quality 66, the sheet 45.
 
 Taken from the production build in headless Chromium on the Mac's GPU,
 3D look, review scenario (`?test=1&ui=new&look=3d`), by
 `node docs/review/m76/capture.mjs <base-url>`. The `before-teal-*`
-pictures were taken at commit 37e09be, when the switch still existed; the
-script no longer retakes them. For the `choices` pictures only, the
+pictures were taken at commit 37e09be, when the switch still existed, and
+re-saved at quality 66; the script no longer retakes them. For the `choices` pictures only, the
 scenario's level-2 tower cap is lifted so the level-3 choices show.
 
 ## What changed
@@ -64,15 +67,22 @@ scenario's level-2 tower cap is lifted so the level-3 choices show.
   button an iron disc.
 - **Prices:** in the game's serif at teal's 25 px (at least 12 CSS px on a
   390 x 656 page). On a dimmed tag (locked, or more than the gold) the ink
-  is darker than sideways, so every price is at least 4.5:1: locked
-  `#4a3f2c` (4.8:1), too dear `#6e1a14` (5.4:1).
+  is darker, both ways up, so every price is at least 4.5:1: locked
+  `#4a3f2c` (4.8:1), too dear `#6e1a14` (5.4:1). Sideways they were 2.2:1.
 - **Gold warning:** a tap on a card the gold cannot buy turns the Gold
   number red ink (`#9c2a22`) on its parchment, as sideways, not teal's rose.
 - **Start Wave:** the red painted banner. While it is not available it is
   the same banner unlit: a deep red, dull brass trim and studs, dim cream
-  words. It no longer fades to a muddy brown-grey.
+  words (6.5:1). It no longer fades to a muddy brown-grey. Lit (when it
+  invites a tap) it is `0xb23730`, a shade darker than before, so its
+  cream words are 4.9:1 (they measured 4.48:1 on the screen).
+- **Unlit iron and forge labels** (Special while it recharges or cannot be
+  used, speed): `#aaa38e` on the dark iron, 4.8:1 (it was 3.9:1). The lit
+  label is 8.1:1, and the plate and jewel are darker too, so the control
+  still reads as not available. This applies both ways up.
 - **Tower panel:** timber with parchment buttons, as sideways; cream words
-  on the timber, dark ink on the parchment.
+  on the timber, dark ink on the parchment. See the next section for the
+  inks of each state.
 - **Pause panel:** timber with a brass rule, a red painted Resume and
   parchment Restart and Level map.
 - **Held rewards and reward cards:** already timber and parchment since
@@ -84,11 +94,25 @@ Every control keeps the place and size it had in the teal layout.
 
 - The held reward's detail box text is at least 13 CSS px on every page,
   both ways up (it was as small as 11.1).
-- **Sideways upgrade choices:** their descriptions were pale mint on
-  parchment (1.2:1). They are now in a soft ink, `#5a4a30`: 6.3:1
-  on the parchment, 5.2:1 on its shaded foot. The reason line under a refused choice is the red
-  ink. `themeContrast.test.ts` now checks the timber words (at least 4.5:1,
-  including the unlit Start Wave).
+- **Tower panel words, both ways up** (measured on the screen by
+  `e2e/look3d-panel-ink.spec.ts`):
+
+  | Words | Ink | Ratio |
+  | --- | --- | --- |
+  | Choice description, can afford | `#5a4a30` | 6.3:1 (5.6 sideways) |
+  | Choice description, cannot afford (dimmed) | `#4a3f2c` | 4.8:1 |
+  | "Not enough gold" (dimmed) | `#6e1a14` | 5.4:1 |
+  | Disabled button's title and price (dimmed) | `#62584a` | 3.25:1 |
+  | Enabled button's title and price | `#3a2913` | 10.3:1 |
+  | "Choose an upgrade", "Level 2 · Kills 0" on timber | cream `#f7e7bd` | 5.55:1 |
+
+  Sideways, the descriptions were pale mint (1.2:1) and the captions mint
+  on timber (4.3:1). A disabled button's own title and price are held to
+  3:1, not 4.5:1: they are a disabled state, a third as strong as the lit
+  ink on a darker parchment, and the words under them say why.
+- `themeContrast.test.ts` checks the timber ink constants; the browser
+  test above checks the inks the panel actually draws, so putting the pale
+  ink back in `towerPanel.ts` fails it (1.0 to 1.4:1).
 
 The sideways pause panel is unchanged (out of scope).
 
