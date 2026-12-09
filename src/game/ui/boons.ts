@@ -13,9 +13,9 @@ import { PanelMotion } from './panelMotion';
 import { heldBoonLayout, rewardLayout } from './boonLayout';
 import { minimumTextSize } from './deviceText';
 import { invalidateUi } from './devicePixels';
-import { rewardArea, rewardCardsLayout, rewardStyle, type CardSlots, type Measure, type RewardStyle } from './rewardCards';
+import { rewardArea, rewardCardsLayout, type CardSlots, type Measure } from './rewardCards';
 import {
-  DETAIL_INK, drawRewardCard, drawRewardChip, drawRewardDetail, drawRewardKey, drawRewardTitle,
+  drawRewardCard, drawRewardChip, drawRewardDetail, drawRewardKey, drawRewardTitle,
   PRESS_DEPTH, REWARD_INK, REWARD_KEY_INK, TITLE_INK, type CardState,
 } from './rewardPaint';
 
@@ -44,14 +44,14 @@ export class BoonReward {
   private keys: { text: Phaser.GameObjects.Text; box: Rect }[] = [];
   /** Milestone 64: the cards slide and fade in and out (new interface, not test mode). */
   private readonly motion: PanelMotion;
-  /** Milestone 74, the new interface: the review version, the title's plate, and whether a keyboard is in use. */
-  private readonly style: RewardStyle;
+  /** Milestone 74, the new interface: the title's plate, and whether a keyboard is in use. */
   private titlePlate?: Phaser.GameObjects.Graphics;
   private keyboard = false;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly layout: Layout, onPick: (id: BoonId) => void, siege = false) {
+  constructor(private readonly scene: Phaser.Scene, private readonly layout: Layout, onPick: (id: BoonId) => void, siege = false,
+    /** Milestone 74: boxes the new interface's panel keeps off (the held-reward chips). */
+    private readonly avoid: () => readonly Rect[] = () => []) {
     const clean = this.clean = skinFor(scene) === 'battle';
-    this.style = rewardStyle(typeof location === 'undefined' ? '' : location.search);
     const m = clean ? cleanBattlefield(layout, siege) : layout.map;
     this.view = scene.add.container(0, 0).setDepth(REWARD_DEPTH).setVisible(false);
     // The floating layout has no strips above and below the field: its veil covers the canvas.
@@ -132,10 +132,10 @@ export class BoonReward {
     const card = scene.add.rectangle(0, 0, 1, 1, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
     const print = scene.add.graphics();
     const icon = scene.add.graphics();
-    const name = label(scene, 23, ink, true).setColor(REWARD_INK.parchment);
-    const effect = label(scene, 19, ink).setColor(REWARD_INK.parchment);
+    const name = label(scene, 23, ink, true).setColor(REWARD_INK);
+    const effect = label(scene, 19, ink).setColor(REWARD_INK);
     const keyMark = scene.add.graphics();
-    const keyText = label(scene, 16, ink, true).setOrigin(0.5).setText(REWARD_KEYS[i]).setColor(REWARD_KEY_INK[this.style]);
+    const keyText = label(scene, 16, ink, true).setOrigin(0.5).setText(REWARD_KEYS[i]).setColor(REWARD_KEY_INK);
     this.view.add([card, print, icon, name, effect, keyMark, keyText]);
     const result: RewardCard = { card, icon, name, effect, keyMark, keyText, paint: () => undefined };
     let shown: CardState = 'normal';
@@ -144,7 +144,7 @@ export class BoonReward {
       const slots = result.slots;
       if (!slots) return;
       const sink = state === 'press' ? PRESS_DEPTH : 0;
-      drawRewardCard(print.clear(), this.style, slots, state);
+      drawRewardCard(print.clear(), slots, state);
       // The new interface's overlay repaints an object only when told it changed (devicePixels.ts).
       invalidateUi(print);
       icon.setPosition(slots.icon.x, slots.icon.y + sink);
@@ -152,7 +152,7 @@ export class BoonReward {
       effect.setPosition(slots.effect.x, slots.effect.y + sink);
       keyMark.clear().setY(sink);
       if (slots.key) {
-        drawRewardKey(keyMark, this.style, slots.key);
+        drawRewardKey(keyMark, slots.key);
         keyText.setPosition(slots.key.x + slots.key.width / 2, slots.key.y + slots.key.height / 2 + sink);
       }
     };
@@ -227,7 +227,7 @@ export class BoonReward {
    * a card grows rather than hide its text.
    */
   private place(): void {
-    const { scene, layout, cards, style } = this;
+    const { scene, layout, cards } = this;
     const count = this.offer?.options.length ?? cards.length;
     const floor = minimumTextSize(this.title);
     const { x, y } = scene.scale.displayScale;
@@ -238,13 +238,13 @@ export class BoonReward {
       return { width: text.width, height: text.height };
     };
     const geometry = rewardCardsLayout({
-      area: rewardArea(layout), portrait: layout.kind === 'portrait', style,
-      k: Math.max(x, y), floor, keys: this.keyboard, count, measure,
+      area: rewardArea(layout), portrait: layout.kind === 'portrait',
+      k: Math.max(x, y), floor, keys: this.keyboard, count, measure, avoid: this.avoid(),
     });
     this.geo = { cards: geometry.cards.map(({ card }) => card) };
     const { title, fonts } = geometry;
-    drawRewardTitle(this.titlePlate!.clear(), style, title.plate);
-    this.title.setColor(TITLE_INK[style]).setPosition(title.x, title.y);
+    drawRewardTitle(this.titlePlate!.clear(), title.plate);
+    this.title.setColor(TITLE_INK).setPosition(title.x, title.y);
     this.keys = [];
     cards.forEach((card, i) => {
       const slots = geometry.cards[i];
@@ -255,6 +255,7 @@ export class BoonReward {
       card.icon.setScale(slots.icon.scale);
       card.name.setOrigin(slots.name.originX, 0).setAlign(slots.name.originX ? 'center' : 'left');
       card.effect.setOrigin(slots.effect.originX, 0).setAlign(slots.effect.originX ? 'center' : 'left');
+      if (slots.effect.originX) balance(card.effect, slots.effect.width);
       card.keyMark!.setVisible(!!slots.key);
       card.keyText!.setVisible(!!slots.key).setStyle({ fontSize: fonts.key, metrics: textMetrics(fonts.key) });
       if (slots.key) this.keys.push({ text: card.keyText!, box: slots.key });
@@ -270,6 +271,24 @@ export class BoonReward {
   rects(): Record<string, Rect> {
     return Object.fromEntries(this.offer?.options.map((id, i) => [`reward:${id}`, { ...this.geo.cards[i] }]) ?? []);
   }
+}
+
+/**
+ * A centred effect that wraps leaves no lone word on its last line: the
+ * narrowest wrap that keeps the same number of lines evens them out. The
+ * text keeps its height, so the card's layout stands.
+ */
+function balance(text: Phaser.GameObjects.Text, width: number): void {
+  text.setWordWrapWidth(width, true);
+  const height = text.height;
+  if (height < 2 * parseFloat(String(text.style.fontSize))) return;
+  let fits = width;
+  for (let wrap = width - 8; wrap >= width * 0.55; wrap -= 8) {
+    text.setWordWrapWidth(wrap, true);
+    if (text.height !== height) break;
+    fits = wrap;
+  }
+  text.setWordWrapWidth(fits, true);
 }
 
 interface RewardCard {
@@ -297,13 +316,11 @@ export class HeldBoons {
   private tapped: BoonId | null = null;
   private timer: Phaser.Time.TimerEvent | null = null;
   private readonly detailBacking: Phaser.GameObjects.Graphics;
-  /** Milestone 74: the review version, and where the detail box is laid out before it is sized to its text. */
-  private readonly style: RewardStyle;
+  /** Milestone 74: where the detail box is laid out before it is sized to its text. */
   private detailBase: Rect;
 
   constructor(private readonly scene: Phaser.Scene, private readonly layout: Layout) {
     this.clean = skinFor(scene) === 'battle';
-    this.style = rewardStyle(typeof location === 'undefined' ? '' : location.search);
     this.geo = heldBoonLayout(layout, scene.scale.parentSize, this.clean);
     this.icons = this.geo.slots.map((r, i) => {
       const view = scene.add.container(r.x, r.y).setDepth(HELD_DEPTH).setVisible(false);
@@ -313,7 +330,7 @@ export class HeldBoons {
       const backing = this.clean ? scene.add.graphics() : undefined;
       if (backing) {
         box.setFillStyle(0, 0).setStrokeStyle();
-        drawRewardChip(backing, this.style, { ...r, x: 0, y: 0 }, false);
+        drawRewardChip(backing, { ...r, x: 0, y: 0 }, false);
         view.add(backing);
       }
       view.add([box, icon]);
@@ -434,7 +451,7 @@ export class HeldBoons {
 
   /** A's medallion holds its picture a little smaller than the old tile did. */
   private iconScale(r: Rect): number {
-    return r.width / (this.clean && this.style === 'a' ? 52 : 46);
+    return r.width / (this.clean ? 52 : 46);
   }
 
   /** Milestone 74: the chips in the review version's material; the one whose detail shows is lit. */
@@ -443,7 +460,7 @@ export class HeldBoons {
     const shown = this.tooltip;
     this.icons.forEach(({ backing }, i) => {
       const r = this.geo.slots[i];
-      drawRewardChip(backing!.clear(), this.style, { ...r, x: 0, y: 0 }, shown !== null && shown === this.ids[i]);
+      drawRewardChip(backing!.clear(), { ...r, x: 0, y: 0 }, shown !== null && shown === this.ids[i]);
       invalidateUi(backing!);
     });
   }
@@ -470,31 +487,22 @@ export class HeldBoons {
    * its top.
    */
   private sizeDetail(): void {
-    const { name, effect, style, layout } = this;
+    const { name, effect, layout } = this;
     const base = this.detailBase;
     const floor = minimumTextSize(name);
     const font = (size: number) => Math.max(floor, size);
     const nameFont = font(layout.turned ? 24 : 20);
     const effectFont = font(layout.turned ? 23 : this.geo.descriptionFont);
-    name.setStyle({ fontSize: nameFont, metrics: textMetrics(nameFont) }).setColor(DETAIL_INK[style].name).setOrigin(0);
-    effect.setStyle({ fontSize: effectFont, metrics: textMetrics(effectFont) }).setColor(DETAIL_INK[style].effect).setOrigin(0);
-    const side = style === 'a' ? 20 : 18;
-    name.setWordWrapWidth(base.width - 2 * side, true).setPosition(side, style === 'a' ? 15 : 12);
-    let height: number;
-    let split = 0;
-    if (style === 'a') {
-      effect.setWordWrapWidth(base.width - 2 * side, true).setPosition(side, name.y + name.height + 5);
-      height = effect.y + effect.height + 15;
-    } else {
-      split = Math.ceil(name.y + name.height + 7);
-      effect.setWordWrapWidth(base.width - 2 * (side + 6), true).setPosition(side + 6, split + 8);
-      height = effect.y + effect.height + 16;
-    }
-    height = Math.ceil(Math.max(base.height, height));
+    const side = 20;
+    name.setStyle({ fontSize: nameFont, metrics: textMetrics(nameFont) }).setColor(REWARD_INK).setOrigin(0)
+      .setWordWrapWidth(base.width - 2 * side, true).setPosition(side, 15);
+    effect.setStyle({ fontSize: effectFont, metrics: textMetrics(effectFont) }).setColor(REWARD_INK).setOrigin(0)
+      .setWordWrapWidth(base.width - 2 * side, true).setPosition(side, name.y + name.height + 5);
+    const height = Math.ceil(Math.max(base.height, effect.y + effect.height + 15));
     const box = { ...base, height, y: layout.kind === 'landscape' ? base.y + base.height - height : base.y };
     this.geo.tooltip = box;
     this.detail.setPosition(box.x, box.y);
-    drawRewardDetail(this.detailBacking.clear(), style, { ...box, x: 0, y: 0 }, split);
+    drawRewardDetail(this.detailBacking.clear(), { ...box, x: 0, y: 0 });
     invalidateUi(this.detailBacking);
   }
 }

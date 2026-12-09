@@ -3,9 +3,10 @@ import { BOONS, type BoonId } from '../src/sim';
 import { openLook3d } from './look3d';
 
 // Milestone 74: the reward cards of the new interface. On every page size,
-// both ways up, in both review versions (?rewards=a, ?rewards=b), each card
-// shows its reward's name and what it does, inside the card; a touch device
-// shows no keyboard key boxes, and with a keyboard every box has its letter.
+// both ways up, each card shows its reward's name and what it does, inside
+// the card, clear of the controls and of the held-reward chips; a touch
+// device shows no keyboard key boxes, and with a keyboard every box has its
+// letter.
 // The panel is opened with chosen rewards by setting the scene's
 // state.pendingBoon in test mode (?test=1) and drawing a frame, as
 // look3d-floating.spec.ts does. This file runs in the look3d project, so it
@@ -37,7 +38,7 @@ const inside = (outer: Rect, inner: Rect) => inner.x >= outer.x - 0.5 && inner.y
   inner.x + inner.width <= outer.x + outer.width + 0.5 && inner.y + inner.height <= outer.y + outer.height + 0.5;
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-async function open(page: Page, p: Page3d, style: 'a' | 'b'): Promise<void> {
+async function open(page: Page, p: Page3d): Promise<void> {
   await page.setViewportSize(p.viewport);
   if (p.safe) {
     await page.addInitScript((safe) => {
@@ -46,30 +47,33 @@ async function open(page: Page, p: Page3d, style: 'a' | 'b'): Promise<void> {
       document.addEventListener('DOMContentLoaded', () => document.head.append(css));
     }, p.safe);
   }
-  await openLook3d(page, `test=1&ui=new&layout=a&rewards=${style}`);
+  await openLook3d(page, 'test=1&ui=new&layout=a');
 }
 
-/** Open the panel with these rewards and read what each card shows, in canvas px. */
-function readPanel(page: Page, offer: BoonId[]) {
-  return page.evaluate((offer) => {
+/**
+ * Open the panel with these rewards, with `held` already held (their chips show), and read what
+ * each card shows, in canvas px.
+ */
+function readPanel(page: Page, offer: BoonId[], held: BoonId[] = []) {
+  return page.evaluate(({ offer, held }) => {
     const t = window.__tarpit!;
     type Text = { text: string; visible: boolean; alpha: number; getBounds(): { x: number; y: number; width: number; height: number } };
     const scene = t.game.scene.getScene('game') as unknown as {
-      state: { pendingBoon: unknown };
+      state: { pendingBoon: unknown; boons: string[] };
       reward: {
-        style: string; title: Text; keys: { text: Text; box: Rect }[];
+        title: Text; keys: { text: Text; box: Rect }[];
         cards: { name: Text; effect: Text; keyMark: { visible: boolean; commandBuffer: unknown[] }; keyText: Text }[];
       };
       layout: { width: number; height: number; frame?: Rect };
     };
     type Rect = { x: number; y: number; width: number; height: number };
+    scene.state.boons = held;
     scene.state.pendingBoon = { wave: 15, options: offer };
     t.step!(0);
     const rects = t.uiRects() as Record<string, Rect>;
     const bounds = (text: Text) => { const b = text.getBounds(); return { x: b.x, y: b.y, width: b.width, height: b.height }; };
     const { reward } = scene;
     return {
-      style: reward.style,
       floating: !!scene.layout.frame,
       canvas: { x: 0, y: 0, width: scene.layout.width, height: scene.layout.height },
       title: { text: reward.title.text, visible: reward.title.visible, box: bounds(reward.title) },
@@ -87,14 +91,15 @@ function readPanel(page: Page, offer: BoonId[]) {
       keys: reward.keys.map(({ text, box }) => ({ text: text.text, visible: text.visible, bounds: bounds(text), box })),
       controls: Object.entries(rects).filter(([key]) => !key.startsWith('reward:')),
     };
-  }, offer);
+  }, { offer, held });
 }
 
-async function checkPanels(page: Page, style: 'a' | 'b', keyboard: boolean): Promise<void> {
-  for (const offer of OFFERS) {
-    const panel = await readPanel(page, offer);
-    expect(panel.style).toBe(style);
+async function checkPanels(page: Page, keyboard: boolean): Promise<void> {
+  for (const [n, offer] of OFFERS.entries()) {
+    // The first offer with nothing held; the next two with one and then two rewards held, as in play.
+    const panel = await readPanel(page, offer, (['longBarrels', 'stickyTar'] as BoonId[]).slice(0, n));
     expect(panel.title.visible && panel.title.text.length > 0, 'the title shows').toBe(true);
+    for (const [key, rect] of panel.controls) expect(overlap(panel.title.box, rect), `the title over ${key}`).toBe(false);
     for (const card of panel.cards) {
       const where = `${card.id} (${offer.join(', ')})`;
       expect(card.rect, `${where} has a card`).toBeDefined();
@@ -129,25 +134,21 @@ async function checkPanels(page: Page, style: 'a' | 'b', keyboard: boolean): Pro
 
 test.describe('touch', () => {
   test.use({ deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  for (const style of ['a', 'b'] as const) {
-    for (const p of TOUCH_PAGES) {
-      test(`version ${style.toUpperCase()}, ${p.name}: every reward says what it does and no key box shows`, async ({ page }) => {
-        await open(page, p, style);
-        await checkPanels(page, style, false);
-      });
-    }
+  for (const p of TOUCH_PAGES) {
+    test(`${p.name}: every reward says what it does and no key box shows`, async ({ page }) => {
+      await open(page, p);
+      await checkPanels(page, false);
+    });
   }
 });
 
 test.describe('keyboard', () => {
   test.use({ deviceScaleFactor: 1, hasTouch: false, isMobile: false });
-  for (const style of ['a', 'b'] as const) {
-    for (const p of KEYBOARD_PAGES) {
-      test(`version ${style.toUpperCase()}, ${p.name}: every reward says what it does and each key box has its letter`, async ({ page }) => {
-        await open(page, p, style);
-        await checkPanels(page, style, true);
-      });
-    }
+  for (const p of KEYBOARD_PAGES) {
+    test(`${p.name}: every reward says what it does and each key box has its letter`, async ({ page }) => {
+      await open(page, p);
+      await checkPanels(page, true);
+    });
   }
 });
 
@@ -161,28 +162,26 @@ function inkAt(page: Page, x: number, y: number) {
   }, { x, y });
 }
 
-for (const style of ['a', 'b'] as const) {
-  test(`version ${style.toUpperCase()}: a card held down looks pressed, and picks its reward when let go`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 844, height: 390 } });
-    const page = await context.newPage();
-    await openLook3d(page, `test=1&ui=new&layout=a&rewards=${style}`);
-    const card = (await readPanel(page, OFFERS[0])).cards[1];
-    const points = await page.evaluate((r) => {
-      const t = window.__tarpit!;
-      // The middle of the card, and a point on its parchment near its lower right corner.
-      return { press: t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2), sheet: t.canvasToPage(r.x + r.width - 34, r.y + r.height - 24) };
-    }, card.rect);
-    await page.mouse.move(points.press.x, points.press.y);
-    const up = await inkAt(page, points.sheet.x, points.sheet.y);
-    await page.mouse.down();
-    await page.evaluate(() => new Promise(requestAnimationFrame));
-    const down = await inkAt(page, points.sheet.x, points.sheet.y);
-    expect(Math.max(...up.map((c, i) => Math.abs(c - down[i]))), `parchment ${up} pressed ${down}`).toBeGreaterThan(8);
-    await page.mouse.up();
-    expect(await page.evaluate(() => window.__tarpit!.state!().boons)).toEqual([card.id]);
-    await context.close();
-  });
-}
+test('a card held down looks pressed, and picks its reward when let go', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 } });
+  const page = await context.newPage();
+  await openLook3d(page, 'test=1&ui=new&layout=a');
+  const card = (await readPanel(page, OFFERS[0])).cards[1];
+  const points = await page.evaluate((r) => {
+    const t = window.__tarpit!;
+    // The middle of the card, and a point on its parchment near its lower right corner.
+    return { press: t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2), sheet: t.canvasToPage(r.x + r.width - 34, r.y + r.height - 24) };
+  }, card.rect);
+  await page.mouse.move(points.press.x, points.press.y);
+  const up = await inkAt(page, points.sheet.x, points.sheet.y);
+  await page.mouse.down();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  const down = await inkAt(page, points.sheet.x, points.sheet.y);
+  expect(Math.max(...up.map((c, i) => Math.abs(c - down[i]))), `parchment ${up} pressed ${down}`).toBeGreaterThan(8);
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.__tarpit!.state!().boons)).toEqual([card.id]);
+  await context.close();
+});
 
 test('a touch device shows the keys once a key is pressed', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
