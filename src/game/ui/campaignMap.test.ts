@@ -39,8 +39,9 @@ it('opens the act containing the first unwon open stop, including old saves and 
   const cheated: CampaignProgress = { ...old, 10: 0, 11: 0 };
   expect(campaignStops(true, cheated).filter(stop => stop.next).map(stop => stop.id)).toEqual([12]);
   const complete = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, 2] as const));
-  expect(openingAct(complete)).toBe(2);
-  expect(campaignStops(false, complete).some(stop => stop.next)).toBe(false);
+  expect(openingAct(complete)).toBe(3);
+  expect(campaignStops(false, complete, 2).some(stop => stop.next)).toBe(false);
+  expect(campaignStops(false, complete, 3).filter(stop => stop.next).map(stop => stop.id)).toEqual([21]);
 });
 
 it('shows a passed zero-star stop and points at the following open stop', () => {

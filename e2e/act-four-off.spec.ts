@@ -3,21 +3,24 @@ import { CAMPAIGN_END, OWNER_TEXT, STORY_TEXT } from '../src/game/names';
 import type { GameScene } from '../src/game/GameScene';
 import { press, visibleTexts } from './campaign';
 import { waitForFirstScreen } from './title';
+import { KEEP_MARKER } from '../src/sim';
+import { KEEP_FIRST_LEVEL } from '../src/sim/keepLevels';
 import { OWNER_MODE_KEY } from '../src/game/ownerMode';
 
 const save = {
-  'tarpit.campaign': JSON.stringify({ v: 2, stars: Object.fromEntries(
-    Array.from({ length: 25 }, (_, i) => [i + 1, i < 20 ? 3 : i % 3 + 1]),
+  'tarpit.campaign': JSON.stringify({ v: 2, [KEEP_MARKER]: KEEP_FIRST_LEVEL, stars: Object.fromEntries(
+    Array.from({ length: 30 }, (_, i) => [i + 1, i < 20 || i === 29 ? 3 : 3 - i % 3]),
   ) }),
   'tarpit.seenBroadsides': '["opening","secondAct"]',
   'tarpit.seenTips': '[20]',
-  'tarpit.seenSiegeBroadsides': '["thirdAct","siegeEnding"]',
-  'tarpit.seenSiegeTips': '[21,22,23,24,25]',
+  'tarpit.seenSiegeBroadsides': '["thirdAct"]',
+  'tarpit.seenActThreeTips': '[21,22,23,24,25,26,27,28,29,30]',
 };
 const privateFile = /\/assets\/(keep|act3)\//;
 const stops = (first: number) => Array.from({ length: 10 }, (_, i) => 'title:stop:' + (i + first));
 
-test('Act Three stays private across level 20 and service worker installation', async ({ page, context }, info) => {
+// Milestone 73: Act Three is open to everyone; the Old Keep (Act Four) stays behind the switch.
+test('Act Four stays private across level 30 and service worker installation', async ({ page, context }, info) => {
   const touch = info.project.name !== 'chromium';
   const requests: string[] = [];
   const errors: string[] = [];
@@ -58,14 +61,17 @@ test('Act Three stays private across level 20 and service worker installation', 
   client.on('DOMStorage.domStorageItemAdded', ({ key }) => { if (key === 'tarpit.campaign') campaignWrites.push(key); });
   const levelStops = async () => (await keys()).filter(key => key.startsWith('title:stop:'));
   await press(page, 'title:campaign', touch);
+  await expect.poll(levelStops).toEqual(stops(21));
+  expect((await keys()).filter(key => key.startsWith('title:act'))).toEqual(['title:act:1', 'title:act:2', 'title:act:3']);
+  await press(page, 'title:act:2', touch);
   await expect.poll(levelStops).toEqual(stops(11));
-  expect((await keys()).filter(key => key.startsWith('title:act'))).toEqual(['title:act']);
-  await press(page, 'title:act', touch);
+  await press(page, 'title:act:3', touch);
+  await expect.poll(levelStops).toEqual(stops(21));
+  await press(page, 'title:act:1', touch);
   await expect.poll(levelStops).toEqual(stops(1));
-  expect((await keys()).filter(key => key.startsWith('title:act'))).toEqual(['title:act']);
-  await press(page, 'title:act', touch);
-  await expect.poll(levelStops).toEqual(stops(11));
-  await press(page, 'title:stop:20', touch);
+  await press(page, 'title:act:3', touch);
+  await expect.poll(levelStops).toEqual(stops(21));
+  await press(page, 'title:stop:30', touch);
   await page.waitForFunction(() => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()['title:play']);
   await press(page, 'title:play', touch);
   await page.waitForFunction(() => window.__tarpit?.game.scene.isActive('game') && !!window.__tarpit.uiRects()['startWave']);
@@ -77,9 +83,9 @@ test('Act Three stays private across level 20 and service worker installation', 
   });
   await expect.poll(() => page.evaluate(() =>
     (window.__tarpit!.game.scene.getScene('game') as GameScene).campaignResult(),
-  )).toMatchObject({ complete: CAMPAIGN_END.complete, actClose: '', nextId: null });
+  )).toMatchObject({ levelId: 30, complete: CAMPAIGN_END.complete, actClose: '', nextId: null });
   expect(await visibleTexts(page)).toContain(CAMPAIGN_END.complete);
-  expect(await visibleTexts(page)).not.toContain(STORY_TEXT.secondActClose);
+  expect(await visibleTexts(page)).not.toContain(STORY_TEXT.thirdActClose);
   expect(await keys()).not.toContain('nextLevel');
   expect(await saved()).toEqual(save);
   await press(page, 'menu', touch);
@@ -91,7 +97,7 @@ test('Act Three stays private across level 20 and service worker installation', 
   expect(ending).toContain(STORY_TEXT.ending);
   expect(ending).not.toContain(STORY_TEXT.siegeEnding);
   await press(page, 'title:continue', touch);
-  await expect.poll(levelStops).toEqual(stops(11));
+  await expect.poll(levelStops).toEqual(stops(21));
   await press(page, 'title:back', touch);
   await waitForFirstScreen(page, { showTips: true, showStory: true });
 

@@ -22,9 +22,9 @@ test('the Showpiece switch leaves both roads and the taxed Meadow phone game as 
       Object.fromEntries(Array.from({ length: 17 }, (_, i) => [i + 1, 2]))));
     await press(page, 'title:campaign', true);
     const second = await readRoad(page, 11);
-    await press(page, 'title:act', true);
+    await press(page, 'title:act:1', true);
     const first = await readRoad(page, 1);
-    await press(page, 'title:act', true);
+    await press(page, 'title:act:2', true);
     await readRoad(page, 11);
     await press(page, 'title:stop:18', true);
     await page.waitForFunction(() => !!window.__tarpit!.uiRects()['title:play']);

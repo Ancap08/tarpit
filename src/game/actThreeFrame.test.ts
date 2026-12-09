@@ -31,7 +31,7 @@ describe('the four acts', () => {
     expect(actLevels(3)).toEqual(ACT_THREE_LEVELS);
     expect(actLevels(4)).toEqual(KEEP_LEVELS);
     expect(CAMPAIGN_ACTS.flatMap(act => actLevels(act))).toEqual(campaignLevels(true));
-    expect(campaignLevels(false)).toBe(LEVELS);
+    expect(campaignLevels(false)).toEqual([...LEVELS, ...ACT_THREE_LEVELS]);
     for (const level of ordered) expect(actLevels(levelAct(level.id))).toContain(level);
   });
 
@@ -39,11 +39,14 @@ describe('the four acts', () => {
     expect(nextLevelId(20, true)).toBe(21);
     expect(nextLevelId(ACT_THREE_LEVELS.at(-1)!.id, true)).toBe(KEEP_LEVELS[0].id);
     expect(nextLevelId(KEEP_LEVELS.at(-1)!.id, true)).toBeUndefined();
-    expect(nextLevelId(20, false)).toBeUndefined();
+    // Milestone 73: Act Three is open to everyone; the Old Keep waits behind the switch.
+    expect(nextLevelId(20, false)).toBe(21);
+    expect(nextLevelId(ACT_THREE_LEVELS.at(-1)!.id, false)).toBeUndefined();
     expect(openingAct(through(20), true)).toBe(3);
     expect(openingAct(through(ACT_THREE_LEVELS.at(-1)!.id), true)).toBe(4);
     expect(openingAct(through(35), true)).toBe(4);
-    expect(openingAct(through(35), false)).toBe(2);
+    expect(openingAct(through(35), false)).toBe(3);
+    expect(openingAct(through(20), false)).toBe(3);
     // An old save that holds only Keep stars does not open the Keep past an unplayed Act Three.
     expect(campaignOpen({ ...through(20), 31: 3 }, 32, true)).toBe(false);
     expect(campaignOpen({ ...through(20), 31: 3 }, 21, true)).toBe(true);

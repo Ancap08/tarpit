@@ -610,9 +610,9 @@ export class GameScene extends Phaser.Scene {
   private keepAssets?: GameStartData['keepAssets'];
   private keepLoading = false;
   private campaignKeep = false;
-  private readonly actThree = actThreeEnabled(window.location.search, ownerMode);
+  private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
   private readonly modernInterface = newInterface();
-  private get siegeScreens(): boolean { return (this.actThree || this.modernInterface) && this.campaignLevel?.map === 'keep'; }
+  private get siegeScreens(): boolean { return (this.actFour || this.modernInterface) && this.campaignLevel?.map === 'keep'; }
   private siegeActors?: SiegeActors;
   private siegeGate?: SiegeGateEffects;
   private siegeAudio?: SiegeAudio;
@@ -678,7 +678,7 @@ export class GameScene extends Phaser.Scene {
     const data: GameStartData = {
       difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, look3d: this.look3d,
       paintedFallback: this.paintedFallback,
-      keepAssets: this.keepAssets?.id === this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actThree || this.siegeScreens).id ? this.keepAssets : undefined,
+      keepAssets: this.keepAssets?.id === this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id ? this.keepAssets : undefined,
     };
     this.keepAssets = data.keepAssets;
     this.scene.restart(data);
@@ -686,12 +686,12 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     if (this.keepModule) {
-      if (this.keepAssets?.id !== this.keepModule.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actThree || this.siegeScreens).id) {
+      if (this.keepAssets?.id !== this.keepModule.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id) {
         this.keepAssets?.release();
         this.keepAssets = undefined;
         this.keepLoading = true;
         const module = this.keepModule;
-        void duringKeepLoad((signal, progress) => module.loadKeep(this.game, currentLayout().turned, signal, progress, this.campaignLevel, this.actThree || this.siegeScreens, !!this.paintedAssets?.sharp), () => this.toMenu())
+        void duringKeepLoad((signal, progress) => module.loadKeep(this.game, currentLayout().turned, signal, progress, this.campaignLevel, this.actFour || this.siegeScreens, !!this.paintedAssets?.sharp), () => this.toMenu())
           .then(assets => {
             if (!assets) return;
             this.keepAssets = assets;
@@ -795,7 +795,7 @@ export class GameScene extends Phaser.Scene {
       sound.beginSessionMute();
       const assets = this.keepAssets!;
       const refitKeep = () => {
-        if (this.keepAssets?.id !== this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actThree || this.siegeScreens).id) this.relayout();
+        if (this.keepAssets?.id !== this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id) this.relayout();
       };
       this.scale.on(Phaser.Scale.Events.RESIZE, refitKeep);
       this.town.layer.setVisible(false);
@@ -2507,7 +2507,7 @@ export class GameScene extends Phaser.Scene {
     this.press = null;
     this.cancelSpecial();
     const campaignVisit = !this.keepModule || this.campaignKeep;
-    const campaign = this.state.level ? campaignResultText(this.state, campaignProgress.table(), this.actThree && campaignVisit, ownerMode && campaignVisit) : null;
+    const campaign = this.state.level ? campaignResultText(this.state, campaignProgress.table(), this.actFour && campaignVisit, ownerMode && campaignVisit) : null;
     const before = this.siegeView ? new Set(this.children.list) : undefined;
     this.endScreen.show(kind, this.state, campaign);
     if (before) this.siegeView?.fix(this.children.list.filter(object => !before.has(object)));

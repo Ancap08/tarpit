@@ -1992,3 +1992,48 @@ upright, built on `docs/review/finale-citadel/`. Kyle picks before
 anything is built into the game. No game code, no new dependency, no
 downloaded art.
 
+## The citadel, tier one: level 31 (Kyle, 2026-12-08)
+
+Kyle approved the target picture (`docs/review/citadel-stills/round-3/`,
+take B1) and the build plan. This lifts "pictures only" for level 31.
+Levels 32 to 35 stay the Painted Old Keep until each one's tier is built.
+
+**Fixed by Kyle's approval:**
+- Level 31 keeps its rules (gate, repairs, yard, 10 build cells, 4 of
+  them high ground). Only the road, the cells' places and the numbers
+  change. It gets its own map (`citadel`); `keepSite.json` is not edited.
+- Classic and Painted players see the new level 31 in the Classic
+  drawing, as on the Pass. Stars already earned on level 31 are kept.
+- No real point lights: glowing flames and warm patches. The light
+  setting drops spray, then foam motion, then flicker.
+- Size: a shared citadel kit of at most 0.9 MB and at most 0.25 MB of
+  its own pieces per tier, inside the 10 MB cap.
+- Levels 1 to 30 do not change in outcome.
+
+**Steps, each ending in something Kyle can see or play:**
+
+| Step | Work | Evidence |
+|---|---|---|
+| C0 | Three throwaway spikes, nothing merged: (a) grey ground at three heights, a ravine and a bridge in 3D with taps landing on all 10 cells in both views; (b) brazier glow as lights against glow patches, frame times on the Mac and the iPhone; (c) today's level 31 waves on the new road through the Keep's test players | A link for (a); numbers for (b) and (c) |
+| C1 | Tier one in the rules and in Classic; one "siege level" check in place of the Old Keep's name where it means a level with a gate | Map, grid, road and gate tests; levels 1 to 30 unchanged; Classic stills in three layouts |
+| C2 | Level 31 tuned for the long road | `checkKeep` targets; numbers before and after; `docs/DESIGN.md` |
+| C3 | Level 31 playable in grey in 3D: one ground-height module used by figures, shots, effects and taps; a shaped ground; a gate that stands and falls; the gate panel in layout A | Height and tap unit tests; builds on all 10 cells on phone and desktop; iPhone frame time |
+| C4 | Round four of the pictures: the upright view, the ramp, all five tiers in one sketch, the shared kit list with bytes | Pictures to Kyle before C5 |
+| C5 | Tier one's kit and art | Kit bytes in budget; sight and contrast tests; in-game still beside the Blender still |
+| C6 | Moving water, glow and spray | Frame times on both settings; a short recording to Kyle first |
+| C7 | 3D tests for the gate, repairs and result screens; verification by a different model; Kyle plays it | The checks in `CLAUDE.md` |
+
+Kyle sees a picture or a link before C1, C3, C5 and C6.
+
+## Milestone 73: Act Three opens to everyone (Kyle, 2026-12-08)
+
+Kyle: levels open to the public when a group of them is finished, in
+whatever way makes the most sense; no rush. Act Three (levels 21 to 30)
+is a finished group in Classic and in 3D. It opens to every player
+without `?act3=1`; Act Four (levels 31 to 35) stays behind the switch
+and owner mode until the citadel's five tiers are built. Save migration
+and title paging already exist (milestone 66). Evidence: a player with
+no switch reaches level 21 after level 20 and cannot see Act Four; the
+switch and owner mode still show Act Four; levels 1 to 20 unchanged.
+The merge is Kyle's.
+

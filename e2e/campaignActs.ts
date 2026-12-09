@@ -109,7 +109,7 @@ export function campaignActSuite(touch: boolean, phone = false, phoneHeight?: nu
     await click('title:continue');
     await onScreen(page, 'levelMap');
     await review(page, info, 'act-one-fresh');
-    await click('title:act');
+    await click('title:act:2');
     expect(await words(page)).toContain('Win level 10 first');
     expect(await api(page, t => t.levelStops().map(s => s.id))).toEqual(LEVELS.slice(0, 10).map(l => l.id));
     await checkSpacing(page);
@@ -211,16 +211,28 @@ export function campaignActSuite(touch: boolean, phone = false, phoneHeight?: nu
     await click('title:play');
     await onScreen(page, 'game');
     await finish(page);
-    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 20, nextId: null, complete: 'Campaign complete!' });
+    // Milestone 73: level 20 closes Act Two and opens Act Three; the open campaign ends at level 30.
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 20, nextId: 21, actClose: STORY_TEXT.secondActClose, complete: '' });
+    await checkSpacing(page);
+    // Leaving by the map button lands on Act Three, whose broadside shows once.
+    await click('menu');
+    await onScreen(page, 'thirdAct');
+    await click('title:continue');
+    await onScreen(page, 'levelMap');
+    await seed(page, 29);
+    await api(page, t => t.startLevel!(30));
+    await onScreen(page, 'game');
+    await finish(page);
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 30, nextId: null, complete: 'Campaign complete!' });
     await click('menu');
     await onScreen(page, 'ending');
     expect(await words(page)).toContain(STORY_TEXT.ending);
-    await review(page, info, 'level-20-ending');
+    await review(page, info, 'level-30-ending');
     await rotate(page, 'ending');
     await checkSpacing(page);
     await click('title:continue');
     await onScreen(page, 'levelMap');
-    expect(await api(page, t => t.levelStops().at(-1)?.id)).toBe(20);
+    expect(await api(page, t => t.levelStops().at(-1)?.id)).toBe(30);
   });
 
   test('a returning reader with the original ending sees the new notice and keeps the old ending receipt', async ({ page }) => {
@@ -244,6 +256,8 @@ export function campaignActSuite(touch: boolean, phone = false, phoneHeight?: nu
     await onScreen(page, 'game');
     await finish(page);
     await press(page, 'menu', touch);
+    await onScreen(page, 'thirdAct');
+    await press(page, 'title:continue', touch);
     await onScreen(page, 'levelMap');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tarpit.seenBroadsides')!))).toEqual(
       expect.arrayContaining(['opening', 'secondAct', 'ending']));
@@ -313,10 +327,10 @@ export function campaignActSuite(touch: boolean, phone = false, phoneHeight?: nu
         await click('title:continue');
         await onScreen(page, 'levelMap');
         await inspect();
-        await click('title:act');
+        await click('title:act:1');
         await onScreen(page, 'levelMap');
         await inspect();
-        await click('title:act');
+        await click('title:act:2');
         await onScreen(page, 'levelMap');
         for (const level of LEVELS.slice(10)) {
           await click(`title:stop:${level.id}`);
@@ -361,8 +375,9 @@ export function campaignActSuite(touch: boolean, phone = false, phoneHeight?: nu
             await inspect();
           }
         }
+        // Level 20 now opens Act Three: the map button lands on its broadside.
         await click('menu');
-        await onScreen(page, 'ending');
+        await onScreen(page, 'thirdAct');
         await inspect();
       });
     }

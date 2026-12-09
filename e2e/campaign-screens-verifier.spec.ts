@@ -116,7 +116,7 @@ function checkCardsAndResults(modern = false) {
     await page.evaluate(progress => window.__tarpit!.setCampaignProgress!(progress), won(9));
     await press(page, 'title:campaign');
     await onScreen(page, 'levelMap');
-    await press(page, 'title:act');
+    await press(page, 'title:act:2');
     expect(await api(page, t => t.campaignLabels().map(label => label.text))).toContain('Win level 10 first');
     expect(await api(page, t => t.levelStops!()[0].id)).toBe(1);
     await page.evaluate(progress => window.__tarpit!.setCampaignProgress!(progress), won(10));

@@ -577,7 +577,7 @@ export const OWNER_TEXT = {
   thirdAct: 'Act 3 broadside',
   fourthAct: 'Act 4 broadside',
   firstClose: 'Level 10 close',
-  ending: 'Level 20 ending',
+  ending: 'Level 30 ending',
   secondClose: 'Act Two close',
   siegeEnding: 'Level 35 ending',
   reset: 'Show story screens again this session',
