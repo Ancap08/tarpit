@@ -23,6 +23,8 @@ const TOUCH_PAGES: Page3d[] = [
   { name: '667 x 375', viewport: { width: 667, height: 375 } },
   { name: 'upright 390 x 844', viewport: { width: 390, height: 844 } },
   { name: 'tablet 1280 x 800', viewport: { width: 1280, height: 800 } },
+  { name: 'small upright 360 x 640', viewport: { width: 360, height: 640 } },
+  { name: 'tablet upright 768 x 1024', viewport: { width: 768, height: 1024 } },
 ];
 const KEYBOARD_PAGES: Page3d[] = [
   { name: '844 x 390', viewport: { width: 844, height: 390 } },
@@ -180,6 +182,98 @@ test('a card held down looks pressed, and picks its reward when let go', async (
   expect(Math.max(...up.map((c, i) => Math.abs(c - down[i]))), `parchment ${up} pressed ${down}`).toBeGreaterThan(8);
   await page.mouse.up();
   expect(await page.evaluate(() => window.__tarpit!.state!().boons)).toEqual([card.id]);
+  await context.close();
+});
+
+/** Page points at the middle of each of the open panel's cards, and one on the dimmed board between the title and the cards. */
+async function panelPoints(page: Page) {
+  const panel = await readPanel(page, OFFERS[0]);
+  return page.evaluate(({ cards, title }) => {
+    const t = window.__tarpit!;
+    const mid = (r: { x: number; y: number; width: number; height: number }) => t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2);
+    // Beside the title's banner, above the first card: the veil, over no control.
+    const off = t.canvasToPage(cards[0].x + 4, title.y + title.height / 2);
+    return { cards: cards.map(mid), off };
+  }, { cards: panel.cards.map(c => c.rect), title: panel.title.box });
+}
+
+const frames = (page: Page) => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+const picked = (page: Page) => page.evaluate(() => ({ boons: window.__tarpit!.state!().boons, pending: !!window.__tarpit!.state!().pendingBoon }));
+
+test('a mouse press that slides off a card picks nothing, onto another card or back onto its own', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 } });
+  const page = await context.newPage();
+  await openLook3d(page, 'test=1&ui=new&layout=a');
+  const { cards, off } = await panelPoints(page);
+  // Down on the first card, let go on the second.
+  await page.mouse.move(cards[0].x, cards[0].y);
+  await page.mouse.down();
+  await page.mouse.move(cards[1].x, cards[1].y, { steps: 4 });
+  await page.mouse.up();
+  await frames(page);
+  expect(await picked(page)).toEqual({ boons: [], pending: true });
+  // Down on the first card, off it onto the board, back onto it, let go.
+  await page.mouse.move(cards[0].x, cards[0].y);
+  await page.mouse.down();
+  await page.mouse.move(off.x, off.y, { steps: 4 });
+  await page.mouse.move(cards[0].x, cards[0].y, { steps: 4 });
+  await page.mouse.up();
+  await frames(page);
+  expect(await picked(page)).toEqual({ boons: [], pending: true });
+  // A plain click still picks.
+  await page.mouse.click(cards[2].x, cards[2].y);
+  await frames(page);
+  expect(await picked(page)).toEqual({ boons: [OFFERS[0][2]], pending: false });
+  await context.close();
+});
+
+test('a finger that slides off a card picks nothing, onto another card or back onto its own', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await openLook3d(page, 'test=1&ui=new&layout=a');
+  const { cards, off } = await panelPoints(page);
+  // Playwright's touchscreen only taps; a slide is sent through the browser's own touch events.
+  const cdp = await context.newCDPSession(page);
+  const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: { x: number; y: number }) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point.x, y: point.y }] : [] });
+    await frames(page);
+  };
+  const slide = async (path: { x: number; y: number }[]) => {
+    await touch('touchStart', path[0]);
+    for (const point of path.slice(1)) await touch('touchMove', point);
+    await touch('touchEnd');
+  };
+  await slide([cards[0], cards[1]]);
+  expect(await picked(page)).toEqual({ boons: [], pending: true });
+  await slide([cards[0], off, cards[0]]);
+  expect(await picked(page)).toEqual({ boons: [], pending: true });
+  await slide([cards[2]]);
+  expect(await picked(page)).toEqual({ boons: [OFFERS[0][2]], pending: false });
+  await context.close();
+});
+
+test('a tapped held-reward chip lights on screen', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await openLook3d(page, 'test=1&ui=new&layout=a');
+  await page.evaluate(() => {
+    const t = window.__tarpit!;
+    (t.game.scene.getScene('game') as unknown as { state: { boons: string[] } }).state.boons = ['longBarrels', 'stickyTar'];
+    t.step!(1);
+  });
+  await frames(page);
+  const points = await page.evaluate(() => {
+    const t = window.__tarpit!;
+    const r = t.uiRects()['boon:stickyTar'];
+    // The middle of the chip, and its brass ring at the bottom, clear of the ring's highlight at the top left.
+    return { chip: t.canvasToPage(r.x + r.width / 2, r.y + r.height / 2), ring: t.canvasToPage(r.x + r.width / 2, r.y + r.height - 3.5) };
+  });
+  const before = await inkAt(page, points.ring.x, points.ring.y);
+  await page.touchscreen.tap(points.chip.x, points.chip.y);
+  await frames(page);
+  expect(await page.evaluate(() => window.__tarpit!.ui!().boonTooltip)).toBe('stickyTar');
+  const after = await inkAt(page, points.ring.x, points.ring.y);
+  expect(Math.max(...before.map((c, i) => Math.abs(c - after[i]))), `ring ${before} lit ${after}`).toBeGreaterThan(30);
   await context.close();
 });
 
