@@ -15,13 +15,15 @@ const PHONE_TITLE = 23;
 export const PHONE_TOP_CONTROL_CENTER = 27;
 
 /**
- * Milestone 76, the upright phone in timber (?upright=timber): mute and pause
+ * Milestone 76, the upright phone in timber: mute and pause
  * are iron discs this large on the header's top row, centred this far down
  * their tap boxes (which reach down over the stats row); the Special
  * button's label sits under its jewel.
  */
 const UPRIGHT_DISC = { y: 23, r: 21 } as const;
 export const UPRIGHT_SPECIAL_LABEL_Y = 69;
+/** How far above the header's bottom edge the room for the "Next" tag ends (inside the brass edge). */
+export const UPRIGHT_TAG_FOOT = 8;
 /** The parchment behind each upright stat: its height, and how far it starts left of its caption's icon. */
 export const UPRIGHT_CHIP_H = 32;
 const UPRIGHT_CHIP_LEAD = 5;

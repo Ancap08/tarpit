@@ -245,7 +245,7 @@ import {
   type Rect,
 } from './input';
 import { DetailGovernor } from './showpiece/governor';
-import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, uprightPhone, uprightTimberRequested, type Layout, type LayoutKind } from './layout';
+import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingLandscape, landscapePhone, TAXED_PORTRAIT, uprightPhone, type Layout, type LayoutKind } from './layout';
 import { guardSpot } from './look3d/guardFile';
 import { HUSH, VOLLEY, hushFactor } from './look3d/volley';
 import { floatingRequested } from './look3d/switch';
@@ -664,9 +664,12 @@ export class GameScene extends Phaser.Scene {
     return !!this.look3d && this.modernInterface && !this.siegeScreens && floatingRequested(location.search) && landscapePhone(this.pageSize());
   }
 
-  /** Milestone 76: the upright phone's controls are drawn in timber, brass and parchment (?upright=timber, a review switch). */
+  /**
+   * Milestone 76 (Kyle's pick): an upright phone's controls are drawn in timber, brass and parchment, as the sideways
+   * ones are. A tablet held upright and the Old Keep's siege screens keep the dark glass.
+   */
   private uprightTimber(): boolean {
-    return this.modernInterface && !this.siegeScreens && uprightTimberRequested(location.search) && uprightPhone(this.pageSize());
+    return this.modernInterface && !this.siegeScreens && uprightPhone(this.pageSize());
   }
 
   relayout(): void {

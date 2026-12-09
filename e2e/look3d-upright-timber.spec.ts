@@ -2,11 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { openLook3d, SPIKE_CELLS } from './look3d';
 import { tap, tapCell } from './phone';
 
-// Milestone 76: the upright phone's controls in timber, brass and parchment,
-// behind the review switch &upright=timber (3D look, new interface). With
-// the switch the same controls are in the same places at the same sizes as
-// without it, inside the canvas; none covers a cell that today's does not;
-// every tap target is at least 44 CSS px and every word at least 11.1 CSS
+// Milestone 76: the upright phone's controls in timber, brass and parchment
+// (3D look, new interface), Kyle's pick for the upright phone; an upright
+// tablet keeps the dark glass. The controls stay inside the canvas; the
+// header's and the dock's cover no cell of the board; every tap target is at least 44 CSS px and every word at least 11.1 CSS
 // px, the held reward's detail at least 13. Checked in play, with a tower's
 // panel open, paused, with a reward held and its detail open, and with a
 // reward offered. This file runs in the look3d project, so it sets the
@@ -26,9 +25,12 @@ const inside = (outer: Rect, inner: Rect) => inner.x >= outer.x - 0.5 && inner.y
 
 test.use({ deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
-async function open(page: Page, viewport: { width: number; height: number }, timber: boolean): Promise<void> {
+/** The header's and the dock's controls; the rest (panels, rewards, held chips) open over the board. */
+const FIXED = /^(mute|pause|gold|special|startWave|speed|bar:.*)$/;
+
+async function open(page: Page, viewport: { width: number; height: number }): Promise<void> {
   await page.setViewportSize(viewport);
-  await openLook3d(page, `test=1&ui=new${timber ? '&upright=timber' : ''}`);
+  await openLook3d(page, 'test=1&ui=new');
   await page.waitForFunction(() => window.__tarpit?.layout() === 'portrait' && window.__tarpit.uiRects()['bar:longbow'] !== undefined, undefined, { timeout: 30_000 });
 }
 
@@ -100,32 +102,22 @@ const STATES: { name: string; enter: (page: Page) => Promise<void> }[] = [
 for (const viewport of PHONES) {
   const size = `${viewport.width} x ${viewport.height}`;
 
-  test(`${size}: the switch keeps every control, its place and its size`, async ({ page }) => {
-    await open(page, viewport, false);
-    const today = await measure(page);
-    await open(page, viewport, true);
-    const timber = await measure(page);
-    expect(today.timber, 'no timber without the switch').toBe(false);
-    expect(timber.timber, 'timber with the switch').toBe(true);
-    expect(Object.keys(timber.rects).sort()).toEqual(Object.keys(today.rects).sort());
-    for (const [key, rect] of Object.entries(timber.rects)) {
-      for (const side of ['x', 'y', 'width', 'height'] as const) expect(rect[side], `${key} ${side}`).toBeCloseTo(today.rects[key][side], 1);
-    }
+  test(`${size}: the header and the dock are timber and leave the board clear`, async ({ page }) => {
+    await open(page, viewport);
+    const m = await measure(page);
+    expect(m.timber).toBe(true);
+    for (const [key, rect] of Object.entries(m.rects).filter(([key]) => FIXED.test(key)))
+      for (const cell of m.cells) expect(overlap(cell, rect), `${key} covers a cell`).toBe(false);
   });
 
   for (const state of STATES) {
-    test(`${size}, ${state.name}: in the canvas, over no new cell, large enough to tap and to read`, async ({ page }, info) => {
-      await open(page, viewport, false);
-      await state.enter(page);
-      const today = await measure(page);
-      await open(page, viewport, true);
+    test(`${size}, ${state.name}: in the canvas, clear of the board, large enough to tap and to read`, async ({ page }, info) => {
+      await open(page, viewport);
       await state.enter(page);
       const m = await measure(page);
       expect(m.timber).toBe(true);
-      const covered = (rects: Record<string, Rect>, cells: Rect[]) => new Set(Object.entries(rects)
-        .flatMap(([key, rect]) => cells.flatMap((cell, i) => overlap(cell, rect) ? [`${key}:${i}`] : [])));
-      const before = covered(today.rects, today.cells);
-      for (const hit of covered(m.rects, m.cells)) expect(before.has(hit), `${hit} covers a cell today's control does not`).toBe(true);
+      for (const [key, rect] of Object.entries(m.rects).filter(([key]) => FIXED.test(key)))
+        for (const cell of m.cells) expect(overlap(cell, rect), `${key} covers a cell`).toBe(false);
       let smallestTap = Infinity;
       for (const [key, rect] of Object.entries(m.rects)) {
         expect(inside(m.canvas, rect), `${key} inside the canvas`).toBe(true);
@@ -144,3 +136,8 @@ for (const viewport of PHONES) {
     });
   }
 }
+
+test('an upright tablet keeps the dark glass', async ({ page }) => {
+  await open(page, { width: 768, height: 1024 });
+  expect((await measure(page)).timber).toBe(false);
+});

@@ -46,9 +46,6 @@ interface Row {
   path?: PathChoice;
 }
 
-/** Milestone 76: an upgrade choice's description, on its parchment button (the special menu's caption ink). */
-const TIMBER_DESCRIPTION = '#5a4a30';
-
 /** The room kept under the panel beside the siege controls (the travel of the arrival before milestone 64; the rise is now PANEL.risePx in feel.ts). */
 const ARRIVAL_OFFSET = 17;
 
@@ -104,8 +101,10 @@ export class TowerPanel {
   private activeRows: Row[] = [];
   private placed: Rect | null = null;
   private readonly clean: boolean;
-  /** Milestone 76 (?upright=timber): upright, the panel's words are cream on its timber and ink on its parchment buttons. */
+  /** Milestone 76: upright, the panel's words are cream on its timber. */
   private readonly timber: boolean;
+  /** Milestone 76: its buttons are parchment (both ways up on a phone), so the words on them are in ink. */
+  private readonly parchment: boolean;
   private readonly paper?: Phaser.GameObjects.Graphics;
   private readonly illustration?: Phaser.GameObjects.Graphics;
   private readonly portraits?: Map<string, Phaser.GameObjects.Image>;
@@ -136,7 +135,8 @@ export class TowerPanel {
     private readonly towerIcon?: TowerIcon,
   ) {
     this.clean = skinFor(scene) === 'battle';
-    this.timber = this.clean && layout.turned && woodFor(scene);
+    this.parchment = this.clean && woodFor(scene);
+    this.timber = this.parchment && layout.turned;
     this.clock = motionClock(scene);
     const f = (px: number) => fontPx(layout, layout.kind === 'portrait' ? Math.max(this.clean ? 24 : 20, px) : px);
     const rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -166,7 +166,7 @@ export class TowerPanel {
       fontSize: portrait ? (this.clean ? '26px' : '22px') : '17px',
       icon: this.clean ? path === 'A' ? 'target' : 'volley' : undefined,
       upgradeRow: this.clean,
-      coinColor: this.timber ? WOOD.coin : undefined,
+      coinColor: this.parchment ? WOOD.coin : undefined,
       grouped: this.clean, semibold: true,
       labelInset: this.clean ? (portrait ? 72 : 58) : undefined,
       labelY: this.pathTitleY,
@@ -188,7 +188,7 @@ export class TowerPanel {
     const pathCaption = () => ({
       description: caption(portrait ? (this.clean ? '23px' : '20px') : '15px', this.clean ? CLEAN.subdued : TEXT.button).setOrigin(0).setWordWrapCallback((line, label) =>
         label.basicWordWrap(line.replace('. ', '.\n'), label.context, label.style.wordWrapWidth ?? Infinity)),
-      reason: caption(portrait ? (this.clean ? '23px' : '20px') : '14px', this.timber ? WOOD.inkRed : this.clean ? CLEAN.gold : TEXT.buttonDisabled).setOrigin(0),
+      reason: caption(portrait ? (this.clean ? '23px' : '20px') : '14px', this.parchment ? WOOD.inkRed : this.clean ? CLEAN.gold : TEXT.buttonDisabled).setOrigin(0),
     });
     this.pathText = { A: pathCaption(), B: pathCaption() };
     this.motion = new PanelMotion(scene, this.clean ? pressFeel(scene) : 'none',
@@ -442,7 +442,7 @@ export class TowerPanel {
       if (path) {
         const { description, reason } = this.pathText[path.path];
         const hint = path.disabledReason ?? '';
-        const color = this.timber ? TIMBER_DESCRIPTION : this.clean ? CLEAN.subdued : button.isEnabled ? TEXT.button : TEXT.buttonDisabled;
+        const color = this.parchment ? WOOD.inkSoft : this.clean ? CLEAN.subdued : button.isEnabled ? TEXT.button : TEXT.buttonDisabled;
         if (description.style.color !== color) description.setColor(color);
         if (reason.text !== hint) reason.setText(hint);
         description.setPosition(left + (this.clean ? (portrait ? 72 : 58) : 10), top + descriptionTop + offset);

@@ -60,7 +60,7 @@ export class PausePanel {
     scene.events.once('shutdown', () => scene.scale.off('resize', fitShade));
 
     const portrait = layout.turned;
-    // Milestone 76 (?upright=timber): upright, the sheet is a timber plate with parchment buttons and a red painted Resume.
+    // Milestone 76: upright, the sheet is a timber plate with parchment buttons and a red painted Resume.
     const timber = printed && portrait && woodFor(scene);
     const cx = printed ? layout.width / 2 : layout.map.x + layout.map.width / 2;
     const cy = printed ? layout.height / 2 : layout.map.y + layout.map.height / 2;

@@ -161,7 +161,9 @@ function hudButtonCases(look: 'painted' | 'classic' | 'showpiece', fresh: boolea
         }
         await postSpawn(page, 1);
         await checkLabel(page, 'startWave', callEarlyLabel(EARLY_CALL_MAX_BONUS, phone));
-        await checkLabel(page, 'special', 'Special');
+        // Milestone 76: on the upright phone in timber, as on its side, a charged Special in a wave says "Ready".
+        const timber = await page.evaluate(() => !!(window.__tarpit!.game.scene.getScene('game') as GameScene)['hud']['m'].timber);
+        await checkLabel(page, 'special', timber ? 'Ready' : 'Special');
         await api(page, t => t.useSpecialAt('keg', 200, 240));
         await checkLabel(page, 'special', phone ? '20s' : 'Wait 20s');
         // Keep the wave running and draw each bonus and countdown through the real HUD.

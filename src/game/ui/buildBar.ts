@@ -43,16 +43,16 @@ const FLOAT_ART_Y = 28;
 const FLOAT_PRICE_Y = (CARD_STRIP.top + CARD_STRIP.bottom) / 2;
 const FLOAT_ART = { width: 72, height: 42 };
 /**
- * Milestone 76, the upright phone in timber (?upright=timber): the floating
+ * Milestone 76, the upright phone in timber: the floating
  * layout's cards, 110 px tall. The tower stands whole in the window with its
  * name under it, and its price is on the parchment strip below.
  */
-const TIMBER_STRIP = { top: 79, bottom: 105 } as const;
-const TIMBER_ART_Y = 31;
-const TIMBER_NAME_Y = 64;
+const TIMBER_STRIP = { top: 74, bottom: 104 } as const;
+const TIMBER_ART_Y = 28;
+const TIMBER_NAME_Y = 60;
 const TIMBER_PRICE_Y = (TIMBER_STRIP.top + TIMBER_STRIP.bottom) / 2;
-/** The price's size: as large as the strip holds with the device's text margin above and below it. */
-const TIMBER_PRICE = '23px';
+/** The price's size: teal's 25 px, so it is at least 12 CSS px on a 390 x 656 page; the serif needs the taller strip. */
+const TIMBER_PRICE = '25px';
 
 /** The bar's button rectangles for `layout`, in BAR_TYPES order. */
 export function barRects(layout: Layout, top: number): Rect[] {
@@ -250,7 +250,9 @@ export class BuildBar {
       b.setPicked(pick === type);
       if (portrait || this.floating) {
         const price = b.labelObjects[0];
-        const priceColor = this.floating || this.timber ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRed : WOOD.inkDim
+        // Upright in timber the dimmed tag is darker, so its words are too: at least 4.5:1 (themeContrast.test.ts).
+        const priceColor = this.timber ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRedDeep : WOOD.inkLocked
+          : this.floating ? enabled ? WOOD.ink : !locked && cost > state.gold ? WOOD.inkRed : WOOD.inkDim
           : enabled ? CLEAN.gold : !locked && cost > state.gold ? '#ffb5a0' : CLEAN.subdued;
         if (price.style.color !== priceColor) price.setColor(priceColor);
       }

@@ -100,7 +100,7 @@ import { MuteButton } from './ui/muteButton';
 import { CLEAN, battleFont, battleWeight, controlPaint, feelClock, glyph, pressFeel, roundPoints, rounded, sans, skinFor, textMetrics, woodFor } from './ui/newTheme';
 import { CHARGE, PULSE, chargeFlash, chargePop, clipLeft, pulseRing, type PressFeel } from './ui/feel';
 import { DeviceTextFit, minimumTextSize, textInset, textSlot } from './ui/deviceText';
-import { CleanReadouts, PHONE_TOP_CONTROL_CENTER, UPRIGHT_SPECIAL_LABEL_Y, cleanHudMetrics, permitSlot, statColumns, uprightTopPlate } from './ui/cleanHud';
+import { CleanReadouts, PHONE_TOP_CONTROL_CENTER, UPRIGHT_CHIP_H, UPRIGHT_SPECIAL_LABEL_Y, UPRIGHT_TAG_FOOT, cleanHudMetrics, permitSlot, statColumns, uprightTopPlate } from './ui/cleanHud';
 
 export type { Rect };
 
@@ -396,7 +396,7 @@ export interface HudMetrics {
   barTop: number;
   /** Milestone 63, the floating landscape-phone layout (layout.ts floatingControls): translucent plates in the four corners. */
   float?: ReturnType<typeof floatingControls>;
-  /** Milestone 76 (?upright=timber): the upright phone's header and dock in the floating layout's timber, brass and parchment. */
+  /** Milestone 76: the upright phone's header and dock in the floating layout's timber, brass and parchment. */
   timber?: boolean;
 }
 
@@ -576,6 +576,7 @@ export class Hud {
 
     if (modern) {
       this.clean = new CleanReadouts(scene, m, counter);
+      if (m.timber) this.tagPlate = scene.add.graphics().setName('clean-tag').setVisible(false);
       backing!.image.setName('clean-status');
       backing!.finish();
     }
@@ -617,7 +618,10 @@ export class Hud {
       // The floating layout: both lines are written on parchment.
       if (m.float) for (const label of [this.next, this.taxLine]) label.setColor(WOOD.ink).setFontStyle(battleWeight(true));
       // Upright in timber: written in cream on the header's timber, as the cards' names are on theirs.
-      if (m.timber) for (const label of [this.next, this.taxLine]) label.setColor(WOOD.cream);
+      if (m.timber) {
+        this.taxLine.setColor(WOOD.cream);
+        this.next.setColor(WOOD.ink);
+      }
       if (siegeScreens) {
         // Preview above the rules on a phone. The desktop puts the rules alongside the crest and stats.
         this.taxLine.setPosition(m.preview.x + (m.portrait ? 28 : 18), m.portrait ? 137 : 10);
@@ -1041,6 +1045,20 @@ export class Hud {
       this.next.setVisible(fits);
       return;
     }
+    if (m.timber) {
+      // Milestone 76: the "Next" line is written on a parchment tag (fitTag), as it is sideways. One line sits in the middle
+      // of the header's room under the stats; two keep the top. As above, it is moved only when its place changes.
+      const line = Math.max(24, minimumTextSize(this.next)) + 3;
+      const spacing = Math.min(0, Math.floor(head.y + head.height - y - textInset(this.next) - 2 * line));
+      if (this.next.lineSpacing !== spacing) this.next.setLineSpacing(spacing);
+      const fits = this.previewFit.fit(24, [textSlot(this.next, area, true, y)]);
+      // Under the tax line when there is one, else under the stats.
+      const roomTop = this.taxLine.visible ? this.taxLine.y + this.taxLine.height : m.statY + UPRIGHT_CHIP_H / 2, roomBottom = head.y + head.height - UPRIGHT_TAG_FOOT;
+      const top = this.next.height < 1.5 * line ? Math.max(y, Math.round((roomTop + roomBottom - this.next.height) / 2)) : y;
+      if (this.next.x !== x || this.next.y !== top) this.next.setPosition(x, top);
+      this.next.setVisible(fits);
+      return;
+    }
     this.next.setPosition(x, y);
     if (m.portrait) {
       const line = Math.max(24, minimumTextSize(this.next)) + 3;
@@ -1068,6 +1086,10 @@ export class Hud {
    * tag as large as they are, in the clear middle of the bottom edge.
    */
   private fitTag(): void {
+    if (this.m.timber) {
+      this.fitUprightTag();
+      return;
+    }
     const g = this.tagPlate;
     const middle = this.m.float?.middle;
     if (!g || !middle) return;
@@ -1083,6 +1105,21 @@ export class Hud {
     this.tagRect = null;
     if (!width) return;
     const plate = this.tagRect = { x: middle.x, y: top - 4, width, height: lines + 8 };
+    uiBounds(g, plate);
+    parchment(g, plate, 5);
+  }
+
+  /** Milestone 76: upright in timber, the parchment tag the "Next" line is written on, as large as the line. */
+  private fitUprightTag(): void {
+    const g = this.tagPlate!;
+    const next = this.next;
+    const shown = next.visible && !!next.text;
+    const plate = shown ? { x: next.x - 10, y: next.y - 3, width: Math.ceil(next.width) + 20, height: Math.ceil(next.height) + 6 } : null;
+    const key = plate ? `${plate.x}:${plate.y}:${plate.width}:${plate.height}` : '';
+    if (key === this.tagKey) return;
+    this.tagKey = key;
+    g.clear().setVisible(!!plate);
+    if (!plate) return;
     uiBounds(g, plate);
     parchment(g, plate, 5);
   }

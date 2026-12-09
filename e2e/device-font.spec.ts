@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
 import type { Rect } from '../src/game/input';
 import { BOSS_NAME, PAUSE_TEXT } from '../src/game/names';
-import { INTER } from '../src/game/palette';
+import { CASLON, INTER } from '../src/game/palette';
 import { BAR_TYPES } from '../src/game/ui/buildBarModel';
 import type { Button } from '../src/game/ui/button';
 import { LEVELS, TICKS_PER_SECOND, WAVES } from '../src/sim';
@@ -24,13 +24,16 @@ async function inspect(page: Page, floating = false) {
       .map(([key, { width, height }]) => ({ key, size: Math.min(width, height) * scale }));
     const unmarkedControls: string[] = [];
     const labels: {
-      group: string; text: string; family: string; visible: boolean; size: number; padding: number; uniform: boolean;
+      group: string; text: string; family: string; lettered: boolean; visible: boolean; size: number; padding: number; uniform: boolean;
       left: number; right: number; top: number; bottom: number;
     }[] = [];
     const state = scene.state;
-    function read(group: string, label: Phaser.GameObjects.Text, box: Rect) {
+    // Milestone 76: on the upright phone in timber, as on its side, the Start Wave banner and the price tags are
+    // lettered in the game's bundled serif on purpose (button.ts); every other label is in Inter.
+    function read(group: string, label: Phaser.GameObjects.Text, box: Rect, button?: Button) {
       const { left, right, top, bottom } = label.getBounds();
-      labels.push({ group, text: label.text, family: label.style.fontFamily, visible: label.visible && !!label.text, uniform: label.scaleX === label.scaleY,
+      const lettered = !!button && ['banner', 'card'].includes(button['material'] as string);
+      labels.push({ group, text: label.text, family: label.style.fontFamily, lettered, visible: label.visible && !!label.text, uniform: label.scaleX === label.scaleY,
         left, right, top, bottom,
         size: parseFloat(String(label.style.fontSize)) * scale * label.scaleX,
         padding: scale * Math.min(left - box.x, box.x + box.width - right, top - box.y, box.y + box.height - bottom) });
@@ -65,19 +68,20 @@ async function inspect(page: Page, floating = false) {
     for (const [key, button] of [['startWave', hud['startButton']], ['special', hud['specialButton']],
       ['speed', hud['speedButton']], ['pause', hud['pauseButton']]] as const) {
       if (!rects[key]) continue;
-      if (button.text) read(key, button.labelObjects[0], rects[key]);
+      if (button.text) read(key, button.labelObjects[0], rects[key], button);
       const pauseIcon = hud['pauseIcon'];
       if (state.phase === 'setup' || state.phase === 'wave')
         checkControl(key, button, key === 'pause' && pauseIcon.visible && pauseIcon.commandBuffer.length > 0);
     }
-    if (state.phase === 'wave' && state.specialCharges > 0) read('ready', hud['readyState']!, rects.special);
+    // Milestone 76: on the upright phone in timber, as on its side, "Ready" is the Special button's own label (read above).
+    if (state.phase === 'wave' && state.specialCharges > 0 && !hud['m'].timber) read('ready', hud['readyState']!, rects.special);
     const first = rects['bar:musketeer'], second = rects['bar:cannon'];
     if (state.level?.taxes?.rationing) read('permit tally', hud['bar']['count'], hud['bar']['permitBox'] ?? { ...first, width: second.x + second.width - first.x });
     for (const [i, type] of types.entries()) {
       const label = scene.children.getByName('bar-name:' + type) as Phaser.GameObjects.Text;
       const plaque = rects['bar:' + type];
       read('tower names', label, plaque);
-      read('tower prices', hud['bar']['buttons'][i].labelObjects[0], plaque);
+      read('tower prices', hud['bar']['buttons'][i].labelObjects[0], plaque, hud['bar']['buttons'][i]);
     }
     const panel = scene['panel'];
     let sellIconDrawn = false;
@@ -232,7 +236,8 @@ newInterfaceChecks(() => {
           const groupsInState = new Map<string, Set<number>>();
           for (const label of labels) {
             const detail = `${width}×${height} ${state} ${label.group} “${label.text}”`;
-            expect.soft(label.family.startsWith(`"${INTER}"`), detail + ' uses bundled Inter').toBe(!blocked);
+            if (label.lettered) expect.soft(label.family.startsWith(`"${CASLON}"`), detail + ' is lettered in the bundled serif').toBe(true);
+            else expect.soft(label.family.startsWith(`"${INTER}"`), detail + ' uses bundled Inter').toBe(!blocked);
             if (allLabels) {
               expect.soft(label.visible, detail + ' visible').toBe(true);
               if (label.group === 'boss name') expect.soft(label.text, detail + ' uses the full name').toBe(BOSS_NAME);

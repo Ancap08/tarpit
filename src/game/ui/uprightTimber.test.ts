@@ -1,20 +1,14 @@
-// Milestone 76: the upright phone in timber (?upright=timber). Which pages
-// take it, and where the header's iron discs sit in their tap boxes.
+// Milestone 76: the upright phone in timber, Kyle's pick. Which pages take
+// it, and where the header's iron discs sit in their tap boxes.
 
 import { describe, expect, it } from 'vitest';
 import type { HudMetrics } from '../hud';
-import { cleanPortrait, uprightPhone, uprightTimberRequested } from '../layout';
+import { cleanPortrait, uprightPhone } from '../layout';
 import { UPRIGHT_CHIP_H, cleanHudMetrics, uprightTopPlate } from './cleanHud';
 
 const PHONES = [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 430, height: 932 }, { width: 390, height: 664 }];
 
-describe('the review switch', () => {
-  it('is asked for with upright=timber and nothing else', () => {
-    expect(uprightTimberRequested('?ui=new&upright=timber')).toBe(true);
-    expect(uprightTimberRequested('?ui=new')).toBe(false);
-    expect(uprightTimberRequested('?upright=teal')).toBe(false);
-  });
-
+describe('the pages drawn in timber', () => {
   it('applies to an upright phone, not to a tablet held upright or a phone on its side', () => {
     for (const phone of PHONES) expect(uprightPhone(phone), `${phone.width} x ${phone.height}`).toBe(true);
     expect(uprightPhone({ width: 768, height: 1024 })).toBe(false);
