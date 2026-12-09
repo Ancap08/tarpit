@@ -16,9 +16,10 @@ export const WOOD = {
   parchment: 0xeddcb0, parchmentShade: 0xdcc894, parchmentDim: 0xbdb091, parchmentEdge: 0x7a5a2c,
   backing: 0x2a3a34, backingLit: 0x3a5249, backingDown: 0x1e2b26, backingOff: 0x252d2a,
   iron: 0x3b3e43, ironLit: 0x4c5056, ironDown: 0x2a2c30, ironOff: 0x34363a, ironShine: 0x767b82,
-  banner: 0xa9322a, bannerLit: 0xbb3b31, bannerDown: 0x86221b, bannerOff: 0x6b4a45, trim: 0xe0b95a, trimOff: 0x9c8660,
-  ink: '#3a2913', inkRed: '#9c2a22', inkGreen: '#2f5d43', inkDim: '#7d745f',
-  cream: '#f7e7bd', creamDim: '#cdbb9f', ironInk: '#f0dfb4', ironInkDim: '#98927f',
+  banner: 0xa9322a, bannerLit: 0xb23730, bannerDown: 0x86221b, bannerOff: 0x5a2620, trim: 0xe0b95a, trimOff: 0x9c8660,
+  ink: '#3a2913', inkRed: '#9c2a22', inkGreen: '#2f5d43', inkDim: '#62584a', inkSoft: '#5a4a30',
+  inkLocked: '#4a3f2c', inkRedDeep: '#6e1a14',
+  cream: '#f7e7bd', creamDim: '#cdbb9f', ironInk: '#f0dfb4', ironInkDim: '#aaa38e',
   coin: 0xa87412, heart: 0xa8322a, flag: 0x2f5d43,
   coinRim: 0x8a5a0c, coinFace: 0xf2c244, coinSunk: 0xd9a52c, coinShine: 0xfff0b0,
   heartLit: 0xd8483c, heartShine: 0xffb4a4, heartEdge: 0x5c1410, flagLit: 0x3f7d59,
@@ -130,8 +131,18 @@ export function parchment(g: Graphics, r: Rect, radius = 4, dim = false): void {
 /** Where a tower card's price strip is, from the card's top, and the picture's window over it. */
 export const CARD_STRIP = { top: 52, bottom: 76 } as const;
 
+/**
+ * Milestone 76, the upright phone: where a tower card's price strip is, in px
+ * from the card's top, when not CARD_STRIP scaled to the card's height (the
+ * upright card also carries the tower's name over its picture).
+ */
+export interface CardStrip {
+  top: number;
+  bottom: number;
+}
+
 /** A control in a world material, in its state. `r` is the control's box, already pressed in or shaken. */
-export function drawMaterial(g: Graphics, material: Material, r: Rect, s: MaterialState): void {
+export function drawMaterial(g: Graphics, material: Material, r: Rect, s: MaterialState, cardStrip?: CardStrip): void {
   const brass = s.refused ? WOOD.refused : s.picked ? WOOD.brassBright : WOOD.brass;
   if (material === 'card') {
     // A timber frame that stands proud, a sunk window lit from the middle for the tower's picture, a price tag on parchment.
@@ -140,7 +151,7 @@ export function drawMaterial(g: Graphics, material: Material, r: Rect, s: Materi
     fill(g, face, 5, s.picked ? WOOD.timber : WOOD.timberDark);
     bevel(g, face, WOOD.timberLight, WOOD.shadow, s.available ? 0.8 : 0.4);
     const scale = r.height / 80;
-    const tagTop = r.y + CARD_STRIP.top * scale, tagBottom = r.y + CARD_STRIP.bottom * scale;
+    const tagTop = r.y + (cardStrip ? cardStrip.top : CARD_STRIP.top * scale), tagBottom = r.y + (cardStrip ? cardStrip.bottom : CARD_STRIP.bottom * scale);
     const well = { x: face.x + 3, y: face.y + 3, width: face.width - 6, height: tagTop - face.y - 5 };
     fill(g, inset(well, -1), 5, WOOD.shadow);
     fill(g, well, 4, !s.available ? WOOD.backingOff : s.down ? WOOD.backingDown : lit ? WOOD.backingLit : WOOD.backing);
@@ -243,7 +254,8 @@ export function drawMaterial(g: Graphics, material: Material, r: Rect, s: Materi
   // Stitches inside each gold line.
   g.fillStyle(s.available ? 0xf7e7bd : WOOD.trimOff, s.available ? 0.75 : 0.5);
   for (const y of [top + 9.5, bottom - 10.5]) for (let x = left + 2; x < right - 5; x += 8) g.fillRect(x, y, 4.5, 1.2);
-  if (s.available) for (const x of [r.x + notch + 4, r.x + r.width - notch - 4]) stud(g, x, mid, 2.4, s.refused ? WOOD.refused : WOOD.trim);
+  // Not yet available, it is the same banner unlit: deep red, dull brass, its studs still on.
+  for (const x of [r.x + notch + 4, r.x + r.width - notch - 4]) stud(g, x, mid, 2.4, s.refused ? WOOD.refused : s.available ? WOOD.trim : WOOD.trimOff);
 }
 
 /** The colour of a control's label and icon on its material. */

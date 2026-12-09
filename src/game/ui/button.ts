@@ -26,7 +26,7 @@ import { DeviceTextFit, textInset, textSlot } from './deviceText';
 import { DENY, PRESS, denyShown, pressDepth, pressLiftsAt, pressShown, shakeX, type PressFeel } from './feel';
 import { CLEAN, PRINT, battleFont, battleWeight, controlPaint, glyph, motionClock, pressFeel, rounded, skinFor, textMetrics, woodFor, type ControlPaint, type Icon, type Skin } from './newTheme';
 import { fitPaperText, paperLabelRoom, paperPadding } from './paperText';
-import { drawMaterial, materialInk, WOOD, type Material } from './timber';
+import { drawMaterial, materialInk, WOOD, type CardStrip, type Material } from './timber';
 
 /** Milestone 64: a pressed control in the new interface is lighter than a hovered or picked one, so the press reads on a picked card too. */
 const PRESSED_FILL = 0x3a6260;
@@ -56,6 +56,10 @@ export interface ButtonOptions {
   bare?: boolean;
   /** Milestone 63, the floating layout: the control is drawn in a world material (timber.ts), not the dark glass. */
   material?: Material;
+  /** Milestone 76: the part of the control's box its material is drawn in (from the box's top left), when not the whole box; the whole box is still tapped. */
+  plate?: Rect;
+  /** Milestone 76: a card's price strip, in px from its top (timber.ts CardStrip). */
+  strip?: CardStrip;
   skin?: Skin;
   primary?: boolean;
   icon?: Icon;
@@ -63,6 +67,8 @@ export interface ButtonOptions {
   /** If the pair does not fit, keep a fitting price beside this action icon. */
   priceFallback?: Icon;
   upgradeRow?: boolean;
+  /** Milestone 76: the upgrade row's coin, where the default gold would not show (on parchment). */
+  coinColor?: number;
   /** The owning row fits these labels together with their peers. */
   grouped?: boolean;
   semibold?: boolean;
@@ -84,9 +90,12 @@ export class Button {
   private readonly labelInset: number;
   private readonly bare: boolean;
   private readonly material?: Material;
+  private readonly plate?: Rect;
+  private readonly strip?: CardStrip;
   private readonly skin: Skin;
   private readonly primary: boolean;
   private readonly upgradeRow: boolean;
+  private readonly coinColor: number;
   private readonly wrap: boolean;
   private readonly textFit?: DeviceTextFit;
   private readonly priceFallback?: Icon;
@@ -150,9 +159,12 @@ export class Button {
     // In a scene drawn in the world's materials every plated control is: parchment, or red paint for a main action.
     this.material = options.material ?? (this.skin === 'battle' && !options.bare && woodFor(scene) ? options.primary ? 'paint' : 'paper' : undefined);
     this.bare = !this.material && (options.bare ?? false);
+    this.plate = options.plate;
+    this.strip = options.strip;
     this.labelInset = options.labelInset ?? 10;
     this.primary = options.primary ?? false;
     this.upgradeRow = options.upgradeRow ?? false;
+    this.coinColor = options.coinColor ?? 0xffda92;
     this.wrap = options.wrap ?? false;
     this.icon = options.icon;
     this.iconY = options.iconY;
@@ -669,8 +681,9 @@ export class Button {
         : paper ? active || this.picked && available ? PRINT.green : PRINT.edge : this.picked ? CLEAN.mint : CLEAN.edge;
       if (plate) rounded(paint, { x: x + 1, y: y + offset + 1, width: width - 2, height: height - 2 }, PRESSED_FILL, CLEAN.edge, 14);
       if (this.material) {
-        drawMaterial(paint, this.material, { x: x + compress, y: y + offset + compress, width: width - 2 * compress, height: height - 2 * compress },
-          { available, down, lit: this.hover, picked: this.picked, refused: denied });
+        const p = this.plate ?? { x: 0, y: 0, width, height };
+        drawMaterial(paint, this.material, { x: x + p.x + compress, y: y + offset + p.y + compress, width: p.width - 2 * compress, height: p.height - 2 * compress },
+          { available, down, lit: this.hover, picked: this.picked, refused: denied }, this.strip);
       } else if (!this.bare || paper && (this.picked || this.hover || down)) rounded(paint, { x: x + compress, y: y + offset + compress, width: width - 2 * compress, height: height - 2 * compress }, fill, edge, paper ? 12 : 16);
       if (this.upgradeRow && this.icon && this.rightLabel) {
         const tile = this.labelInset - 20;
@@ -680,7 +693,7 @@ export class Button {
         if (this.labelsFit) {
           this.coinLabelWidth = this.rightLabel.width;
           const coinX = x + width - 12 - this.rightLabel.width - 12;
-          glyph(paint, 'coin', coinX, y + offset + (this.labelY ?? height / 2), 19, 0xffda92);
+          glyph(paint, 'coin', coinX, y + offset + (this.labelY ?? height / 2), 19, this.coinColor);
         }
       } else if (!this.labelsFit && this.priceFallback) {
         const size = this.iconSize();

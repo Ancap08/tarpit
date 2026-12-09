@@ -6,7 +6,8 @@ import { COLORS, FONT } from '../palette';
 import { Button, CANCEL_UI_PRESS } from './button';
 import { menuKeys } from './menuKeys';
 import { ink, panel, rule } from './theme';
-import { PRINT, line, newInterface, pressFeel, sheet, textMetrics } from './newTheme';
+import { PRINT, line, newInterface, pressFeel, sheet, textMetrics, woodFor } from './newTheme';
+import { timberPlate, WOOD } from './timber';
 import { PanelMotion } from './panelMotion';
 
 interface Actions {
@@ -59,11 +60,13 @@ export class PausePanel {
     scene.events.once('shutdown', () => scene.scale.off('resize', fitShade));
 
     const portrait = layout.turned;
+    // Milestone 76: upright, the sheet is a timber plate with parchment buttons and a red painted Resume.
+    const timber = printed && portrait && woodFor(scene);
     const cx = printed ? layout.width / 2 : layout.map.x + layout.map.width / 2;
     const cy = printed ? layout.height / 2 : layout.map.y + layout.map.height / 2;
     const titleSize = printed ? portrait ? 53 : 40 : 36;
     this.title = scene.add.text(cx, 0, PAUSE_TEXT.title, {
-      fontFamily: FONT, fontSize: titleSize + 'px', fontStyle: printed ? 'normal' : 'bold', color: printed ? PRINT.ink : ink,
+      fontFamily: FONT, fontSize: titleSize + 'px', fontStyle: printed ? 'normal' : 'bold', color: timber ? WOOD.cream : printed ? PRINT.ink : ink,
       ...(printed ? { metrics: textMetrics(titleSize) } : {}),
     }).setOrigin(0.5, 0).setDepth(depth + 1);
     const buttonW = printed ? portrait ? Math.min(layout.width - 102, 520) : 184 : portrait ? 260 : 166;
@@ -75,7 +78,15 @@ export class PausePanel {
     const height = pad * 2 + this.title.height + separation + (portrait ? 3 * buttonH + 2 * gap : buttonH);
     const top = cy - height / 2, left = cx - width / 2;
     this.paper = scene.add.graphics().setDepth(depth);
-    if (printed) {
+    if (timber) {
+      timberPlate(this.paper, { x: left, y: top, width, height }, 14);
+      // A brass rule with a diamond under the title, as on the reward cards.
+      const y = top + pad + this.title.height + gap, mid = left + width / 2;
+      this.paper.lineStyle(2, WOOD.shadow, 0.6).lineBetween(left + pad, y + 1, left + width - pad, y + 1);
+      this.paper.lineStyle(2, WOOD.brass).lineBetween(left + pad, y, left + width - pad, y);
+      this.paper.fillStyle(WOOD.brass).fillPoints([{ x: mid, y: y - 6 }, { x: mid + 7, y }, { x: mid, y: y + 6 }, { x: mid - 7, y }], true);
+      this.paper.lineStyle(1, WOOD.shadow, 0.7).strokePoints([{ x: mid, y: y - 6 }, { x: mid + 7, y }, { x: mid, y: y + 6 }, { x: mid - 7, y }], true);
+    } else if (printed) {
       sheet(this.paper, { x: left, y: top, width, height });
       line(this.paper, left + pad, top + pad + this.title.height + gap, width - 2 * pad);
     } else {
@@ -89,7 +100,7 @@ export class PausePanel {
       y: buttonTop + (portrait ? i * (buttonH + gap) : 0),
       width: buttonW, height: buttonH,
     });
-    const options = { skin: printed ? 'paper' as const : 'legacy' as const,
+    const options = { skin: timber ? 'battle' as const : printed ? 'paper' as const : 'legacy' as const,
       fontSize: portrait ? printed ? '26px' : '22px' : '18px', sound: null };
     this.buttons = [
       new Button(scene, rect(0), PAUSE_TEXT.resume, actions.onResume,

@@ -41,17 +41,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const down = await scene(page, (s) => ({ ...s.hud.bar.buttons[4].denyState, depth: s.hud.bar.buttons[4].pressState.depth, gold: s.hud.gold.style.color, pick: s.pick }));
-        expect(down).toMatchObject({ denied: true, depth: 0, gold: '#ff8d8f', pick: null });
+        // Milestone 76: the upright phone's Gold is on parchment, so its warning is the red ink (WOOD.inkRed); sideways keeps the rose.
+        const upright = page.viewportSize()!.height > page.viewportSize()!.width;
+        expect(down).toMatchObject({ denied: true, depth: 0, gold: upright ? '#9c2a22' : '#ff8d8f', pick: null });
         if (reducedMotion === 'reduce') expect(down.shake).toBe(0);
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         const after = (await audio(page)).requested;
         expect(after.deny).toBe((before.deny ?? 0) + 1);
         expect(after.press ?? 0).toBe(before.press ?? 0);
         expect(after.refuse).toBeUndefined();
-        await page.waitForFunction(() => {
+        // At rest the upright Gold is the dark ink on its parchment (WOOD.ink); sideways keeps the gold.
+        await page.waitForFunction((rest) => {
           const s = window.__tarpit!.game.scene.getScene('game') as unknown as { hud: { gold: { style: { color: string } }; bar: { buttons: { denyState: { denied: boolean } }[] } } };
-          return !s.hud.bar.buttons[4].denyState.denied && s.hud.gold.style.color === '#ffda92';
-        }, undefined, { timeout: 2000 });
+          return !s.hud.bar.buttons[4].denyState.denied && s.hud.gold.style.color === rest;
+        }, upright ? '#3a2913' : '#ffda92', { timeout: 2000 });
       });
 
       test(`the build confirm, the tower panel and the pause panel take a tap at once (${reducedMotion})`, async ({ page }) => {
