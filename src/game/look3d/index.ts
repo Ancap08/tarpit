@@ -93,7 +93,7 @@ export async function loadLook3dGame(level: LevelDef | undefined, map: DrawnMapI
 
 async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof modelsFor>, camera: string | null, scenario: boolean): Promise<Look3d> {
   const board = boardOf(id)!;
-  // Citadel step C3: its ground at several heights; upright, the camera under review (&cam=a|b|c|d, a by default; cameraOf).
+  // Citadel step C3: its ground at several heights; upright, its own camera (cameraOf).
   const relief = id === 'citadel' ? CITADEL_RELIEF : undefined;
   // Milestone 63's review switches (?was=, ?grade= and ?bleed=): read once, stored nowhere.
   const world = parseWorld(location.search);
@@ -107,7 +107,7 @@ async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof 
     level,
     scenario,
     cells: board.cells,
-    layout: (base, scene) => new Layout3d(base, scene, cameraOf(id, base.kind === 'landscape', camera, location.search), raised, relief),
+    layout: (base, scene) => new Layout3d(base, scene, cameraOf(id, base.kind === 'landscape', camera), raised, relief),
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
       world,

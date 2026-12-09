@@ -36,11 +36,15 @@ Four switch.
 | `gate-whole-broken-fallen.jpg` | The gate close up: whole, broken (leaning, darker) and fallen (lying in the passage). |
 | `specials-bridge-terrace-960x580.jpg` | Each Special on the bridge (top row, 48 px up) and on the first terrace (bottom row, 24 px up), desktop crops: the Keg's blast and ring, the Tar Barrel's pool, the Fire Arrows' burning ground, the Guards, the Barricade. Added after the verifier's must-fix (below). |
 
-## The three upright cameras (`&cam=a|b|c`, level 31 upright only)
+## The upright camera: d, chosen on 2026-12-09
 
-Kyle found both earlier stills too far overhead. Pick one on the phone:
-open level 31 upright and add `&cam=b` or `&cam=c` to the address. Without
-`&cam=`, or with any other value, the game uses a.
+**Decision (2026-12-09): the owner chose camera d.** Level 31 upright always
+uses d. The `&cam=a|b|c|d` review switch is gone, and `&cam=` in the address
+has no effect. Cameras a, b and c are no longer in the code; the history of
+how they and d were found is kept below, with the pictures.
+
+Kyle found both earlier stills too far overhead. Four cameras were put to
+him, each chosen on the phone with `&cam=` while the switch lasted:
 
 | | Angle above the ground | Lens | Notes |
 |---|---|---|---|
@@ -60,7 +64,7 @@ are behind the wall, against 4 for a and b and 3 on the desktop and
 sideways. No build cell
 and no part of the road before the gate is hidden.
 
-### Camera d (`&cam=d`): c tuned to show more of the yard
+### Camera d (chosen): c tuned to show more of the yard
 
 Camera d: position (2277, 2075, 397), target (480, 0, 240), lens 20
 degrees: 49 degrees above the horizon, turned 5 degrees. Found by the same
@@ -102,16 +106,15 @@ and not the gate is hidden there.
 A tap meets the first thing in its line of sight (`relief.ts` `hit()` and
 `cellOfHit()`). A bastion, platform, crag or knoll counts as its cell; a
 wall, drum or the gatehouse counts as no cell. `relief.test.ts` checks, for
-each of the ten cells under all five views (desktop, sideways, upright a,
-b, c): the centre taps to the cell; points 3 px inside each edge and corner
+each of the ten cells under the three views (desktop, sideways, upright): the centre taps to the cell; points 3 px inside each edge and corner
 do too; points 3 px outside do not; no point on the road finds a build
 cell. What the walls hide, sampling each cell top 8 x 8:
 
 - Desktop and sideways: one sample at the far corner of bastion (12, 6) and
   one of platform (13, 5), behind the west wall.
-- Upright b: two samples at the far corner of bastion (17, 1), behind the
-  short wall to the gatehouse.
-- Upright a and c: none.
+- Upright (camera d, the one in the game): none. Round four's camera b hid
+  two samples at the far corner of bastion (17, 1), behind the short wall to
+  the gatehouse; a and c hid none. They were measured while the switch lasted.
 
 ## The gate plate and Repair
 
@@ -120,7 +123,7 @@ They no longer cover any cell or either end of the road in any layout
 Repair beside the plate and then under it, first keeping the whole road
 clear too. In 3D the space a tower stands up into is kept clear as well.
 
-## Frame times (this Mac, `&perf=1`, GPU drawing, headless Chrome)
+## Frame times (measured while the cameras were under review; this Mac, `&perf=1`, GPU drawing, headless Chrome)
 
 Idle, then with the readout's load (40 enemies, 6 towers), 12 s each:
 

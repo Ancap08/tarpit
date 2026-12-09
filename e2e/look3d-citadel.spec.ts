@@ -8,8 +8,8 @@ import { finishDrawing } from './look3d';
 
 // Citadel step C3 (docs/SCOPE-v5.md): level 31 played in grey in the 3D look.
 // A player whose stored look is 3D reaches level 31 through the campaign, as
-// a player would; on a phone sideways (layout A), upright under each of the
-// four cameras under review (&cam=a|b|c|d), and on the desktop, the test
+// a player would; on a phone sideways (layout A), upright (the camera the
+// owner chose on 2026-12-09) and on the desktop, the test
 // builds on all ten cells by tap or click, checks the gate plate and Repair
 // cover none of them, starts a wave, checks every enemy's bar hangs over its
 // figure at the ground's own height, sees the gate fall in the picture and
@@ -20,9 +20,9 @@ type View = { gate: { stage: number; fallen: number } | null; towers: number; en
 const view = (page: Page) => page.evaluate(() => window.__tarpit!.look3d!() as unknown as View);
 
 /** Open level 31 in 3D: the stored look is 3D (?test=1 alone would play Classic). */
-async function openCitadel3d(page: Page, touch: boolean, cam?: string): Promise<void> {
+async function openCitadel3d(page: Page, touch: boolean, query = ''): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
-  await openCitadel(page, touch, cam ? `&cam=${cam}` : '');
+  await openCitadel(page, touch, query);
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
   expect(await page.evaluate(() => ({ map: window.__tarpit!.state!().map.id, look3d: !!window.__tarpit!.look3d?.(), canvas: !!document.querySelector('canvas[data-look="3d"]') })))
     .toEqual({ map: 'citadel', look3d: true, canvas: true });
@@ -173,26 +173,39 @@ test.describe('level 31 in grey in the 3D look', () => {
     });
   });
 
-  for (const cam of ['a', 'b', 'c', 'd'] as const) {
-    test.describe(`on a phone upright, camera ${cam} (touch)`, () => {
-      test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
-      test('builds on every cell by tap and plays to the result', async ({ page }) => {
-        test.setTimeout(240_000);
-        await openCitadel3d(page, true, cam);
-        expect(await api(page, t => t.layout())).toBe('portrait');
-        await playThrough(page, true, `upright-${cam}-390x844`);
-      });
+  test.describe('on a phone upright (touch)', () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+    test('builds on every cell by tap and plays to the result', async ({ page }) => {
+      test.setTimeout(240_000);
+      await openCitadel3d(page, true);
+      expect(await api(page, t => t.layout())).toBe('portrait');
+      await playThrough(page, true, 'upright-390x844');
     });
-  }
 
-  // Camera d on a short and a tall phone: the same picture in the map box, a narrower or wider canvas around it.
+    // The camera in the running game is the chosen one (index.ts build() -> cameraOf), and the old &cam= switch does nothing.
+    for (const cam of ['', 'a', 'b', 'c', 'd', 'zzz']) {
+      test(`is seen through the chosen camera, with ${cam ? `&cam=${cam}` : 'no &cam='}`, async ({ page }) => {
+        test.setTimeout(120_000);
+        await openCitadel3d(page, true, cam ? `&cam=${cam}` : '');
+        expect(await api(page, t => t.layout())).toBe('portrait');
+        const spec = await page.evaluate(() => {
+          const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { boardLayout: { camera: { spec: unknown } } };
+          return JSON.parse(JSON.stringify(scene.boardLayout.camera.spec)) as Record<string, unknown>;
+        });
+        expect(spec).toMatchObject({ fov: 20, position: { x: 2277, y: 2075, z: 397 }, target: { x: 480, y: 0, z: 240 } });
+        await finishDrawing(page);
+      });
+    }
+  });
+
+  // The chosen camera on a short and a tall phone: the same picture in the map box, a narrower or wider canvas around it.
   for (const viewport of [{ width: 360, height: 640 }, { width: 430, height: 932 }]) {
-    test.describe(`on a phone upright, camera d, ${viewport.width} x ${viewport.height} (touch)`, () => {
+    test.describe(`on a phone upright, ${viewport.width} x ${viewport.height} (touch)`, () => {
       test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
       test('builds on every cell by tap, with the gate plate and Repair clear', async ({ page }) => {
         test.setTimeout(180_000);
         const errors = watch(page);
-        await openCitadel3d(page, true, 'd');
+        await openCitadel3d(page, true);
         expect(await api(page, t => t.layout())).toBe('portrait');
         await expectGateClear(page);
         await buildEverywhere(page, true);
