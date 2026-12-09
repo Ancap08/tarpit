@@ -33,6 +33,7 @@ Four switch.
 | `desktop-960x580.jpg` | The desktop, wave 1 on the road. |
 | `gate-fallen-sideways-844x390.jpg` | The gate fallen during a wave (the "Gate fallen" plate, enemies through). |
 | `gate-whole-broken-fallen.jpg` | The gate close up: whole, broken (leaning, darker) and fallen (lying in the passage). |
+| `specials-bridge-terrace-960x580.jpg` | Each Special on the bridge (top row, 48 px up) and on the first terrace (bottom row, 24 px up), desktop crops: the Keg's blast and ring, the Tar Barrel's pool, the Fire Arrows' burning ground, the Guards, the Barricade. Added after the verifier's must-fix (below). |
 
 ## The three upright cameras (`&cam=a|b|c`, level 31 upright only)
 
@@ -105,8 +106,30 @@ cannot show how much room is left under that. The grey citadel is about
 About 20 KB more code in the 3D chunk (8 KB compressed), no new files to
 download (`npm run check:size`).
 
+## Effects on the ground (the verifier's must-fix)
+
+The verifier (`verify-sonnet-c3-2026-12-09.md`, finding 1, pictures in
+`verify/sp-keg.png` and `verify/sp-tarBarrel.png`) found the Specials drawn
+at height 0: the Keg's ring in the moat under the bridge, the Tar Barrel's
+pool and the Fire Arrows' burning ground buried under the terraces. Now
+every effect stands on the citadel's ground. A mark on the ground (a ring,
+a pool, burnt ground, an aiming circle, a tower's reach) is laid on it
+(`src/game/look3d/drape.ts`): it follows the ramps and stops at the first
+step from its middle, so a pool on the bridge ends at the bridge's sides
+and none hangs over the ravine or climbs a wall. A tower's reach is the one
+mark that is not stopped: it follows the ground up and down every step, to
+show the whole reach. Pieces, puffs, barrels, arrows, flames, the archers,
+the guards and the barrier stand on the ground under them. The flat boards
+are drawn exactly as before (same pixels).
+
+Checked by `src/game/look3d/citadel/effects.test.ts` (the Specials, shot
+marks, puffs, the tar on feet, the barrier's pieces, at a point on the low
+road, a terrace, the bridge and the plateau) and the `every effect stands
+on the ground` test in `e2e/look3d-citadel.spec.ts` (a tower's reach, the
+selection ring, the cell mark, every shot's start and end, the guards, the
+barrier, and the Specials' marks and pools as the view draws them, at the
+same four places).
+
 ## Not checked
 
 - How it looks and runs on a real iPhone (Kyle).
-- Shots and effects are placed by the same height function as the figures,
-  and they look right in the stills, but no test measures a shot's height.

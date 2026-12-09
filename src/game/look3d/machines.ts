@@ -418,7 +418,8 @@ export class Machines {
         continue;
       }
       const spot = this.along(flight, f, this.v1);
-      if (f >= 1) spot.y = 2;
+      // A miss lies on the ground where it fell (raised or uneven ground: on its top).
+      if (f >= 1) spot.y = 2 + this.targets.lift(spot.x, spot.z);
       flight.holder.position.copy(spot);
       if (f < 1) {
         flight.holder.lookAt(this.along(flight, Math.min(1.02, f + 0.04), this.v2));

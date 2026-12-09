@@ -5,7 +5,6 @@ import { isMapId, levelMap, type Cell, type DrawnMapId, type FieldMapId, type Ke
 import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
-import { landscapeCamera } from './candidates';
 import { castLevel } from './castScenario';
 import { paradeLevel } from './paradeScenario';
 import { raisedGround } from './rise';
@@ -15,7 +14,7 @@ import { spikeLevel } from './scenario';
 import { skyFor } from './sky';
 import { BOARDS } from './tables';
 import { BoardView } from './view';
-import { boardOf, CITADEL_UPRIGHT, uprightChoice } from './citadel/board';
+import { boardOf, cameraOf } from './citadel/board';
 import { CITADEL_RELIEF } from './citadel/relief';
 import { parseWorld } from './world';
 
@@ -94,9 +93,8 @@ export async function loadLook3dGame(level: LevelDef | undefined, map: DrawnMapI
 
 async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof modelsFor>, camera: string | null, scenario: boolean): Promise<Look3d> {
   const board = boardOf(id)!;
-  // Citadel step C3: its ground at several heights; upright, the camera under review (&cam=a|b|c, a by default).
+  // Citadel step C3: its ground at several heights; upright, the camera under review (&cam=a|b|c, a by default; cameraOf).
   const relief = id === 'citadel' ? CITADEL_RELIEF : undefined;
-  const portrait = relief ? CITADEL_UPRIGHT[uprightChoice(location.search)] : board.cameras.portrait;
   // Milestone 63's review switches (?was=, ?grade= and ?bleed=): read once, stored nowhere.
   const world = parseWorld(location.search);
   // Only the board's kit and what this level can show is fetched; the display's own frame interval is measured meanwhile, before anything is drawn.
@@ -109,7 +107,7 @@ async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof 
     level,
     scenario,
     cells: board.cells,
-    layout: (base, scene) => new Layout3d(base, scene, base.kind === 'landscape' ? landscapeCamera(camera, board.cameras.landscape) : portrait, raised, relief),
+    layout: (base, scene) => new Layout3d(base, scene, cameraOf(id, base.kind === 'landscape', camera, location.search), raised, relief),
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
       world,

@@ -11906,3 +11906,29 @@ draws the citadel in grey blocks in the 3D look. What went wrong:
 - The grey gate was a dark slab in the passage's shade, unreadable from the
   landscape camera. It is now drawn in a flat unlit tone, warmer than the
   stone, darker as it breaks.
+
+## 2026-12-09: citadel C3, effects on the citadel's ground (verifier's must-fix)
+
+The independent verifier (`docs/review/citadel-c3/verify-sonnet-c3-2026-12-09.md`)
+found the Specials drawn at height 0 on level 31: the Keg's ring in the
+moat about 25 px under the bridge it was aimed at, the Tar Barrel's pool and
+the Fire Arrows' burning ground buried under the terraces. What went wrong:
+
+- C3 lifted figures, bars, shots and the effects in `fx.ts` that already read
+  the milestone 70 `lift`, and the C3 report said "shots and effects stand
+  on the ground". No one searched the 3D code for fixed heights. The
+  Specials (`specials.ts`), the shots' impact marks and puffs (`fx.ts`),
+  the guards, the barrier and its pieces (`blockers.ts`), the tar on the
+  feet of those wading (it skipped every walker on raised ground: its
+  "flying" test read the lifted altitude), a miss from a machine
+  (`machines.ts`) and the archers on the town side all kept their flat
+  boards' heights. The C3 tests sampled only figures and bars.
+- A flat mark only lifted to the ground under its middle would have hung
+  over the ravine from the bridge. Marks on the ground are now laid on it
+  (`src/game/look3d/drape.ts`) and stop at the first step from their middle.
+- `&cam=` reached only the upright camera by reading, but no test held it;
+  the verifier's mutation (camera c applied sideways) survived. The camera
+  choice is now one function (`cameraOf`) with its own test.
+- The first effects test checked steps with the drape's own threshold, so a
+  mutation that turned step detection off still passed most cases. It now
+  uses its own numbers.

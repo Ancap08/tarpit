@@ -5,6 +5,7 @@
 import type { CameraSpec } from '../camera';
 import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../camera';
 import { MEADOW } from '../boards/meadow';
+import { landscapeCamera } from '../candidates';
 import { BOARDS, type BoardKind } from '../tables';
 import { CITADEL_CELLS } from './relief';
 
@@ -46,4 +47,16 @@ export const CITADEL_BOARD: BoardKind = {
 /** The 3D look's board for a map: a BOARDS entry, or the citadel's. */
 export function boardOf(id: string): BoardKind | undefined {
   return id === 'citadel' ? CITADEL_BOARD : BOARDS[id];
+}
+
+/**
+ * The camera board `id` is seen through: `landscape` (the desktop and a phone
+ * sideways) or upright. `camera` is ?camera= (the landscape review candidates,
+ * candidates.ts). `search` is the page's query: its `&cam=` picks the upright
+ * camera on the citadel and nowhere else (cameraOf.test.ts).
+ */
+export function cameraOf(id: string, landscape: boolean, camera: string | null, search: string): CameraSpec {
+  const board = boardOf(id)!;
+  if (landscape) return landscapeCamera(camera, board.cameras.landscape);
+  return id === 'citadel' ? CITADEL_UPRIGHT[uprightChoice(search)] : board.cameras.portrait;
 }

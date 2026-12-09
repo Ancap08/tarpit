@@ -47,6 +47,7 @@ import { slabMesh } from './slabs';
 import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
 import { boardOf } from './citadel/board';
 import { CitadelGate } from './citadel/gate';
+import { Drape } from './drape';
 import { citadelMeshes } from './citadel/mesh';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
@@ -377,7 +378,7 @@ export class BoardView {
   private readonly machines: Machines;
   private readonly blockers: Blockers;
   private readonly town: Town;
-  private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0 };
+  private readonly enemySpot: EnemySpot = { x: 0, y: 0, altitude: 0, girth: 0, height: 0, ground: 0 };
   /** Where enemy `id` is drawn this frame, for what the effects hang on it. */
   private readonly spotOf = (id: number): EnemySpot | null => {
     const figure = this.enemies.get(id);
@@ -385,7 +386,8 @@ export class BoardView {
     const out = this.enemySpot, kind = figure.kind;
     out.x = figure.x;
     out.y = figure.y;
-    out.altitude = kind.altitude + this.lift(figure.x, figure.y);
+    out.ground = this.lift(figure.x, figure.y);
+    out.altitude = kind.altitude + out.ground;
     out.girth = kind.chest * kind.scale * 0.62;
     out.height = kind.top * kind.scale;
     return out;
@@ -447,8 +449,10 @@ export class BoardView {
     this.cellMark.visible = this.selectMark.visible = false;
 
     const exit = map.path[map.path.length - 1];
-    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', { x: MAP_WIDTH, y: exit.y, height: MAP_HEIGHT }, this.lift);
-    this.blockers = new Blockers(this.scene, assets, this.fx);
+    // Uneven ground (the citadel): every effect stands on it and every mark on the ground is laid on it (drape.ts).
+    const ground = layout.relief ? this.lift : null;
+    this.fx = new BoardFx(this.scene, assets, options.sky === 'night', { x: MAP_WIDTH, y: exit.y, height: MAP_HEIGHT }, this.lift, ground);
+    this.blockers = new Blockers(this.scene, assets, this.fx, ground);
     const before = this.scene.children.length;
     this.town = new Town(this.scene, assets, this.fx, map);
     // The citadel's road ends in its yard: the town (its flag, folk and sacks at the board's east edge) is not drawn there.
@@ -1334,12 +1338,18 @@ export class BoardView {
     let ring = this.rings[i];
     if (!ring) {
       ring = new THREE.Group();
-      const edge = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96),
+      // On uneven ground (the citadel) the reach is laid on the ground, over every step (drape.ts); flat elsewhere.
+      const laid = this.layout.relief ? [new Drape('disc', 96, 24), new Drape('band', 96, 1, 0.985)] : null;
+      const edge = new THREE.Mesh(laid ? laid[1].geometry : new THREE.RingGeometry(0.985, 1, 96),
         new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-      const fill = new THREE.Mesh(new THREE.CircleGeometry(0.985, 96),
+      const fill = new THREE.Mesh(laid ? laid[0].geometry : new THREE.CircleGeometry(0.985, 96),
         new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, depthWrite: false, fog: false }));
       ring.add(fill, edge);
-      ring.rotation.x = -Math.PI / 2;
+      if (laid) {
+        ring.userData.laid = laid;
+        laid[0].setInner(0);
+        fill.frustumCulled = edge.frustumCulled = false;
+      } else ring.rotation.x = -Math.PI / 2;
       ring.position.y = 1;
       ring.renderOrder = 2;
       this.rings[i] = ring;
@@ -1393,8 +1403,18 @@ export class BoardView {
     for (let i = 0; i < marks.rings.length; i++) {
       const mark = marks.rings[i], ring = this.ring(i);
       ring.visible = true;
-      ring.position.set(mark.cell.col * CELL + CELL / 2, 1 + this.cellLift(mark.cell), mark.cell.row * CELL + CELL / 2);
-      ring.scale.setScalar(mark.range);
+      const laid = ring.userData.laid as Drape[] | undefined, rx = mark.cell.col * CELL + CELL / 2, rz = mark.cell.row * CELL + CELL / 2;
+      if (laid) {
+        // Laid on the ground: its own height is 1 over it everywhere, its fill a shade inside its edge.
+        ring.position.set(rx, 1, rz);
+        ring.scale.set(mark.range, 1, mark.range);
+        laid[0].lay(this.lift, rx, rz, mark.range * 0.985, 1, 0, false);
+        laid[1].lay(this.lift, rx, rz, mark.range, 1, 0, false);
+        ring.children[0].scale.set(0.985, 1, 0.985);
+      } else {
+        ring.position.set(rx, 1 + this.cellLift(mark.cell), rz);
+        ring.scale.setScalar(mark.range);
+      }
       // A least range is a muted red edge with nothing filled.
       const [fill, edge] = ring.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
       fill.visible = !mark.inner;

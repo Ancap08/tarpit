@@ -186,6 +186,172 @@ test.describe('level 31 in grey in the 3D look', () => {
   }
 });
 
+// The verifier's must-fix (docs/review/citadel-c3/verify-sonnet-c3-2026-12-09.md, finding 1): every effect
+// stands on the citadel's ground. The Specials' and the shots' marks are sampled against the relief in
+// src/game/look3d/citadel/effects.test.ts; here the view's own pieces are, in the browser: a tower's reach,
+// the selection ring, the cell mark, the guards, the barrier, every shot's start and end, and the Specials'
+// marks and pools as the view draws them, on the low road, a terrace, the bridge and the plateau.
+
+/** On the road: the low road, the first terrace, the bridge over the ravine, the yard on the plateau. */
+const PLACES = [
+  { name: 'low-road', x: 700, y: 424, height: 0 },
+  { name: 'terrace', x: 700, y: 320, height: 24 },
+  { name: 'bridge', x: 700, y: 222, height: 48 },
+  { name: 'plateau', x: 290, y: 44, height: 48 },
+] as const;
+
+type Over = Record<string, { n: number; low: number; high: number }>;
+
+/** How far over the ground under it each kind of piece the view draws now stands (sim px): the lowest and highest of its points. */
+function overGround(page: Page): Promise<Over> {
+  return page.evaluate(() => {
+    type V3 = { x: number; y: number; z: number };
+    type O = { visible: boolean; parent: O | null; position: V3; children: O[]; geometry?: { attributes: { position: { array: ArrayLike<number> } } }; matrixWorld: { elements: number[] }; updateWorldMatrix(a: boolean, b: boolean): void };
+    type F = { from: V3; to: V3; holder: O };
+    const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { view3d: {
+      layout: { heightAtXY(x: number, y: number): number }; rings: O[]; selectMark: O; cellMark: O; flights: F[]; machines: { flights: F[] };
+      fx: { time: number; marks: { mesh: O; born: number; life: number }[]; specials: { zones: Map<number, Record<string, O | undefined>> } };
+      blockers: { guards: Map<number, { root: O }>; barrier: O | null };
+    } };
+    const v = scene.view3d, ground = (x: number, z: number) => v.layout.heightAtXY(x, z), out: Over = {};
+    const add = (kind: string, over: number) => {
+      const o = out[kind] ??= { n: 0, low: Infinity, high: -Infinity };
+      o.n++;
+      o.low = Math.min(o.low, over);
+      o.high = Math.max(o.high, over);
+    };
+    const shown = (o: O | null | undefined): o is O => {
+      for (let a = o; a; a = a.parent) if (!a.visible) return false;
+      return !!o;
+    };
+    const mesh = (kind: string, m: O | null | undefined) => {
+      if (!shown(m) || !m.geometry) return;
+      m.updateWorldMatrix(true, false);
+      const p = m.geometry.attributes.position.array, e = m.matrixWorld.elements;
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i], y = p[i + 1], z = p[i + 2];
+        const wx = e[0] * x + e[4] * y + e[8] * z + e[12], wy = e[1] * x + e[5] * y + e[9] * z + e[13], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+        add(kind, wy - ground(wx, wz));
+      }
+    };
+    const point = (kind: string, p: V3) => add(kind, p.y - ground(p.x, p.z));
+    for (const ring of v.rings) if (shown(ring)) for (const child of ring.children) mesh('reach', child);
+    if (shown(v.selectMark)) point('selected', v.selectMark.position);
+    if (shown(v.cellMark)) point('cell mark', v.cellMark.position);
+    for (const m of v.fx.marks) if (v.fx.time >= m.born && v.fx.time - m.born < m.life) mesh('mark', m.mesh);
+    for (const zone of v.fx.specials.zones.values()) {
+      mesh('pool', zone.pool);
+      mesh('pool rim', zone.rim);
+      mesh('burnt ground', zone.char);
+      mesh('burnt glow', zone.light);
+      mesh('burnt edge', zone.edge);
+    }
+    for (const guard of v.blockers.guards.values()) if (shown(guard.root)) point('guard', guard.root.position);
+    if (shown(v.blockers.barrier)) point('barricade', v.blockers.barrier.position);
+    for (const flight of [...v.flights, ...v.machines.flights]) {
+      if (!shown(flight.holder)) continue;
+      point('shot start', flight.from);
+      point('shot end', flight.to);
+    }
+    return out;
+  });
+}
+
+/** What each kind may stand over the ground (sim px): marks a hair over it, figures and pieces on it, shots from a tower's top to a chest. */
+const OVER: Record<string, [number, number]> = {
+  reach: [0.5, 1.5], selected: [1.39, 1.41], 'cell mark': [1.19, 1.21], mark: [1, 1.6], pool: [1.1, 1.3], 'pool rim': [1.2, 1.4],
+  'burnt ground': [1.1, 1.2], 'burnt glow': [1.3, 1.4], 'burnt edge': [1.1, 1.2], guard: [-0.01, 2], barricade: [-0.01, 0.5],
+  'shot start': [5, 150], 'shot end': [0, 80],
+};
+
+function expectOnGround(over: Over, kinds: string[], where: string): void {
+  for (const kind of kinds) {
+    expect(over[kind]?.n ?? 0, `${where}: no ${kind} drawn`).toBeGreaterThan(0);
+    const [low, high] = OVER[kind];
+    expect(over[kind].low, `${where}: ${kind} lowest`).toBeGreaterThanOrEqual(low);
+    expect(over[kind].high, `${where}: ${kind} highest`).toBeLessThanOrEqual(high);
+  }
+}
+
+test('every effect stands on the ground: reach, selection, cell mark, shots, guards, barricade and the Specials on the low road, a terrace, the bridge and the plateau', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openCitadel3d(page, false);
+  const errors = watch(page);
+  await api(page, t => { t.state().gold = 50_000; });
+  // The cell mark under the pointer as a Cannon is placed, on a bastion (high) and on a low cell.
+  await press(page, 'bar:cannon', false);
+  for (const cell of CITADEL_CELLS.slice(0, 2)) {
+    const at = await page.evaluate(([col, row]) => window.__tarpit!.cellToPage(col, row), [cell.col, cell.row]);
+    await page.mouse.move(at.x, at.y);
+    await api(page, t => t.step(0));
+    expectOnGround(await overGround(page), ['cell mark'], `cell ${cell.col},${cell.row}`);
+  }
+  await page.keyboard.press('Escape');
+  // Every kind of tower on the ten cells, at every height.
+  const types = ['cannon', 'longbow', 'mortar', 'tarpit', 'firepot', 'musketeer'] as const;
+  await page.evaluate(([cells, types]) => cells.forEach((cell, i) => {
+    if (!window.__tarpit!.buildAt!(cell.col, cell.row, types[i % types.length]).ok) throw new Error(`no tower on ${cell.col},${cell.row}`);
+  }), [CITADEL_CELLS.map((c) => ({ col: c.col, row: c.row })), [...types]] as const);
+  // Each tower's reach and selection ring, by clicking it.
+  for (const cell of CITADEL_CELLS) {
+    await mapPress(page, cell.col, cell.row, false);
+    await api(page, t => t.step(0));
+    expectOnGround(await overGround(page), ['reach', 'selected'], `tower on ${cell.col},${cell.row}`);
+    await page.keyboard.press('Escape');
+  }
+  // Shots from every tower at walkers along the whole road.
+  await press(page, 'startWave', false);
+  const shots: Over = {};
+  for (let i = 0; i < 40; i++) {
+    await api(page, t => {
+      const s = t.state();
+      s.lives = 1000;
+      for (const enemy of s.enemies) enemy.hp = Math.max(enemy.hp, 100_000);
+      t.step(12);
+    });
+    for (const [kind, o] of Object.entries(await overGround(page))) {
+      if (!kind.startsWith('shot')) continue;
+      const all = shots[kind] ??= { n: 0, low: Infinity, high: -Infinity };
+      all.n += o.n;
+      all.low = Math.min(all.low, o.low);
+      all.high = Math.max(all.high, o.high);
+    }
+  }
+  expectOnGround(shots, ['shot start', 'shot end'], 'shots');
+  // The Specials at each place, one at a time on a board cleared of walkers and of the last one's marks.
+  for (const place of PLACES) {
+    for (const type of ['keg', 'tarBarrel', 'fireArrows', 'guards', 'barricade'] as const) {
+      const result = await page.evaluate(([type, x, y]) => {
+        const t = window.__tarpit!, s = t.state!();
+        s.enemies.length = 0;
+        s.zones.length = 0;
+        s.blockers.length = 0;
+        t.step!(30);
+        // Walkers cleared, the wave can end: the next one is started (the rules are not under test here).
+        if (t.state!().phase === 'setup') t.startWave!();
+        s.lives = 1000;
+        s.enemies.length = 0;
+        s.specialCharges = 9;
+        s.lastSpecialTick = -1;
+        return t.useSpecialAt!(type, x, y);
+      }, [type, place.x, place.y] as const);
+      expect(result.ok, `${type} at ${place.name}: ${JSON.stringify(result)}`).toBe(true);
+      // The Keg's marks at their full size; the barrel landed and the pool spread; the arrows struck; the guards in place, the barrier down.
+      await page.evaluate((ticks) => { const t = window.__tarpit!; t.state!().enemies.length = 0; t.step!(ticks); }, type === 'keg' ? 14 : 70);
+      const kinds = { keg: ['mark'], tarBarrel: ['pool', 'pool rim'], fireArrows: ['burnt ground', 'burnt glow', 'burnt edge'], guards: ['guard'], barricade: ['barricade'] }[type];
+      expectOnGround(await overGround(page), kinds, `${type} at ${place.name}`);
+      // Review stills (CITADEL_REVIEW=1) on the bridge and the terrace: specials-bridge-terrace-960x580.jpg is put together from them.
+      if (process.env.CITADEL_REVIEW && (place.name === 'bridge' || place.name === 'terrace')) {
+        const at = await page.evaluate(([x, y]) => window.__tarpit!.worldToPage(x, y), [place.x, place.y]);
+        const path = `docs/review/citadel-c3/specials/${place.name}-${type}.png`;
+        await page.screenshot({ path, clip: { x: Math.round(at.x - 200), y: Math.round(at.y - 150), width: 400, height: 260 } });
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+  await finishDrawing(page);
+});
+
 test('review stills: the gate whole, broken and fallen, close up', async ({ page }) => {
   test.skip(!process.env.CITADEL_REVIEW, 'review stills only');
   test.setTimeout(240_000);
