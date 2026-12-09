@@ -22,7 +22,7 @@ async function open(page: Page, touch: boolean, look: Look, link = '', actThree 
       endingSeen ? ['thirdAct', 'fourthAct', 'siegeEnding'] : ['thirdAct', 'fourthAct']));
   }, { save: serializeProgress(wonThrough(CAMPAIGN_IDS.length, () => 3 as const)), endingSeen });
   await page.goto(`/?test=1&look=${look}${actThree ? '&act3=1' : ''}${link}`);
-  if (link) await readyGame(page, keepId(1));
+  if (link) await readyGame(page, keepId(2));
   else {
     await waitForFirstScreen(page, { showStory: true });
     await press(page, 'title:campaign', touch);
@@ -242,12 +242,16 @@ test.beforeEach(({ page, context }) => {
 
 test.afterEach(({ page }) => expect(browserErrors.get(page)).toEqual([]));
 
+// Level 31 is played on the citadel (Classic only), so the painted checks start at
+// the Keep's second level.
+const PAINTED_FIRST = keepId(2);
+
 for (const route of ['loss', 'win', 'pause'] as const) {
   test(`painted siege: restart from ${route} preserves the setup and combat frames`, async ({ page, hasTouch }) => {
     await open(page, hasTouch, 'painted');
-    await enter(page, hasTouch, keepId(1));
+    await enter(page, hasTouch, PAINTED_FIRST);
     const fresh = await field(page);
-    await restart(page, hasTouch, keepId(1), route);
+    await restart(page, hasTouch, PAINTED_FIRST, route);
     expect(await field(page)).toEqual(fresh);
   });
 }
@@ -264,9 +268,9 @@ for (const look of ['classic', 'showpiece'] as const) {
 
 for (const actThree of [true, false]) {
   test(`direct keep link ${actThree ? 'with' : 'without'} the Act Three switch survives restart`, async ({ page, hasTouch }) => {
-    await open(page, hasTouch, 'painted', `&keep=${keepId(1)}`, actThree);
+    await open(page, hasTouch, 'painted', `&keep=${PAINTED_FIRST}`, actThree);
     const fresh = await field(page, actThree);
-    await restart(page, hasTouch, keepId(1), 'loss');
+    await restart(page, hasTouch, PAINTED_FIRST, 'loss');
     expect(await field(page, actThree)).toEqual(fresh);
   });
 }
@@ -283,15 +287,15 @@ test('map revisits and five restarts keep the right sky and a stable decoded foo
   }
 
   await open(page, hasTouch, 'painted');
-  await enter(page, hasTouch, keepId(1));
+  await enter(page, hasTouch, PAINTED_FIRST);
   const dusk = await field(page);
-  fresh.set(keepId(1), dusk);
+  fresh.set(PAINTED_FIRST, dusk);
   for (const route of ['loss', 'pause', 'win', 'pause', 'loss'] as const) {
-    await restart(page, hasTouch, keepId(1), route);
+    await restart(page, hasTouch, PAINTED_FIRST, route);
     expect(await field(page)).toEqual(dusk);
   }
   await leave(page, hasTouch);
-  for (const level of [keepId(1), keepId(3), keepId(5), 1, keepId(1)]) {
+  for (const level of [PAINTED_FIRST, keepId(3), keepId(5), 1, PAINTED_FIRST]) {
     await enter(page, hasTouch, level);
     const revisit = await field(page);
     expect(revisit, `revisited level ${level}`).toEqual(fresh.get(level));

@@ -347,7 +347,8 @@ test('a 3D player\'s campaign Keep level plays in Painted under the new interfac
   await onScreen(page, 'levelCard');
   await press(page, 'title:play');
   await onScreen(page, 'game');
-  expect(await api(page, (t) => [t.state().level!.id, t.state().map.id])).toEqual([first, 'keep']);
+  // Level 31 is played on the citadel, in Classic: the 3D look stays chosen for other levels.
+  expect(await api(page, (t) => [t.state().level!.id, t.state().map.id])).toEqual([first, 'citadel']);
   expect(await playing(page)).toMatchObject({ look3d: false, newInterface: true, canvas3d: false });
   await page.evaluate(() => {
     const t = window.__tarpit!, s = t.state!();

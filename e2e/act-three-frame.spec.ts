@@ -290,7 +290,7 @@ test('winning level 30 closes the act and leads through the fourth broadside to 
   await press(page, 'title:play');
   await onScreen(page, 'game');
   expect(await api(page, t => ({ id: t.state().level!.id, map: t.state().map.id, gate: !!t.state().gate })))
-    .toEqual({ id: KEEP_IDS[0], map: 'keep', gate: true });
+    .toEqual({ id: KEEP_IDS[0], map: 'citadel', gate: true });
   expect(errors).toEqual([]);
 });
 

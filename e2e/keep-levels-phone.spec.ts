@@ -89,7 +89,8 @@ test('a full two-road gate renders an ID-stable fan at its true contact point', 
   expect(proof).toEqual({ distinct: 30, stable: true, held: true });
 });
 
-for (const level of KEEP_LEVELS) {
+// The ?keep= link opens the Old Keep levels only; level 31 is played on the citadel (e2e/citadel-phone.spec.ts).
+for (const level of KEEP_LEVELS.filter(level => level.map === 'keep')) {
   test(`private Keep level ${level.id} loads and plays its own waves`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto(`/?test=1&keep=${level.id}`);

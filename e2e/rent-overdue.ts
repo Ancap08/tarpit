@@ -137,6 +137,10 @@ export function rentOverdueSuite(width: number, height: number, touch: boolean) 
   for (const ui of ['new', 'old']) {
     test.describe(`Level ${keepId(1)} at ${width}×${height}, ${ui} interface`, () => {
       test.use({ viewport: { width, height } });
+      // Level 31 moved to the citadel (citadel step C1): its painted Rent Overdue keep
+      // can no longer be opened. The art and these checks stay until it is placed again.
+      test.skip(true, 'Level 31 is played on the citadel; the painted Rent Overdue keep is not reachable.');
+
       for (const wave of [1, 2, 3]) {
         test(`wave ${wave} leaves the full-health gate door readable`, async ({ page }) => {
           await openRentOverdue(page, ui);
