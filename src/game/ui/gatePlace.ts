@@ -41,8 +41,10 @@ export interface GateAvoid {
   /** The road's ends (the citadel's gate yard and its spawn). */
   ends: readonly Point[];
   cells: readonly Cell[];
-  /** Other controls on the board (the floating layout's plates). */
+  /** Other controls on the board (the floating layout's plates), and in the 3D look the towers standing on the cells. */
   others?: readonly Rect[];
+  /** The road's centre line: kept clear too where a corner allows it, so the plate hides no walker. */
+  road?: readonly Point[];
 }
 
 /** How the layout puts the board on the canvas: enough of Layout for placing the plate. */
@@ -90,13 +92,22 @@ export function gateRoom(p: GatePlacement): Rect {
 }
 
 /** The screen boxes the pair must keep clear of. */
-export function gateObstacles(layout: GateLayout, avoid: GateAvoid): Rect[] {
+export function gateObstacles(layout: GateLayout, avoid: GateAvoid, road = false): Rect[] {
   const out: Rect[] = avoid.cells.map((c) => layout.cellRect(c));
-  for (const end of avoid.ends) {
-    const s = layout.toScreen(end);
-    const scale = layout.cellRect({ col: 0, row: 0 }).width / CELL;
-    const r = END_CLEAR * Math.max(0.5, scale);
+  const around = (p: Point, clear: number) => {
+    const s = layout.toScreen(p);
+    // Scaled as a cell there is drawn (the 3D look draws far things smaller).
+    const scale = layout.cellRect({ col: Math.floor(p.x / CELL), row: Math.floor(p.y / CELL) }).width / CELL;
+    const r = clear * Math.max(0.5, scale);
     out.push({ x: s.x - r, y: s.y - r, width: 2 * r, height: 2 * r });
+  };
+  for (const end of avoid.ends) around(end, END_CLEAR);
+  if (road && avoid.road) {
+    const path = avoid.road;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 16);
+      for (let k = 0; k <= n; k++) around({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, 18);
+    }
   }
   return out.concat(avoid.others ?? []);
 }
@@ -107,16 +118,19 @@ export function placeGate(layout: GateLayout, s: GateSizes, avoid?: GateAvoid): 
   const m = layout.map;
   const inset = s.left - Math.min(s.left, m.x);
   const bottom = m.y + m.height - 8;
-  const blocked = gateObstacles(layout, avoid);
+  const blocked = gateObstacles(layout, avoid), clear = gateObstacles(layout, avoid, true);
   const places: GatePlacement[] = [];
   for (const stacked of [false, true]) {
     const across = stacked ? Math.max(s.width, s.repairWidth) : s.width + s.gap + s.repairWidth;
     const right = m.x + m.width - inset - across;
     places.push(pair(s, s.left, s.top, 0, stacked), pair(s, s.left, null, bottom, stacked), pair(s, right, s.top, 0, stacked), pair(s, right, null, bottom, stacked));
   }
-  for (const [i, p] of places.entries()) {
-    const room = gateRoom(p);
-    if (!blocked.some((b) => overlaps(room, b, MARGIN))) return { ...p, corner: i };
+  // First a place that also keeps the road clear; failing that, one clear of the cells and the road's ends.
+  for (const avoiding of avoid.road ? [clear, blocked] : [blocked]) {
+    for (const [i, p] of places.entries()) {
+      const room = gateRoom(p);
+      if (!avoiding.some((b) => overlaps(room, b, MARGIN))) return { ...p, corner: i };
+    }
   }
   return { ...usual, corner: -1 };
 }

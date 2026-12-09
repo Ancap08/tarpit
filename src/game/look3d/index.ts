@@ -15,6 +15,8 @@ import { spikeLevel } from './scenario';
 import { skyFor } from './sky';
 import { BOARDS } from './tables';
 import { BoardView } from './view';
+import { boardOf, CITADEL_UPRIGHT, uprightChoice } from './citadel/board';
+import { CITADEL_RELIEF } from './citadel/relief';
 import { parseWorld } from './world';
 
 export type { BoardView, CastState, UiMarks, ViewState } from './view';
@@ -69,9 +71,9 @@ export async function loadLook3d(night = false, asked: string | null = null, cam
   return build(night ? { ...level, keepSky: 'night storm' } : level, id, modelsFor(level), camera, true);
 }
 
-/** True when the look has a board for `map` (not the Old Keep, milestone 65). */
-export function hasBoard(map: string): map is FieldMapId {
-  return (isMapId(map) || map === 'pass') && !!BOARDS[map as FieldMapId];
+/** True when the look has a board for `map` (not the Old Keep, milestone 65; the citadel from its step C3, in grey). */
+export function hasBoard(map: string): map is DrawnMapId {
+  return map === 'citadel' || ((isMapId(map) || map === 'pass') && !!BOARDS[map as FieldMapId]);
 }
 
 /**
@@ -82,12 +84,19 @@ export function hasBoard(map: string): map is FieldMapId {
 export async function loadLook3dGame(level: LevelDef | undefined, map: DrawnMapId): Promise<Look3d> {
   const id = level && level.map !== 'keep' ? level.map : map;
   if (!hasBoard(id)) throw new Error(`The 3D look has no board for ${id}`);
-  const models = level ? modelsFor(level) : [...new Set([...modelsFor(castLevel(id)), ...modelsFor(paradeLevel(id))])].sort();
-  return build(level ?? { ...spikeLevel(id), map: id }, id, models, new URLSearchParams(location.search).get('camera'), false);
+  const camera = new URLSearchParams(location.search).get('camera');
+  // The citadel is played only as level 31, never in free play.
+  if (level) return build(level, id, modelsFor(level), camera, false);
+  if (id === 'citadel') throw new Error('The citadel has no free play');
+  const models = [...new Set([...modelsFor(castLevel(id)), ...modelsFor(paradeLevel(id))])].sort();
+  return build({ ...spikeLevel(id), map: id }, id, models, camera, false);
 }
 
-async function build(level: LevelDef, id: FieldMapId, models: ReturnType<typeof modelsFor>, camera: string | null, scenario: boolean): Promise<Look3d> {
-  const board = BOARDS[id]!;
+async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof modelsFor>, camera: string | null, scenario: boolean): Promise<Look3d> {
+  const board = boardOf(id)!;
+  // Citadel step C3: its ground at several heights; upright, the camera under review (&cam=a|b|c, a by default).
+  const relief = id === 'citadel' ? CITADEL_RELIEF : undefined;
+  const portrait = relief ? CITADEL_UPRIGHT[uprightChoice(location.search)] : board.cameras.portrait;
   // Milestone 63's review switches (?was=, ?grade= and ?bleed=): read once, stored nowhere.
   const world = parseWorld(location.search);
   // Only the board's kit and what this level can show is fetched; the display's own frame interval is measured meanwhile, before anything is drawn.
@@ -95,12 +104,12 @@ async function build(level: LevelDef, id: FieldMapId, models: ReturnType<typeof 
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.
   const chosen: { quality: Quality; pinned: boolean } = { quality: 'full', pinned: false };
   // Milestone 70: the board's raised ground, if it has any, on the map this level is played on.
-  const raised = raisedGround(board, levelMap(level));
+  const raised = relief ? undefined : raisedGround(board, levelMap(level));
   return {
     level,
     scenario,
     cells: board.cells,
-    layout: (base, scene) => new Layout3d(base, scene, base.kind === 'landscape' ? landscapeCamera(camera, board.cameras.landscape) : board.cameras.portrait, raised),
+    layout: (base, scene) => new Layout3d(base, scene, base.kind === 'landscape' ? landscapeCamera(camera, board.cameras.landscape) : portrait, raised, relief),
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
       world,

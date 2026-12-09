@@ -833,10 +833,10 @@ export class TitleScene extends Phaser.Scene {
   private startGame(data: GameStartData): void {
     if (this.starting || this.restartPending) return;
     this.starting = true;
-    // Milestone 65: the 3D look, where it can be drawn; Painted where it cannot. The citadel has no 3D board
-    // yet (step C3 of its scope): it plays in the Classic drawing, and the 3D look stays chosen for other levels.
+    // Milestone 65: the 3D look, where it can be drawn; Painted where it cannot. The citadel (step C3) is drawn
+    // in grey in 3D; where 3D cannot be drawn it plays in the Classic drawing, as for Painted players.
     const chosen = this.lookStore.get(), look = chosen === '3d' && no3d ? 'painted' : chosen;
-    if (look === '3d' && data.map !== 'citadel') {
+    if (look === '3d') {
       void this.start3d(data);
       return;
     }

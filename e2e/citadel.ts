@@ -44,7 +44,7 @@ export async function expectGateClear(page: Page): Promise<void> {
   const clashes = await page.evaluate(() => {
     const t = window.__tarpit!;
     const rects = t.uiRects();
-    const s = t.state();
+    const s = t.state!();
     const out: string[] = [];
     if (!rects.repair || !rects.gate) out.push(`missing: ${Object.keys(rects).filter(k => k === 'gate' || k === 'repair').join()}`);
     const page = (r: { x: number; y: number; width: number; height: number }) => {

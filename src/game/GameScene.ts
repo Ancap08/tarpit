@@ -173,6 +173,7 @@ import {
   useSpecial,
   wavesCleared,
   isSiegeLevel,
+  CELL,
 } from '../sim';
 import type {
   BoonId,
@@ -250,6 +251,7 @@ import { LANDSCAPE, CLEAN_LANDSCAPE, CLEAN_SIEGE_LANDSCAPE, cleanBattlefield, cl
 import { guardSpot } from './look3d/guardFile';
 import { HUSH, VOLLEY, hushFactor } from './look3d/volley';
 import { floatingRequested } from './look3d/switch';
+import type { GateAvoid } from './ui/gatePlace';
 import { COLORS, FONT, TEXT } from './palette';
 import { currentLayout } from './layoutSwitch';
 import { isPerfMode, isTestMode } from './testMode';
@@ -541,6 +543,22 @@ export class GameScene extends Phaser.Scene {
   private shots = new ShotEffects();
   private specialFx!: SpecialEffects;
   private barricadeFx!: BarricadeEffects;
+  /**
+   * Citadel: what the gate plate and Repair keep clear of (ui/gatePlace.ts): the ten cells, the road's ends and,
+   * where a corner allows it, the road. In the 3D look a tower stands up from its cell (1.4 times life size), so the
+   * space it is drawn in, up to 75 px over its ground, is kept clear too.
+   */
+  private citadelGateAvoid(): GateAvoid {
+    const map = this.state.map, cells = map.buildSites ?? [];
+    const layout = this.look3d ? this.layout as Layout3d : undefined;
+    const columns = layout ? cells.map((cell) => {
+      const foot = layout.cellRect(cell), centre = { x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 };
+      const top = layout.camera.project(centre, layout.heightAt(centre) + 75);
+      return { x: foot.x - foot.width * 0.2, y: top.y, width: foot.width * 1.4, height: foot.y + foot.height - top.y };
+    }) : [];
+    return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, road: map.path };
+  }
+
   /** Where the 3D look stands a guard: down the road's crown, the file stretched along the road (look3d/guardFile.ts). */
   private readonly guardSpot3d = (p: Point & { angle: number; distance?: number; road?: string }, id: number): Point => guardSpot(p, id, { x: 0, y: 0 }, this.state.map);
   private guardFx!: GuardEffects;
@@ -920,8 +938,7 @@ export class GameScene extends Phaser.Scene {
       onSpecial: () => this.onSpecialButton(),
       onSpecialPick: (type) => this.selectSpecial(type),
     }, this.layout, towerIcon, this.pauseOnResult, this.siegeScreens, this.state.map.path[0],
-      this.state.map.id === 'citadel'
-        ? { ends: [this.state.map.path[0], this.state.map.path.at(-1)!], cells: this.state.map.buildSites ?? [] } : undefined);
+      this.state.map.id === 'citadel' ? this.citadelGateAvoid() : undefined);
     this.roadBanners = this.siegeScreens ? new RoadBanners(this, this.layout, this.state) : undefined;
     const actorsStart = this.children.length;
     this.siegeActors = this.siegeScreens && (this.state.windows || this.state.wallSiteTax)
@@ -2231,7 +2248,8 @@ export class GameScene extends Phaser.Scene {
     if (!this.keepModule) this.town.update(this.state, this.animationTime);
     this.living?.update(this.state, this.pick !== null || this.press?.active === true);
     this.ground.clear();
-    if (isSiegeLevel(this.state)) {
+    // The 3D look draws the citadel's gate itself (look3d/citadel/gate.ts).
+    if (isSiegeLevel(this.state) && !this.look3d) {
       if (!this.keep?.outerGate) drawSiegeRoads(this.ground, this.state);
       drawGateMarker(this.ground, this.state.gate, this.layout, this.keep?.outerGate);
       if (this.siegeGate && this.keep?.outerGate) {

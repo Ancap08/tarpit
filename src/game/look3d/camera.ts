@@ -15,6 +15,18 @@ import type { RaisedGround, SlabHit } from './rise';
 
 export interface Vec3 { x: number; y: number; z: number }
 
+/**
+ * Citadel step C3: a board whose ground stands at several heights, walls and
+ * all (citadel/relief.ts), in place of flat ground and slabs. `hit` is where
+ * a ray from the camera first meets it; `cellOf` is the build cell a tap
+ * there finds, or null.
+ */
+export interface Relief {
+  heightAt(x: number, y: number): number;
+  hit(origin: Vec3, dir: Vec3): { x: number; y: number } | null;
+  cellOf(origin: Vec3, dir: Vec3): Cell | null;
+}
+
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
 const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
@@ -139,18 +151,26 @@ export class Layout3d extends Layout {
   readonly camera: BoardCamera;
   readonly scene: Rect;
   readonly raised: RaisedGround | undefined;
+  /** The citadel's ground (step C3), when this board has it: then there are no slabs. */
+  readonly relief: Relief | undefined;
 
-  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind], raised?: RaisedGround) {
+  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind], raised?: RaisedGround, relief?: Relief) {
     super(base.kind, { width: base.width, height: base.height }, base.map, base.frame);
     // The floating layout frames the board in its own box (layout.ts floatingLandscape); every other in the map box.
     this.camera = new BoardCamera(spec, base.frame ?? this.map);
     this.scene = scene;
     this.raised = raised;
+    this.relief = relief;
   }
 
-  /** The ground's height under board point `p`: a slab's on a high cell, else 0. */
+  /** The ground's height under board point `p`: the relief's, or a slab's on a high cell, else 0. */
   heightAt(p: Point): number {
-    return this.raised ? this.raised.heightAt(p.x, p.y) : 0;
+    return this.heightAtXY(p.x, p.y);
+  }
+
+  heightAtXY(x: number, y: number): number {
+    if (this.relief) return this.relief.heightAt(x, y);
+    return this.raised ? this.raised.heightAt(x, y) : 0;
   }
 
   /** The slab a canvas point shows (its top or a side), or null where it shows the ground or the sky. */
@@ -166,7 +186,10 @@ export class Layout3d extends Layout {
   override onMap(x: number, y: number): boolean {
     if (super.onMap(x, y)) return true;
     const m = this.map;
-    return !!this.raised && y >= 0 && y < m.y && x >= m.x && x <= m.x + m.width && this.slabAt({ x, y }) !== null;
+    if (!(y >= 0 && y < m.y && x >= m.x && x <= m.x + m.width)) return false;
+    // The citadel's bastions and crag stand up out of the box's top the same way.
+    if (this.relief) return this.relief.cellOf(this.camera.spec.position, this.camera.ray({ x, y })) !== null;
+    return !!this.raised && this.slabAt({ x, y }) !== null;
   }
 
   override toScreen(p: Point): Point {
@@ -174,6 +197,10 @@ export class Layout3d extends Layout {
   }
 
   override toWorld(s: Point): Point {
+    if (this.relief) {
+      const h = this.relief.hit(this.camera.spec.position, this.camera.ray(s));
+      return h ? { x: h.x, y: h.y } : NOWHERE;
+    }
     const slab = this.slabAt(s);
     if (slab) return this.raised!.onTop(slab);
     return this.camera.groundAt(s) ?? NOWHERE;
@@ -191,6 +218,8 @@ export class Layout3d extends Layout {
 
   override cellAt(x: number, y: number): Cell | null {
     if (!this.onMap(x, y)) return null;
+    // On the citadel the first thing the ray meets decides (citadel/relief.ts cellOfHit).
+    if (this.relief) return this.relief.cellOf(this.camera.spec.position, this.camera.ray({ x, y }));
     // A slab is in front of the ground it stands on and the ground behind it: what it shows (top or side) is its high cell.
     const slab = this.slabAt({ x, y });
     if (slab) return slab.cell;
