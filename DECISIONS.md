@@ -3056,4 +3056,24 @@ can change it; "Kyle" means Kyle decided.
   detail box's text is made larger in the same change. The faster gate
   (milestone 75) was pushed as pull request 80 on the coordinator's
   reading of "let's do 1, 2 and 3"; said to Kyle.
+- **Decided (Kyle), 2026-12-08, after citadel picture round four and
+  the upright restyle pictures:**
+  - Citadel rocks and peaks: copy only the Pass kit pieces the citadel
+    uses. "I want this to look good so if we need to then we'll upgrade
+    the budget": the size budget may be raised for looks; bring him the
+    number when it is needed.
+  - "Yes, get started on the rules work": step C1 starts, on round
+    four's road and the V2 cells.
+  - Level 31's upright camera: not decided. Kyle finds the upright view
+    too far overhead in both versions. Coordinator: decide it in the
+    grey playable build (C3) on his phone, with a lower, more tilted
+    option beside the two shown; the stills are not a fair test.
+  - "Yes do the next merge": pull request 80 merges when its rerun is
+    green.
+  - "Yes we can make timber the upright default, I like the new look of
+    it." The sideways pause panel stays as it is for now. Fix the pale
+    upgrade-choice descriptions sideways.
+- **Observed, 2026-12-08:** the new gate's first run on pull request 80
+  took 18 minutes (was 38 to 41), all green; the nightly workflow, run
+  once by hand on the branch, passed (slowest 3D shard 40 minutes).
 
