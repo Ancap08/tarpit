@@ -186,6 +186,22 @@ gate plate and Repair clear of the cells) pass on the art unchanged.
 The four other 3D boards, upright and sideways, drew pixel-identical stills
 on main's build and on this branch (`c5Capture.spec.ts`, MODE=boards).
 
+## Checks (2026-12-09, this Mac)
+
+| Check | Result |
+|---|---|
+| `npm run lint` | clean |
+| `npm run typecheck` | clean |
+| `npm test` | 190 files, 3,991 tests passed |
+| `npm run build` | built |
+| `npm run check:size` | passed: citadel art 599,056 of 754,992; 3D look 7,421,838 of 10,000,000; site 17,941,391 of 20,000,000; Old Keep art 8,074,772 of 10,000,000 |
+| `npm run check:assets` | passed, 471 rows |
+| `npm run sim` | ran, exit 0 |
+| `PW_PORT=4173 npm run test:3d -- --retries=0` | 210 passed, 1 skipped (the C3 review stills, which need `CITADEL_REVIEW=1`), 0 failed |
+| `PW_PORT=4173 npm run test:e2e -- --retries=0` | 2,611 passed, 82 skipped, 0 failed (16.9 min) |
+
+No flaky test showed in these runs.
+
 ## Not verified
 
 - **The owner's iPhone.** No frame times on a phone. On this Mac the frame
