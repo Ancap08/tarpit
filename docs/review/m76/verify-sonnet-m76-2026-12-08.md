@@ -216,3 +216,48 @@ A real iPhone and its safe-area insets; the 3D look on a Linux software
 renderer (CI); Linux pixel baselines; the level headers in the 3D look
 (classic only, N4); `npm run sim`; the full tablet and chromium projects
 (only the changed specs); the title, level map and paper pages (out of scope).
+
+## Recheck (2026-12-09, commits 9104b2a and 8fc9cd1)
+
+Verdict: **ready to push.** M1, S1 and S2 are fixed; nothing else moved.
+
+Inks measured again from fresh screenshots (text colour against the pixel
+behind it), upright 390 x 844 and 360 x 640, sideways 844 x 390:
+
+| Text | Before | Now |
+| --- | --- | --- |
+| Unaffordable choice description (`#4a3f2c` on `#bdb091`) | 3.98 | 4.80 |
+| "Not enough gold" (`#6e1a14`) | 3.53 | 5.37 |
+| Disabled choice title and price (`#62584a`) | 2.16 | 3.25 |
+| Unlit Special label (`#aaa38e` on `#34363a`) | 3.89 | 4.81 |
+| Locked card price, upright and sideways | 4.80 up, 2.16 side | 4.80 both |
+| Price the gold cannot buy (`#6e1a14`) | 5.37 up, 3.5 side | 5.37 both |
+| Sideways panel captions ("Choose an upgrade", "Level 2 . Kills 0") | mint on timber, 4.3 | cream, 5.55 |
+| Start Wave, lit (cream on `#a9322a`) | 5.39 | 5.39 (hover `#b23730`: 4.92) |
+| Start Wave, unlit (`#cdbb9f` on `#5a2620`) | 6.47 | 6.47 |
+| Affordable description (`#5a4a30`) | 6.29 | 6.29 |
+
+Pictures: `verify/recheck-upright-360x640-unaffordable-upgrade.jpg` and
+`verify/recheck-sideways-844x390-unaffordable-upgrade.jpg`. Disabled choices
+still read as unavailable (greyed parchment, softer title, no coin colour);
+nothing looks worse than before.
+
+- **S1:** `e2e/look3d-panel-ink.spec.ts` (2 tests, upright and sideways,
+  measures drawn pixels) passes. With the old dimmed-choice inks put back
+  (`#5a4a30` and `#9c2a22`, the 3.98 and 3.53 pair) both tests fail; with the
+  pale description ink put back both fail (`#b9d4ce`). Both reverted.
+- **Nothing else moved:** all 24 control-rectangle sets (8 states at 390 x 844
+  and 360 x 640, 8 at 844 x 390) equal my first check, zero differences.
+  `git diff 7128253 HEAD -- src e2e` touches `buildBar.ts`, `timber.ts`,
+  `towerPanel.ts`, `themeContrast.test.ts` and the new spec only, all ink
+  and contrast. The sideways card prices now share the upright inks; the
+  panel's captions are cream on both timber panels. No change to
+  `e2e/__screenshots__`, `DECISIONS.md`, `docs/SCOPE*.md`, `CLAUDE.md`,
+  `AGENTS.md`.
+- **Runs, `--retries=0`:** lint and typecheck clean; `npm test` 184 files,
+  3908 tests passed; `check:size` within budget (3D look 6.48 of 10 MB, rest
+  17.10 of 20 MB); `device-font` on chromium, phone and tablet 24 passed; the
+  two milestone 3D specs 21 passed (19 + 2); `npm run test:3d` 190 passed, 0
+  failed (the night-board flake did not show).
+- **Not rerun:** the whole phone project (901 passed before these ink-only
+  changes); only `device-font` on phone.
