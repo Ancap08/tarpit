@@ -3108,3 +3108,6 @@ can change it; "Kyle" means Kyle decided.
   degrees or less shows the whole yard; d shows the last 114 px of the
   284 px yard road (c showed 25 px, b about 150 px). The gatehouse is
   not made shorter. The `&cam=` review switch is removed.
+- **Decided (Kyle), 2026-12-09:** "Yes, merge 82." Pull request 82 (level 31
+  on the citadel: rules, retune, grey 3D board, upright camera d) merged
+  at de7d84d. Level 31 stays hidden from players.
