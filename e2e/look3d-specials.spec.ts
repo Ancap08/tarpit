@@ -197,7 +197,7 @@ test('the light setting draws the Specials with less', async ({ page }) => {
 });
 
 for (const query of ['look=3d&ui=new&towers=all&layout=a', 'look=3d&towers=all']) {
-  test(`in play the Keg leaves the 3D board showing: no flat colour over it (${query})`, async ({ page }) => {
+  test(`in play the Keg leaves the 3D board showing: no flat colour over it (${query})`, query === 'look=3d&towers=all' ? { tag: '@smoke3d' } : {}, async ({ page }) => {
     // A phone on its side, as the fault was found; not test mode, so the game runs and its effects are on.
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(`/?${query}`);

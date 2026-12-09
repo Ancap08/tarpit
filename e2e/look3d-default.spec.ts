@@ -57,7 +57,7 @@ function playing(page: Page) {
   });
 }
 
-test('a fresh player gets 3D, the new interface and layout A, and nothing is stored for them', async ({ page }) => {
+test('a fresh player gets 3D, the new interface and layout A, and nothing is stored for them', { tag: '@smoke3d' }, async ({ page }) => {
   await open(page);
   expect(await titleLook(page)).toBe('3d');
   expect(await storedLook(page)).toBeNull();
