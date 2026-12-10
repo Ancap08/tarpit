@@ -3157,6 +3157,23 @@ wall spots: (13, 6), (16, 6), (19, 6), (22, 6), (25, 6); Quartering holds
 (16, 6) until paid (80). 97 open cells: 5 spots, 13 on the yard shelf, 79
 below the wall.
 
+Level 35 is played on the citadel's tier five, in grey (step T3,
+`docs/review/citadel-tiers/t3/`), on tier two's pattern. Tier five
+(`src/sim/citadelFive.ts`, id `citadel5`, "Citadel V") adds a siege ramp up to
+the gate that the ram climbs; the ram's rules do not change. Two roads: west
+(the main one): (0, 448), (320, 448), (320, 352), (576, 352), (800, 352),
+(800, 256), the ramp west to (528, 256), the landing to (480, 256), (480, 208)
+the gate, then tier two's yard to (288, 100), 1,660 px, the gate 1,360 px in;
+east: (960, 448), (576, 448), joining at (576, 352), 1,468 px. The ramp is x
+528 to 776, y 224 to 280, rising from 48 to 96 westward; the landing x 456 to
+528 at 96. Ravine x 832 to 960, y 224 to 416. Six wall spots: (7, 6), (10, 6),
+(13, 6), (17, 6), (20, 6), (23, 6); no tax. 132 open cells: 6 spots, 37 on the
+yard shelf, 89 below the wall. First-pass tune (full tuning is step T4): enemy
+health ×1.1 (was 1.25), 295 gold, gate 16,900 with Repair 4,300 for 105, a
+300 px yard (was 295), mend share 0.1, the ram 400 a second at the gate (was
+375). Its pillow windows stand on tier two's houses (west road 992 to 1,360
+and 1,380 to 1,660). No level is played on the Old Keep after T3.
+
 The citadel board (`src/sim/citadel.ts`), 960 × 480 px, one road named
 east. Road points, in order: (960, 424), (600, 424), (566, 410),
 (556, 384), (560, 344), (596, 320), (842, 320), (872, 302), (880, 276),

@@ -12237,3 +12237,31 @@ An independent verifier checked c507028
   shows the price alone beside the coin, and upright, where the chip is a
   cell wide, the coin is drawn over the price at the device's smallest text.
   The tier specs read the chip's visible text in every layout.
+
+## 2026-12-10: citadel tiers, step T3 (level 35 in grey)
+
+- **The ram trial built its Fire Pot on a fixed cell** (22, 10), which is
+  road on tier five. `checkKeep`'s ram trial now takes the open cell nearest
+  the gate.
+- **W11 failed at the Old Keep's ram speed.** On tier five an ignored ram at
+  375 a second left the gate 125 HP; 400 breaks it, as W11 asks.
+- **The first wall spots sat under the window button upright** (4, 6); the
+  spots moved east to (7, 6) and on.
+- **The 3D ram check first fed the ram back from the flat landing**, where
+  rolling back changes no height. It now stops the ram on the slope.
+- **Moving the Old Keep specs on to 35 found four product faults** that only
+  showed once the finale left the Old Keep: the finale's ending was chosen
+  only for an Old Keep visit, so it never showed; Play again after the ending
+  started 35 on the Old Keep; Painted and Showpiece art stayed decoded through
+  a tier fight (8.8 MB on a revisit); Classic's ram texture was drawn the
+  first time a ram appeared, which was T2's 4,320-byte restart drift. All four
+  are fixed.
+- **The exhibition (`?keep=1`) is not the Old Keep's siege.** A first triage
+  moved the Old Keep checks there; they failed or passed without testing
+  anything, because it has no siege screens, camera, banners, sounds, siege
+  gate art or footing. Those checks now skip with a stated reason when no
+  level is on the Old Keep, and the T3 README lists them as uncovered.
+- **The revisit checks met Classic's session textures:** Classic keeps the
+  decor and ram textures it draws, so a meadow visit after a Classic one
+  decodes more. The references are now taken after a tier visit.
+
