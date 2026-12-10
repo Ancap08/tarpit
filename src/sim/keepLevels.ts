@@ -48,7 +48,8 @@ export const KEEP_FIRST_LEVEL = 31;
 
 export const KEEP_LEVELS: readonly KeepLevel[] = [
   // Level 31's numbers are the citadel retune Kyle chose on 2026-12-09 (DECISIONS.md;
-  // before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8/14/10).
+  // before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8/14/10). Its gate mends 0.1 of its
+  // health in each break (2026-12-10, docs/review/gate-mend/); 32 to 35 keep 0 until their tiers.
   {
     ...kit, id: KEEP_FIRST_LEVEL, map: 'citadel', keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
     startGold: 290, gate: { maxHp: 4800, repairHp: 1300, repairCost: 45, yardLength: 284, mendShare: 0.1 },
