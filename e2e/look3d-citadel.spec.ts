@@ -18,7 +18,7 @@ import { finishDrawing } from './look3d';
 // reaches the result screen. With CITADEL_REVIEW=1 it writes the review
 // stills to docs/review/citadel-c3/.
 
-type View = { gate: { stage: number; fallen: number } | null; towers: number; enemies: number; frames: number };
+type View = { gate: { stage: number; fallen: number; outward: boolean } | null; towers: number; enemies: number; frames: number };
 const view = (page: Page) => page.evaluate(() => window.__tarpit!.look3d!() as unknown as View);
 
 /** Open level 31 in 3D: the stored look is 3D (?test=1 alone would play Classic). */
@@ -107,7 +107,7 @@ async function playThrough(page: Page, touch: boolean, name: string): Promise<vo
   await buildEverywhere(page, touch);
   await still(page, `${name}-built`);
   // The gate stands whole before the wave.
-  expect((await view(page)).gate).toEqual({ stage: 0, fallen: 0 });
+  expect((await view(page)).gate).toEqual({ stage: 0, fallen: 0, outward: false });
   await press(page, 'startWave', touch);
   expect(await api(page, t => t.state().phase)).toBe('wave');
   // Let the wave walk the whole road, sampling the bars as it goes: every height of the road is walked.

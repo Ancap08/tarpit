@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   ENEMY_STATS,
-  CELL, cellKey, isTarred, isTierBoard, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
+  CELL, cellKey, isTarred, isTierBoard, positionAlongPath, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
   type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TierMapId, type TowerType,
 } from '../../sim';
 import type { Look3dAssets } from './assets';
@@ -1144,7 +1144,11 @@ export class BoardView {
     this.town.pose(state, t, this.calm.matches);
     if (this.layout.relief && state.gate && !this.citadelGate) {
       // Made at the first pose, where the rules' gate stands.
-      this.citadelGate = isTierBoard(this.map.id) ? new CitadelGate(state.gate, tierView(this.map.id).gate) : new CitadelGate(state.gate);
+      // On a tier the leaf falls toward the road it is attacked from (gate.ts): a point a cell before it on the main road.
+      const before = positionAlongPath(this.map, Math.max(0, state.gate.distance - CELL));
+      this.citadelGate = isTierBoard(this.map.id)
+        ? new CitadelGate(state.gate, tierView(this.map.id).gate, { x: before.x - state.gate.x, y: before.y - state.gate.y })
+        : new CitadelGate(state.gate);
       this.scene.add(this.citadelGate.root);
     }
     this.citadelGate?.pose(state.gate, performance.now());
