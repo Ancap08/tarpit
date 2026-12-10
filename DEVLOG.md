@@ -12264,4 +12264,7 @@ An independent verifier checked c507028
 - **The revisit checks met Classic's session textures:** Classic keeps the
   decor and ram textures it draws, so a meadow visit after a Classic one
   decodes more. The references are now taken after a tier visit.
-
+- **The full e2e run found two more leftovers.** The painted roster spec
+  still listed levels 33 and 34 (missed in T2) and now 35; it leaves out every
+  tier level. The 3D field walk and contrast specs read every 3D enemy kind,
+  which now includes the ram; the ram is checked on its ramp instead.

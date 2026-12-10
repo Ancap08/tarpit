@@ -183,6 +183,9 @@ siegeFormation.test.ts` (`OLD_KEEP_BOTH`: level 35's data on map `keep`).
   (`siege-sound.spec.ts`);
 - Repair's quote and the last stand countdown in the siege HUD (3 heights,
   `siege-verifier-cases.ts`).
+- the Lifted roster for the owner's campaign finale (`sharp-roster.spec.ts`;
+  the roster spec now leaves out every tier level, 33 and 34 included, which
+  T2 had missed).
 
 ## Problems the moved specs found, fixed in this step
 

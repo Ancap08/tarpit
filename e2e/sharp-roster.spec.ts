@@ -6,6 +6,7 @@ import {
   tick, TOWER_DEFS, TOWER_PATHS, type CreateGameOptions, type GameState, type TowerType, type UpgradePath,
 } from '../src/sim';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
+import { isCitadelBoard } from '../src/sim/map';
 import { createKeep } from '../src/sim/oldKeep';
 import { ENDLESS_BASE_WAVES } from '../src/sim/waves';
 import type { GameScene } from '../src/game/GameScene';
@@ -19,13 +20,16 @@ import { waitForFirstScreen, waitForTitle } from './title';
 const levels = [...LEVELS, ...ACT_THREE_LEVELS, ...KEEP_LEVELS];
 // The Mountain Pass has no Painted board until milestone 69: its levels
 // (26 to 30) play in Classic under ?look=painted and are left out here, and so
-// do levels 31 and 32 on the citadel's tiers (steps C1 and T1).
+// do levels 31 to 35 on the citadel's tiers (steps C1, T1, T2 and T3). The owner's campaign case follows the
+// Keep's last level only while it is on the Old Keep (none is since step T3).
+const painted = levels.filter(level => level.map !== 'pass' && !isCitadelBoard(level.map));
+const ownerFinale = KEEP_LEVELS.at(-1)!;
 const cases = [
-  ...levels.filter(level => level.map !== 'pass' && level.map !== 'citadel' && level.map !== 'citadel2').map(level => ({ name: 'level ' + level.id, options: { level } })),
+  ...painted.map(level => ({ name: 'level ' + level.id, options: { level } })),
   ...MAP_IDS.flatMap(map => DIFFICULTIES.map(difficulty => ({ name: map + ' ' + difficulty, options: { map, difficulty } }))),
   { name: 'Showpiece', options: { map: 'meadow' }, showpiece: true },
   { name: 'Old Keep exhibition', options: {}, exhibition: true },
-  { name: 'Owner campaign level ' + KEEP_LEVELS.at(-1)!.id, options: { level: KEEP_LEVELS.at(-1)! }, owner: true },
+  ...(ownerFinale.map === 'keep' ? [{ name: 'Owner campaign level ' + ownerFinale.id, options: { level: ownerFinale }, owner: true }] : []),
 ] satisfies { name: string; options: CreateGameOptions; exhibition?: boolean; showpiece?: boolean; owner?: boolean }[];
 
 type Visit = (typeof cases)[number];
