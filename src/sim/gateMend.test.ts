@@ -61,6 +61,36 @@ describe('the gate mends itself between waves', () => {
     expect(state.gate.hp).toBe(420);
   });
 
+  it('ends on exactly the 240th tick for a share that does not divide into 240 equal steps', () => {
+    for (const mendShare of [0.123, 0.07]) {
+      const state = arena({ ...GATE, maxHp: 4800, mendShare });
+      clearWave(state, 1000);
+      const share = mendShare * 4800;
+      expect(state.gate.mendLeft).toBe(share);
+      expect(state.gate.mendTicksLeft).toBe(240);
+      ticks(state, 239);
+      expect(isMending(state)).toBe(true);
+      expect(state.gate.mendTicksLeft).toBe(1);
+      ticks(state, 1);
+      expect(isMending(state)).toBe(false);
+      expect([state.gate.mendLeft, state.gate.mendTicksLeft]).toEqual([0, 0]);
+      expect(state.gate.hp).toBeCloseTo(1000 + share, 9);
+      const after = state.gate.hp;
+      ticks(state, 60);
+      expect(state.gate.hp).toBe(after);
+    }
+  });
+
+  it('never mends more in a tick than is left of the share', () => {
+    const state = arena();
+    clearWave(state, 300);
+    // A tick's step is 0.5 HP; with 0.3 HP left (and ticks to spare) only 0.3 mends.
+    state.gate.mendLeft = 0.3;
+    mendGate(state.gate);
+    expect(state.gate.hp).toBe(300.3);
+    expect([state.gate.mendLeft, state.gate.mendTicksLeft]).toEqual([0, 0]);
+  });
+
   it('does not mend during a wave', () => {
     const state = arena();
     expect(startWave(state).ok).toBe(true);

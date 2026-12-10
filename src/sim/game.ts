@@ -78,7 +78,7 @@ import { BOON_OFFER_WAVES, boonScale, boonOptions } from './boons';
 import { burnEnemies, fireTowers, PACK_INTERVAL_TICKS, removeDead } from './combat';
 import { ACT_TWO_HP_GROWTH, DEFAULT_DIFFICULTY, DIFFICULTY_DEFS, campaignHpFactor, enemyMaxHp, type Difficulty } from './difficulty';
 import { ENEMY_STATS, isBoss } from './enemies';
-import { createGate, LAST_STAND_TICKS, mendGate, startMending } from './gate';
+import { createGate, LAST_STAND_TICKS, mendGate, startMending, stopMending } from './gate';
 import { CAMPAIGN_START_LIVES, isSiegeLevel, type GateDef, type LevelDef, type SiegeDef } from './levelTypes';
 import { levelMap, pathLength, resolveMap, type LevelMapId } from './map';
 import { roadLength } from './roads';
@@ -173,7 +173,7 @@ export function startWave(state: GameState): StartWaveResult {
   state.phase = 'wave';
   state.waveTick = 0;
   // The break is over: whatever share the gate had not mended yet is lost.
-  if (state.gate) state.gate.mendLeft = 0;
+  if (state.gate) stopMending(state.gate);
   state.spawnedPerGroup = gameWaveDef(state, state.wave).groups.map(() => 0);
   refillAtWaveStart(state);
   // Planning phase ends (milestone 25a): everything bought so far locks.

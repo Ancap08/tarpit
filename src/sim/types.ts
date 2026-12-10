@@ -292,6 +292,8 @@ export interface Gate extends Blocker, Omit<GateDef, 'maxHp'> {
    * takes damage or the next wave starts.
    */
   mendLeft: number;
+  /** Setup ticks left in this break's mending (GATE_MEND_TICKS at its start); the last one gains all of mendLeft. */
+  mendTicksLeft: number;
 }
 
 export type TrailBlocker = Barricade | Guard;

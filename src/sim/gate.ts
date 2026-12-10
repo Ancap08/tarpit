@@ -22,6 +22,7 @@ export function createGate(map: MapDef, def: GateDef): Gate {
     fallen: false,
     lastStandTicksLeft: 0,
     mendLeft: 0,
+    mendTicksLeft: 0,
   };
 }
 
@@ -36,33 +37,46 @@ export function mendShareHp(gate: Pick<Gate, 'maxHp' | 'mendShare'>): number {
  * with a share of 0, mends nothing.
  */
 export function startMending(gate: Gate): void {
-  gate.mendLeft = !gate.fallen && gate.hp > 0 && gate.hp < gate.maxHp ? mendShareHp(gate) : 0;
+  const share = !gate.fallen && gate.hp > 0 && gate.hp < gate.maxHp ? mendShareHp(gate) : 0;
+  gate.mendLeft = share;
+  gate.mendTicksLeft = share > 0 ? GATE_MEND_TICKS : 0;
+}
+
+/** The break's mending is over (full, damaged, the next wave, a fallen gate): nothing more mends until the next break. */
+export function stopMending(gate: Gate): void {
+  gate.mendLeft = 0;
+  gate.mendTicksLeft = 0;
 }
 
 /**
  * One setup tick of mending: the gate gains share / GATE_MEND_TICKS, capped
- * by what is left of the break's share and by full health. It stops for the
- * break (mendLeft 0) once the gate is full. Waiting longer mends no more.
+ * by what is left of the break's share and by full health; the last of the
+ * GATE_MEND_TICKS ticks gains all that is left, so a break's mending ends on
+ * exactly that tick for any share (no float remainder carries on). It stops
+ * for the break once the gate is full. Waiting longer mends no more.
  */
 export function mendGate(gate: Gate): void {
-  if (gate.mendLeft <= 0) return;
-  if (gate.fallen || gate.hp <= 0) {
-    gate.mendLeft = 0;
+  if (gate.mendTicksLeft <= 0 || gate.mendLeft <= 0) {
+    stopMending(gate);
     return;
   }
-  const step = Math.min(mendShareHp(gate) / GATE_MEND_TICKS, gate.mendLeft, gate.maxHp - gate.hp);
+  if (gate.fallen || gate.hp <= 0) {
+    stopMending(gate);
+    return;
+  }
+  const perTick = gate.mendTicksLeft === 1 ? gate.mendLeft : mendShareHp(gate) / GATE_MEND_TICKS;
+  const step = Math.min(perTick, gate.mendLeft, gate.maxHp - gate.hp);
   gate.hp += step;
   gate.mendLeft -= step;
-  if (gate.hp >= gate.maxHp) {
-    gate.hp = gate.maxHp;
-    gate.mendLeft = 0;
-  }
+  gate.mendTicksLeft -= 1;
+  if (gate.hp >= gate.maxHp) gate.hp = gate.maxHp;
+  if (gate.hp >= gate.maxHp || gate.mendTicksLeft === 0 || gate.mendLeft <= 0) stopMending(gate);
 }
 
 /** The gate is mending now: in a break, standing, not full, with share left (the plate's sign). */
 export function isMending(state: Pick<GameState, 'gate' | 'phase'>): boolean {
   const gate = state.gate;
-  return state.phase === 'setup' && !!gate && gate.mendLeft > 0 && !gate.fallen && gate.hp > 0 && gate.hp < gate.maxHp;
+  return state.phase === 'setup' && !!gate && gate.mendTicksLeft > 0 && gate.mendLeft > 0 && !gate.fallen && gate.hp > 0 && gate.hp < gate.maxHp;
 }
 
 export type RepairRefusal = 'not-in-setup' | 'no-gate' | 'gate-fallen' | 'gate-full' | 'not-enough-gold';
@@ -90,6 +104,6 @@ export function repairGate(state: GameState):
   state.boughtRepair = true;
   gate.hp = Math.min(gate.maxHp, gate.hp + gate.repairHp);
   // A Repair that fills the gate ends this break's mending; a partial one leaves it running.
-  if (gate.hp >= gate.maxHp) gate.mendLeft = 0;
+  if (gate.hp >= gate.maxHp) stopMending(gate);
   return { ok: true, cost: status.cost, hp: gate.hp, gold: state.gold };
 }
