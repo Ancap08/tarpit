@@ -3234,3 +3234,22 @@ can change it; "Kyle" means Kyle decided.
   lightning on 33 and 34; T3 reports whether the tier boards draw them.
 - Step T3 (level 35 in grey) started on Kyle's "use this shape for 33–35".
   Nothing on `citadel-tiers` is pushed.
+
+## 2026-12-10: Level 35 in grey checked; Kyle played levels 32 to 35
+
+- `citadel-tiers` at 60a84ae0: level 35 "Citadel V" (ramp along the wall foot,
+  ram rolls back when feathered). Independent check (`citadel-tiers-t3-verify`,
+  2e9aa5f4): rules confirmed; one must-fix (the `@keep-cost` stage fails, so
+  `npm run test:e2e` exits 1) and lost coverage (56 level 35 tests vanished with
+  the Old Keep; Repair press, keg on a held crowd, direct links and result
+  screens untested on the tiers; fallen gate looks whole in 3D). Sent back to
+  the builder as a fix round before step T4.
+- Kyle played all four: "The levels are good, not great. But that's ok since we
+  are still building". He agreed to: siege sounds return with the art batch;
+  crowd readability at the gate goes to the camera batch; the ramp is judged
+  after the changes. His observation: "you can't really see much past the gate".
+  The camera batch must make the yard behind the gate readable.
+- Coordinator's note: the ram's gate damage on level 35 is 400 a second (375 on
+  level 25), a tune by the builder so an unopposed ram breaks the gate; open to
+  change in step T4.
+- Who: Kyle decided the three items; the coordinator ordered the fix round.
