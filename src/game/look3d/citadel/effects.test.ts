@@ -282,9 +282,39 @@ describe('citadel C3: every effect stands on the citadel\'s ground', () => {
     drape.lay(ground, 700, 222, 90, 90, 0, true);
     const points = overGround(mesh, ground);
     expect(points.every((p) => ground(p.x, p.z) > 40)).toBe(true);
-    // Unclipped (a tower's reach), it follows the ground down into the ravine.
+    // Unclipped (a tower's reach), it is not cut at the step: it runs on down to the lower ground past it, laid
+    // on it. (Since C5 it leaves out the triangles that would stand up the step's face.)
     drape.lay(ground, 700, 222, 90, 90, 0, false);
-    expect(Math.min(...overGround(mesh, ground).map((p) => ground(p.x, p.z)))).toBeLessThan(-100);
+    const unclipped = overGround(mesh, ground);
+    expect(Math.min(...unclipped.map((p) => ground(p.x, p.z)))).toBeLessThan(40);
+    expect(unclipped.every((p) => Math.abs(p.over - 1.3) < 0.01)).toBe(true);
+  });
+
+  it('a tower\'s reach laid over a terrace\'s lip draws no triangle up the lip\'s face (C5: the saw teeth)', () => {
+    // The Fire Pot's cell (24, 8) on the top terrace, its reach as the view lays it (96 spokes, 24 rings).
+    const drape = new Drape('disc', 96, 24);
+    const mesh = new THREE.Mesh(drape.geometry);
+    const x = 24 * 32 + 16, z = 8 * 32 + 16, radius = 130;
+    mesh.position.set(x, 1, z);
+    mesh.scale.set(radius, 1, radius);
+    drape.lay(ground, x, z, radius, 1, 1, false);
+    mesh.updateWorldMatrix(true, false);
+    const position = drape.geometry.getAttribute('position'), index = drape.geometry.getIndex()!;
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    let steep = 0, kept = 0, low = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(position, index.getX(i + k)).applyMatrix4(mesh.matrixWorld);
+      const ys = v.map((p) => p.y), rise = Math.max(...ys) - Math.min(...ys);
+      const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
+      const across = Math.max(flat(v[0], v[1]), flat(v[1], v[2]), flat(v[2], v[0]));
+      kept++;
+      if (rise > 3 && rise > across) steep++;
+      if (Math.max(...ys) < 30) low++;
+    }
+    expect(steep).toBe(0);
+    // It still covers the ground below the terrace, and most of its own.
+    expect(low).toBeGreaterThan(100);
+    expect(kept).toBeGreaterThan(96 * 24 * 2 * 0.8);
   });
 
   it('on the flat boards nothing is laid: the marks keep their own flat shapes and heights', () => {

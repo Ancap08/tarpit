@@ -23,6 +23,9 @@ export type Ground = (x: number, z: number) => number;
  */
 export const DRAPE = { step: 2, edge: 3 } as const;
 
+/** A triangle of an unclipped disc rising more than this many times its width stands up a step: it is left out. */
+const STEEP = 1;
+
 export type DrapeKind = 'disc' | 'band';
 
 /**
@@ -46,6 +49,8 @@ export class Drape {
   private mx = NaN;
   private mz = NaN;
   private far = 0;
+  /** A disc's triangles, all of them; an unclipped disc draws those that do not stand up a step. */
+  private all: number[] = [];
   /** What it was last laid with: laid again only when one changes. */
   private last = '';
 
@@ -80,6 +85,7 @@ export class Drape {
     this.position.setUsage(THREE.DynamicDrawUsage);
     this.geometry.setAttribute('position', this.position);
     this.geometry.setIndex(index);
+    this.all = index;
     // Never culled by a stale bound: the meshes that wear it are not culled.
     this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   }
@@ -156,6 +162,10 @@ export class Drape {
       const row = this.rings + 1;
       for (let s = 0; s <= this.spokes; s++) for (let k = 0; k <= this.rings; k++) put(s * row + k, s, this.inner + ((1 - this.inner) * k) / this.rings);
       this.uv!.needsUpdate = true;
+      // Citadel step C5 (the verifier's saw teeth): an unclipped disc follows every step, and a triangle with
+      // corners above and below a terrace's lip stood up in front of the lip's face as a pale tooth. Such a
+      // triangle (rising more than STEEP times across) is left out; a ramp's (at most 0.65) is kept.
+      if (!clip) this.dropSteep(p, size, ys);
     } else {
       for (let s = 0; s < this.spokes; s++) {
         const o = s * 4;
@@ -169,6 +179,20 @@ export class Drape {
       }
     }
     this.position.needsUpdate = true;
+  }
+
+  /** Set the index to the disc's triangles that do not stand up a step (positions `p`, `size` px and `ys` to the unit). */
+  private dropSteep(p: Float32Array, size: number, ys: number): void {
+    const kept: number[] = [];
+    const all = this.all;
+    for (let i = 0; i < all.length; i += 3) {
+      const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3;
+      const rise = (Math.max(p[a + 1], p[b + 1], p[c + 1]) - Math.min(p[a + 1], p[b + 1], p[c + 1])) * ys;
+      const across = Math.max(Math.hypot(p[a] - p[b], p[a + 2] - p[b + 2]), Math.hypot(p[b] - p[c], p[b + 2] - p[c + 2]),
+        Math.hypot(p[c] - p[a], p[c + 2] - p[a + 2])) * size;
+      if (rise <= DRAPE.edge || rise <= STEEP * across) kept.push(all[i], all[i + 1], all[i + 2]);
+    }
+    this.geometry.setIndex(kept);
   }
 
   dispose(): void {
