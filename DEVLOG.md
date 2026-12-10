@@ -12086,3 +12086,17 @@ What went wrong:
 - Frame times with vsync on read the 60 Hz frame on this Mac, so before and
   after look the same. The capture script's `UNLOCK=1` turns vsync off to show
   what the effects cost (+0.1 to +0.4 ms median on full).
+
+## 2026-12-10: citadel C6, the owner's review (fall and stream toned down)
+
+The owner kept the waterfall but found it close to pure white: its colours ran
+over 1.0 and over the bloom threshold, so it bloomed into a white bar that
+pulled the eye from the road. The first cut was judged by whether the fall
+could be seen, never by how bright it was against the road and the snow. The
+fall is now the stream's blue-green with paler streaks and shaded edges, the
+spray and foam greyer, and the stream greyed toward the ravine's stone.
+`scripts/art/citadel/c6_measure.py` now measures L* of the fall and foam and
+the near-white share against the road and the snow, so the next check is a
+number (`docs/review/citadel-c6/README.md`). Also: the first cleanup in this
+step stopped every preview server on the machine by name; preview servers are
+now stopped by their own PID only.

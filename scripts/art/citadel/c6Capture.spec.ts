@@ -111,6 +111,20 @@ for (const [name, viewport, scale] of VIEWS) {
         await api(page, t => t.step!(0));
         states[setting] = await page.evaluate(() => window.__tarpit!.look3d!()!.ambience);
         await page.screenshot({ path: `${OUT}/still-${name}-${setting}.png` });
+        // For c6_measure.py: the same moment without the fall and its spray, without the foam, without the stream (their pixels
+        // are where the pictures differ).
+        if (setting === 'full') {
+          for (const [hide, names] of [['nofall', ['citadel-fall', 'citadel-spray']], ['nofoam', ['citadel-foam']], ['nostream', ['citadel-stream']]] as const) {
+            const shown = (on: boolean) => page.evaluate(`(() => { const s = ${VIEW3D}.scene; for (const n of ${JSON.stringify(names)}) { const m = s.getObjectByName(n); if (m) m.visible = ${on} && (n !== 'citadel-spray' || m.userData.wasVisible !== false); } })()`);
+            await page.evaluate(`(() => { const m = ${VIEW3D}.scene.getObjectByName('citadel-spray'); if (m) m.userData.wasVisible = m.visible; })()`);
+            await shown(false);
+            await api(page, t => t.step!(0));
+            await page.waitForTimeout(200);
+            await page.screenshot({ path: `${OUT}/still-${name}-${hide}.png` });
+            await shown(true);
+            await api(page, t => t.step!(0));
+          }
+        }
       }
       // Everything the automatic step down can shed (the light setting, then the foam's motion and the flicker).
       await setQuality(page, 'light');

@@ -50,8 +50,8 @@ game is paused and draws the same picture each time in a test.
   steps. See `light-*.jpg`.
 - **Deterministic tests stay deterministic, with real margins.** No pin was
   loosened. Contrast (outside/yard) now, against pins:
-  - GPU: upright full 41.2/56.1, light 37.7/51.7; sideways full 41.4/53.3, light 38.2/49.7. Pins 36/46, 33/46, 37/48, 34/44 (C5 recorded upright full 41.4/56.3).
-  - `PW_GPU=0`: upright full 41.2/55.8, light 37.6/51.3; sideways full 41.1/53.1, light 37.7/49.1.
+  - GPU (after the owner's review): upright full 41.4/56.3, light 37.7/51.7; sideways full 41.5/53.6, light 38.2/49.7. Pins 36/46, 33/46, 37/48, 34/44 (C5 recorded upright full 41.4/56.3).
+  - `PW_GPU=0` (after the owner's review): upright full 41.2/55.8, light 37.6/51.3; sideways full 41.4/53.3, light 37.7/49.1.
   - Sight: every cell 63 or 64 of 63 or 64 points seen, road hidden none, yard seen from 158.1 (upright) and 90.8 (sideways), unchanged.
 - **Other boards unchanged.** Meadow, Pass, Riverbend and Switchback, upright and
   sideways, captured on main and on this branch: 0 differing pixels in all 8.
@@ -97,6 +97,50 @@ Not measured on the iPhone. The reference there (sideways full 372k triangles,
 17.0/26.0 ms; upright 17.0/19.0 ms) leaves 0.4 % more triangles and ~2 % more
 draws to absorb.
 
+## Owner's review: the fall and the stream toned down
+
+The owner kept the waterfall but found it close to pure white, pulling the eye
+from the road. Changes, all in `ambience.ts`:
+
+- **Fall:** its picture is now pale streaks over the stream's blue-green
+  (`#7fa8ab` with `#c4d8d8` and `#4d7c84` streaks, was `#c9e2e6` with white).
+  Its colours run 0.6 at the lip to 0.95 at most below (they ran up to 1.1, over
+  the bloom threshold), and it is shaded toward its edges (0.72 at the edge) so
+  it reads round. It no longer blooms.
+- **Spray:** colour `#7d9396` (was `#c8d6da`), a faint mist.
+- **Foam:** colour `#b4c6c7` (was `#dfe8ea`).
+- **Stream:** it was more saturated than the shaded stone round it could
+  carry: mean chroma C* 22.5 upright against the stone's 9 to 11. Brought
+  toward the stone: deep `#3a5f67` (was `#2c7286`), shallow `#7f9a9c` (was
+  `#73b2b6`), glint `#dfeae9`. Now C* 16.8 upright, 15.1 desktop, darker by about
+  10 L*; still reads as water.
+
+Measured on the full-setting stills at the same tick (`perf/tone-measure.json`,
+`scripts/art/citadel/c6_measure.py`). CIE L*. The fall's pixels are where the
+picture differs from the same moment with the fall and its spray hidden; the
+first cut's figures include its bloom halo.
+
+| View | Fall mean L*, before -> after | Fall peak L* | Fall 99th | Near-white share of picture (all channels >= 245) | Near-white px in fall | Foam mean / 99th L* |
+| --- | --- | --- | --- | --- | --- | --- |
+| Upright | 69.0 -> 62.1 | 100 -> 84.5 | 100 -> 79.1 | 0.386 % -> 0.127 % | 3,410 -> 0 | 72.6 / 98.8 -> 61.7 / 79.7 |
+| Sideways | 70.9 -> 59.8 | 100 -> 81.5 | 100 -> 77.0 | 1.262 % -> 0.873 % | 5,111 -> 0 | 80.2 / 99.7 -> 68.0 / 80.7 |
+| Desktop | 72.2 -> 61.0 | 100 -> 81.0 | 100 -> 76.9 | 0.616 % -> 0.417 % | 2,032 -> 0 | 72.3 / 97.0 -> 61.6 / 79.4 |
+
+(The "before" fall mean is its body, pixels changed by more than 40; over all
+its changed pixels, halo and hidden stone included, it was 51 to 52.)
+
+For comparison, at the same moment: the road's cream averages L* 85 to 87, its
+brightest tenth 95; the snow averages 90 to 96, its brightest tenth 100. The
+fall now peaks at 81 to 85 and averages about 61, clearly under both. The
+near-white left in the picture is the snow and effects; none is in the fall.
+The foam's peak still reads 99 to 100 because of a handful of stray pixels a
+moving effect draws differently between the two captures, so the 99th
+percentile is the figure. Sideways, where the fall is the only water in view,
+it still reads plainly (`tone-sideways.jpg`). See `tone-*.jpg` for the first
+cut against the toned version from each camera.
+
+The light-setting ladder is as built (the owner's decision 2 below).
+
 ## Sizes
 
 - No GLB changed: citadel art 599,056 bytes of its 754,992 budget (unchanged);
@@ -115,12 +159,15 @@ draws to absorb.
   (no spray, no bloom) and stepped all the way down (foam and flames still).
   The foam's and flicker's loss is motion, so the third still looks like the
   second; the recording and the e2e test show the difference.
-- `before-after-*.jpg`: main and C6 at the same tick, full setting.
-- `perf/`: busy-wave JSON for both builds, the `@nightly` output, and the
-  effect states on each setting.
+- `before-after-*.jpg`: main and C6 (toned) at the same tick, full setting.
+- `tone-*.jpg`: C6's first cut and the toned-down fall and stream.
+- `perf/`: busy-wave JSON for both builds (measured on the first cut; the
+  toning changed colours only, not meshes or draws), the `@nightly` output,
+  the effect states on each setting, and `tone-measure.json`.
 
 Remake: `MODE=stills|record|busy OUT=<dir> npx playwright test -c scripts/art/citadel/c6-capture.config.ts`
-against a running preview on 4173, then `python3 scripts/art/citadel/c6_sheets.py <after> <before> <out>`.
+against a running preview on 4173, then `python3 scripts/art/citadel/c6_sheets.py <after> <before> <out> [<first cut>]`
+and `python3 scripts/art/citadel/c6_measure.py <dir> ...`.
 
 ## Not verified
 
@@ -133,15 +180,10 @@ against a running preview on 4173, then `python3 scripts/art/citadel/c6_sheets.p
 
 ## Owner decisions
 
-1. **The waterfall.** Not in the C6 brief by name; I brought back the fall from
-   picture rounds three and four so water reads from the sideways camera
-   without raising the water (which would hide Specials and shots landing on the
-   ravine floor). It is one mesh and removable.
-2. **The shed ladder.** Read as: the light setting drops the spray; past that,
-   automatic stepping sheds foam motion, then flicker. A player who picks light
-   by hand keeps foam motion and flicker. If light should drop all three, it is
-   a one-line change in `shedOf`.
+1. **The waterfall.** Decided: kept, toned down (above).
+2. **The shed ladder.** Decided: stays as built. The light setting drops the
+   spray; past that, automatic stepping sheds foam motion, then flicker.
 3. **Spray at the fall only**, not at the piers (hidden from every camera).
-4. **The water colour**: Riverbend's material with a darker, greener deep
-   (`#2c7286` against Riverbend's `#3f86ad`) and shallow (`#73b2b6` against
-   `#86c6c8`), to sit in a shadowed ravine of grey stone.
+4. **The water colour**: Riverbend's material, greyed toward the ravine's stone
+   after the owner's review (deep `#3a5f67`, shallow `#7f9a9c`, against
+   Riverbend's `#3f86ad` and `#86c6c8`). Open if the owner wants it bluer or greyer.

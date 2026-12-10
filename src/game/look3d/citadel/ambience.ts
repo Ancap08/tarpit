@@ -45,11 +45,15 @@ export function shedOf(quality: Quality, extra: number): Shed[] {
   return SHEDS.slice(0, Math.min(SHEDS.length, n));
 }
 
-/** The stream's colours and pace: a cold mountain stream, a little faster than Riverbend's 0.16 px a tick. */
+/**
+ * The stream's colours and pace: a cold mountain stream in a shaded ravine, a little faster than Riverbend's
+ * 0.16 px a tick. Greyer than Riverbend's sunlit river, toward the ravine's stone, so it does not outshine the
+ * art round it (the owner's review of step C6).
+ */
 export const STREAM: WaterKind = {
-  deep: '#2c7286',
-  shallow: '#73b2b6',
-  glint: '#f2fbfa',
+  deep: '#3a5f67',
+  shallow: '#7f9a9c',
+  glint: '#dfeae9',
   bank: '#4a4f55',
   bankStones: ['#5c626b', '#525861'],
   flow: 0.24,
@@ -102,20 +106,23 @@ export const FALL_FOOT = { x: FALL.lip.x + FACE.x * FALL.out, y: FALL.lip.y + FA
 const FALL_REACH = 96;
 const FALL_SPEED = 2.4;
 
-/** The fall's picture: long streaks of white over clear water, tiling down v. */
+/**
+ * The fall's picture: pale streaks over the stream's blue-green, tiling down v. Kept under the road's cream and
+ * the snow (the owner's review of step C6: it was a white bar that pulled the eye from the road).
+ */
 function fallPicture(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#c9e2e6';
+  ctx.fillStyle = '#7fa8ab';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const rand = mulberry(31);
   ctx.lineCap = 'round';
   for (let i = 0; i < 70; i++) {
     const x = rand() * canvas.width, y = rand() * canvas.height, length = 18 + rand() * 50;
-    ctx.strokeStyle = i % 4 ? '#ffffff' : '#7fb1bd';
-    ctx.globalAlpha = 0.35 + rand() * 0.5;
+    ctx.strokeStyle = i % 3 ? '#c4d8d8' : '#4d7c84';
+    ctx.globalAlpha = 0.3 + rand() * 0.45;
     ctx.lineWidth = 1 + rand() * 2.5;
     for (const dy of [-canvas.height, 0, canvas.height]) {
       ctx.beginPath();
@@ -143,12 +150,14 @@ function fallGeometry(): THREE.BufferGeometry {
     if (last) run += Math.hypot(o - last.o, h - last.h);
     last = { o, h };
     const w = FALL.width[0] + (FALL.width[1] - FALL.width[0]) * t;
-    const tone = t < 0.18 ? [0.55, 0.78, 0.84] : t < 0.3 ? [0.82, 0.92, 0.95] : [1.08, 1.1, 1.1];
+    // Darker and glassy at the lip, paler where it breaks up below; shaded toward its edges, so it reads round.
+    const tone = t < 0.18 ? [0.6, 0.72, 0.76] : t < 0.3 ? [0.76, 0.84, 0.86] : [0.9, 0.94, 0.95];
     for (let j = 0; j <= cols; j++) {
       const a = (j / cols) * 2 - 1, bulge = 0.22 * w * (1 - a * a) * (0.4 + 0.6 * t);
       positions.push(FALL.lip.x + ALONG.x * a * w / 2 + FACE.x * (o + bulge), h, FALL.lip.y + ALONG.y * a * w / 2 + FACE.y * (o + bulge));
       uvs.push(j / cols, run / FALL_REACH);
-      colours.push(...tone);
+      const shade = 0.72 + 0.28 * (1 - a * a);
+      colours.push(...tone.map((c) => c * shade));
       if (i && j) {
         const c = i * (cols + 1) + j, b = c - cols - 1;
         index.push(b - 1, c - 1, b, b, c - 1, c);
@@ -487,11 +496,11 @@ export class CitadelAmbience {
     this.foamMap = new THREE.CanvasTexture(foamPicture());
     this.foamMap.colorSpace = THREE.SRGBColorSpace;
     this.foamMap.wrapT = THREE.RepeatWrapping;
-    this.foam = new THREE.Mesh(foamGeometry(), new THREE.MeshBasicMaterial({ map: this.foamMap, transparent: true, depthWrite: false, color: 0xdfe8ea }));
+    this.foam = new THREE.Mesh(foamGeometry(), new THREE.MeshBasicMaterial({ map: this.foamMap, transparent: true, depthWrite: false, color: 0xb4c6c7 }));
     this.foam.name = 'citadel-foam';
     this.foam.renderOrder = 1.2;
 
-    // The fall, unlit (it stays bright in the ravine's shade, as white water does), its picture running down it.
+    // The fall, unlit (it stays lighter than the ravine's shade, as falling water does), its picture running down it.
     this.fallMap = new THREE.CanvasTexture(fallPicture());
     this.fallMap.colorSpace = THREE.SRGBColorSpace;
     this.fallMap.wrapT = THREE.RepeatWrapping;
@@ -503,7 +512,7 @@ export class CitadelAmbience {
     this.sources.push({ x: FALL_FOOT.x - FACE.x * 6, y: FALL_FOOT.y - FACE.y * 6, size: 2.2, rise: 64 });
     const sprayMap = softDisc([[0, 0.55], [0.5, 0.25], [1, 0]]);
     this.spray = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2),
-      new THREE.MeshBasicMaterial({ map: sprayMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xc8d6da }),
+      new THREE.MeshBasicMaterial({ map: sprayMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0x7d9396 }),
       this.sources.length * PUFFS);
     this.spray.name = 'citadel-spray';
     this.spray.renderOrder = 2;

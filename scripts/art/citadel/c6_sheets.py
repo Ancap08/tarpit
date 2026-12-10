@@ -1,10 +1,11 @@
 """Citadel step C6: the review sheets (docs/review/citadel-c6/), from c6Capture.spec.ts's output.
 
-    python3 scripts/art/citadel/c6_sheets.py <after capture dir> <before capture dir> <out dir>
+    python3 scripts/art/citadel/c6_sheets.py <after capture dir> <before capture dir> <out dir> [<first cut capture dir>]
 
 - contact-<view>.jpg: eight frames of the recording, 1.5 s apart, with their time
 - light-<view>.jpg: the same moment on full, on light, and with everything shed (the automatic step down's end)
 - before-after-<view>.jpg: main (before step C6) and this branch, the same moment, full setting
+- tone-<view>.jpg (with a first cut dir): step C6's first cut and the toned-down fall and stream, full setting
 """
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 after, before, out = (Path(p) for p in sys.argv[1:4])
+first = Path(sys.argv[4]) if len(sys.argv) > 4 else None
 out.mkdir(parents=True, exist_ok=True)
 try:
     FONT = ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial Bold.ttf', 30)
@@ -67,3 +69,6 @@ for view in ('upright', 'sideways', 'desktop'):
     if b.exists():
         save(row([label(Image.open(b).convert('RGB'), 'Before (main)'), label(Image.open(after / f'still-{view}-full.png').convert('RGB'), 'After')]),
              f'before-after-{view}.jpg', 3000)
+    if first and (first / f'still-{view}-full.png').exists():
+        save(row([label(Image.open(first / f'still-{view}-full.png').convert('RGB'), 'C6 first cut'), label(Image.open(after / f'still-{view}-full.png').convert('RGB'), 'Toned down')]),
+             f'tone-{view}.jpg', 3000)
