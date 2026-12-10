@@ -12059,3 +12059,20 @@ An independent verifier checked c507028
 - **A scratch search file inside `src/` was picked up by a whole-folder
   `vitest run`** and ran a 10-minute search. Run it by path, or keep such
   files outside the include pattern.
+
+## 2026-12-10: the gate mends itself between waves (level 31)
+
+- **The rule changes no test player's result on level 31.** Only wave 2's
+  trolls reach the gate for the Good, Person and Beginner players; Person
+  and Beginner lose the gate inside that wave, and a fallen gate does not
+  mend. Gate HP up to 7,200 did not change that. The share was set so
+  Good still buys its Repair (0.1; 0.2 removes it). Tuning the rule to
+  matter for a struggling player needs a wave change, left to Kyle.
+- **A new level 31 tip was one character over the 61-character limit**
+  (`src/game/keep/names.test.ts`); caught by `npm test` and shortened.
+- **First draft of the early-call test assumed the gate would not be hit**
+  during the long wave 1 with no towers; goblins reached it. The test now
+  checks only that the gate never rises in a wave.
+- **`npm run test:e2e -- <args>` drops the default `@nightly|@keep-cost`
+  filter** (scripts/test-e2e.ts), so the brief's command runs the nightly
+  tests too.
