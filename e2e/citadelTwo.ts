@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test';
+import type Phaser from 'phaser';
+import type { GameScene } from '../src/game/GameScene';
 import { buildableCells, cellFromKey, CITADEL_FOUR, CITADEL_THREE, CITADEL_TWO, CITADEL_TWO_WALL_SPOTS, type Cell, type MapDef } from '../src/sim';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { api, mapPress, press } from './campaign';
@@ -267,4 +269,30 @@ export async function expectWallSpotTax(page: Page, tier: TierCase, touch = fals
   await press(page, 'wallSite', touch);
   const site = tier.taxed[0];
   expect(await page.evaluate(c => window.__tarpit!.buildAt!(c.col, c.row, 'musketeer').ok, site), 'the paid spot takes a tower').toBe(true);
+}
+
+/** The visible text on each tax chip ('' where a label is hidden because it does not fit), and its box in page pixels. */
+export async function taxChipText(page: Page): Promise<{ text: string; font: number; box: { x: number; y: number; width: number; height: number } }[]> {
+  return page.evaluate(() => {
+    const t = window.__tarpit!;
+    const scene = t.game.scene.getScene('game') as GameScene;
+    const sites = (scene['siegeControls'] as unknown as { sites: { labelObjects: Phaser.GameObjects.Text[]; rect: { x: number; y: number; width: number; height: number } }[] }).sites;
+    return sites.map(site => {
+      const text = site.labelObjects.filter(label => label.visible && label.text).map(label => label.text).join(' ');
+      const a = t.canvasToPage(site.rect.x, site.rect.y), b = t.canvasToPage(site.rect.x + site.rect.width, site.rect.y + site.rect.height);
+      const fit = (b.x - a.x) / site.rect.width;
+      const font = Math.max(0, ...site.labelObjects.filter(label => label.visible && label.text).map(label => label.height * label.scaleY * fit));
+      return { text, font, box: { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y } };
+    });
+  });
+}
+
+/** A Quartering chip shows its price before it is pressed, in a readable size (step T2 verification). */
+export async function expectTaxPriceShown(page: Page, tier: TierCase): Promise<void> {
+  const level = KEEP_LEVELS.find(level => level.id === tier.id)!;
+  if (level.wallSiteTax?.kind !== 'quartering') return;
+  const chips = await taxChipText(page);
+  expect(chips.length).toBe(1);
+  expect(chips[0].text.replace(/\s+/g, ' '), 'the chip shows the price').toContain(String(level.wallSiteTax.price));
+  expect(chips[0].font, 'the price in CSS px').toBeGreaterThanOrEqual(9);
 }

@@ -12230,3 +12230,10 @@ An independent verifier checked c507028
   fell below the 9 CSS px floor; it now breaks onto two lines at 17 px.
 - **Classic traced the Old Keep's unpainted branch over the tier boards**,
   a dark line across 34's shelves; the trace is now for the Old Keep only.
+- **Level 34's Quartering chip showed a coin and no price in 3D** on
+  667x375, 870x300 and upright (found by the T2 verifier). The tier chip
+  asked for "Pay 80" beside the coin; Inter keeps its asked size, so the
+  label did not fit and the button hid it. The new interface's tier chip now
+  shows the price alone beside the coin, and upright, where the chip is a
+  cell wide, the coin is drawn over the price at the device's smallest text.
+  The tier specs read the chip's visible text in every layout.

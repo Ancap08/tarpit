@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../src/game/look3d/camera';
 import { api } from './campaign';
 import { watch } from './actThreePass';
-import { buildOnShapedGround, expectControlsClear, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS, type TierCase } from './citadelTwo';
+import { buildOnShapedGround, expectControlsClear, expectTaxPriceShown, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS, type TierCase } from './citadelTwo';
 
 // Step T1 of the citadel's tiers: level 32 played in grey in the 3D look, through the shared board cameras,
 // on the desktop (mouse), on a phone upright and on its side (touch, and Safari's short page). Each builds
@@ -34,6 +34,7 @@ async function play(page: Page, touch: boolean, landscape: boolean, tier: TierCa
   expect(await cameraPlace(page)).toEqual(placeOf(landscape ? BOARD_CAMERA : PORTRAIT_CAMERA));
   await expectControlsClear(page, '3d', tier);
   await expectWhichRoadShown(page, tier);
+  await expectTaxPriceShown(page, tier);
   await stillTwo(page, '3d-setup', tier);
   await buildOnShapedGround(page, touch, true, tier);
   await expectWallSpotTax(page, tier, touch);

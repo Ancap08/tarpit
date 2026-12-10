@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { api } from './campaign';
 import { watch } from './actThreePass';
-import { buildOnShapedGround, expectControlsClear, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS } from './citadelTwo';
+import { buildOnShapedGround, expectControlsClear, expectWallSpotTax, expectTaxPriceShown, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS } from './citadelTwo';
 
 // Step T1 of the citadel's tiers on a phone (touch), upright and on its side, in Classic: level 32 takes
 // towers by tap on open ground and on a wall spot, refuses the bank, the ravine and the castle, and its
@@ -17,6 +17,7 @@ for (const tier of Object.values(TIERS)) for (const [width, height] of [[390, 84
     // No control covers an open cell (citadelTwo.ts STILL_COVERED is empty after the reshape).
     await expectControlsClear(page, 'classic', tier);
     await expectWhichRoadShown(page, tier);
+    await expectTaxPriceShown(page, tier);
     await stillTwo(page, 'classic-setup', tier);
     await buildOnShapedGround(page, true, false, tier);
     await expectWallSpotTax(page, tier, true);

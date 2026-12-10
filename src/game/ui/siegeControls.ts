@@ -21,6 +21,7 @@ export class SiegeControls {
   private readonly turned: boolean;
   private readonly badges: WindowBadge[] = [];
   private readonly surveyMarks: Phaser.GameObjects.Graphics[] = [];
+  private readonly coinMarks: (Phaser.GameObjects.Graphics | undefined)[] = [];
   private readonly anchors: { button: Button; point: Point; leader?: { site: Point; line: Phaser.GameObjects.Graphics } }[] = [];
   private projection?: number;
   private emptyWindow?: { index: number; until: number };
@@ -71,7 +72,7 @@ export class SiegeControls {
       this.paySign.fillStyle(0xd8ad75).fillCircle(-34, 0, 1.5).fillCircle(34, 0, 1.5);
     }
     const sites = tax?.kind === 'royalSurvey' ? tax.sites : tax ? [tax.site] : [];
-    this.sites = sites.map(site => {
+    this.sites = sites.map((site, siteIndex) => {
       const cell = layout.cellCenter(site);
       const siegePortrait = layout.turned && state.level?.keepRoads === 'both';
       const offset = clean
@@ -105,10 +106,19 @@ export class SiegeControls {
           if (chip) mark.setScale(Math.min(1, chip.height / 32));
           this.surveyMarks.push(mark);
         }
+        // Upright a tier's chip is a cell wide and runs down the wall: its coin is drawn over its price, which keeps the
+        // whole width (beside the coin "80" did not fit and the chip showed the coin alone: T2 verification).
+        const stacked = !!chip && layout.turned && tax?.kind === 'quartering';
         const button = new Button(scene, center(point, width, height), '', pay, {
-          bare: tax?.kind === 'royalSurvey', icon: tax?.kind === 'royalSurvey' ? undefined : 'coin',
-          fontSize: `${labelSize}px`, semibold: true, sound: null,
+          bare: tax?.kind === 'royalSurvey', icon: tax?.kind === 'royalSurvey' || stacked ? undefined : 'coin',
+          // Inter keeps its asked size (deviceText.ts), so the narrow chip asks for the device's smallest text.
+          fontSize: stacked ? '1px' : `${labelSize}px`, semibold: true, sound: null, ...(stacked ? { labelY: height * .7 } : {}),
         });
+        if (stacked) {
+          const coin = scene.add.graphics().setVisible(false).setDepth(button.labelObjects[0].depth);
+          glyph(coin, 'coin', 0, 0, Math.min(22, width * .7), Number.parseInt(String(button.labelObjects[0].style.color).slice(1, 7), 16));
+          this.coinMarks[siteIndex] = coin;
+        }
         this.anchors.push({ button, point });
         return button;
       }
@@ -183,8 +193,11 @@ export class SiegeControls {
     const tax = state.wallSiteTax;
     // A tier's chip upright is a cell wide: its price on two lines (step T2).
     const pay = tax?.kind === 'quartering' ? SIEGE_TEXT.pay(tax.price) : '';
+    // The new interface's tier chip carries the coin, so its price stands beside it alone: "Pay 80" did not fit
+    // beside the coin on a phone and the button showed the coin with no price (T2 verification).
     const text = tax?.kind === 'quartering'
-      ? this.tier ? this.turned ? pay.replace(' ', '\n') : pay : this.framed ? pay : `${SIEGE_TEXT.quartering}\n${pay}`
+      ? this.tier ? this.clean ? String(tax.price) : this.turned ? pay.replace(' ', '\n') : pay
+        : this.framed ? pay : `${SIEGE_TEXT.quartering}\n${pay}`
       : this.framed || this.tier ? '' : SIEGE_TEXT.survey;
     for (const [index, site] of this.sites.entries()) {
       site.setShown(shown && !!tax);
@@ -193,6 +206,12 @@ export class SiegeControls {
         site.setFontSize(this.turned ? '17px' : '14px');
       }
       else if (this.framed && !this.clean) site.setFontSize('18px');
+      const coin = this.coinMarks[index];
+      if (coin) {
+        const { x, y, width, height } = site.rect;
+        coin.setVisible(site.isShown).setPosition(x + width / 2, y + height * .3);
+        coin.setAlpha(quarteringStatus(state).ok ? 1 : .45);
+      }
       const mark = this.surveyMarks[index];
       if (mark) {
         const { x, y, width, height } = site.rect;

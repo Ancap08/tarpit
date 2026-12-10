@@ -3,7 +3,7 @@ import { api, press } from './campaign';
 import { onScreen } from './campaignScreens';
 import { waitForFirstScreen } from './title';
 import { watch } from './actThreePass';
-import { buildOnShapedGround, expectControlsClear, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS } from './citadelTwo';
+import { buildOnShapedGround, expectControlsClear, expectWallSpotTax, expectTaxPriceShown, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS } from './citadelTwo';
 
 // Step T1 of the citadel's tiers on the desktop, in Classic (Classic and Painted players see it): level 32
 // opens on tier two's board, takes towers by click on open ground and on a wall spot and none on the bank,
@@ -30,6 +30,7 @@ for (const tier of [TIERS[33], TIERS[34]]) {
     expect(await api(page, t => t.layout())).toBe('landscape');
     await expectControlsClear(page, 'classic', tier);
     await expectWhichRoadShown(page, tier);
+    await expectTaxPriceShown(page, tier);
     await stillTwo(page, 'classic-setup', tier);
     await buildOnShapedGround(page, false, false, tier);
     await expectWallSpotTax(page, tier);
