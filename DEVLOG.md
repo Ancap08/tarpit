@@ -12268,3 +12268,25 @@ An independent verifier checked c507028
   still listed levels 33 and 34 (missed in T2) and now 35; it leaves out every
   tier level. The 3D field walk and contrast specs read every 3D enemy kind,
   which now includes the ram; the ram is checked on its ramp instead.
+
+## 2026-12-10: citadel tiers, step T3 fix round
+
+- **`npm run test:e2e` exited 1 and the T3 report missed it.** The full run
+  was given spec paths, which makes the runner skip its `@keep-cost` stage,
+  and that stage waited for the Old Keep's build sites. The full run is now
+  `npm run test:e2e` with no arguments; the stage has a tier-five case.
+- **Empty loops dropped 56 level-35 tests with no skip.** Loops over "the
+  levels on map `keep`" generated nothing once 35 moved, and the T3 README
+  said the cases were unchanged. They run on 32 to 35 now, and
+  `e2e/casesOf.ts` registers a failing test when a generator has no cases.
+- **The ported cases found three faults on the tiers** that no test had
+  reached since T1/T2: tax chips under 44 px by touch, the new interface's
+  last-wave preview hidden at 960x580 and 1024x768 on 35, and the upright
+  gate plate over the second road on 33 and 35. They are expected failures
+  ("open finding") until a decision; a first try at keeping both roads clear
+  in the gate's placement found no clear corner and was reverted.
+- **A tier gate looked the same fallen and whole in 3D**: the camera looks
+  over the wall, and a leaf lying in the yard sat where the standing one had.
+  It now falls outward over the road.
+- **A crowd of 152 px was a wrong figure** taken from a wrong road distance;
+  the held crowd stacks within 32 px in Classic and 4 px in 3D.
