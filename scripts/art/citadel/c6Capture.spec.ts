@@ -1,0 +1,136 @@
+// Citadel step C6: level 31's water, glow and spray in the running game, for
+// the review (docs/review/citadel-c6/README.md). Not part of the game's test
+// suite; run by hand (c6-capture.config.ts). Writes into OUT (default
+// docs/review/citadel-c6/capture):
+//   MODE=stills  still-<view>-<setting>.png: mid-game (six towers, enemies on the road, the bridge and the
+//                gate), on full, on light, and with every effect shed (what the automatic step down can reach);
+//                bare-<view>.png before the first wave
+//   MODE=record  rec-<view>/NNNN.png: the game stepped two ticks a frame (30 frames a second of game time) for
+//                SECONDS, mid-game, full setting: frames for ffmpeg (an MP4 for the owner's phone)
+// Reads the game only through window.__tarpit (test mode), so the frames are the same on every run.
+import { test, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { api } from '../../../e2e/campaign';
+import { openCitadel } from '../../../e2e/citadel';
+
+const OUT = process.env.OUT ?? 'docs/review/citadel-c6/capture';
+const MODE = process.env.MODE ?? 'stills';
+const SECONDS = Number(process.env.SECONDS ?? 12);
+
+/** Round five's six towers. */
+const TOWERS: [number, number, string][] = [
+  [12, 6, 'longbow'], [29, 6, 'mortar'], [13, 5, 'musketeer'], [19, 8, 'cannon'], [20, 11, 'tarpit'], [24, 8, 'firepot'],
+];
+/** Enemies by distance along the road (the bridge runs from about 1150 to 1300 px in; the gate is at 1324). */
+const ENEMIES: [number, string][] = [
+  [60, 'goblin'], [160, 'wolf'], [260, 'goblin'], [360, 'troll'], [470, 'goblin'], [600, 'shieldbearer'], [720, 'goblin'],
+  [850, 'wolf'], [960, 'goblin'], [1060, 'troll'], [1120, 'goblin'], [1165, 'goblin'], [1200, 'shieldbearer'],
+  [1235, 'goblin'], [1265, 'wolf'], [1295, 'goblin'],
+];
+
+const VIEW3D = `(window.__tarpit.game.scene.getScene('game').view3d)`;
+
+async function open3d(page: Page, touch = true): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
+  await openCitadel(page, touch, '');
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+}
+
+async function setQuality(page: Page, quality: 'full' | 'light'): Promise<void> {
+  await page.evaluate(`${VIEW3D}.setQuality('${quality}')`);
+  await api(page, t => t.step!(0));
+}
+
+/** Six towers and the enemies on the road, kept alive; the gate standing. */
+async function setUp(page: Page): Promise<void> {
+  await page.evaluate(([towers, enemies]) => {
+    const t = window.__tarpit!;
+    t.state!().gold = 5000;
+    for (const [c, r, type] of towers as [number, number, never][]) if (!t.buildAt!(c, r, type).ok) throw new Error(`build ${c},${r}`);
+    if (!t.startWave!().ok) throw new Error('wave');
+    t.spawnHorde!((enemies as unknown[]).length);
+    const s = t.state!();
+    s.lives = 1000;
+    const list = s.enemies.slice(-(enemies as unknown[]).length);
+    s.enemies.length = 0;
+    (enemies as [number, never][]).forEach(([d, type], i) => {
+      const e = list[i];
+      e.distance = d;
+      e.type = type;
+      e.hp = 100_000;
+      e.maxHp = 100_000;
+      e.id = 100_000 + i;
+      s.enemies.push(e);
+    });
+    t.step!(1);
+  }, [TOWERS, ENEMIES] as const);
+  await page.waitForTimeout(300);
+}
+
+/** Keep the walkers alive and the gate standing, then step the game `ticks`. */
+async function play(page: Page, ticks: number): Promise<void> {
+  await page.evaluate((ticks) => {
+    const t = window.__tarpit!, s = t.state!();
+    s.lives = 1000;
+    for (const e of s.enemies) e.hp = Math.max(e.hp, 50_000);
+    if (s.gate) s.gate.hp = s.gate.maxHp;
+    // Those at the gate walk back to the bridge's far end, so the bridge stays busy.
+    for (const e of s.enemies) if (e.distance > 1310) e.distance -= 170;
+    t.step!(ticks);
+  }, ticks);
+}
+
+const VIEWS = [
+  ['upright', { width: 390, height: 844 }, 2],
+  ['sideways', { width: 844, height: 390 }, 2],
+  ['desktop', { width: 1280, height: 800 }, 1],
+] as const;
+
+for (const [name, viewport, scale] of VIEWS) {
+  test.describe(name, () => {
+    test.use({ viewport, deviceScaleFactor: scale, hasTouch: name !== 'desktop', isMobile: name !== 'desktop' });
+
+    test(`stills of level 31 ${name}`, async ({ page }) => {
+      test.skip(MODE !== 'stills');
+      mkdirSync(OUT, { recursive: true });
+      await open3d(page, name !== 'desktop');
+      await setQuality(page, 'full');
+      await page.waitForTimeout(500);
+      await api(page, t => t.step!(30));
+      await page.screenshot({ path: `${OUT}/bare-${name}.png` });
+      await setUp(page);
+      await play(page, 90);
+      const states: Record<string, unknown> = {};
+      for (const setting of ['full', 'light'] as const) {
+        await setQuality(page, setting);
+        await page.waitForTimeout(400);
+        await api(page, t => t.step!(0));
+        states[setting] = await page.evaluate(() => window.__tarpit!.look3d!()!.ambience);
+        await page.screenshot({ path: `${OUT}/still-${name}-${setting}.png` });
+      }
+      // Everything the automatic step down can shed (the light setting, then the foam's motion and the flicker).
+      await setQuality(page, 'light');
+      await page.evaluate(`${VIEW3D}.shedNext() && ${VIEW3D}.shedNext()`);
+      await api(page, t => t.step!(0));
+      states.shedAll = await page.evaluate(() => window.__tarpit!.look3d!()!.ambience);
+      await page.screenshot({ path: `${OUT}/still-${name}-shed-all.png` });
+      writeFileSync(`${OUT}/states-${name}.json`, JSON.stringify(states, null, 2));
+    });
+
+    test(`recording of level 31 ${name}`, async ({ page }) => {
+      test.skip(MODE !== 'record' || name === 'desktop');
+      const dir = `${OUT}/rec-${name}`;
+      mkdirSync(dir, { recursive: true });
+      await open3d(page, true);
+      await setQuality(page, 'full');
+      await page.waitForTimeout(500);
+      await setUp(page);
+      await play(page, 120);
+      await page.waitForTimeout(300);
+      for (let f = 0; f < SECONDS * 30; f++) {
+        await play(page, 2);
+        await page.screenshot({ path: `${dir}/${String(f).padStart(4, '0')}.png` });
+      }
+    });
+  });
+}

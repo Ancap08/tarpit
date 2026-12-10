@@ -20,6 +20,16 @@ import { CITADEL_CELLS, openCitadel } from './citadel';
 //   contrast.ts), pinned for both settings.
 // - Every cell builds by tap on the art.
 // - Triangles and frame times with 40 enemies and 6 towers (@nightly).
+// Step C6 (moving water, glow and spray, src/game/look3d/citadel/ambience.ts):
+// - The sight check above also casts at the new standing pieces (the flames,
+//   the waterfall and its spray): they hide no cell top and no road either.
+// - The effects are there on the full setting; the light setting drops the
+//   spray, and each step down after it the foam's motion, then the flicker
+//   (the scope's order), by hand in test mode and by the speed gauge in live
+//   play; everything is timed in sim ticks, so it holds still while the game
+//   does not tick and a test draws the same picture every time; under reduced
+//   motion the flames hold still and there is no spray, and the water flows,
+//   as Riverbend's does.
 
 type P = { x: number; y: number; h: number };
 type Sight = { art: boolean[]; grey: boolean[] };
@@ -195,6 +205,120 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
     });
   });
 }
+
+type Ambience = { water: number; fall: number; foam: number; spray: number; flames: number; patches: number; flicker: boolean; shed: string[] };
+const ambience = (page: Page) => page.evaluate(() => (window.__tarpit!.look3d!() as unknown as { ambience: Ambience | null }).ambience);
+
+test.describe('level 31\'s water, glow and spray (step C6)', () => {
+  test.use({ viewport: SIDEWAYS, hasTouch: true, isMobile: true });
+
+  test('are there on full; light drops the spray, then each step the foam\'s motion, then the flicker; still when the game is', async ({ page }) => {
+    await open3d(page, true);
+    await quality(page, 'full');
+    const full = (await ambience(page))!;
+    // 33 braziers and 10 cressets (two on each tier's gatehouse) in the art; a patch on the stone under each
+    // brazier, on each wall's face under its brazier, and on the drum under each cresset.
+    expect(full).toMatchObject({ spray: 9, flames: 43, flicker: true, shed: [] });
+    expect(full.patches).toBeGreaterThan(43);
+    // Timed in sim ticks: nothing moves while the game does not tick (paused, or a test that steps it by hand).
+    await page.waitForTimeout(400);
+    expect(await ambience(page)).toEqual(full);
+    await api(page, t => t.step(60));
+    const later = (await ambience(page))!;
+    expect(later.water).toBeGreaterThan(full.water);
+    expect(later.fall).toBeGreaterThan(full.fall);
+    expect(later.foam).toBeGreaterThan(full.foam);
+
+    // The light setting: no spray; the foam moves and the flames flicker.
+    await quality(page, 'light');
+    const light = (await ambience(page))!;
+    expect(light).toMatchObject({ spray: 0, flames: 43, flicker: true, shed: ['spray'] });
+    // Each step down past the light setting (the speed gauge's, view.ts shedNext): the foam's motion, then the flicker.
+    expect(await page.evaluate(`${VIEW}.shedNext()`)).toBe(true);
+    const still = (await ambience(page))!;
+    expect(still.shed).toEqual(['spray', 'foam']);
+    expect(still.flicker).toBe(true);
+    await api(page, t => t.step(60));
+    const held = (await ambience(page))!;
+    expect(held.foam).toBe(still.foam);
+    expect(held.water).toBeGreaterThan(still.water);
+    expect(await page.evaluate(`${VIEW}.shedNext()`)).toBe(true);
+    expect(await ambience(page)).toMatchObject({ spray: 0, flicker: false, shed: ['spray', 'foam', 'flicker'] });
+    // Nothing more to shed; the flames and the patches are still drawn, and the water still flows.
+    expect(await page.evaluate(`${VIEW}.shedNext()`)).toBe(false);
+    expect(await ambience(page)).toMatchObject({ flames: 43, patches: full.patches });
+    // Back to full: all of it again.
+    await quality(page, 'full');
+    expect(await ambience(page)).toMatchObject({ spray: 9, flicker: true, shed: [] });
+    // The full setting has nothing to shed by step.
+    expect(await page.evaluate(`${VIEW}.shedNext()`)).toBe(false);
+  });
+
+  test.describe('under reduced motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'reduce' } });
+    test('the flames hold still and there is no spray; the water and the fall run, as Riverbend\'s water does', async ({ page }) => {
+      await open3d(page, true);
+      await quality(page, 'full');
+      const a = (await ambience(page))!;
+      expect(a).toMatchObject({ spray: 0, flicker: false, flames: 43 });
+      await api(page, t => t.step(60));
+      const b = (await ambience(page))!;
+      expect(b.water).toBeGreaterThan(a.water);
+      expect(b.fall).toBeGreaterThan(a.fall);
+    });
+  });
+
+  test('in live play the speed gauge steps down in the scope\'s order: grade, light (spray), foam motion, flicker', async ({ page }) => {
+    // Live play (no ?test=1), so the gauge may step down: the owner's own way in (?owner=1, levels 1 to 30
+    // won, Act Four's page of the map), ?perf=1 for the frame-gap hook (e2e/look3d.ts stepDownBySlowFrames does
+    // the same on the Meadow).
+    test.setTimeout(240_000);
+    await page.addInitScript(() => {
+      if (localStorage.getItem('tarpit.campaign')) return;
+      localStorage.setItem('tarpit.look', '3d');
+      localStorage.setItem('tarpit.campaign', JSON.stringify({ v: 2, stars: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 1, 3])) }));
+      localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
+      localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","fourthAct"]');
+      localStorage.setItem('tarpit.seenSiegeTips', '[31]');
+    });
+    await page.goto('/?owner=1&perf=1');
+    const tap = async (key: string) => {
+      await page.waitForFunction((key) => !!window.__tarpit?.uiRects?.()[key], key, { timeout: 60_000 });
+      await press(page, key, true);
+    };
+    await page.waitForFunction(() => window.__tarpit?.titleReady?.());
+    await tap('title:campaign');
+    // The map opens on Act Three (the last level won); level 31 is on Act Four's page.
+    await tap('title:act:4');
+    await tap('title:stop:31');
+    await tap('title:play');
+    await page.waitForFunction(() => (window.__tarpit?.look3d?.() as unknown as { ambience: unknown } | null)?.ambience, undefined, { timeout: 90_000 });
+    expect(await page.evaluate(() => window.__tarpit!.state?.())).toBeUndefined();
+    // Fast frames first, so a slow runner does not step down on its own; then every frame 900 ms long (look3d.ts).
+    await page.evaluate(() => window.__tarpit!.look3dFrameGap!(10));
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      const note = () => {
+        const view = window.__tarpit!.look3d!() as unknown as { quality: string; graded: boolean; ambience: Ambience };
+        const now = `${view.quality}${view.graded ? ' graded' : ''} [${view.ambience.shed.join(',')}]`;
+        if (seen[seen.length - 1] !== now) seen.push(now);
+        requestAnimationFrame(note);
+      };
+      note();
+      window.__tarpit!.look3dFrameGap!(900);
+    });
+    await page.waitForFunction(() => (window.__tarpit!.look3d!() as unknown as { ambience: Ambience }).ambience.shed.length === 3, undefined, { timeout: 0, polling: 'raf' });
+    const seen = await page.evaluate(() => {
+      window.__tarpit!.look3dFrameGap!(null);
+      return (window as unknown as { seen: string[] }).seen;
+    });
+    expect(seen).toEqual(['full graded []', 'full []', 'light [spray]', 'light [spray,foam]', 'light [spray,foam,flicker]']);
+    const readout = await page.evaluate(() => document.querySelector<HTMLElement>('[data-look3d-perf] span')?.textContent ?? '');
+    // The readout is rewritten every 30th frame; its stepped lines name each step when it has caught up.
+    if (readout.includes('flicker off')) expect(readout).toMatch(/stepped: foam off at \d+ s[^\n]*\nstepped: flicker off at \d+ s/);
+  });
+});
 
 /** Round five's six towers (docs/review/citadel-stills/round-5/grey_capture.spec.ts). */
 const TOWERS = [[12, 6, 'longbow'], [29, 6, 'mortar'], [13, 5, 'musketeer'], [19, 8, 'cannon'], [20, 11, 'tarpit'], [24, 8, 'firepot']] as const;
