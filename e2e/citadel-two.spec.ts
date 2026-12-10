@@ -3,7 +3,7 @@ import { api, press } from './campaign';
 import { onScreen } from './campaignScreens';
 import { waitForFirstScreen } from './title';
 import { watch } from './actThreePass';
-import { buildOnShapedGround, expectControlsClear, openTierTwo, shakeAPillowWindow, stillTwo } from './citadelTwo';
+import { buildOnShapedGround, expectControlsClear, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS } from './citadelTwo';
 
 // Step T1 of the citadel's tiers on the desktop, in Classic (Classic and Painted players see it): level 32
 // opens on tier two's board, takes towers by click on open ground and on a wall spot and none on the bank,
@@ -20,6 +20,24 @@ test('level 32 on tier two in Classic, by mouse', async ({ page }) => {
   await shakeAPillowWindow(page);
   expect(errors).toEqual([]);
 });
+
+// Step T2: levels 33 and 34 the same, on tiers three and four; the next-wave line names both roads, and the
+// Royal Survey and Quartering act on wall spots.
+for (const tier of [TIERS[33], TIERS[34]]) {
+  test(`level ${tier.id} on its tier in Classic, by mouse`, async ({ page }) => {
+    const errors = watch(page);
+    await openTierTwo(page, false, '&look=classic', tier);
+    expect(await api(page, t => t.layout())).toBe('landscape');
+    await expectControlsClear(page, 'classic', tier);
+    await expectWhichRoadShown(page, tier);
+    await stillTwo(page, 'classic-setup', tier);
+    await buildOnShapedGround(page, false, false, tier);
+    await expectWallSpotTax(page, tier);
+    await stillTwo(page, 'classic-built', tier);
+    await shakeAPillowWindow(page, false, tier);
+    expect(errors).toEqual([]);
+  });
+}
 
 // Step T1 fix round: a save written before level 32 moved to tier two (the format of base 1d898b8, which this
 // change does not touch: src/sim/campaignProgress.ts) still shows its stars for level 32 on the map.

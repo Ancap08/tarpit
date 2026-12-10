@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { OPEN_BERM, OPEN_SHELF, OPEN_YARD, openTierTwo, WALL_SPOT } from './citadelTwo';
+import { openTierTwo, TIERS } from './citadelTwo';
 
 // Step T1 fix round (2026-12-10): on level 32's board in the 3D look a tower stands on the drawn ground, on a
 // shelf, on the berm and on a wall spot, measured: the lowest point of each figure's meshes against the ground's
 // height under the cell (the relief the ground mesh is built from, tierTwo.ts; src/game/look3d/citadel/tierTwo.test.ts
-// pins the drawn ground to it at every open cell), and its root at that height.
+// pins the drawn ground to it at every open cell), and its root at that height. Step T2: levels 33 and 34 the same
+// (look3d/citadel/tiers.test.ts pins their drawn ground).
 
-const CELLS = [['shelf', OPEN_SHELF], ['berm', OPEN_BERM], ['yard shelf', OPEN_YARD], ['wall spot', WALL_SPOT]] as const;
 // The towers the view stands as figures (the others are machines, look3d/machines.ts).
 const TYPES = ['musketeer', 'longbow'] as const;
 
@@ -37,12 +37,13 @@ function footing(page: Page) {
   });
 }
 
-for (const [name, viewport, touch] of [['desktop', { width: 960, height: 580 }, false], ['upright', { width: 390, height: 844 }, true]] as const) {
-  test.describe(`level 32 in 3D, ${name}`, () => {
+for (const tier of Object.values(TIERS)) for (const [name, viewport, touch] of [['desktop', { width: 960, height: 580 }, false], ['upright', { width: 390, height: 844 }, true]] as const) {
+  const CELLS = [['shelf', tier.shelf], ['berm', tier.berm], ['yard shelf', tier.yard], ['wall spot', tier.spot]] as const;
+  test.describe(`level ${tier.id} in 3D, ${name}`, () => {
   test.use({ viewport, hasTouch: touch, isMobile: touch });
   test('towers stand on the drawn ground on a shelf, the berm and a wall spot', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
-    await openTierTwo(page, touch, '');
+    await openTierTwo(page, touch, '', tier);
     await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
     for (const type of TYPES) {
       await page.evaluate(({ cells, type }) => {
@@ -54,7 +55,7 @@ for (const [name, viewport, touch] of [['desktop', { width: 960, height: 580 }, 
       }, { cells: CELLS.map(([, c]) => c), type });
       await page.waitForTimeout(400);
       const f = await footing(page);
-      console.log(`FOOT ${name} ${type}: ${JSON.stringify(f)}`);
+      console.log(`FOOT ${tier.id} ${name} ${type}: ${JSON.stringify(f)}`);
       for (const [where, c] of CELLS) {
         const m = f[`${c.col},${c.row}`];
         expect(m, `${type} on the ${where}`).toBeDefined();

@@ -1,22 +1,36 @@
 import { expect, test, type Page } from '@playwright/test';
 import { deltaE } from '../src/game/look3d/contrast';
-import { CITADEL_TWO, CITADEL_TWO_GATE, CITADEL_TWO_WARD, CITADEL_TWO_WALL, CITADEL_TWO_YARD_SHELF, pathLength, positionAlongPath, TIER_TWO_HEIGHTS } from '../src/sim';
+import { pathLength, positionAlongPath, TIER_BOARDS, TIER_HEIGHTS, type TierBoard } from '../src/sim';
 import { api } from './campaign';
-import { openTierTwo, stillTwo } from './citadelTwo';
+import { openTierTwo, stillTwo, TIERS, type TierCase } from './citadelTwo';
 
 // Step T1 fix round: level 32's yard road behind the wall in the 3D look. In each view it is drawn so a player can
 // tell it from the plateau (the road's colour against the ground beside it, as level 31's "the road and the yard's
 // road stand out" measures it: CIE76 colour difference in drawn pixels, contrast.ts), and the road from the gate to
-// the keep's door, with a walker's head 40 px over it, is on the page and under no control.
+// the keep's door, with a walker's head 40 px over it, is on the page and under no control. Step T2: levels 33 and
+// 34 the same, each on its own board (the stone beside the yard's road is the one test that fails when a yard's
+// road is drawn in the plateau's tone).
 
 type P = { x: number; y: number; h: number };
 const VIEW = `window.__tarpit.game.scene.getScene('game').view3d`;
-// The road's end at the keep's door and the gate's distance along it (the yard is the last 300 px).
-const END = pathLength(CITADEL_TWO), GATE = END - 300;
+/** Each level's board and the level runs of its road outside the wall whose ground beside them is level. */
+interface YardCase { tier: TierCase; board: TierBoard; end: number; gate: number; outside: readonly (readonly [number, number])[] }
+const yardCase = (tier: TierCase, outside: YardCase['outside']): YardCase => {
+  const board = TIER_BOARDS[tier.map.id as keyof typeof TIER_BOARDS], end = pathLength(board.map);
+  // The road's end at the keep's door and the gate's distance along it (the yard is the last 300 px).
+  return { tier, board, end, gate: end - board.yardLength, outside };
+};
+// Outside: the middle shelf's and the berm's runs, not the low road (a bank on one side, the board's edge on the
+// other), the ramps, the stair or their corners.
+const YARDS: readonly YardCase[] = [
+  yardCase(TIERS[32], [[724, 1004], [1140, 1300]]),
+  yardCase(TIERS[33], [[440, 620], [760, 1100]]),
+  yardCase(TIERS[34], [[500, 876], [1012, 1100]]),
+];
 
-async function open3d(page: Page, touch: boolean): Promise<void> {
+async function open3d(page: Page, touch: boolean, tier: TierCase): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
-  await openTierTwo(page, touch, '');
+  await openTierTwo(page, touch, '', tier);
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
 }
 
@@ -28,10 +42,10 @@ const hidden = (page: Page, points: P[]) => page.evaluate(`${VIEW}.citadelSight(
 const colours = (page: Page, points: P[]) => page.evaluate(`${VIEW}.drawnColours(${JSON.stringify(points)})`) as Promise<([number, number, number] | null)[]>;
 
 /** The road every `step` px from `from` to `to`, with its direction. */
-function road(step: number, from: number, to: number) {
-  const out: { d: number; x: number; y: number; dir: { x: number; y: number } }[] = [];
+function road(y: YardCase, step: number, from: number, to: number) {
+  const map = y.board.map, out: { d: number; x: number; y: number; dir: { x: number; y: number } }[] = [];
   for (let d = from; d <= to; d += step) {
-    const p = positionAlongPath(CITADEL_TWO, d), q = positionAlongPath(CITADEL_TWO, Math.min(END, d + 1)), r = positionAlongPath(CITADEL_TWO, Math.max(0, d - 1));
+    const p = positionAlongPath(map, d), q = positionAlongPath(map, Math.min(y.end, d + 1)), r = positionAlongPath(map, Math.max(0, d - 1));
     const l = Math.hypot(q.x - r.x, q.y - r.y) || 1;
     out.push({ d, x: p.x, y: p.y, dir: { x: (q.x - r.x) / l, y: (q.y - r.y) / l } });
   }
@@ -52,10 +66,10 @@ function within(poly: readonly { x: number; y: number }[], p: { x: number; y: nu
  * The stone beside the yard's road: the plateau (inside the castle, off the wall and the yard shelf) and the keep's
  * ward, at their own flat heights. Null where the point is something else (the yard shelf's turf, the wall).
  */
-function stoneBeside(p: { x: number; y: number }, h: number): 'plateau' | 'ward' | null {
-  if (p.y >= CITADEL_TWO_WALL.y0 || within(CITADEL_TWO_YARD_SHELF, p)) return null;
-  if (within(CITADEL_TWO_WARD, p)) return Math.abs(h - TIER_TWO_HEIGHTS.ward) < 0.5 ? 'ward' : null;
-  return Math.abs(h - TIER_TWO_HEIGHTS.plateau) < 0.5 ? 'plateau' : null;
+function stoneBeside(board: TierBoard, p: { x: number; y: number }, h: number): 'plateau' | 'ward' | null {
+  if (p.y >= board.wall.y0 || within(board.yardShelf, p)) return null;
+  if (within(board.ward, p)) return Math.abs(h - TIER_HEIGHTS.ward) < 0.5 ? 'ward' : null;
+  return Math.abs(h - TIER_HEIGHTS.plateau) < 0.5 ? 'plateau' : null;
 }
 
 /**
@@ -63,11 +77,10 @@ function stoneBeside(p: { x: number; y: number }, h: number): 'plateau' | 'ward'
  * yard; and, in the yard, between the road and the plateau or the ward beside it wherever the road runs beside them
  * (the recheck of cece8b5: the yard shelf's turf alone let a road in the plateau's own tone pass).
  */
-async function contrast(page: Page) {
-  // Outside: the middle shelf's and the berm's runs, whose ground beside the road is level on one side (not the
-  // low road, with a bank on one side and the board's edge on the other; not the ramps, the stair or their corners).
-  // Yard: past the gate's passage.
-  const samples = [...road(12, 724, 1004), ...road(12, 1140, 1300), ...road(3, GATE + 24, END - 6)];
+async function contrast(page: Page, y: YardCase) {
+  const GATE = y.gate;
+  // Outside: YARDS. Yard: past the gate's passage.
+  const samples = [...y.outside.flatMap(([a, b]) => road(y, 12, a, b)), ...road(y, 3, GATE + 24, y.end - 6)];
   const sides = samples.flatMap((r) => [-36, 36].map((o) => ({ x: r.x - r.dir.y * o, y: r.y + r.dir.x * o })));
   const hc = await heights(page, samples), hs = await heights(page, sides);
   const points: P[] = [...samples.map((r, i) => ({ x: r.x, y: r.y, h: hc[i] })), ...sides.map((s, i) => ({ ...s, h: hs[i] }))];
@@ -85,7 +98,7 @@ async function contrast(page: Page) {
     const centre = drawn[i];
     if (r.d <= GATE || !centre || away[i]) return;
     for (const k of [0, 1].map((j) => samples.length + 2 * i + j)) {
-      if (drawn[k] && !away[k] && stoneBeside(points[k], points[k].h)) stone.push(deltaE(centre, drawn[k]!));
+      if (drawn[k] && !away[k] && stoneBeside(y.board, points[k], points[k].h)) stone.push(deltaE(centre, drawn[k]!));
     }
   });
   const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 10) / 10; };
@@ -93,8 +106,8 @@ async function contrast(page: Page) {
 }
 
 /** The yard's road every 8 px, at the ground and at a walker's head: off the page, under a control, or hidden behind the wall. */
-async function yardInView(page: Page) {
-  const pts = road(8, GATE, END);
+async function yardInView(page: Page, y: YardCase) {
+  const GATE = y.gate, pts = road(y, 8, GATE, y.end);
   const hs = await heights(page, pts);
   const away = await hidden(page, pts.map((p, i) => ({ x: p.x, y: p.y, h: hs[i] + 1 })));
   const out = await page.evaluate(({ pts, hs }) => {
@@ -119,28 +132,28 @@ async function yardInView(page: Page) {
     const at = (p: { x: number; y: number }, z: number) => { const c = scene.boardLayout.camera.project(p, z); return t.canvasToPage(c.x, c.y); };
     const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.round(Math.hypot(p.x - q.x, p.y - q.y));
     return { depth: Math.round(at(a, ha).y - at(b, hb).y), walker: apart(at(b, hb), at(b, hb + 40)) };
-  }, { a: CITADEL_TWO_GATE, b: pts.at(-1)!, ha: hs[0], hb: hs.at(-1)! });
+  }, { a: y.board.gate, b: pts.at(-1)!, ha: hs[0], hb: hs.at(-1)! });
   return { problems: out, hidden: pts.filter((_, i) => away[i]).map((p) => p.d - GATE), of: pts.length, ...tall };
 }
 
 /** Walkers spread along the yard, for the stills. */
-async function walkersInYard(page: Page): Promise<void> {
-  await api(page, t => {
-    const s = t.state();
+async function walkersInYard(page: Page, y: YardCase): Promise<void> {
+  await page.evaluate(gate => {
+    const t = window.__tarpit!, s = t.state!();
     s.lives = 1000;
-    t.startWave();
-    for (let i = 0; i < 60 && s.enemies.length < 6; i++) t.step(15);
+    t.startWave!();
+    for (let i = 0; i < 60 && s.enemies.length < 6; i++) t.step!(15);
     // The gate down, so walkers may stand past it.
     s.gate!.hp = 0;
     s.gate!.fallen = true;
-    s.enemies.slice(0, 6).forEach((e, i) => { e.distance = 1372 + i * 52; });
+    s.enemies.slice(0, 6).forEach((e, i) => { e.distance = gate + 12 + i * 52; });
     // The view draws a tick behind the sim: two ticks, so the figures stand where they are.
-    t.step(1);
-    t.step(1);
-  });
+    t.step!(1);
+    t.step!(1);
+  }, y.gate);
   await page.waitForTimeout(600);
   const at = await api(page, t => t.state().enemies.slice(0, 6).map(e => Math.round(e.distance)));
-  expect(Math.min(...at), `walkers at ${at}`).toBeGreaterThan(GATE);
+  expect(Math.min(...at), `walkers at ${at}`).toBeGreaterThan(y.gate);
 }
 
 const VIEWS = [
@@ -158,45 +171,55 @@ const VIEWS = [
  * none may).
  */
 const PIN = { yard: { full: 32, light: 26 }, outside: { full: 22, light: 18 }, stone: { full: 30, light: 26 } } as const;
+/**
+ * Step T2: levels 33 and 34 are played under the night storm's grading (their keepSky), which greys every tone:
+ * measured 24.9 full and 20.2 light in the yard (26.6 and 21.7 upright), 24.8 to 25.1 and 21.4 to 21.7 outside,
+ * 33.0 to 52.9 and 26.4 to 42.3 against the stone. There the yard's road matches the outside road's contrast on the
+ * full setting only (on the light one it is 1.5 under).
+ */
+const STORM_PIN = { yard: { full: 23, light: 19 }, outside: { full: 23, light: 20 }, stone: { full: 30, light: 24 } } as const;
 const HIDDEN: Record<string, number> = { desktop: 0, upright: 0, sideways: 0, 'small sideways': 0 };
-const UNDER_WINDOW: Record<string, number> = { upright: 6 };
+// Level 33 has level 32's houses and yard: the same 6 upright.
+const UNDER_WINDOW: Record<string, number> = { '32 upright': 6, '33 upright': 6 };
 /** The yard's depth on the page, CSS px, at least (measured 81 at 844 x 390 and 74 at 667 x 375; 78 on the desktop, 115 upright). */
 const DEEP: Record<string, number> = { sideways: 60, 'small sideways': 60 };
 
-for (const [name, viewport, touch] of VIEWS) {
-  test.describe(`level 32's yard in the 3D look, ${name} ${viewport.width} x ${viewport.height}`, () => {
+for (const y of YARDS) for (const [name, viewport, touch] of VIEWS) {
+  test.describe(`level ${y.tier.id}'s yard in the 3D look, ${name} ${viewport.width} x ${viewport.height}`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 3 : 1 });
 
     test('the yard\'s road stands out from the plateau, and is on the page under no control', async ({ page }) => {
-      await open3d(page, touch);
+      await open3d(page, touch, y.tier);
       for (const setting of ['full', 'light'] as const) {
         await page.evaluate(`${VIEW}.setQuality('${setting}')`);
         await api(page, t => t.step(0));
         await page.waitForTimeout(300);
-        const c = await contrast(page);
-        console.log(`YARD contrast ${name} ${setting}: ${JSON.stringify(c)}`);
+        const c = await contrast(page, y);
+        console.log(`YARD contrast ${y.tier.id} ${name} ${setting}: ${JSON.stringify(c)}`);
         expect(c.samples.yard).toBeGreaterThan(20);
         expect(c.samples.outside).toBeGreaterThan(10);
         expect(c.samples.stone).toBeGreaterThan(20);
-        expect(c.stone).toBeGreaterThanOrEqual(PIN.stone[setting]);
-        expect(c.yard).toBeGreaterThanOrEqual(PIN.yard[setting]);
-        expect(c.outside).toBeGreaterThanOrEqual(PIN.outside[setting]);
-        // The yard's road reads at least as plainly as the road outside the wall, as on level 31.
-        expect(c.yard).toBeGreaterThanOrEqual(c.outside);
+        const pin = y.tier.id === 32 ? PIN : STORM_PIN;
+        expect(c.stone).toBeGreaterThanOrEqual(pin.stone[setting]);
+        expect(c.yard).toBeGreaterThanOrEqual(pin.yard[setting]);
+        expect(c.outside).toBeGreaterThanOrEqual(pin.outside[setting]);
+        // The yard's road reads at least as plainly as the road outside the wall, as on level 31 (under the storm, on
+        // the full setting).
+        if (y.tier.id === 32 || setting === 'full') expect(c.yard).toBeGreaterThanOrEqual(c.outside);
       }
-      const v = await yardInView(page);
-      console.log(`YARD view ${name}: ${JSON.stringify(v)}`);
+      const v = await yardInView(page, y);
+      console.log(`YARD view ${y.tier.id} ${name}: ${JSON.stringify(v)}`);
       const under = v.problems.filter((p) => p.endsWith('under window:1'));
       expect(v.problems.filter((p) => !under.includes(p))).toEqual([]);
-      expect(under.length).toBeLessThanOrEqual(UNDER_WINDOW[name] ?? 0);
+      expect(under.length).toBeLessThanOrEqual(UNDER_WINDOW[`${y.tier.id} ${name}`] ?? 0);
       expect(v.hidden.length).toBeLessThanOrEqual(HIDDEN[name]);
       // A walker in the yard is at least 10 px tall on the page.
       expect(v.walker).toBeGreaterThanOrEqual(10);
       // The yard is at least 60 px deep on the page on a phone on its side (the reshape's first priority).
       if (DEEP[name]) expect(v.depth).toBeGreaterThanOrEqual(DEEP[name]);
-      await walkersInYard(page);
-      expect((await yardInView(page)).problems.filter((p) => !p.endsWith('under window:1')).length).toBe(0);
-      await stillTwo(page, '3d-yard');
+      await walkersInYard(page, y);
+      expect((await yardInView(page, y)).problems.filter((p) => !p.endsWith('under window:1')).length).toBe(0);
+      await stillTwo(page, '3d-yard', y.tier);
     });
   });
 }

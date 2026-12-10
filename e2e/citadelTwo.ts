@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { buildableCells, cellFromKey, CITADEL_TWO, CITADEL_TWO_WALL_SPOTS } from '../src/sim';
+import { buildableCells, cellFromKey, CITADEL_FOUR, CITADEL_THREE, CITADEL_TWO, CITADEL_TWO_WALL_SPOTS, type Cell, type MapDef } from '../src/sim';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { api, mapPress, press } from './campaign';
 import { through } from './actThreePass';
@@ -7,7 +7,8 @@ import { onScreen } from './campaignScreens';
 import { waitForFirstScreen } from './title';
 
 // Step T1 of the citadel's tiers: level 32 (Feather Beds) on tier two's own
-// board, reached through the campaign with every earlier level won.
+// board, reached through the campaign with every earlier level won. Step T2:
+// levels 33 and 34 on tiers three and four, by the same helpers (TIERS).
 
 export const TIER_TWO_LEVEL = KEEP_LEVELS[1];
 /** An open cell on the berm at the wall's foot, one on the middle shelf, one on the yard shelf inside the wall, and a wall spot. */
@@ -18,26 +19,52 @@ export const WALL_SPOT = CITADEL_TWO_WALL_SPOTS[1];
 /** Cells no tower may stand on: the bank between the berm and the shelf, the ravine, the keep's ward. */
 export const REFUSED = [{ col: 3, row: 10 }, { col: 27, row: 9 }, { col: 9, row: 1 }];
 
-/** Level 32's card, then the board. `query` picks the look (Classic by default; '' with a stored 3D look). */
-export async function openTierTwo(page: Page, touch = false, query = '&look=classic'): Promise<void> {
+/** One upper tier's level for the browser tests: its board, the cells they build on, and its pillow window's stretch. */
+export interface TierCase {
+  id: 32 | 33 | 34;
+  map: MapDef;
+  /** Open ground on the berm, the middle shelf and the yard shelf, and a wall spot no tax holds. */
+  berm: Cell; shelf: Cell; yard: Cell; spot: Cell;
+  /** Cells no tower may stand on: a bank, a ravine, the keep's ward. */
+  refused: readonly Cell[];
+  /** A distance on window 0's road (the west road) inside its stretch. */
+  window: number;
+  /** The wall spots a tax holds: its buttons stand on them. */
+  taxed: readonly Cell[];
+}
+
+export const TIERS: Readonly<Record<32 | 33 | 34, TierCase>> = {
+  32: { id: 32, map: CITADEL_TWO, berm: OPEN_BERM, shelf: OPEN_SHELF, yard: OPEN_YARD, spot: WALL_SPOT, refused: REFUSED, window: 1300, taxed: [] },
+  33: { id: 33, map: CITADEL_THREE, berm: { col: 5, row: 9 }, shelf: { col: 23, row: 12 }, yard: { col: 14, row: 1 }, spot: { col: 13, row: 6 },
+    refused: [{ col: 12, row: 10 }, { col: 14, row: 12 }, { col: 9, row: 1 }], window: 1000, taxed: [{ col: 10, row: 6 }, { col: 19, row: 6 }] },
+  34: { id: 34, map: CITADEL_FOUR, berm: { col: 8, row: 8 }, shelf: { col: 15, row: 12 }, yard: { col: 25, row: 3 }, spot: { col: 19, row: 6 },
+    refused: [{ col: 8, row: 10 }, { col: 2, row: 9 }, { col: 15, row: 1 }], window: 1000, taxed: [{ col: 16, row: 6 }] },
+};
+
+/** The level's card, then the board. `query` picks the look (Classic by default; '' with a stored 3D look). */
+export async function openTierTwo(page: Page, touch = false, query = '&look=classic', tier: TierCase = TIERS[32]): Promise<void> {
   await page.goto(`/?test=1&act3=1${query}`);
   await waitForFirstScreen(page, { showStory: true });
   await page.evaluate(progress => {
     localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
     localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","fourthAct"]');
-    localStorage.setItem('tarpit.seenSiegeTips', '[31,32]');
+    localStorage.setItem('tarpit.seenSiegeTips', '[31,32,33,34]');
     window.__tarpit!.setCampaignProgress!(progress);
-  }, through(31));
+  }, through(tier.id - 1));
   await press(page, 'title:campaign', touch);
   await onScreen(page, 'levelMap');
-  await press(page, 'title:stop:32', touch);
+  if (!(await api(page, t => t.levelStops().some(stop => stop.id === 31)))) {
+    await press(page, 'title:act:4', touch);
+    await onScreen(page, 'levelMap');
+  }
+  await press(page, `title:stop:${tier.id}`, touch);
   await onScreen(page, 'levelCard');
   await press(page, 'title:play', touch);
   await onScreen(page, 'game');
   expect(await api(page, t => {
     const s = t.state();
     return { id: s.level!.id, map: s.map.id, gate: !!s.gate, windows: s.windows?.length ?? 0, gold: s.gold };
-  })).toEqual({ id: 32, map: 'citadel2', gate: true, windows: 2, gold: TIER_TWO_LEVEL.startGold });
+  })).toEqual({ id: tier.id, map: tier.map.id, gate: true, windows: 2, gold: KEEP_LEVELS.find(level => level.id === tier.id)!.startGold });
 }
 
 /**
@@ -47,7 +74,8 @@ export async function openTierTwo(page: Page, touch = false, query = '&look=clas
  * (touchAssist.ts); a click is never helped, but in the 3D look it takes the cell the ray meets first, which
  * for a point aimed at down in the ravine can be other open ground. Gold is topped up: the rules' prices are not under test here.
  */
-export async function buildOnShapedGround(page: Page, touch = false, look3d = false): Promise<void> {
+export async function buildOnShapedGround(page: Page, touch = false, look3d = false, tier: TierCase = TIERS[32]): Promise<void> {
+  const { berm: OPEN_BERM, shelf: OPEN_SHELF, yard: OPEN_YARD, spot: WALL_SPOT, refused: REFUSED } = tier;
   await api(page, t => { t.state().gold = 5000; });
   await press(page, 'bar:longbow', touch);
   const build = async (cell: { col: number; row: number }) => {
@@ -69,6 +97,8 @@ export async function buildOnShapedGround(page: Page, touch = false, look3d = fa
 
 /** What each control covers: the open cells any part of which (centre, or a point 10% in from a corner) lies under it. */
 export type Coverage = { gate: string[]; repair: string[]; windows: string[]; other: string[]; problems: string[] };
+/** Each tier's open cells, by its own board. */
+const openOf = (map: MapDef) => buildableCells(map).flatMap((ok, key) => ok ? [cellFromKey(key)] : []);
 
 /**
  * The cells under the controls, by footprint: a cell counts as covered when its centre or any of four points 10% in
@@ -76,14 +106,16 @@ export type Coverage = { gate: string[]; repair: string[]; windows: string[]; ot
  * button is whole on the page and overlaps neither the gate plate nor Repair, and the gate pair covers neither end of
  * the road. Call in setup.
  */
-export async function coverage(page: Page): Promise<Coverage> {
-  const open = buildableCells(CITADEL_TWO).flatMap((ok, key) => ok ? [cellFromKey(key)] : []);
-  return page.evaluate((open) => {
+export async function coverage(page: Page, tier: TierCase = TIERS[32]): Promise<Coverage> {
+  const open = openOf(tier.map);
+  return page.evaluate(({ open, taxed }) => {
     const t = window.__tarpit!;
     const rects = t.uiRects() as Record<string, { x: number; y: number; width: number; height: number } | undefined>;
     const s = t.state!();
     const out: Coverage = { gate: [], repair: [], windows: [], other: [], problems: [] };
     const keys = Object.keys(rects).filter(k => k === 'gate' || k === 'repair' || k.startsWith('window:'));
+    // Step T2: the tax's buttons stand on their own wall spots and the Old Keep's road signs; neither may cover any other open cell.
+    const others = Object.keys(rects).filter(k => k.startsWith('wallSite') || k.startsWith('road:'));
     if (keys.filter(k => k.startsWith('window:')).length !== 2) out.problems.push(`windows: ${keys.join()}`);
     if (!keys.includes('gate') || !keys.includes('repair')) out.problems.push(`gate pair: ${keys.join()}`);
     const page = (r: { x: number; y: number; width: number; height: number }) => {
@@ -104,6 +136,10 @@ export async function coverage(page: Page): Promise<Coverage> {
         if (p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1) out.problems.push(`${a} overlaps ${w}`);
       }
     }
+    for (const key of others) {
+      const box = page(rects[key]!);
+      for (const cell of feet) if (!taxed.includes(cell.name) && cell.points.some(p => inside(box, p))) out.other.push(`${key}@${cell.name}`);
+    }
     for (const key of keys) {
       const box = page(rects[key]!);
       const list = key === 'gate' ? out.gate : key === 'repair' ? out.repair : out.windows;
@@ -113,7 +149,7 @@ export async function coverage(page: Page): Promise<Coverage> {
       }
     }
     return out;
-  }, open);
+  }, { open, taxed: tier.taxed.map(c => `${c.col},${c.row}`) });
 }
 
 /**
@@ -127,13 +163,14 @@ export const STILL_COVERED: Record<string, { gate: string[]; repair: string[] }>
  * The controls clear the board as the T1 fix round asks: no problem from coverage(), no window button over any
  * part of an open cell, and the gate plate and Repair over exactly what STILL_COVERED lists for the look at this page's size (none if absent).
  */
-export async function expectControlsClear(page: Page, look: 'classic' | 'classic-new' | '3d'): Promise<Coverage> {
-  const size = page.viewportSize()!, key = `${look} ${size.width}x${size.height}`;
-  const c = await coverage(page);
-  console.log(`COVER ${key} gate=${c.gate.length} repair=${c.repair.length} windows=${c.windows.length} | gate ${c.gate.join(' ')} | repair ${c.repair.join(' ')} | windows ${c.windows.join(' ')} | problems ${c.problems.join('; ')}`);
+export async function expectControlsClear(page: Page, look: 'classic' | 'classic-new' | '3d', tier: TierCase = TIERS[32]): Promise<Coverage> {
+  const size = page.viewportSize()!, key = `${tier.id === 32 ? '' : `${tier.id} `}${look} ${size.width}x${size.height}`;
+  const c = await coverage(page, tier);
+  console.log(`COVER ${key} gate=${c.gate.length} repair=${c.repair.length} windows=${c.windows.length} other=${c.other.length} | gate ${c.gate.join(' ')} | repair ${c.repair.join(' ')} | windows ${c.windows.join(' ')} | other ${c.other.join(' ')} | problems ${c.problems.join('; ')}`);
   const remains = STILL_COVERED[key] ?? { gate: [], repair: [] };
   expect(c.problems).toEqual([]);
   expect(c.windows, 'window buttons over open cells').toEqual([]);
+  expect(c.other, 'tax buttons or road signs over open cells').toEqual([]);
   expect(c.repair, 'Repair over open cells').toEqual(remains.repair);
   expect(c.gate, 'the gate plate over open cells').toEqual(remains.gate);
   return c;
@@ -144,27 +181,28 @@ export async function expectControlsClear(page: Page, look: 'classic' | 'classic
  * feathers it, and a second press of the spent window does nothing. The walkers are put there by the test hook;
  * the presses are real clicks or taps.
  */
-export async function shakeAPillowWindow(page: Page, touch = false): Promise<void> {
+export async function shakeAPillowWindow(page: Page, touch = false, tier: TierCase = TIERS[32]): Promise<void> {
+  const at = tier.window;
   await press(page, 'startWave', touch);
   await api(page, t => {
     for (let i = 0; i < 40 && !t.state().enemies.length; i++) t.step(15);
   });
   expect(await api(page, t => t.state().enemies.length)).toBeGreaterThan(0);
-  await api(page, t => {
-    const s = t.state();
-    for (const enemy of s.enemies) enemy.distance = 1300;
-  });
+  await page.evaluate(at => {
+    const s = window.__tarpit!.state!();
+    for (const enemy of s.enemies) Object.assign(enemy, { road: 'west', distance: at });
+  }, at);
   const before = await api(page, t => t.state().enemies.filter(e => e.feathered).length);
   await press(page, 'window:0', touch);
   const after = await api(page, t => t.state().enemies.filter(e => e.feathered).length);
   expect(before).toBe(0);
   expect(after).toBeGreaterThan(0);
   // A second press of the spent window does nothing, with fresh walkers on its stretch (step T1 fix round).
-  const spent = await api(page, t => {
-    const s = t.state();
-    for (const enemy of s.enemies) { enemy.distance = 1300; delete enemy.feathered; }
+  const spent = await page.evaluate(at => {
+    const s = window.__tarpit!.state!();
+    for (const enemy of s.enemies) { Object.assign(enemy, { road: 'west', distance: at }); delete enemy.feathered; }
     return { used: s.windows!.map(w => w.used), gold: s.gold };
-  });
+  }, at);
   expect(spent.used).toEqual([true, false]);
   await press(page, 'window:0', touch);
   const again = await api(page, t => {
@@ -175,9 +213,58 @@ export async function shakeAPillowWindow(page: Page, touch = false): Promise<voi
 }
 
 /** Review stills are written only when asked for; a plain run leaves the folder alone. */
-export async function stillTwo(page: Page, name: string): Promise<void> {
+export async function stillTwo(page: Page, name: string, tier: TierCase = TIERS[32]): Promise<void> {
   if (!process.env.CITADEL_REVIEW) return;
   const { width, height } = page.viewportSize()!;
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `docs/review/citadel-tiers/t1/${name}-${width}x${height}.png` });
+  const where = tier.id === 32 ? 'docs/review/citadel-tiers/t1/' : `docs/review/citadel-tiers/t2/${tier.id}-`;
+  await page.screenshot({ path: `${where}${name}-${width}x${height}.png` });
+}
+
+/**
+ * Step T2: before the first wave the next-wave line names each road's groups (the which-road notice, docs/SCOPE-v5.md
+ * "Which road"), on the page and whole; on a tier with two roads both are named.
+ */
+export async function expectWhichRoadShown(page: Page, tier: TierCase): Promise<string> {
+  const shown = await page.evaluate(() => {
+    const t = window.__tarpit!;
+    const next = t.hudText!().next;
+    const scene = t.game.scene.getScene('game');
+    const label = scene.children.list.find(child => child.type === 'Text' && (child as Phaser.GameObjects.Text).visible
+      && (child as Phaser.GameObjects.Text).text === next) as Phaser.GameObjects.Text | undefined;
+    const box = label?.getBounds();
+    if (!box) return { next, onPage: false };
+    const a = t.canvasToPage(box.x, box.y), b = t.canvasToPage(box.right, box.bottom);
+    return { next, onPage: a.x >= 0 && a.y >= 0 && b.x <= innerWidth && b.y <= innerHeight };
+  });
+  expect(shown.onPage, shown.next).toBe(true);
+  if (tier.map.otherRoads?.length) expect(shown.next).toMatch(/^Next: (East \d+ [A-Za-z]+.* · West \d+|West \d+ [A-Za-z]+.* · East \d+)/);
+  return shown.next;
+}
+
+/**
+ * Step T2: the tax acts on wall spots. Level 33's Royal Survey closes its two spots, each marked by a lock on it;
+ * level 34's Quartering closes its spot until the coin chip on it is pressed, and the spot then takes a tower.
+ */
+export async function expectWallSpotTax(page: Page, tier: TierCase, touch = false): Promise<void> {
+  if (!tier.taxed.length) return;
+  const marks = await page.evaluate((taxed) => {
+    const t = window.__tarpit!, rects = t.uiRects() as Record<string, { x: number; y: number; width: number; height: number }>;
+    return taxed.map((c, i) => {
+      const r = rects[i ? `wallSite:${i}` : 'wallSite'];
+      if (!r) return false;
+      const a = t.canvasToPage(r.x, r.y), b = t.canvasToPage(r.x + r.width, r.y + r.height), p = t.worldToPage(c.col * 32 + 16, c.row * 32 + 16);
+      return p.x > a.x && p.x < b.x && p.y > a.y && p.y < b.y;
+    });
+  }, tier.taxed);
+  expect(marks, 'each taxed spot\'s mark stands on it').toEqual(tier.taxed.map(() => true));
+  for (const c of tier.taxed) {
+    expect(await page.evaluate(c => window.__tarpit!.buildAt!(c.col, c.row, 'musketeer').ok, c), `${c.col},${c.row} closed`).toBe(false);
+  }
+  if (tier.id !== 34) return;
+  await page.evaluate(() => { window.__tarpit!.state!().gold = 1000; window.__tarpit!.step!(0); });
+  await page.waitForTimeout(100);
+  await press(page, 'wallSite', touch);
+  const site = tier.taxed[0];
+  expect(await page.evaluate(c => window.__tarpit!.buildAt!(c.col, c.row, 'musketeer').ok, site), 'the paid spot takes a tower').toBe(true);
 }
