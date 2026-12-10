@@ -132,3 +132,14 @@ In this folder, written by the browser tests with `CITADEL_REVIEW=1`:
 - 3D: `3d-setup-*`, `3d-built-*`, `3d-wave-*` at 960x580 (desktop),
   390x844 (upright), 844x390 and 870x300 (sideways).
 - Classic: `classic-setup-*`, `classic-built-*` at 960x580, 390x844, 844x390.
+
+## Other changes this step needed
+
+- Browser tests that used level 32 as "an Old Keep level" (`?keep=32`) now
+  use the first level still on the Old Keep, 33 (`e2e/campaignOrder.ts
+  oldKeepId`). Tests of level 32's own Old Keep picture (the apron footing,
+  its "West road" banner) lost that case; levels 33 to 35 keep theirs.
+  `?keep=32` no longer opens a game, as `?keep=31` does not.
+- A pillow window's button is kept whole on the canvas
+  (`siegeControls.ts`); on the Old Keep this changes nothing.
+- No screenshot baseline covers level 32, so none needs regenerating.

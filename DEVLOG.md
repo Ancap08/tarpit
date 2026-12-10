@@ -12121,3 +12121,6 @@ An independent verifier checked c507028
 - **A lattice point on a step's line took the low side's height,** so the
   bank's slope reached into open cells and the tap test failed at their
   edges. Such points now take the open shelf's height.
+- **58 browser tests used level 32 as "an Old Keep level".** Moving it off
+  the Old Keep broke `?keep=32` links in seven specs; the first full e2e run
+  found them. They now use the first level still on the Old Keep.
