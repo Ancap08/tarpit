@@ -54,8 +54,9 @@ Road: (0, 352) east to (576, 352), north up a ramp (24 to 48) and a stair
 door at (464, 64). Length 976 px; gate 816 px in; yard 160 px.
 
 206 open cells and 4 wall spots, (13, 3), (16, 3), (19, 3), (22, 3). The
-pillow windows' houses stand inside the wall at (848, 64), over the stair,
-and (304, 56), over the yard.
+pillow windows' houses stand inside the wall at the castle's west end,
+(304, 24) and (64, 24) (moved in the fix round; first (848, 64) and (304, 56)),
+where their buttons are clear of every open cell in every view.
 
 ## Design choices
 
@@ -81,14 +82,45 @@ and (304, 56), over the yard.
   its tab bar). There the picture (same camera) is placed by level 31's fit
   rule (`sideways.ts fitView`). No new camera.
 - **Pillow windows** stand on houses inside the wall. Their buttons are kept
-  on the page and off open cells in every view; the gate plate keeps clear
-  of them.
-- **Gate plate.** With towers allowed almost anywhere, no corner of the
-  screen is clear of open cells in two layouts. The plate then takes the
-  corner covering the fewest (`gatePlace.ts`): 15 cells upright in Classic
-  (the berm's west end), 6 cells at 844 x 390 in 3D (the low ground's
-  south-east corner). None elsewhere. The plate never covers a road end or a
-  window button.
+  on the page and off every part of every open cell in every view; the gate
+  plate keeps clear of them.
+- **Gate plate and Repair.** With towers allowed almost anywhere, no corner of
+  the screen is clear of open cells in some layouts. The pair then takes, of
+  its usual eight places, the one where Repair covers the fewest cells and
+  then the plate the fewest (`gatePlace.ts`). It never covers a road end or a
+  window button. What remains is in the table below.
+- **The yard road in 3D** (fix round). The yard's road is light warm sand
+  (0xe3c88e, edge 0x9c8660) on a cool slate plateau (0x767982); the road
+  outside is unchanged. Drawn colour difference, road against the plateau
+  beside it (CIE76, as level 31 measures it): 48 to 51 full, 40 to 41 light, in
+  every view; the old tones measured 9.6 (a control run, pinned at 40/32).
+
+## Covered cells (fix round, by footprint)
+
+A cell counts as covered when its centre or any point 10% in from a corner is
+under the control on the page. Measured by
+`e2e/look3d-citadel-two-cover.spec.ts` at setup and pinned there
+(`e2e/citadelTwo.ts STILL_COVERED`). Window buttons: none in any layout.
+
+| Look | Size | Gate plate | Repair |
+|---|---|---|---|
+| Classic | 960x580, 844x390, 667x375, 870x300 | 0 | 0 |
+| Classic | 390x844, 390x656 | 5: (25,4) (26,4) (27,4) (27,5) (27,6) | 9: (27..29, 4..6) |
+| Classic, ui=new | 960x580, 844x390, 667x375, 870x300 | 0 | 0 |
+| Classic, ui=new | 390x844 | 18: (27..29, 8..11), (27..29, 13..14) | 13: (26..29, 4), (27..29, 5..6), (27..29, 8) |
+| Classic, ui=new | 390x656 | 8: (2..5, 13..14) | 12: (5..8, 9), (5..8, 13..14) |
+| 3D | 960x580, 390x844, 667x375, 390x656, 870x300 | 0 | 0 |
+| 3D | 844x390 | 1: wall spot (22,3) | 0 |
+
+Before the fix round, counted the same way: Repair covered 6 to 8 cells in
+every Classic landscape layout; window buttons covered 8 to 9 cells upright
+(Classic ui=new and 3D); 3D 844x390 had 6 under the plate.
+
+**Left for the owner (not changed, scope does not allow it):** upright in
+Classic, none of the pair's eight places leaves Repair clear of open cells
+(tier two's open cells reach every corner of the turned board), so the cells
+in the table stay covered. Making them unbuildable is a rule change outside
+the scope.
 
 ## Reach behind the wall
 
@@ -131,6 +163,22 @@ In this folder, written by the browser tests with `CITADEL_REVIEW=1`:
 
 - 3D: `3d-setup-*`, `3d-built-*`, `3d-wave-*` at 960x580 (desktop),
   390x844 (upright), 844x390 and 870x300 (sideways).
+- 3D yard (fix round): `3d-yard-*` at 960x580, 390x844, 844x390 and 667x375,
+  six walkers on the yard road past the fallen gate.
+
+### The yard road on a phone on its side (fix round)
+
+At 844x390 and 667x375 the picture is already placed by level 31's fit rule
+(`fitView`), as at 870x300: every open cell, the road, and now a walker's
+head 40 px over each yard point are kept on the page and below the stats and
+sound plates. The board then fills the page's width, so the fit cannot make
+the yard larger. Through the shared camera the yard's north leg (gate to the
+turn) is 16 px tall at 844x390 and 13 px at 667x375, and a walker 22 px and
+18 px. The westward leg 80 to 104 px past the gate (4 of 21 points) is behind
+the wall's top in these views and on the desktop; upright none is hidden.
+Walkers on the yard read clearly (see `3d-yard-844x390.png`); the road itself
+is a thin sand band behind the wall. A deeper view of the yard would need a
+different camera angle, which this round excludes.
 - Classic: `classic-setup-*`, `classic-built-*` at 960x580, 390x844, 844x390.
 
 ## Other changes this step needed
@@ -143,3 +191,17 @@ In this folder, written by the browser tests with `CITADEL_REVIEW=1`:
 - A pillow window's button is kept whole on the canvas
   (`siegeControls.ts`); on the Old Keep this changes nothing.
 - No screenshot baseline covers level 32, so none needs regenerating.
+- Fix round: in the new interface the tower drawer keeps clear of the gate
+  plate and Repair on tier two too (`GameScene.drawerClearsGate`), as on the
+  Old Keep. Without it the drawer covered the gate plate at wall spots
+  (13, 3) and (16, 3) (found by the restored drawer test).
+- Fix round: `uiRects()` lists a siege button that is shown with its icon
+  alone (its label does not fit, Classic ui=new at 870x300). Before, those
+  window buttons were missing from the list.
+- Fix round, unused map: the Old Keep's west-only map `westKeep` is used by
+  no level now. It is not deleted; the owner decides.
+- Fix round, known and shared with level 31 (not changed): at 390x656 in the
+  new interface, Start Wave measures 4.48:1 at 12.5 px, and a full gate's
+  unused Repair shows its label at 1.37:1 and its warning ("Costs the third
+  star") at 1.60:1 on its pale plate. Level 31 measures the same Start Wave
+  and Repair. The restored audit skips these three and checks the rest.

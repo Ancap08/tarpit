@@ -12124,3 +12124,25 @@ An independent verifier checked c507028
 - **58 browser tests used level 32 as "an Old Keep level".** Moving it off
   the Old Keep broke `?keep=32` links in seven specs; the first full e2e run
   found them. They now use the first level still on the Old Keep.
+
+## 2026-12-10: citadel tiers, step T1 fix round
+
+- **The yard road could not be seen in 3D.** Its tone (0xb9ae96) was nearly
+  the plateau's (0xa9a49a), and haze flattened both: 9.6 colour difference.
+  No test measured it; level 31's contrast check had not been carried over.
+  The yard is now light sand on a slate plateau (48 to 51), pinned in every
+  view, and a control run with the old tones fails the pin.
+- **The covered-cell check counted cell centres only.** The checker found
+  Repair over cell corners in every Classic landscape view and window
+  buttons over row 4 upright. It now counts any part of a cell. The houses
+  moved to the castle's west end, and the gate fallback keeps Repair off
+  cells before it counts the plate's.
+- **Restoring an old test found a new fault.** The tower drawer covered the
+  gate plate at the wall spots by the gate: only the Old Keep's drawer
+  avoided the gate pair. It now does on tier two too.
+- **A wrong claim in the first entry.** The 3D mouse is not helped to an open
+  cell; a click takes the first open cell its ray meets. The helper's comment
+  said otherwise and is corrected.
+- **The walkers in the review still stood on the low road** although the
+  sim had them in the yard: the view draws a tick behind, so the still now
+  steps twice.

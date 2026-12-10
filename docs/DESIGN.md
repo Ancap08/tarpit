@@ -3100,8 +3100,9 @@ Old Keep (step T1, `docs/review/citadel-tiers/t1/`). Its gate mends a share
 of 0.1 in each break. Its first-pass tune (full tuning is step T4): 300 gold
 (was 240), gate 5,600 (was 4,800), 3 harpy flights in wave 2 (was 9), 6
 trolls and 4 flights in wave 3 (was 9 and 8). Its pillow windows stand on two
-houses inside the wall: (848, 64) over road 720 to 816 px (the stair to the
-gate) and (304, 56) over road 840 to 976 px (the yard).
+houses at the castle's west end: (304, 24) over road 720 to 816 px (the stair
+to the gate) and (64, 24) over road 840 to 976 px (the yard). In the 3D look the
+yard's road is light sand on a slate plateau so it reads behind the wall.
 
 The tier two board (`src/sim/citadelTwo.ts`, id `citadel2`), 960 × 480 px,
 one road named west: (0, 352), (576, 352), (576, 112) the gate, (576, 64),
