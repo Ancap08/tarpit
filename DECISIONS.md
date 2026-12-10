@@ -3205,3 +3205,16 @@ can change it; "Kyle" means Kyle decided.
   `e2e/campaignActs.ts:102` ("the two roads, first visit, feat awards and the last
   writ": "Outside 480x1194: playAgain"), marked flaky by its own retry; the rerun
   passed. Added to the flaky-test list; not investigated.
+
+## 2026-12-10: Level 32 shape accepted as the pattern for levels 33 to 35
+
+- Kyle played grey level 32 (`citadel-tiers` at e3fc69b): "Yes, use this shape for
+  33–35, Citadel II is fine". The level 32 shape (wall across the board, gate in
+  the wall, raised ward behind it, switchback approach, free placement below the
+  wall, named wall spots) is the pattern for levels 33 to 35. The board name
+  "Citadel II" stays; levels 33 to 35 follow it as "Citadel III" to "Citadel V".
+- Coordinator's choices on the way, recorded for Kyle to overrule: the ward is
+  raised 72 px so the yard road shows on a short phone; the wall sits at about
+  28% of the board height; icon-only buttons count as covered areas.
+- Step T2 (levels 33 and 34 in grey) started. Nothing on `citadel-tiers` is pushed.
+- Who: Kyle decided the pattern and the name; the coordinator the rest.
