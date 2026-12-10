@@ -104,3 +104,82 @@ one test asserts the wrong direction (must-fix), and the merge-gate contrast tes
 
 Safari/WebKit, any phone, main's 245k triangle figure, the yard's z-fighting from other camera angles, a clean
 saw-teeth capture at (29,6), the exact cause of the thin line, `check:assets`, `npm run sim`.
+
+---
+
+# Recheck of 7c37502 (Sonnet 5.5, 2026-12-09)
+
+Checkout detached at `7c37502` (four commits on top of `c507028`), `npm ci`. Same method as above. Images:
+`verify-sonnet/recheck-*.jpg`. No change to `package.json` or the lockfile (diff empty).
+
+## Must-fix
+
+None.
+
+## Should-fix
+
+1. **The reach ring's rim band still stands up cliff faces.** The saw-teeth fix drops steep triangles of the
+   unclipped *disc* only (`Drape.dropSteep`, discs with `!clip`); the ring's *band* is untouched. While placing a tower
+   on the wall-foot cells (16,2) sideways, a bright vertical bar runs down the ravine's cliff face from the platform
+   (`recheck-ring-band-bar-16-2.jpg`); upright the same bar shows at (13,5) and (16,2) in
+   `recheck-place-rings-upright.jpg` (bottom row), and thin white lines elsewhere in the ravine. I did not check whether this
+   exists at `c507028` (the drape diff only touches discs, so probably yes). It is not in the builder's claim list, but it is the same family of artefact.
+2. **Level 31 is now over-bright in places.** Share of near-white pixels (all channels >= 245) in the board area of the
+   same set-up (six towers, gate fallen, full setting): upright 0.13% -> 1.58%, sideways 0.46% -> 1.16%, desktop 0.40% -> 1.16%.
+   Visible burnt-out: tier two's snow behind the far wall upright is a blown white glare patch
+   (`recheck-yard-upright-glare.jpg`), and the snow-capped crag sideways is nearly flat white
+   (`recheck-mid-sideways.jpg`, top right). The outside road's crown is cream-white at the top of its range. Not a fault of the light code
+   (below); a tuning call (for instance ground 1.18 and haze). Detail still reads, so I rate it should-fix, not must-fix.
+
+## Notes
+
+- Tower comparison (Meadow vs level 31): on Meadow only the Longbow and Mortar (in my rig) got built, since the free-placement cells I
+  chose were mostly refused; those two read the same on both boards, and all six on level 31 (Musketeer, Cannon, Tar Pit, Longbow, Mortar,
+  Fire Pot) look correct, no wash-out, nothing wrong with enemies in the busy shots (`recheck-towers-meadow-vs-31.jpg`,
+  `recheck-mid-sideways.jpg`). The interface is Phaser, not lit, and unchanged. Weak comparison: I did not match the same six
+  towers on both boards.
+- Ring crossing the terraces and ramps (placing a Longbow at (24,8), (29,6), (19,8), (20,11); selecting Fire Pot / Mortar / Cannon / Tar Pit):
+  the discs are whole on the flat parts, cut only where they would climb a lip face, and lay on the ground past it
+  (`recheck-place-rings-upright.jpg`, `recheck-rings-24-8-29-6-sideways.jpg`). I saw no hole on a ramp. I could not judge the bridge:
+  a ring from the wall-foot cells mostly shows as a line, not a fill, over it.
+
+## Per item
+
+1. **Confirmed.** Cell mutation (100-unit box over cell (12,6), runtime hard-coded, reverted): both orientations fail with
+   `cell 12,6: points the art hides that the grey shows, Expected <= 1, Received 63` (`art` 0 of 63 visible). Yard-road mutation (box over
+   `CITADEL_PATH[13]`, in the yard): both fail on `yardSeenFrom` (252.9 upright against 158.1, 138.3 sideways against 94.8). I did not repeat a
+   road-before-the-gate mutation (that assertion is unchanged from my first pass, where it failed as it should). Allowance of 1 point:
+   real runs show `lost` 0 everywhere. `git status` clean after each.
+2. **Confirmed.** GPU: upright full outside 40.4, yard 52.0 (samples 89 / 41); sideways full 41.3 / 52.5 (90 / 63). Software gives
+   40.6 / 51.5 and 41.0 / 52.6. Yard seen from 158.1 px upright and 94.8 px sideways; grey 168 / 94.8. By eye at 390x844 and 844x390
+   (`recheck-yard-vs-outside-upright.jpg`, `recheck-mid-sideways.jpg`): the yard road now has the same warm bands and centre dashes, stands out
+   from the turf, and an enemy on it is easy to follow. Upright it reads as clearly as the outside road, arguably brighter. The "pale glow" caveat: it is
+   slightly whiter than the outside road at the visible end.
+3. **Confirmed for scope; brightness see should-fix 2.** The code is gated on `layout.relief` in `view.ts` (`light()`: ambient x1.35 and the fill
+   light; fog `hazeScale`); `art.ts` and `paint.ts` are used only by the citadel; `look.ts` is imported only by `view.ts` and `art.ts`; `sky.ts` is untouched
+   (diff shows no change). The drape change is also citadel only (`new Drape` exists only when `layout.relief`). Pixel diff against a build of `de7d84d`
+   (2x, `was=motion`): Meadow, Riverbend, Switchback, Pass, upright and sideways: 0 differing pixels in all 8; the Pass with a Cannon selected
+   (ring), upright and sideways: 0; Classic level 31 and Classic 32 to 35, and the default look of 32 to 35: 0 differing pixels in all 9. (The ring
+   test did not complete on Meadow, Riverbend and Switchback, whose free-placement cells my rig used wrongly; their plain stills did.)
+4. **Confirmed.** GPU (`test:3d`): upright full 40.4 / 52.0, light 37.4 / 51.7; sideways full 41.3 / 52.5, light 38.6 / 48.9. Software
+   (`PW_GPU=0 ... --grep @smoke3d`): 4 passed, 38.7 s (8.8 to 10.1 s each); upright full 40.6 / 51.5, light 37.3 / 51.3; sideways full 41.0 / 52.6,
+   light 38.2 / 48.7. Pins 36/46, 33/46, 37/47, 34/44: slack of about 4 to 6 against the measured values on both paths, and the new rule
+   (yard >= outside) holds with 8 to 14 points to spare. Better than before (it was 1.2).
+5. **Confirmed.** No bright line across the yard (`recheck-yard-upright-glare.jpg`); cell marks on the wall-foot platforms at (13,5) and (16,2)
+   are clean squares upright and sideways (`recheck-mid-sideways.jpg`).
+6. **Confirmed for the saw teeth; band bar not fixed.** With a Fire Pot at (24,8) and a Mortar at (29,6) selected sideways, the lip faces under the ring are clean
+   (`recheck-rings-24-8-29-6-sideways.jpg`); the same at (19,8) and (20,11). The unit test (`effects.test.ts`) passes in `npm test`. See should-fix 1 for the band.
+7. **Confirmed, and the failure did not reproduce.** `lint`, `typecheck` clean; `npm test` 190 files, **3,992 passed**; `npm run build`; `check:size`
+   art 599,056 of 754,992 and 3D look 7,422,519 of 10,000,000; `test:3d` **210 passed, 1 skipped, 0 failed**; `test:e2e` on `7c37502`
+   **2,611 passed, 82 skipped, 0 failed** (16.6 min). The `look3d-world.spec.ts` "?was= turns the ground..." test: 5 of 5 passed alone on this branch
+   and 5 of 5 on `de7d84d`; it also passed inside both full runs. A full run on `de7d84d`: **2,603 passed, 82 skipped, 0 failed** (16.4 min), so
+   main has the 8 fewer tests this branch adds. I cannot say the builder's one failure was load, only that I could not make it fail on either side in two full runs
+   and 10 solo runs. The test reads `drawCalls` from the view's snapshot, which depends on the gauge's quality setting; a loaded machine stepping quality down is plausible,
+   not proven.
+8. **Confirmed.** Busy wave in the `test:3d` run: 293,024 triangles upright full, 319,241 sideways full (light 279,939 to 290,321 and 302,196);
+   median 16.7 ms upright, 16.6 sideways, on both settings; p95 17.2 to 17.9 ms.
+
+## What I did not check in the recheck
+
+Safari/WebKit and phones; a ring over the bridge's deck as a filled disc; the same six towers on Meadow; `check:assets`, `npm run sim`; z-fighting from other
+cameras (the camera is fixed on this level); whether the band bar exists at `c507028`.
