@@ -12082,3 +12082,19 @@ An independent verifier checked c507028
   overlapped a verifier's full run (load average above 50) and 15 unrelated
   tests timed out or failed. It was stopped and rerun alone, checking for
   both command lines.
+
+## 2026-12-10: gate mending, after verification
+
+- **"Mending NN%" was hidden on an upright phone in the new interface.**
+  The builder only looked at 960 x 580 and guessed phones would fit from a
+  string length. The plate fits its label symmetrically around the label's
+  centre, which sits 15 px left of the text area's middle, so the label had
+  about 164 px, not 200; with Inter loaded the fit hides rather than shrinks.
+  The label is now "Mending" (no percentage). Lesson: measure a new label in
+  the fit at every layout, with a browser test per phone size.
+- **A share that does not divide into 240 float steps mended for a 241st
+  tick** (about 1e-11 HP left). The break now counts its ticks and the last
+  one takes the remainder.
+- **My own wait loop matched itself:** `pgrep -f` on a pattern that is
+  also in the waiting shell's command line never reports "free". The wait
+  moved into a script file that greps `ps` for node processes only.

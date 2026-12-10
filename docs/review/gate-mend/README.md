@@ -12,7 +12,10 @@ until Kyle has played the level.
 - The rules keep ticking in a break (the game loop runs setup ticks; that is
   what counts down Guards and the No loitering clock). Each setup tick adds
   share / 240, so a whole share comes back evenly over 4 seconds
-  (`GATE_MEND_TICKS`). The plate's health therefore rises in the rules
+  (`GATE_MEND_TICKS`). The 240th tick mends all that is left of the share,
+  so the break's mending ends on exactly that tick for any share (a share
+  that does not divide into 240 float steps used to leave about 1e-11 HP and
+  mend for a 241st tick; fixed after verification). The plate's health therefore rises in the rules
   themselves; the drawing only shows the state, so it needs no animation of
   its own.
 - It stops for the rest of the break when the gate is full, when the share is
@@ -44,7 +47,7 @@ has a unit test that hits a mending gate through that step.
 | Unused share at the next wave | Lost | The scope's "the break has no clock a player could sit out" |
 | Share | 0.1 | See the retune below |
 | Rate | share / 240 per setup tick | Long enough to watch, short enough that a player rarely starts the wave mid-mend |
-| The sign on the plate | The label reads "Mending 55%" in place of "Gate 55%" (new interface), "Gate mending" in place of "Gate" (old interface's siege plate); the bar rises | Text only: the plate and Repair do not move, which the browser tests check |
+| The sign on the plate | The label reads "Mending" in place of "Gate 55%" (new interface), "Gate mending" in place of "Gate" (old interface's siege plate); the bar rises. No percentage while it mends | Text only: the plate and Repair do not move, which the browser tests check. "Mending 55%" was hidden on an upright phone (see below) |
 | Test players | Good and Person wait in setup until the mending stops, then decide on a Repair (`runBot`) | A player sees the bar rise; deciding before it would buy Repairs the mending covers. Only active where a gate is mending, so no other level's runs change |
 
 ## Retune (level 31 only)
@@ -97,7 +100,7 @@ who already holds the gate through wave 2. Making it matter to a player who
 nearly loses the gate would need gate damage spread over more waves (a
 change to the waves), which is outside this step.
 
-Levels 1 to 30: `npm run sim` prints 494 lines, identical before (8e1c613)
+Levels 1 to 30: `npm run sim` prints 493 lines, identical before (8e1c613)
 and after. Levels 32 to 35: identical rows in `checkKeep` and in the pinned
 `checkKeep-verifier.test.ts`.
 
@@ -110,19 +113,42 @@ and after. Levels 32 to 35: identical rows in `checkKeep` and in the pinned
   the stage change the drawing already has for a Repair; this was not looked
   at separately, and the hammer sound that follows a stage rise was not
   listened to.
-- Phones and tablets: the plate's text was not checked on the phone and
-  tablet layouts by a dedicated test (only the existing citadel phone specs,
-  which run in setup without mending). "Mending 99%" is as long as "Gate
-  fallen", which those layouts already fit (the new plate hides a label
-  that does not fit, so a misfit would show as a missing label). "Gate
-  mending" on the old plate is one character longer than "Gate fallen" and
-  is not fitted; at 960 x 580 it has room to spare, phones were not looked at.
+- Tablets: not checked with a mending gate.
 - Kyle has not played it.
+
+## After verification (Sonnet, 2026-12-10)
+
+- **The mending label was hidden on an upright phone (390 x 844, new
+  interface, Classic and 3D).** Why: the new plate fits its label
+  symmetrically around the label's centre, and the label is centred 10 px
+  right of the plate's middle, 15 px left of the text area's middle. So on
+  an upright phone the label gets about 164 canvas px (twice the 82 px to
+  the icon side, after the 2 CSS px inset), not the area's 200; and with
+  Inter loaded the fit does not shrink the font, it hides the label.
+  "Gate 100%" is 142 px and fits; "Mending 2%" is 166 and "Mending 100%"
+  196. Measured candidates: "Mends 100%" 171, "Gate 100% ▲" 170, "Mend
+  100%" 156, "Mending" 115. The label is now the plain word "Mending" with
+  no percentage (the bar shows the rise), so it has no longer worst case;
+  the plate, its label position and Repair do not move. New browser tests
+  (`e2e/gate-mend-phone.spec.ts`, and "on phones" in
+  `e2e/look3d-gate-mend.spec.ts`) check the label is visible while mending,
+  also one tick from full, at 390 x 844, 844 x 390 and 667 x 375 in both
+  interfaces and both looks. They failed on the code before the fix
+  (Classic and 3D, new interface, 390 x 844: "Mending 50% is hidden").
+- **Classic look, known behaviour for Kyle:** when mending carries the gate
+  across a damage stage (one third or two thirds of full), the Classic
+  drawing plays its existing repair transition (`src/game/draw/siege.ts`,
+  the stage-down "repair" moment: hammering and a patch over 1,050 ms). It is silent: the
+  hammer sound plays only on a bought Repair. Left as it is; say if the
+  self-mend should look different.
+- The README's `npm run sim` line count was wrong (494); it is 493, the
+  same before and after.
 
 ## Stills
 
 `{classic,3d}-{old,new}-{1-mending-starts,2-mending-halfway,3-mending-done}.png`,
 960 x 580, from `e2e/gate-mend.spec.ts` and `e2e/look3d-gate-mend.spec.ts`
 with `GATE_MEND_REVIEW=1`: wave 1 cleared with the gate at 50%, then 2 s and
-4 s into the break (55% and 60%; at 60% the label is back to "Gate 60%" or
-"Gate").
+4 s into the break (at 4 s the label is back to "Gate 60%" or "Gate").
+`{classic,3d}-{new,old}-390x844-mending.png`: an upright phone while the
+gate mends, in CSS pixels.
