@@ -26,10 +26,11 @@ import trollUrl from '../../../assets/art-3d/troll.glb?url';
 import wolfUrl from '../../../assets/art-3d/wolf.glb?url';
 import gunsUrl from '../../../assets/art-3d/tower-guns.glb?url';
 import potsUrl from '../../../assets/art-3d/tower-pots.glb?url';
+import { ramModel } from './ram';
 import type { KitName, ModelName } from './tables';
 
-/** Cast: figures, machines and shots. A visit fetches those its level can show (needs.ts). */
-const URLS: Record<ModelName, string> = {
+/** Cast: figures, machines and shots. A visit fetches those its level can show (needs.ts). The ram is built in code (ram.ts). */
+const URLS: Record<Exclude<ModelName, 'ram'>, string> = {
   archer: archerUrl,
   crew: crewUrl,
   goblin: goblinUrl,
@@ -86,8 +87,9 @@ export interface Look3dAssets {
 }
 
 /** Fetch `names` (what the level in play can show, needs.ts) and the board's `kit`, and no other model. */
-export async function loadAssets(names: readonly ModelName[], kit: KitName, withLayout = true): Promise<Look3dAssets> {
+export async function loadAssets(wanted: readonly ModelName[], kit: KitName, withLayout = true): Promise<Look3dAssets> {
   const loader = new GLTFLoader();
+  const names = wanted.filter((name): name is Exclude<ModelName, 'ram'> => name !== 'ram');
   // Step T1 of the citadel's tiers: tier two (level 32) is drawn in grey and fetches the kit without tier one's layout.
   const layoutUrl = withLayout ? LAYOUT_URLS[kit] : undefined;
   const urls = [...names.map((name) => URLS[name]), KIT_URLS[kit], ...(layoutUrl ? [layoutUrl] : [])];
@@ -111,6 +113,7 @@ export async function loadAssets(names: readonly ModelName[], kit: KitName, with
   }));
   const models: Partial<Record<ModelName, Model>> = {};
   names.forEach((name, i) => (models[name] = made[i]));
+  if (wanted.includes('ram')) models.ram = ramModel();
   const bytes = urls.reduce((sum, url) => {
     const entry = performance.getEntriesByName(new URL(url, location.href).href).at(-1) as PerformanceResourceTiming | undefined;
     return sum + (entry?.decodedBodySize ?? 0);

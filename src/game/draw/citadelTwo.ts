@@ -75,6 +75,21 @@ export function drawTierTwoRoad(g: Graphics, map: MapDef, roadWidth: number, boa
     g.lineStyle(1.5, COLORS.stoneShade, 0.9);
     for (let y = climb.to.y + climb.steps / 2; y < climb.from.y; y += climb.steps) g.lineBetween(x0, y, x1, y);
   }
+  if (board.siegeRamp) drawSiegeRamp(g, board.siegeRamp, roadWidth);
+}
+
+/**
+ * Level 35's siege ramp (step T3): its south face in shadow, deepening from the ramp's foot to the landing's full
+ * height, and timber ties across the road up its length.
+ */
+function drawSiegeRamp(g: Graphics, { ramp, landing }: NonNullable<TierBoard['siegeRamp']>, roadWidth: number): void {
+  const south = ramp.poly[2].y, foot = ramp.from.x, top = ramp.to.x, end = landing.to.x - roadWidth / 2;
+  g.fillStyle(COLORS.wallShadow, 0.5).fillPoints([
+    { x: foot + 8, y: south }, { x: top, y: south + 12 }, { x: end, y: south + 12 }, { x: end, y: south },
+  ], true);
+  g.lineStyle(2, COLORS.stoneShade, 0.95);
+  const y0 = ramp.from.y - roadWidth / 2 + 3, y1 = ramp.from.y + roadWidth / 2 - 3;
+  for (let x = foot - ramp.steps / 2; x > top; x -= ramp.steps) g.lineBetween(x, y0, x, y1);
 }
 
 /** The wall with its gate passage, the bastions on the wall spots, the houses and the keep. Drawn over the road. */

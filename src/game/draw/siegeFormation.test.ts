@@ -3,8 +3,9 @@ import { areaSpecialTargets, createGame, distanceOnRoad, enemyPosition, specialR
 import { KEEP_LEVELS } from '../../sim/keepLevels';
 import { siegeStance } from './siegeFormation';
 
-// A two-road level on the Old Keep: 35 (levels 31 to 34 are on the citadel's tiers, steps T1 and T2).
-const OLD_KEEP_BOTH = KEEP_LEVELS.find(level => level.map === 'keep' && level.keepRoads === 'both')!;
+// The Old Keep with both roads. Since step T3 no level is played there (31 to 35 are on the citadel's tiers), so the
+// board is built directly: level 35's waves and gate on the Old Keep's map.
+const OLD_KEEP_BOTH = { ...KEEP_LEVELS[4], map: 'keep', keepRoads: 'both', windows: undefined } as const;
 
 describe('siege formation', () => {
   const state = createGame({ level: OLD_KEEP_BOTH });

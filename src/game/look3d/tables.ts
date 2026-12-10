@@ -23,6 +23,7 @@ export type ModelName =
   | 'guard'
   | 'harpy'
   | 'musketeer'
+  | 'ram'
   | 'shieldbearer'
   | 'stoker'
   | 'town'
@@ -416,6 +417,11 @@ export const ENEMY_KINDS: Partial<Record<EnemyType, EnemyKind>> = {
   grumblemaw: {
     model: 'grumblemaw', scale: ENEMY_UNIT, stride: 0.49, chest: 1.45, top: 2.91, altitude: 0, spread: 0, contact: 1,
     clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 170, turn: 0.1,
+  },
+  // Step T3: level 35's ram, a grey stand-in built in code (ram.ts), with no clips: it rolls on the road's middle.
+  ram: {
+    model: 'ram', scale: ENEMY_UNIT, stride: 1, chest: 0.78, top: 1.3, altitude: 0, spread: 0, contact: 0.75,
+    clips: { walk: 'Walk', hit: 'Hit', fall: 'Fall' }, hitTicks: 18, lieTicks: 120, turn: 0.15,
   },
 };
 

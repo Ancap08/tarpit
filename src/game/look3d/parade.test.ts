@@ -4,10 +4,12 @@ import { ENEMY_STATS, type EnemyType } from '../../sim';
 import { clipSeconds } from './glb';
 import { modelsFor } from './needs';
 import { paradeLevel } from './paradeScenario';
+import { ramModel } from './ram';
 import { ENEMY_KINDS, FIGURE_SIZE } from './tables';
 
 const FILES: Partial<Record<string, string>> = { goblin: 'goblin.glb' };
-const kinds = Object.entries(ENEMY_KINDS) as [EnemyType, NonNullable<typeof ENEMY_KINDS[EnemyType]>][];
+// The ram (step T3) is built in code, not read from a file (ram.ts), and only a siege level sends it: not the parade.
+const kinds = (Object.entries(ENEMY_KINDS) as [EnemyType, NonNullable<typeof ENEMY_KINDS[EnemyType]>][]).filter(([type]) => type !== 'ram');
 
 describe('the enemies the 3D look draws (milestone 63)', () => {
   it.each(kinds)('%s: its model has the clips it plays, at the Goblin\'s scale', (type, kind) => {
@@ -19,6 +21,19 @@ describe('the enemies the 3D look draws (milestone 63)', () => {
     // Only an enemy that flies in the sim is drawn in the air.
     expect(kind.altitude > 0).toBe(ENEMY_STATS[type].flying);
     expect(kind.top).toBeGreaterThan(kind.chest);
+  });
+
+  it('ram: built in code at the Goblin\'s scale, with no clips, rolling on the ground', () => {
+    const kind = ENEMY_KINDS.ram!;
+    expect(kind.model).toBe('ram');
+    expect(kind.scale).toBeCloseTo(30 * FIGURE_SIZE);
+    expect([kind.altitude, kind.spread, ENEMY_STATS.ram.flying]).toEqual([0, 0, false]);
+    expect(kind.top).toBeGreaterThan(kind.chest);
+    const model = ramModel();
+    expect(model.clips.size).toBe(0);
+    const names = new Set<string>();
+    model.scene.traverse((node) => void names.add(node.name));
+    expect([...names].sort()).toEqual(['bed', 'head', 'log', 'post', 'ram', 'roof', 'wheel']);
   });
 
   it('the every-enemy scenario sends each of them, a boss only in its own late wave, and fetches each one\'s model', () => {

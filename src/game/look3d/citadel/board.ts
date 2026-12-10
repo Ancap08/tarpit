@@ -58,11 +58,12 @@ export const TIER_TWO_BOARD: BoardKind = {
   scenery: () => [],
 };
 
-/** Step T2: levels 33 and 34 (tiers three and four), as tier two; their ?perf=1 cells are their own open cells. */
+/** Steps T2 and T3: levels 33 to 35 (tiers three to five), as tier two; their ?perf=1 cells are their own open cells. */
 const TIER_BOARD_KINDS: Readonly<Record<TierMapId, BoardKind>> = {
   citadel2: TIER_TWO_BOARD,
   citadel3: { ...TIER_TWO_BOARD, cells: [{ col: 16, row: 4 }, { col: 19, row: 4 }, { col: 5, row: 9 }, { col: 23, row: 12 }, { col: 6, row: 12 }, { col: 16, row: 6 }] },
   citadel4: { ...TIER_TWO_BOARD, cells: [{ col: 23, row: 4 }, { col: 25, row: 3 }, { col: 8, row: 8 }, { col: 15, row: 12 }, { col: 10, row: 9 }, { col: 19, row: 6 }] },
+  citadel5: { ...TIER_TWO_BOARD, cells: [{ col: 16, row: 4 }, { col: 19, row: 4 }, { col: 12, row: 8 }, { col: 20, row: 9 }, { col: 14, row: 12 }, { col: 17, row: 6 }] },
 };
 
 /** The 3D look's board for a map: a BOARDS entry, or a citadel tier's. */
