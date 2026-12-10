@@ -59,7 +59,10 @@ def measure(frames, view_name, image, scale=2.0):
     crop = im.crop(box).resize((64, 64))
     px = list(crop.getdata())
     mean = tuple(sum(p[k] for p in px) / len(px) for k in range(3))
-    out["board"] = dict(rgb=[round(c) for c in mean], L=round(lab(mean)[0], 1))
+    # Burnt out: the share of the board area's pixels with every channel at 245 or more.
+    full = list(im.crop(box).getdata())
+    white = sum(1 for p in full if min(p) >= 245) / len(full)
+    out["board"] = dict(rgb=[round(c) for c in mean], L=round(lab(mean)[0], 1), white=round(100 * white, 2))
     return out
 
 

@@ -16,6 +16,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { api, mapPress, press } from '../../../e2e/campaign';
 import { openCitadel } from '../../../e2e/citadel';
+import { waitForFirstScreen } from '../../../e2e/title';
 
 const OUT = process.env.OUT ?? 'docs/review/citadel-c5/capture';
 const MODE = process.env.MODE ?? 'stills';
@@ -235,6 +236,50 @@ for (const board of ['meadow', 'riverbend', 'switchback', 'pass'] as const) {
         await page.waitForTimeout(1500);
         await api(page, t => t.step!(0));
         await page.screenshot({ path: `${OUT}/board-${board}-${name}.png` });
+      });
+    });
+  }
+}
+
+// MODE=framing (C5 recheck, the owner's iPhone in Safari on its side with the tab bar showing, about 870 x 300 CSS
+// px): level 31 and the Meadow before the first wave at 870 x 300 and 844 x 390, with the camera and the interface's
+// rects in framing.json, so scripts/art/citadel/framing.py can say what is on screen and clear of the plates.
+const framing: Record<string, unknown> = {};
+for (const [w, h] of [[870, 300], [844, 390]] as const) {
+  for (const board of ['citadel', 'meadow'] as const) {
+    test.describe(`framing ${board} ${w}x${h}`, () => {
+      test.use({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      test(`framing of ${board} at ${w}x${h}`, async ({ page }) => {
+        test.skip(MODE !== 'framing');
+        mkdirSync(OUT, { recursive: true });
+        if (board === 'citadel') await open3d(page);
+        else {
+          // Campaign level 1 (the Meadow), from the campaign map as level 31 is, so the same interface.
+          await page.addInitScript(() => {
+            localStorage.setItem('tarpit.look', '3d');
+            localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
+          });
+          await page.goto('/?test=1');
+          await waitForFirstScreen(page, { showStory: true });
+          await press(page, 'title:campaign', true);
+          await page.waitForFunction(() => !!window.__tarpit!.uiRects()['title:stop:1']);
+          await press(page, 'title:stop:1', true);
+          await page.waitForFunction(() => !!window.__tarpit!.uiRects()['title:play']);
+          await press(page, 'title:play', true);
+          await page.waitForFunction(() => window.__tarpit!.game.scene.isActive('game') || !!window.__tarpit!.uiRects()['title:gotIt']);
+          if (!(await page.evaluate(() => window.__tarpit!.game.scene.isActive('game')))) await press(page, 'title:gotIt', true);
+          await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+          expect(await api(page, t => t.state!().map.id)).toBe('meadow');
+        }
+        await setQuality(page, 'full');
+        await page.waitForTimeout(1000);
+        await api(page, t => t.step!(0));
+        await page.screenshot({ path: `${OUT}/framing-${board}-${w}x${h}.png` });
+        const f = await frame(page) as Record<string, unknown>;
+        f.path = await api(page, t => t.state!().map.path.map((p) => [p.x, p.y]));
+        f.cells = await api(page, t => (t.state!().map.buildSites ?? []).map((c) => [c.col, c.row]));
+        framing[`${board}-${w}x${h}`] = f;
+        writeFileSync(`${OUT}/framing.json`, JSON.stringify(framing, null, 2));
       });
     });
   }

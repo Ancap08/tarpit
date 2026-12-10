@@ -255,11 +255,11 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
 
 /**
  * Pinned about 10% under the lower of the medians measured on 2026-12-09 on the Mac's GPU and in software
- * (PW_GPU=0, as CI draws), after the C5 fix pass (docs/review/citadel-c5/README.md):
- *   upright full: outside 40.4 (GPU) / 40.6 (software), yard 52.0 / 51.5
- *   upright light: 37.4 / 37.3, yard 51.7 / 51.3
- *   sideways full: 41.3 / 41.0, yard 52.5 / 52.6
- *   sideways light: 38.6 / 38.2, yard 48.9 / 48.7
+ * (PW_GPU=0, as CI draws), after the C5 recheck (docs/review/citadel-c5/README.md):
+ *   upright full: outside 41.4 (GPU) / 41.2 (software), yard 56.3 / 55.9
+ *   upright light: 37.7 / 37.6, yard 51.7 / 51.3
+ *   sideways full: 41.8 / 41.5, yard 53.1 / 53.1
+ *   sideways light: 38.5 / 38.2, yard 48.9 / 48.7
  * Round five's still measured 37.9 outside and 15.8 in the yard upright, 39.0 and 24.0 sideways
  * (scripts/art/citadel/road_contrast.py).
  */

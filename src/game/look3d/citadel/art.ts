@@ -87,6 +87,13 @@ export function citadelArt(kit: Model, layout: Model, ground: THREE.Texture): Ci
   // darker (docs/review/citadel-c5/README.md), so tier one's art is lifted by CITADEL_LOOK.lift to meet them. Its own materials only.
   paint.color.setScalar(CITADEL_LOOK.lift);
   paint.name = 'citadel-kit';
+  const { knee, soft } = CITADEL_LOOK.highlights;
+  paint.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float citadelLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+      if (citadelLum > ${knee.toFixed(3)}) diffuseColor.rgb *= (${knee.toFixed(3)} + (citadelLum - ${knee.toFixed(3)}) * ${soft.toFixed(3)}) / citadelLum;`);
+  };
+  paint.customProgramCacheKey = () => `citadel-kit-${knee}-${soft}`;
   // Both sides, as the file's material asks: some turf tops are wound clockwise seen from above.
   const turf = new THREE.MeshLambertMaterial({ map: ground, side: THREE.DoubleSide });
   turf.color.setScalar(CITADEL_LOOK.groundLift);

@@ -12,19 +12,19 @@
     },
     "light": {
       "medianMs": 16.700000762939453,
-      "p95Ms": 17.399999618530273,
+      "p95Ms": 18.200000762939453,
       "graded": false,
       "quality": "light",
       "trianglesMedian": 279939,
-      "trianglesMax": 290321,
-      "drawCallsMax": 408,
+      "trianglesMax": 279939,
+      "drawCallsMax": 282,
       "enemiesMin": 40
     }
   },
   "sideways": {
     "full": {
       "medianMs": 16.700000762939453,
-      "p95Ms": 18.600000381469727,
+      "p95Ms": 17.799999237060547,
       "graded": true,
       "quality": "full",
       "trianglesMedian": 319241,
@@ -34,12 +34,12 @@
     },
     "light": {
       "medianMs": 16.700000762939453,
-      "p95Ms": 18.5,
+      "p95Ms": 17.200000762939453,
       "graded": false,
       "quality": "light",
       "trianglesMedian": 302196,
-      "trianglesMax": 312578,
-      "drawCallsMax": 447,
+      "trianglesMax": 302196,
+      "drawCallsMax": 321,
       "enemiesMin": 40
     }
   }

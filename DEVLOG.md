@@ -12027,3 +12027,19 @@ An independent verifier checked c507028
   further off, the art's pieces 1.1 and its ground 1.18 times brighter
   (`src/game/look3d/citadel/look.ts`). The other boards draw pixel-identical
   stills to main's.
+
+## 2026-12-09: citadel C5 recheck (verifier's should-fix items)
+
+- **The reach's edge still stood down the cliffs.** The saw-teeth fix left
+  out a disc's standing triangles but not the edge band's pieces, and the
+  band is a separate mesh. From the wall-foot cells (13, 5) and (16, 2) the
+  edge ran down the ravine's cliff as a bright bar. The band now drops a
+  piece that rises more than its width, as the disc does. A unit test lays
+  the edge at (13, 5), (16, 2) and (24, 8) at four reaches; it failed
+  without the change (4 standing pieces at (13, 5)).
+- **The fix pass's brightening burnt snow out.** Lifting the ground and
+  the art for the road, turf and stone also lifted tier two's snow and the
+  crag's caps to flat white (near-white pixels 0.07% to 1.43% upright).
+  Measuring only the road, turf and wall medians missed it. The snow paint
+  is greyer and the art's brightest colours are compressed above a knee;
+  `look_measure.py` now reports the near-white share beside the medians.

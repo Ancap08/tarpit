@@ -17,4 +17,10 @@ export const CITADEL_LOOK = {
   /** The art's pieces, and its painted ground, drawn this much brighter than their colours (citadel/art.ts). */
   lift: 1.1,
   groundLift: 1.18,
+  /**
+   * The art's pieces' brightest colours (snow on roofs, crags and drums) are held back so they keep their shading
+   * (C5 recheck: burnt out): above `knee` (linear luminance, after the lift) a colour climbs `soft` as fast.
+   * Stone, timber and turf lie well under it and are untouched.
+   */
+  highlights: { knee: 0.5, soft: 0.5 },
 } as const;

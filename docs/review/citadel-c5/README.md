@@ -50,6 +50,10 @@ deterministic: two runs gave the same bytes.
 | `busy-wave-*.jpg` | 40 enemies and 6 towers, full setting |
 | `fixes-before-after-upright.jpg`, `-sideways.jpg` | Fix pass, before (c507028) and after, no figures: the yard's road; the tier-two cliff's foot (x + y = 168); the wall-foot cell marks |
 | `reach-rings-sideways.jpg` | Fix pass: the Fire Pot's reach at (24, 8) and the Mortar's at (29, 6) over the terraces' lips, sideways |
+| `reach-edge-before-after-upright.jpg`, `-sideways.jpg` | Recheck: a Longbow's reach while placing it on (13, 5), (16, 2), (20, 11) and (19, 8), before (7c37502) and after |
+| `snow-before-after.jpg` | Recheck: tier two's snow behind the far wall (upright) and the crag (sideways): round five, before (7c37502), after |
+| `framing-870x300-844x390.jpg` | Recheck: level 31 and the Meadow (level 1) at 870 x 300 and 844 x 390; green: a point on screen and clear of the interface, red: not; yellow: the interface's rects |
+| `capture/framing.json` | The camera, view rects and interface rects for those four stills (`scripts/art/citadel/framing.py` reads it) |
 | `other-boards-unchanged.jpg` | Meadow, Riverbend, Switchback and the Pass, upright and sideways, from this branch |
 | `capture/frames.json` | The game's camera and view rects for these stills |
 | `capture/busy.json`, `capture/busy-grey-main.json` | Busy-wave measures: this branch, and main's grey board |
@@ -80,8 +84,11 @@ deterministic: two runs gave the same bytes.
   stands low on the camera's side (it lights the walls' faces, which are in
   the sun's shade on this board), the haze starts and ends 1.6 times further
   off, the art's pieces are drawn 1.1 times and its ground 1.18 times
-  brighter than their colours, and the snow is painted a little greyer so
-  it does not burn out. See "Light and colour" under Measures for numbers.
+  brighter than their colours. So that nothing burns out (recheck): the
+  snow on the ground is painted greyer, and the art's pieces' brightest
+  colours (snow on roofs, crags and drums) climb at half speed above a knee
+  (`CITADEL_LOOK.highlights`), so their shading shows. See "Light and
+  colour" under Measures for numbers.
 - **Shadows.** Only pieces on the board or within a cell of it cast
   shadows; the Pass kit's houses, trees and rocks cast them on the full
   setting only; the tiers behind tier one cast none. Trees thin on the light
@@ -139,16 +146,16 @@ tests, then reverting:
 The road's centre against the ground 36 px to its side, level with it and in
 sight; the median. Every 12 px outside the wall; every 3 px in the yard
 (fix pass: 41 yard samples upright, 63 sideways). Before the first wave, no
-figures. Before = c507028 (Mac GPU), after = this branch on the Mac's GPU
+figures. Before = c507028 (Mac GPU), after = this branch after the recheck on the Mac's GPU
 and in software (`PW_GPU=0`), and the pin in
 `e2e/look3d-citadel-art.spec.ts`:
 
 | | Outside: before | after GPU / software | pin | Yard: before | after GPU / software | pin |
 |---|---|---|---|---|---|---|
-| Upright, full | 39.4 | 40.4 / 40.6 | 36 | 32.2 | 52.0 / 51.5 | 46 |
-| Upright, light | 35.6 | 37.4 / 37.3 | 33 | 34.3 | 51.7 / 51.3 | 46 |
-| Sideways, full | 41.6 | 41.3 / 41.0 | 37 | 45.6 | 52.5 / 52.6 | 47 |
-| Sideways, light | 37.5 | 38.6 / 38.2 | 34 | 41.9 | 48.9 / 48.7 | 44 |
+| Upright, full | 39.4 | 41.4 / 41.2 | 36 | 32.2 | 56.3 / 55.9 | 46 |
+| Upright, light | 35.6 | 37.7 / 37.6 | 33 | 34.3 | 51.7 / 51.3 | 46 |
+| Sideways, full | 41.6 | 41.8 / 41.5 | 37 | 45.6 | 53.1 / 53.1 | 47 |
+| Sideways, light | 37.5 | 38.5 / 38.2 | 34 | 41.9 | 48.9 / 48.7 | 44 |
 
 Pins are about 10% under the lower of the two. The test also requires the
 yard's road to read at least as plainly as the road outside; it does in all
@@ -167,26 +174,43 @@ sight test, so figures and their shadows count):
 With figures on it the yard's road is mostly figures in this set-up (22
 samples); the bare-road figures above are the ones the test pins.
 
-### Light and colour (fix pass)
+### Light and colour (fix pass and recheck)
 
 Median colour (sRGB, and CIE L*) of the outside road, the turf 40 px beside
-it, and the outer wall's face along the yard; and the mean of the board's
-area. Round five's still, and the game on full with round five's set-up,
-before (c507028) and after (`scripts/art/citadel/look_measure.py`):
+it, and the outer wall's face along the yard; the mean of the board's area
+(the camera's view rect); and the share of that area's pixels with every
+channel at 245 or more (near white). Round five's still, and the game on
+full with round five's set-up: c507028, the fix pass (7c37502) and after
+the recheck (`scripts/art/citadel/look_measure.py`):
 
-| Upright | Round five | Before | After |
-|---|---|---|---|
-| Road | (210, 206, 191) L* 82.7 | (147, 149, 149) 61.6 | (177, 180, 177) 73.2 |
-| Turf | (117, 123, 98) 50.6 | (104, 106, 79) 44.0 | (110, 116, 94) 47.8 |
-| Wall stone | (83, 92, 101) 38.4 | (41, 48, 49) 19.4 | (80, 83, 87) 35.0 |
-| Board mean | (124, 128, 118) 52.9 | (102, 102, 88) 42.8 | (116, 117, 108) 48.9 |
+| Upright | Round five | c507028 | 7c37502 | Recheck |
+|---|---|---|---|---|
+| Road | (210, 206, 191) L* 82.7 | (147, 149, 149) 61.6 | (177, 180, 177) 73.2 | (177, 180, 177) 72.9 |
+| Turf | (117, 123, 98) 50.6 | (104, 106, 79) 44.0 | (110, 116, 94) 47.8 | (109, 116, 93) 47.7 |
+| Wall stone | (83, 92, 101) 38.4 | (41, 48, 49) 19.4 | (80, 83, 87) 35.0 | (78, 81, 85) 34.1 |
+| Board mean | (124, 128, 118) 52.9 | (102, 102, 88) 42.8 | (116, 117, 108) 48.9 | L* 46.2 |
+| Near white | 1.42% | 0.07% | 1.43% | 0.01% |
 
-| Sideways | Round five | Before | After |
-|---|---|---|---|
-| Road | (234, 231, 204) L* 91.2 | (156, 159, 156) 65.3 | (209, 189, 159) 77.6 |
-| Turf | (121, 125, 98) 51.5 | (104, 107, 80) 44.3 | (115, 119, 98) 49.2 |
-| Wall stone | (87, 95, 105) 40.1 | (45, 50, 52) 20.4 | (97, 100, 104) 42.2 |
-| Board mean | (101, 104, 99) 43.7 | (82, 81, 70) 34.2 | (98, 99, 92) 41.6 |
+| Sideways | Round five | c507028 | 7c37502 | Recheck |
+|---|---|---|---|---|
+| Road | (234, 231, 204) L* 91.2 | (156, 159, 156) 65.3 | (209, 189, 159) 77.6 | (209, 188, 159) 77.4 |
+| Turf | (121, 125, 98) 51.5 | (104, 107, 80) 44.3 | (115, 119, 98) 49.2 | (114, 118, 97) 48.7 |
+| Wall stone | (87, 95, 105) 40.1 | (45, 50, 52) 20.4 | (97, 100, 104) 42.2 | (95, 98, 102) 41.4 |
+| Board mean | (101, 104, 99) 43.7 | (82, 81, 70) 34.2 | (98, 99, 92) 41.6 | L* 40.5 |
+| Near white | 1.24% | 0.46% | 1.15% | 0.80% |
+
+| Desktop (1280 x 800) | Round five | c507028 | 7c37502 | Recheck |
+|---|---|---|---|---|
+| Near white | (no still) | 0.41% | 1.15% | 0.75% |
+
+Round five's near-white pixels are mostly the white road-edge posts beside
+the outside road and its cell marks, which the game does not draw that way;
+its snow is bright but shaded. At 7c37502 the game's near white was nearly
+all snow: tier two's snow behind the far wall upright, the crag's caps
+sideways. After the recheck the snow keeps its shading
+(`snow-before-after.jpg`) and the road, turf and wall stone moved by at
+most 1 L*. The verifier measured 0.13%, 1.58% and 0.40% to 1.16% on its own
+crop of the board area; these figures are on the camera's view rect.
 
 Before the first wave (no figures) the painted road is cream, (255, 234,
 198) L* 93.4 upright. What is left of the gap is shared with every board
@@ -206,15 +230,50 @@ game's gauge measures over 8 to 10 seconds on the live loop.
 | Grey board on main, upright and sideways, full | 245,175 | 207 | 16.6 to 16.7 ms | 17.6 to 17.9 ms |
 | Grey board on main, light | 245,160 to 255,542 | 318 | 16.7 ms | 17.7 to 18.0 ms |
 | Art, upright, full | 293,024 | 314 | 16.7 ms | 17.5 ms |
-| Art, upright, light | 279,939 to 290,321 | 408 | 16.7 ms | 17.4 ms |
-| Art, sideways, full | 319,241 | 353 | 16.7 ms | 18.6 ms |
-| Art, sideways, light | 302,196 to 312,578 | 447 | 16.7 ms | 18.5 ms |
+| Art, upright, light | 279,939 | 282 | 16.7 ms | 18.2 ms |
+| Art, sideways, full | 319,241 | 353 | 16.7 ms | 17.8 ms |
+| Art, sideways, light | 302,196 | 321 | 16.7 ms | 17.2 ms |
 | Owner's iPhone, grey board (reference) | 234k | | 17 ms | |
+| Owner's iPhone, art, sideways, full, 40 enemies 6 towers | 372k | | 17.0 ms | 26.0 ms |
+| Owner's iPhone, art, sideways, full (auto) | 355k | | 16.0 ms | 22.0 ms |
+| Owner's iPhone, art, sideways, after auto stepped the grade off once at 40 s (5 enemies, 4 towers) | | | 20.0 ms | 25.0 ms |
+| Owner's iPhone, art, upright, 22 enemies 6 towers | 301k | | 17.0 ms | 19.0 ms |
 
 The art adds 14% to 30% to the grey board's triangles (round five estimated
 15% to 24%). The first build drew 645k; see DEVLOG.md. This Mac draws every
 frame inside its 60 Hz display, so its frame times show only that it keeps
-up; they say nothing about the iPhone.
+up; they say nothing about the iPhone. The owner's iPhone figures above are
+his own readings (display 16.0 ms a frame); they were not measured here.
+Sideways on full his phone draws more triangles than this Mac (372k against
+319k) and its 95th percentile frame is 26 ms.
+
+### Framing on a short screen (recheck)
+
+The owner's iPhone in Safari on its side with the tab bar showing gives
+about 870 x 300 CSS px. Level 31 and the Meadow (campaign level 1, the same
+interface), before the first wave, at 870 x 300 and 844 x 390
+(`c5Capture.spec.ts` MODE=framing; `scripts/art/citadel/framing.py`
+projects each point with the game's camera and checks it is on the page and
+under no interface rect):
+
+| | On screen and clear | Not |
+|---|---|---|
+| Level 31, 844 x 390 | all 61 points: ten cells (centre and four corners each), the road's start, the bridge (both ends and middle), the gate, the yard's road (5 points) | none |
+| Level 31, 870 x 300 | 56 of 61 | the east bastion (17, 1): centre and all four corners above the top of the screen (page y -15 to -25) |
+| Meadow, 844 x 390 | all 12: its road's points, the board's four corners | none |
+| Meadow, 870 x 300 | all 12 | none |
+
+At 870 x 300 both boards get the same view rect (826 x 413 px, its top 158
+px above the screen): the layout fits the camera's view to the page's width
+and lets a short page cut its top. On the Meadow the cut falls on the trees
+beyond the board's far edge. On level 31 the board fills the view to its far
+edge, so the cut takes the east bastion, and leaves the gate, the bridge's
+gate end and the yard's road in the top 30 px (`framing-870x300-844x390.jpg`).
+The road's start runs off the right edge on both sizes, as it is drawn on
+every size: the road comes in from the board's east edge. The camera and the
+layout are shared and are not this step's to change (the brief keeps the
+chosen cameras), so this is not fixed here; see "Not verified". Not
+simulated: Safari's own safe-area insets on a notched phone on its side.
 
 ## Tests
 
@@ -239,28 +298,27 @@ gate plate and Repair clear of the cells) pass on the art unchanged.
 The four other 3D boards, upright and sideways, drew pixel-identical stills
 on main's build and on this branch (`c5Capture.spec.ts`, MODE=boards).
 
-## Checks (2026-12-09, this Mac, after the fix pass)
+## Checks (2026-12-09, this Mac, after the recheck)
 
 | Check | Result |
 |---|---|
 | `npm run lint` | clean |
 | `npm run typecheck` | clean |
-| `npm test` | 190 files, 3,992 tests passed |
+| `npm test` | 190 files, 3,993 tests passed |
 | `npm run build` | built |
-| `npm run check:size` | passed: citadel art 599,056 of 754,992; 3D look 7,422,519 of 10,000,000; site 17,941,391 of 20,000,000 |
+| `npm run check:size` | passed: citadel art 599,056 of 754,992; 3D look 7,423,010 of 10,000,000; site 17,941,391 of 20,000,000 |
 | `npm run check:assets` | passed |
 | `PW_PORT=4173 npm run test:3d -- --retries=0` | 210 passed, 1 skipped (the C3 review stills, which need `CITADEL_REVIEW=1`), 0 failed |
-| `PW_PORT=4173 npm run test:e2e -- --retries=0` | 2,610 passed, 82 skipped, 1 failed (16.5 min): see below |
 | `@smoke3d` art tests with `PW_GPU=0` | 4 passed (values in the contrast table) |
 | Other boards against main (de7d84d) | 8 stills (Meadow, Riverbend, Switchback, Pass; upright and sideways), 0 pixels differ |
 
-The one failure in the full run was `e2e/look3d-world.spec.ts` "?was= turns
-the ground and the motion back": the Meadow's draw calls read 57 on the
-present look and 136 with `?was=`, the wrong way round. It passed in
-`test:3d` and 24 times of 24 run alone (12 with `PW_GPU=1`, 12 without).
-It draws the Meadow, whose stills are pixel-identical to main's; no code it
-draws changed. Most likely the full suite's load made the view's
-auto-quality step down before the first reading. Not fixed here.
+A full `test:e2e` was not rerun after the recheck: it changed only
+`src/game/look3d/drape.ts`, `src/game/look3d/citadel/`, their tests, a
+comment in `e2e/look3d-citadel-art.spec.ts` and the review scripts. At the
+fix pass (7c37502) it gave 2,610 passed, 82 skipped and 1 failed here
+(`e2e/look3d-world.spec.ts` "?was= turns the ground and the motion back":
+the Meadow's draw calls read the wrong way round); it passed 24 of 24 times
+alone, and the verifier's full run of 7c37502 gave 2,611 passed, 0 failed.
 
 ## Not verified
 
@@ -272,3 +330,12 @@ auto-quality step down before the first reading. Not fixed here.
 - The light is closer to round five but not the same (see "Light and
   colour"); the remaining gap is in the shared day light and grade, which
   the owner would have to decide to change for every board.
+- **Short screens.** At 870 x 300 (the owner's Safari on its side with the
+  tab bar) the shared layout cuts the top 158 px of the view; on level 31
+  that hides the east bastion (17, 1) and crowds the gate and the yard's
+  road against the top edge. Fixing it means a framing change for short
+  pages (every board) or a citadel camera at short heights: the owner's
+  call.
+- **The reach over the bridge** lies on the relief under the bridge's deck
+  (the ravine), so the deck hides it there; only its edge shows beside the
+  deck. Unchanged from c507028.

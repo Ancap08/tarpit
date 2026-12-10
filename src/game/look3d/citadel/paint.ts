@@ -90,7 +90,7 @@ function fields(): HTMLCanvasElement {
   const turf = hex(TURF);
   const layers = {
     dark: hex('#596356'), pale: hex('#77796E'), green: hex('#6E7568'), deep: hex('#525C50'), light: hex('#80847A'),
-    driftEdge: hex('#B7C0BE'), snow: hex('#D9E0E5'), rim: hex('#D8DFE4'), high: hex('#6A7266'), highSnow: hex('#D6DDE2'),
+    driftEdge: hex('#B7C0BE'), snow: hex('#CCD3D8'), rim: hex('#CBD2D7'), high: hex('#6A7266'), highSnow: hex('#C6CDD2'),
   };
   const px = [0, 0, 0];
   const lay = (c: readonly number[], m: number) => {
