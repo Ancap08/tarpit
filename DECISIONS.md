@@ -3218,3 +3218,19 @@ can change it; "Kyle" means Kyle decided.
   28% of the board height; icon-only buttons count as covered areas.
 - Step T2 (levels 33 and 34 in grey) started. Nothing on `citadel-tiers` is pushed.
 - Who: Kyle decided the pattern and the name; the coordinator the rest.
+
+## 2026-12-10: Step T2 (levels 33 and 34 in grey) verified; step T3 started
+
+- `citadel-tiers` at e2a4c2a: level 33 "Citadel III" (two roads, ravine between,
+  Royal Survey closes two wall spots) and level 34 "Citadel IV" (roads meet along
+  the bottom, one shared climb, Quartering holds one wall spot until 80 is paid).
+  Independent check by a different model (`citadel-tiers-t2-verify`, f0d1518b):
+  no must-fix; tune numbers, reach test and rule checks reproduced.
+- Open, coordinator's choices: level 34's average-player bot wins too easily
+  (2 stars, 17 lives); enemy health stays 1.1 and the fix waits for step T4,
+  because tougher enemies break the good-player bot first. The 3D upright
+  Quartering chip showed no price; fixed before T3. A level 35 restart test was
+  parked (`test.fixme`); T3 must restore it. Nothing tests storm lamps or
+  lightning on 33 and 34; T3 reports whether the tier boards draw them.
+- Step T3 (level 35 in grey) started on Kyle's "use this shape for 33–35".
+  Nothing on `citadel-tiers` is pushed.
