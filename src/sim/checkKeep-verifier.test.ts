@@ -15,8 +15,13 @@ import { LEVELS } from './levels';
  * all five tiers exist. Before and after: docs/review/citadel-c1/balance.md.
  * Since 2026-12-10 level 31's gate mends a share of 0.1 in each break; the
  * misses and every row below are unchanged by it (docs/review/gate-mend/).
+ * Since step T1 of the citadel's tiers (docs/review/citadel-tiers/t1/) level
+ * 32 is on tier two with a first-pass tune: W7 now passes (the Person's mean
+ * falls to 11.60) and W10 and W16 miss on level 32 (its windows and its
+ * Repair change no score for the bots yet). Full tuning is step T4; rows 31
+ * and 33 to 35 are unchanged.
  */
-const MISSES = ['W2', 'W3', 'W7', 'W9'];
+const MISSES = ['W2', 'W3', 'W9', 'W10', 'W16'];
 
 describe('Act Three targets (W17)', () => {
   it('matches the measured misses and pins the bot scores on all five levels', () => {
@@ -32,7 +37,8 @@ describe('Act Three targets (W17)', () => {
       [level.id, good.stars, good.lives, good.lowestHp, person.stars, person.lives, beginner.stars])).toEqual([
       // On the Old Keep this row was [31, 3, 20, 1969, 2, 12, 0]; on the citadel with the old numbers [31, 2, 18, 0, 2, 16, 0].
       [31, 3, 20, 2397, 2, 17, 0],
-      [32, 2, 13, 437, 2, 17, 0],
+      // On the Old Keep this row was [32, 2, 13, 437, 2, 17, 0].
+      [32, 3, 20, 1382, 1, 9, 0],
       [33, 2, 20, 0, 2, 14, 0],
       [34, 2, 19, 4539, 1, 8, 0],
       [35, 3, 20, 1406, 1, 10, 0],

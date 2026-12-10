@@ -50,7 +50,7 @@ import type { ButtonOptions } from './ui/button';
 // score.
 
 import Phaser from 'phaser';
-import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, MAP_IDS, MAPS, type Difficulty, type DrawnMapId, type MapId, type LevelDef } from '../sim';
+import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, isCitadelBoard, MAP_IDS, MAPS, type Difficulty, type DrawnMapId, type MapId, type LevelDef } from '../sim';
 import { loadEnemySheets } from './anim/enemySprites';
 import { drawMapThumbnail } from './draw/map';
 import { loadKeepThumbnails } from './draw/keepThumbnail';
@@ -840,8 +840,8 @@ export class TitleScene extends Phaser.Scene {
       void this.start3d(data);
       return;
     }
-    // The Mountain Pass and the citadel have no painted board: they play in Classic whatever look is chosen.
-    const paintedMap = look === 'painted' && data.map !== 'pass' && data.map !== 'citadel' ? data.map ?? DEFAULT_MAP : undefined;
+    // The Mountain Pass and the citadel's tiers have no painted board: they play in Classic whatever look is chosen.
+    const paintedMap = look === 'painted' && data.map !== 'pass' && !isCitadelBoard(data.map) ? data.map ?? DEFAULT_MAP : undefined;
     if (!paintedMap) {
       if (newInterface()) void this.startClassic(data);
       else this.scene.start('game', data);

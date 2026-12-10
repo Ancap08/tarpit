@@ -102,7 +102,7 @@ export function repairedFeatForfeited(level: LevelDef): boolean {
 
 const introductions = [
   [31, 'citadel', 'east', 'dusk', false, undefined, 'unbroken'],
-  [32, 'keep', 'west', 'dusk', true, undefined, 'noRepairs'],
+  [32, 'citadel2', 'west', 'dusk', true, undefined, 'noRepairs'],
   [33, 'keep', 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
   [34, 'keep', 'both', 'night storm', true, 'quartering', 'noRepairs'],
   [35, 'keep', 'both', 'dawn', true, undefined, 'unbroken'],

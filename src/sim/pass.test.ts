@@ -95,7 +95,8 @@ describe('the Mountain Pass board', () => {
   });
 
   it('pins the whole mask, row by row', () => {
-    const glyph = { open: '.', path: '=', water: '~', landmark: '#', outside: '?' } as const;
+    // Shaded ground's blocks (step T1 of the citadel's tiers) are never on the Pass.
+    const glyph = { open: '.', path: '=', water: '~', landmark: '#', outside: '?', castle: 'C', ravine: 'R', steep: 'S' } as const;
     expect(Array.from({ length: GRID_ROWS }, (_, r) => row(r).map(block => glyph[block]).join(''))).toEqual([
       '##############################',
       '#########.................####',

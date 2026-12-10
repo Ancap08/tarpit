@@ -4,6 +4,8 @@ export * from './types';
 export * from './events';
 export * from './map';
 export * from './citadel';
+export * from './citadelTwo';
+export * from './shapedGround';
 export * from './grid';
 export * from './enemies';
 export { FEATHERS } from './feathers';

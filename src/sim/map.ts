@@ -1,5 +1,6 @@
 import keepSite from './keepSite.json' with { type: 'json' };
 import { CITADEL } from './citadel';
+import { CITADEL_TWO } from './citadelTwo';
 import type { Cell } from './grid';
 import type { MapDef, Point, Rect, TrailPoint } from './types';
 import type { KeepRoads } from './levelTypes';
@@ -23,12 +24,19 @@ export function cottageFor(exit: Point): Rect {
 export type MapId = 'meadow' | 'switchback' | 'riverbend';
 /** The boards played as an open field: the Free play maps and the campaign's Mountain Pass. */
 export type FieldMapId = MapId | 'pass';
-/** Boards the game draws itself (the Classic drawing): the open fields and the citadel. */
-export type DrawnMapId = FieldMapId | 'citadel';
+/** The citadel's tiers built so far: level 31's board (tier one) and level 32's (tier two). */
+export type CitadelMapId = 'citadel' | 'citadel2';
+export const CITADEL_BOARDS: readonly CitadelMapId[] = ['citadel', 'citadel2'];
+/** True for a board on the citadel (any tier). */
+export function isCitadelBoard(id: string | undefined): id is CitadelMapId {
+  return (CITADEL_BOARDS as readonly (string | undefined)[]).includes(id);
+}
+/** Boards the game draws itself (the Classic drawing): the open fields and the citadel's tiers. */
+export type DrawnMapId = FieldMapId | CitadelMapId;
 /** Boards a campaign level can name: the Free play maps, the Mountain Pass, the Old Keep and the citadel. */
 export type LevelMapId = DrawnMapId | 'keep';
 /** The boards with a gate: a level on one is a siege level (levelTypes.ts `isSiegeLevel`). */
-export const SIEGE_BOARDS: readonly LevelMapId[] = ['keep', 'citadel'];
+export const SIEGE_BOARDS: readonly LevelMapId[] = ['keep', 'citadel', 'citadel2'];
 
 const { otherRoads, ...keepGround } = keepSite;
 const keepMap: MapDef = { id: 'keep', width: MAP_WIDTH, height: MAP_HEIGHT, ...keepSite };
@@ -197,6 +205,7 @@ export function resolveMap(map: LevelMapId | MapDef | undefined, keepRoads?: Kee
   if (map === 'keep') return keepRoads === 'east' ? eastKeep : keepRoads === 'west' ? westKeep : keepMap;
   if (map === 'pass') return PASS;
   if (map === 'citadel') return CITADEL;
+  if (map === 'citadel2') return CITADEL_TWO;
   return typeof map === 'string' ? MAPS[map] : map;
 }
 
