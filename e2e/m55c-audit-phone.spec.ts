@@ -3,6 +3,7 @@ import { press } from './campaign';
 import { collectTexts, measureContrast, type TextRecord } from './m55cAudit';
 import { waitForFirstScreen } from './title';
 import { onScreen } from './campaignScreens';
+import { openTierTwo } from './citadelTwo';
 import { CAMPAIGN_ACTS, levelAct } from '../src/game/ui/campaignMap';
 import { ACT_THREE_IDS, OLD_KEEP_IDS, keepId } from './campaignOrder';
 
@@ -110,6 +111,26 @@ for (const id of [keepId(4), keepId(5)]) {
     await audit(page, decoder, `keep ${id} setup`);
   });
 }
+
+// Level 32 on the citadel's tier two (step T1 fix round): its setup, and a wave with both pillow windows lit.
+// Known and shared with level 31 on the citadel's new interface (measured 2026-12-10, level 31 the same):
+// Start Wave 4.48:1 at 12.5 px, and the unused Repair's label 1.37:1 and its warning 1.60:1 on the pale plate a
+// full gate's Repair shows. Left to the owner (docs/review/citadel-tiers/t1/README.md); the rest is audited.
+const CITADEL_KNOWN = /^(Start Wave|Repair|Costs the third star)$/;
+test('level 32 (Feather Beds): type, targets and contrast at 390x656', async ({ page, context }) => {
+  const decoder = context.pages().find(p => p !== page)!;
+  await decoder.goto('about:blank');
+  await openTierTwo(page, true, '&look=classic&ui=new');
+  await page.waitForTimeout(1500);
+  await audit(page, decoder, 'level 32 setup', { skipTexts: CITADEL_KNOWN });
+  await page.evaluate(() => {
+    const t = window.__tarpit!;
+    t.startWave!();
+    t.step!(60);
+  });
+  await page.waitForTimeout(500);
+  await audit(page, decoder, 'level 32 wave', { skipTexts: CITADEL_KNOWN });
+});
 
 test(`Old Keep level ${keepId(3)}: the CONDEMNED sign text is at least 11 CSS px at 390x656`, async ({ page, context }) => {
   const decoder = context.pages().find(p => p !== page)!;

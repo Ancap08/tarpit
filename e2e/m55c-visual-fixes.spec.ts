@@ -1,11 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
-import type { Rect } from '../src/sim';
+import { CITADEL_TWO_WALL_SPOTS, type Cell, type Rect } from '../src/sim';
 import { SIEGE_TEXT } from '../src/game/names';
 import { mapPress, press } from './campaign';
 import { OLD_KEEP_IDS, oldKeepId, keepId } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 import { waitForTitle } from './title';
+import { openTierTwo } from './citadelTwo';
 
 const viewports = [
   { width: 960, height: 580 }, { width: 1024, height: 768 },
@@ -140,26 +141,33 @@ for (const viewport of viewports) {
       }
     });
 
-    // The Keep link opens the Old Keep levels; levels 31 and 32 are played on the citadel's tiers.
-    for (const id of OLD_KEEP_IDS) {
-      test(`level ${id}: tower drawers clear siege controls at every wall site`, async ({ page }) => {
+    // The Keep link opens the Old Keep levels; levels 31 and 32 are played on the citadel's tiers. Level 32's
+    // wall sites are tier two's four wall spots, among cells open almost everywhere (step T1 fix round).
+    const levels: { id: number; open(page: Page): Promise<void>; sites?: readonly Cell[] }[] = [
+      ...OLD_KEEP_IDS.map(id => ({ id, open: async (page: Page) => {
         await page.goto(`/?test=1&ui=new&keep=${id}`);
         await onScreen(page, 'game');
-        const first = await page.evaluate(() => {
+      } })),
+      { id: 32, open: (page: Page) => openTierTwo(page, touch, '&look=classic&ui=new'), sites: CITADEL_TWO_WALL_SPOTS },
+    ];
+    for (const { id, open, sites: given } of levels) {
+      test(`level ${id}: tower drawers clear siege controls at every wall site`, async ({ page }) => {
+        await open(page);
+        const first = await page.evaluate((given) => {
           const t = window.__tarpit!;
           t.state!().gold = 10_000;
-          const site = t.state!().map.buildSites!.find(c => t.buildAt!(c.col, c.row, 'musketeer').ok)!;
+          const site = (given ?? t.state!().map.buildSites!).find(c => t.buildAt!(c.col, c.row, 'musketeer').ok)!;
           return site;
-        });
+        }, given);
         await mapPress(page, first.col, first.row, touch);
         expect(await page.evaluate(() => window.__tarpit!.ui!().panelOpen)).toBe(true);
-        const { samples, sites } = await page.evaluate(() => {
+        const { samples, sites } = await page.evaluate((given) => {
           const t = window.__tarpit!;
           const scene = t.game.scene.getScene('game') as GameScene;
           const state = scene.state;
           const gate = state.gate!;
           const tax = state.wallSiteTax;
-          const { buildSites } = state.map;
+          const buildSites = given ?? state.map.buildSites;
           const samples = [];
           state.towers.length = 0;
           for (const site of buildSites!) {
@@ -202,7 +210,7 @@ for (const viewport of viewports) {
             state.wallSiteTax = tax;
           }
           return { samples, sites: buildSites!.length };
-        });
+        }, given);
         expect(new Set(samples.map(({ site }) => `${site.col},${site.row}`)).size).toBe(sites);
         for (const sample of samples) {
           const name = `${sample.site.col},${sample.site.row}`;
@@ -211,9 +219,13 @@ for (const viewport of viewports) {
             continue;
           }
           const { panel, mode, watch, windows, quartering, lastStand } = sample;
+          // On the citadel's tiers the pillow windows' buttons step aside while a drawer is open, as on level 31
+          // (GameScene: no siege drawer off the Old Keep), so the drawer has only the gate pair to clear.
+          const shownWindows = id === 32 ? 0 : windows;
+          if (id === 32) expect(watch.filter(([key]) => key.startsWith('window:')), `${name}: windows hidden under a drawer`).toEqual([]);
           expect(watch.map(([key]) => key), name).toEqual(expect.arrayContaining([
             'gate', ...(mode === 'last stand' ? [] : ['repair']),
-            ...Array.from({ length: windows }, (_, i) => `window:${i}`), ...(quartering ? ['wallSite'] : []),
+            ...Array.from({ length: shownWindows }, (_, i) => `window:${i}`), ...(quartering ? ['wallSite'] : []),
           ]));
           expect(lastStand, name).toBe(mode === 'last stand');
           for (const [key, control] of watch) expect(overlaps(panel, control), `${name} ${mode} covers ${key}`).toBe(false);

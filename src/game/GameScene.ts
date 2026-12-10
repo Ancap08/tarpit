@@ -639,6 +639,11 @@ export class GameScene extends Phaser.Scene {
   private campaignKeep = false;
   private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
   private readonly modernInterface = newInterface();
+  /**
+   * The new interface's tower drawer keeps clear of the gate plate, Repair and the siege buttons: on the Old Keep,
+   * and on the citadel's tier two (step T1 fix round), whose wall spots stand by the gate.
+   */
+  private get drawerClearsGate(): boolean { return this.clean && (this.siegeScreens || this.state.map.id === 'citadel2'); }
   private get siegeScreens(): boolean { return (this.actFour || this.modernInterface) && this.campaignLevel?.map === 'keep'; }
   private siegeActors?: SiegeActors;
   private siegeGate?: SiegeGateEffects;
@@ -2338,13 +2343,13 @@ export class GameScene extends Phaser.Scene {
     }, this.autoTick ? this.clock.nowMs : undefined);
     this.moments.draw(this.animationTime);
     const hasSiegeDrawer = this.clean && this.siegeScreens;
-    const { gate, repair } = hasSiegeDrawer ? this.hud.siegeRects() : {};
+    const { gate, repair } = this.drawerClearsGate ? this.hud.siegeRects() : {};
     const modal = this.paused || !!this.state.pendingBoon || this.aiming !== null || this.specialMenuOpen;
     const covered = modal || this.panel.cell !== null;
     this.siegeActors?.update(this.state, this.clock.nowMs, project ?? (p => p),
       this.state.phase === 'setup' || this.state.phase === 'wave', this.layout.turned ? gate : undefined);
     this.siegeControls?.update(this.state, hasSiegeDrawer ? modal : covered, this.siegeView?.verticalScale, this.siegeView?.displayed);
-    if (hasSiegeDrawer && this.panel.cell !== null) {
+    if (this.drawerClearsGate && this.panel.cell !== null) {
       const siege = this.siegeControls?.rects() ?? {};
       const quartering = this.state.wallSiteTax?.kind === 'quartering' ? siege.wallSite : undefined;
       const reserved = Object.entries(siege)
@@ -2573,7 +2578,7 @@ export class GameScene extends Phaser.Scene {
     if (this.pick !== null && !canPick(this.state, this.pick)) this.pick = null;
     // Aiming and the popup end once no special can be used (charge spent, wave over).
     if (!specialReady(this.state) || (this.aiming !== null && !availableSpecials(this.state).includes(this.aiming))) this.cancelSpecial();
-    if (!this.clean || !this.siegeScreens) this.panel.update(this.state);
+    if (!this.drawerClearsGate) this.panel.update(this.state);
     // A drag whose source went away (gold spent elsewhere, the tower sold or
     // locked by a test hook) ends without acting.
     const d = this.press;
