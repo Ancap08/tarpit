@@ -51,7 +51,7 @@ test.describe('level 32 in grey in the 3D look', () => {
     await play(page, false, true);
   });
 
-  for (const viewport of [{ width: 844, height: 390 }, { width: 870, height: 300 }]) {
+  for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 870, height: 300 }]) {
     test.describe(`on a phone on its side, ${viewport.width} x ${viewport.height} (touch)`, () => {
       test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
       test('builds by tap where the picture shows', async ({ page }) => {
