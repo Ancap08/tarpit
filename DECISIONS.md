@@ -3117,3 +3117,14 @@ can change it; "Kyle" means Kyle decided.
   The yard road behind the gate is drawn as clearly as the road outside.
   Step C5 (the art in the game) starts. Round five measured level 31 at
   about 755 KB, inside the size budget; no budget raise is asked for.
+- **Observed (Kyle's iPhone, level 31 with its art, 2026-12-09):**
+  sideways full, 40 enemies and 6 towers, 372k triangles: median 17.0 ms,
+  95th 26.0 ms. Full (auto): 355k, median 16.0, 95th 22.0; auto stepped
+  the grade off once. Upright, 22 enemies: 301k, median 17.0, 95th 19.0.
+- **Decided (Kyle), 2026-12-09:** level 31 gets its own sideways camera
+  for phones: "I agree with C" (36 degrees up, 18 degree lens). Reason:
+  on a short Safari screen (about 870 x 300) the shared camera cut a
+  build cell off the top and squeezed the gate and yard. Desktop and
+  tablets keep the shared camera. The `&lcam=` review switch is removed.
+  Coordinator: the wall still fills much of the left of the screen
+  sideways; offered a bolder view, not asked for.
