@@ -3141,3 +3141,14 @@ can change it; "Kyle" means Kyle decided.
   sideways camera, where the ravine's near lip hides the stream. Its
   brightness comes down. The quality setting behaves as built: light by
   hand drops the spray; foam motion and flicker go by automatic stepping.
+- **Said by Kyle, 2026-12-10, after playing level 31 with its art and
+  effects:**
+  - Direction for levels 32 to 35: towers may be placed anywhere along
+    the road, not on a fixed set of cells; and towers should be able to
+    attack behind the wall better than on level 31. Level 31 itself may
+    keep its ten fixed cells.
+  - Idea, not yet scoped: the gate heals by itself from the end of a
+    wave until it is next attacked. Timing open. Coordinator: asked
+    whether it adds to the paid Repair or replaces it.
+  - The look of level 31 with water, glow and spray "is ok for now, the
+    newer update helped."
