@@ -601,6 +601,11 @@ export class Button {
     for (const object of [this.box, this.trim, this.chrome?.image, this.label, this.rightLabel]) object?.setDepth(depth);
   }
 
+  /** Whether the button is shown (setShown), whether or not its label fits. */
+  get isShown(): boolean {
+    return this.shown;
+  }
+
   setShown(shown: boolean): void {
     if (this.shown === shown) return;
     this.shown = shown;

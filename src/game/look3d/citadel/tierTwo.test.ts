@@ -28,6 +28,7 @@ const VIEWS: [string, Layout][] = [
   ['phone upright (390 x 844)', cleanPortrait({ width: 390, height: 844 }, false)],
   ['phone sideways (844 x 390)', floatingLandscape({ width: 844, height: 390 })],
   ['phone sideways, Safari with its tab bar (870 x 300)', floatingLandscape({ width: 870, height: 300 })],
+  ['small phone sideways (667 x 375)', floatingLandscape({ width: 667, height: 375 })],
 ];
 function layoutOf(base: Layout): Layout3d {
   const { spec, view } = viewOf('citadel2', base, null);
@@ -164,15 +165,16 @@ for (const [name, base] of VIEWS) {
 describe('the pillow windows of tier two', () => {
   // Their buttons (siegeControls.ts, the new interface: 108 x 65 canvas px, 154 x 96 turned) stand at the houses.
   for (const [name, base] of VIEWS) {
-    it(`cover no open cell and stay on the canvas: ${name}`, () => {
+    it(`cover no part of an open cell and stay on the canvas: ${name}`, () => {
       const layout = layoutOf(base), width = base.turned ? 154 : 108, height = base.turned ? 96 : 65;
       const covers: string[] = [];
       for (const w of FEATHER_WINDOWS) {
         const p = layout.toScreen(w.position), box = { x0: p.x - width / 2, y0: p.y - height / 2, x1: p.x + width / 2, y1: p.y + height / 2 };
         expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= base.width && box.y1 <= base.height, `${JSON.stringify(w.position)} on the canvas`).toBe(true);
+        // Any part of a cell (fix round): its centre or a point 10% in from each corner.
         for (const cell of OPEN) {
-          const c = layout.cellCenter(cell);
-          if (c.x > box.x0 && c.x < box.x1 && c.y > box.y0 && c.y < box.y1) covers.push(`${JSON.stringify(w.position)} covers ${cell.col},${cell.row}`);
+          const feet = [[16, 16], [3.2, 3.2], [28.8, 3.2], [3.2, 28.8], [28.8, 28.8]].map(([dx, dy]) => layout.toScreen({ x: cell.col * CELL + dx, y: cell.row * CELL + dy }));
+          if (feet.some((c) => c.x > box.x0 && c.x < box.x1 && c.y > box.y0 && c.y < box.y1)) covers.push(`${JSON.stringify(w.position)} covers ${cell.col},${cell.row}`);
         }
       }
       expect(covers).toEqual([]);

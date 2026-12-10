@@ -137,12 +137,14 @@ export function placeGate(layout: GateLayout, s: GateSizes, avoid?: GateAvoid): 
     }
   }
   // Step T1 of the citadel's tiers: where towers may stand almost anywhere (tier two), no corner may be clear.
-  // Then the place covering the fewest cells and other controls, never a road's end where one is free of them.
+  // Then the place whose plate covers the fewest cells, with Repair over none, never over a road's end or another
+  // control, where such a place exists.
   if (avoid.fewest) {
-    const ends = gateObstacles(layout, { ends: avoid.ends, cells: [], controls: avoid.controls });
+    const never = gateObstacles(layout, { ends: avoid.ends, cells: [], controls: avoid.controls });
+    const cells = avoid.cells.map((c) => layout.cellRect(c));
     const rest = gateObstacles(layout, { ...avoid, ends: [], controls: [] });
-    const count = (p: GatePlacement, boxes: readonly Rect[]) => boxes.filter((b) => overlaps(gateRoom(p), b, MARGIN)).length;
-    const cost = (p: GatePlacement) => 1000 * count(p, ends) + count(p, rest);
+    const count = (r: Rect, boxes: readonly Rect[]) => boxes.filter((b) => overlaps(r, b, MARGIN)).length;
+    const cost = (p: GatePlacement) => 1000 * count(gateRoom(p), never) + 1000 * count(p.repair, cells) + count(p.plate, rest);
     let best = -1;
     places.forEach((p, i) => { if (best < 0 || cost(p) < cost(places[best])) best = i; });
     return { ...places[best], corner: best };

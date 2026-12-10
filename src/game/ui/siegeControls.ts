@@ -180,6 +180,7 @@ export class SiegeControls {
     return Object.fromEntries([
       ...this.windows.map((button, index) => [`window:${index}`, button] as const),
       ...this.sites.map((button, index) => [index ? `wallSite:${index}` : 'wallSite', button] as const),
-    ].filter(([, button]) => button.labelObjects[0].visible).map(([key, button]) => [key, button.rect]));
+    // Shown buttons, also those whose label does not fit and that show their icon alone (step T1).
+    ].filter(([, button]) => button.isShown).map(([key, button]) => [key, button.rect]));
   }
 }

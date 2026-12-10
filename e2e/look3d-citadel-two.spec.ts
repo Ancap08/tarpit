@@ -28,12 +28,12 @@ const cameraPlace = (page: Page) => page.evaluate(() => {
 });
 const placeOf = (spec: typeof BOARD_CAMERA) => ({ position: spec.position, target: spec.target, fov: spec.fov });
 
-async function play(page: Page, touch: boolean, landscape: boolean, gateCells = 0): Promise<void> {
+async function play(page: Page, touch: boolean, landscape: boolean): Promise<void> {
   const errors = watch(page);
   await openTierTwo3d(page, touch);
   expect(await cameraPlace(page)).toEqual(placeOf(landscape ? BOARD_CAMERA : PORTRAIT_CAMERA));
-  // At 844 x 390 the gate pair cannot clear every open cell: it takes six of the low ground's south-east corner.
-  await expectControlsClear(page, gateCells);
+  // At 844 x 390 the gate plate takes one wall spot (citadelTwo.ts STILL_COVERED).
+  await expectControlsClear(page, '3d');
   await stillTwo(page, '3d-setup');
   await buildOnShapedGround(page, touch, true);
   await api(page, t => t.step(1));
@@ -55,7 +55,7 @@ test.describe('level 32 in grey in the 3D look', () => {
     test.describe(`on a phone on its side, ${viewport.width} x ${viewport.height} (touch)`, () => {
       test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
       test('builds by tap where the picture shows', async ({ page }) => {
-        await play(page, true, true, viewport.height === 390 ? 6 : 0);
+        await play(page, true, true);
       });
     });
   }

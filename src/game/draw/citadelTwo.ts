@@ -24,7 +24,7 @@ const EDGE = { lowBank: 384, lowFoot: 416, bermBank: 224, middleTop: 256, wall: 
 /** The gate passage through the wall (board x). */
 const PASSAGE = [552, 600] as const;
 /** The houses inside the wall (their windows are the pillow windows) and the keep's door at the yard's end. */
-const HOUSES: readonly Point[] = [{ x: 848, y: 64 }, { x: 304, y: 56 }];
+const HOUSES: readonly Point[] = [{ x: 304, y: 24 }, { x: 64, y: 24 }];
 const KEEP_DOOR = { x: 436, y: 64 };
 
 const rect = (g: Graphics, x0: number, y0: number, x1: number, y1: number, color: number, alpha = 1, project: Project = p => p) =>
