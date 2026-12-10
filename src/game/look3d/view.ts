@@ -49,7 +49,7 @@ import { boardOf } from './citadel/board';
 import { CitadelGate } from './citadel/gate';
 import { Drape } from './drape';
 import { bridgeRoad, cellOutlines } from './citadel/mesh';
-import { CitadelAmbience, shedOf, type AmbienceState } from './citadel/ambience';
+import { CitadelAmbience, groupsOff, shedOf, type AmbienceState, type Coverage, type Group } from './citadel/ambience';
 import { citadelArt } from './citadel/art';
 import { CITADEL_LOOK } from './citadel/look';
 import { paintCitadelGround } from './citadel/paint';
@@ -593,7 +593,9 @@ export class BoardView {
     this.scenery.push(...art.scenery);
     this.citadelSolids = art.solids;
     // Step C6: moving water, glow and spray. The flames and spray move only where the trees would sway.
-    this.ambience = new CitadelAmbience(this.assets.kit, this.assets.layout, this.camera.quaternion, this.options.world.motion && !stillness());
+    // ?fxoff=fall,foam,...: groups left out, to read each one's cost on a phone with ?perf=1 (test support, no menu).
+    this.ambience = new CitadelAmbience(this.assets.kit, this.assets.layout, this.camera.quaternion, this.options.world.motion && !stillness(),
+      groupsOff(typeof location === 'undefined' ? '' : location.search));
     this.water = this.ambience.water;
     this.scene.add(this.ambience.root);
   }
@@ -769,6 +771,16 @@ export class BoardView {
     this.ambience.setShed(shed);
     this.gauge.reset();
     return true;
+  }
+
+  /**
+   * Citadel step C6, test support: what each of its effects costs the GPU in this frame (fragments shaded,
+   * overlaps counted; CitadelAmbience.coverage). Null on other boards.
+   */
+  ambienceCoverage(): (Record<Group, Coverage> & { screen: number; rest: Coverage }) | null {
+    if (!this.ambience) return null;
+    this.scene.updateMatrixWorld(true);
+    return this.ambience.coverage(this.renderer, this.scene, this.camera);
   }
 
   /** Choose the setting by hand ('auto' lets the measured speed choose again, from full). */
@@ -1522,7 +1534,8 @@ export class BoardView {
       this.readout.text.textContent = `3D ${this.quality}${this.pinned ? '' : ' (auto)'}  ${this.options.sky}  grade ${this.graded ? 'on' : 'off'}\n`
         + `median ${this.gauge.median.toFixed(1)} ms  95th ${this.gauge.p95.toFixed(1)} ms  (${this.gauge.samples} frames, display ${this.gauge.display.toFixed(1)} ms)\n`
         + `${this.enemies.size} enemies  ${this.towers.size} towers  ${Math.round(info.triangles / 1000)}k triangles`
-        + this.stepsDown.map((step) => `\nstepped: ${step}`).join('');
+        + this.stepsDown.map((step) => `\nstepped: ${step}`).join('')
+        + (this.ambience?.groupsOff.length ? `\nfx off: ${this.ambience.groupsOff.join(', ')}` : '');
     }
   }
 

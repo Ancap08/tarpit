@@ -30,6 +30,9 @@ import { CITADEL_CELLS, openCitadel } from './citadel';
 //   does not tick and a test draws the same picture every time; under reduced
 //   motion the flames hold still and there is no spray, and the water flows,
 //   as Riverbend's does.
+// - Choosing a setting starts the steps afresh (light, two steps, full, light
+//   again drops only the spray); ?fxoff= leaves groups out and the coverage
+//   hook counts what each draws (test support for reading costs on a phone).
 
 type P = { x: number; y: number; h: number };
 type Sight = { art: boolean[]; grey: boolean[] };
@@ -206,7 +209,7 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
   });
 }
 
-type Ambience = { water: number; fall: number; foam: number; spray: number; flames: number; patches: number; flicker: boolean; shed: string[] };
+type Ambience = { water: number; fall: number; foam: number; spray: number; flames: number; patches: number; flicker: boolean; shed: string[]; off: string[] };
 const ambience = (page: Page) => page.evaluate(() => (window.__tarpit!.look3d!() as unknown as { ambience: Ambience | null }).ambience);
 
 test.describe('level 31\'s water, glow and spray (step C6)', () => {
@@ -252,6 +255,26 @@ test.describe('level 31\'s water, glow and spray (step C6)', () => {
     expect(await ambience(page)).toMatchObject({ spray: 9, flicker: true, shed: [] });
     // The full setting has nothing to shed by step.
     expect(await page.evaluate(`${VIEW}.shedNext()`)).toBe(false);
+    // Choosing a setting starts its steps afresh: light again drops only the spray, the flames flicker again.
+    await quality(page, 'light');
+    expect(await ambience(page)).toMatchObject({ spray: 0, flicker: true, shed: ['spray'] });
+    const foamAgain = (await ambience(page))!.foam;
+    await api(page, t => t.step(30));
+    expect((await ambience(page))!.foam).toBeGreaterThan(foamAgain);
+  });
+
+  test('?fxoff= leaves groups out, and the coverage hook counts what each one draws', async ({ page }) => {
+    // Test support for reading each group's cost on a phone with ?perf=1 (no menu offers it).
+    await open3d(page, true, '&fxoff=spray,patches,smoke');
+    await quality(page, 'full');
+    expect(await ambience(page)).toMatchObject({ spray: 0, flames: 43, off: ['spray', 'patches'] });
+    const cover = await page.evaluate(`${VIEW}.ambienceCoverage()`) as Record<string, { fragments: number }> & { screen: number };
+    expect(cover.spray.fragments).toBe(0);
+    expect(cover.patches.fragments).toBe(0);
+    expect(cover.fall.fragments).toBeGreaterThan(1000);
+    expect(cover.flames.fragments).toBeGreaterThan(100);
+    // The count draws off screen: the picture is untouched and the game goes on.
+    expect((await ambience(page))!.off).toEqual(['spray', 'patches']);
   });
 
   test.describe('under reduced motion', () => {

@@ -89,13 +89,97 @@ The repo's own `@nightly` busy-wave test (vsync on, so it reads the 60 Hz
 frame): main 16.6-16.7 ms median, 18.0-19.0 ms 95th; C6 16.7-16.8 ms median,
 17.7-18.3 ms 95th, on both settings and both views. Raw files in `perf/`.
 
-**Added cost:** about 1.6k triangles and 5 to 7 draw calls (one per piece;
-the spray is hidden on light), +0.1 to +0.4 ms median on full and about +0.1 ms
-on light on this Mac; no change in the 95th beyond run-to-run noise.
+**Added cost on this Mac:** about 1.6k triangles and 5 to 7 draw calls (one
+per piece; the spray is hidden on light). Frame time: not measurable beyond
+run-to-run noise. The table's differences (-0.3 to +0.4 ms) are within what two
+runs of the same build differ by; the checker's interleaved re-runs found the
+same (C6 minus main, full: +0.2, +0.1 upright, -0.3, +0.3 sideways). A Mac's
+GPU does not show what a phone's pays for, so this says little about the phone.
 
-Not measured on the iPhone. The reference there (sideways full 372k triangles,
-17.0/26.0 ms; upright 17.0/19.0 ms) leaves 0.4 % more triangles and ~2 % more
-draws to absorb.
+### On the owner's iPhone (`?perf=1`, level 31, read by Kyle)
+
+| View | Before C6 | With C6 (ed4ccb4) |
+| --- | --- | --- |
+| Sideways, full | about 17 ms median | 19.0 ms median, 26.0 ms 95th, 327k triangles |
+| Upright, grade stepped off | | 16.0 ms median, 22.0 ms 95th |
+
+The earlier reference (sideways full 372k triangles, 17.0/26.0 ms; upright
+17.0/19.0 ms) was read on another day, at another moment of play.
+
+### What the effects cost a GPU: pixels shaded (a phone's cost proxy)
+
+A phone's GPU pays per pixel shaded, and most for see-through layers stacked on
+one pixel. `BoardView.ambienceCoverage()` (test support, ambience.ts
+`coverage`) draws each effect group off screen with a counting material over
+the rest of the picture's depth and counts every fragment that passes the
+depth test (overlaps counted each time), at the canvas's own size (2x, the
+iPhone's cap). Same mid-game moment as the stills (six towers, 16 enemies);
+`MODE=cover` in `c6Capture.spec.ts`; raw files in `perf/cover/`.
+
+Sideways 844 x 390, full setting (canvas 1,316,640 px; the rest of the picture
+shades 1,341,333 fragments, 1.02 per pixel):
+
+| Group | Kind | Fragments before cuts | After | Deepest stack |
+| --- | --- | --- | --- | --- |
+| Stream | opaque | 2,590 | 2,590 | 1 |
+| Fall | opaque | 8,840 | 8,840 | 2 |
+| Foam | blended | 5,366 | 5,366 | 2 |
+| Spray | blended (additive) | 8,173 | 5,324 | 5 -> 4 |
+| Flames | opaque | 450 | 450 | 1 |
+| Warm patches | blended (additive) | 5,813 | 4,480 | 2 |
+| **All effects** | | **31,232 (2.37 % of the canvas)** | **27,050 (2.05 %)** | |
+| **Blended effects** | | **19,352 (1.47 %)** | **15,170 (1.15 %)** | |
+
+Other views, all effects / blended effects, fragments as a share of the canvas,
+before -> after the cuts:
+
+| View, setting | All effects | Blended effects |
+| --- | --- | --- |
+| Sideways 844 x 390, light | 1.75 % -> 1.65 % | 0.85 % -> 0.75 % |
+| Sideways 667 x 375, full | 2.80 % -> 2.43 % | 1.71 % -> 1.34 % |
+| Sideways 667 x 375, light | 2.05 % -> 1.95 % | 0.96 % -> 0.86 % |
+| Upright 390 x 844, full | 5.55 % -> 5.16 % | 2.63 % -> 2.24 % |
+| Upright 390 x 844, light | 4.97 % -> 4.79 % | 2.06 % -> 1.88 % |
+
+The effects' CPU work each frame (`pose`: offsets and the spray's nine cards)
+measures under 1 µs.
+
+**What this says.** Sideways, the effects shade about 27k to 31k pixels' worth a
+frame, 2 % of the picture, and their see-through layers about 1 %. That is too
+little fill to cost a phone 2 ms; by this proxy the effects are not what moved
+the sideways median from about 17 to 19 ms. I did not find another cost in the
+effects either: +6 draws, +1.6k triangles, no shadow-pass work, no lights, no
+per-pixel loops (the flicker is three sines in the vertex shader, and one
+multiply per pixel), five more shader programs compiled once at load. Likely
+candidates outside the effects: the moment of play and the number of enemies
+on screen (327k triangles against 372k in the reference), and the phone's
+thermal state. Not proven: only the phone can say.
+
+**What was cut** (`ambience.ts`), the biggest blended layers sideways:
+- The spray's cards and the warm patches were squares around a round soft
+  picture; they are now twelve-sided fans just round the circle, so the square's
+  empty corners (about a fifth of each card) are not shaded. The spray's cards
+  also stop where its picture has faded under 3 % (its outer 12 %).
+- Result: blended effect fragments -22 % sideways (19.4k -> 15.2k), spray -35 %,
+  patches -23 %; the spray's deepest stack 5 -> 4.
+
+Not cut, and why: the fall is opaque (one layer, no blending) and is the
+approved look; the foam is mostly hidden by the near lip sideways (5.4k
+fragments); the stream is opaque and mostly hidden sideways.
+
+**The look.** Unchanged to the eye (`cut-upright.png`, `cut-sideways.png`, the
+same moment before and after). Pixel check against the same stills: sideways
+full, 192 of 1.3M pixels differ by more than 4 levels of 255 and 63 by more
+than 8, all along the fall's edge where the spray's card rim used to meet it;
+upright full 77 and 17; on light (patches only) at most 41 pixels by more than 4.
+
+**Reading each group's cost on the phone.** `&fxoff=` leaves groups out of the
+picture for the visit: `stream`, `fall`, `foam`, `spray`, `flames`, `patches`,
+or `all`, comma separated (for example `?perf=1&fxoff=all`). The `?perf=1`
+readout shows a line `fx off: ...` when it is on. Test support only: no menu
+offers it. To settle where the 2 ms went: on level 31 sideways at one moment,
+read the median with no switch, then with `&fxoff=all`; if they match, the
+effects are not the cost.
 
 ## Owner's review: the fall and the stream toned down
 
@@ -160,6 +244,8 @@ The light-setting ladder is as built (the owner's decision 2 below).
   The foam's and flicker's loss is motion, so the third still looks like the
   second; the recording and the e2e test show the difference.
 - `before-after-*.jpg`: main and C6 (toned) at the same tick, full setting.
+- `cut-upright.png`, `cut-sideways.png`: before and after the phone cuts
+  (twelve-sided spray cards and patches), full setting.
 - `tone-*.jpg`: C6's first cut and the toned-down fall and stream.
 - `perf/`: busy-wave JSON for both builds (measured on the first cut; the
   toning changed colours only, not meshes or draws), the `@nightly` output,

@@ -12100,3 +12100,20 @@ the near-white share against the road and the snow, so the next check is a
 number (`docs/review/citadel-c6/README.md`). Also: the first cleanup in this
 step stopped every preview server on the machine by name; preview servers are
 now stopped by their own PID only.
+
+## 2026-12-10: citadel C6, the checker's test gap and the phone's frame time
+
+- The checker (Sonnet) found that deleting the shed-step reset from
+  `setQuality` left every test passing: the test went to full after shedding,
+  where a stale count is invisible. The test now goes light, two steps, full,
+  light again and expects only the spray dropped; with the reset deleted it
+  fails (checked, then restored).
+- The README claimed +0.1 to +0.4 ms on the Mac; that was run-to-run noise and
+  is now stated as such. Kyle's iPhone read 19.0 ms median sideways with the
+  effects against about 17 before. A Mac cannot show a phone's fill cost, so a
+  proxy was added: `ambienceCoverage()` counts the fragments each effect group
+  shades per frame. Sideways the effects shade about 2 % of the picture (1.5 %
+  blended), too little to explain 2 ms. The blended spray cards and warm
+  patches were trimmed from squares to twelve-sided fans anyway (-22 % blended
+  fragments, unchanged to the eye), and `?fxoff=` was added so the phone can
+  read each group's cost directly. Where the 2 ms went is not proven.

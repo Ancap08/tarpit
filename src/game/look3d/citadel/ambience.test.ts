@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CELL, CITADEL, CITADEL_PATH } from '../../../sim';
-import { BANKS, coalsOf, FALL, FALL_FOOT, PIERS, SHEDS, shedOf, SURFACE } from './ambience';
+import { BANKS, coalsOf, FALL, FALL_FOOT, GROUPS, groupsOff, PIERS, SHEDS, shedOf, SURFACE } from './ambience';
 import { DEEP, heightAt, RAVINE } from './relief';
 
 describe('what the light setting and the automatic step down shed', () => {
@@ -21,6 +21,14 @@ describe('what the light setting and the automatic step down shed', () => {
 
   it('sheds nothing on the full setting, however many steps are asked', () => {
     expect(shedOf('full', 3)).toEqual([]);
+  });
+});
+
+describe('the ?fxoff= test switch', () => {
+  it('names groups by the page\'s query; nothing by default; unknown names are ignored', () => {
+    expect([...groupsOff('?test=1')]).toEqual([]);
+    expect([...groupsOff('?perf=1&fxoff=patches,spray,smoke')]).toEqual(['spray', 'patches']);
+    expect([...groupsOff('?fxoff=all')]).toEqual([...GROUPS]);
   });
 });
 

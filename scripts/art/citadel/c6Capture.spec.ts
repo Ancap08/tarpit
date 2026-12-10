@@ -11,6 +11,10 @@
 //                on each setting: triangles, draw calls and the gauge's median and 95th frame time over 8 s.
 //                Runs against any build with the C5 hooks (main's too), for before and after; with UNLOCK=1
 //                frames are not held to 60 Hz, so the times are what a frame costs this Mac
+//   MODE=cover   cover-<view>.json: the same mid-game moment as the stills, on each setting: what each effect
+//                group costs the GPU in a frame (BoardView.ambienceCoverage: fragments shaded with overlaps
+//                counted, pixels touched, the deepest stack), against the screen's pixels. Also at 667 x 375
+//                (an iPhone SE sideways). A phone's cost proxy: this Mac's frame times cannot show fill rate
 // Reads the game only through window.__tarpit (test mode), so the frames are the same on every run.
 import { test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -88,6 +92,7 @@ const VIEWS = [
   ['upright', { width: 390, height: 844 }, 2],
   ['sideways', { width: 844, height: 390 }, 2],
   ['desktop', { width: 1280, height: 800 }, 1],
+  ['sideways-667', { width: 667, height: 375 }, 2],
 ] as const;
 
 for (const [name, viewport, scale] of VIEWS) {
@@ -134,6 +139,29 @@ for (const [name, viewport, scale] of VIEWS) {
       states.shedAll = await page.evaluate(() => window.__tarpit!.look3d!()!.ambience);
       await page.screenshot({ path: `${OUT}/still-${name}-shed-all.png` });
       writeFileSync(`${OUT}/states-${name}.json`, JSON.stringify(states, null, 2));
+    });
+
+    test(`coverage on level 31 ${name}`, async ({ page }) => {
+      test.skip(MODE !== 'cover' || name === 'desktop');
+      mkdirSync(OUT, { recursive: true });
+      await open3d(page, true);
+      await setQuality(page, 'full');
+      await page.waitForTimeout(500);
+      await api(page, t => t.step!(30));
+      await setUp(page);
+      await play(page, 90);
+      const out: Record<string, unknown> = {};
+      for (const setting of ['full', 'light'] as const) {
+        await setQuality(page, setting);
+        await page.waitForTimeout(400);
+        await api(page, t => t.step!(0));
+        out[setting] = await page.evaluate(`${VIEW3D}.ambienceCoverage()`);
+      }
+      // The effects' own work on the CPU each frame (pose: the water's and the fall's offsets, the spray's cards), µs.
+      out.poseMicros = await page.evaluate(`(() => { const a = ${VIEW3D}.ambience, t0 = performance.now();
+        for (let i = 0; i < 2000; i++) a.pose(1000 + i * 0.5); a.pose(${VIEW3D}.time);
+        return Math.round((performance.now() - t0) / 2000 * 1000 * 100) / 100; })()`);
+      writeFileSync(`${OUT}/cover-${name}.json`, JSON.stringify(out, null, 2));
     });
 
     test(`busy wave on level 31 ${name}`, async ({ page }) => {
