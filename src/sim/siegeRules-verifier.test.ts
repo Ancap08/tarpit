@@ -64,6 +64,21 @@ describe('pillow windows and the feather barrel on one crowd (Feather Beds)', ()
     expect(barrel.enemies[0].feathered).toBe(true);
   });
 
+  it('a spent window cannot fire again, even with fresh walkers on its stretch', () => {
+    // The button blocks a second press in the browser; this pins the rule itself (T1 recheck).
+    const state = inWave(beds, [walker(1, 'west', 1280)]);
+    expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 1 });
+    state.enemies.push(walker(2, 'west', 1290), walker(3, 'west', 1300));
+    expect(windowTargets(state, 0).length).toBe(0);
+    const before = structuredClone(state);
+    expect(shakeWindow(state, 0)).toEqual({ ok: false, reason: 'spent-window' });
+    expect(state).toEqual(before);
+    expect(state.enemies.filter(enemy => enemy.feathered).map(enemy => enemy.id)).toEqual([1]);
+    // The other window is still lit and takes them.
+    state.enemies.forEach(enemy => { enemy.distance += 200; });
+    expect(shakeWindow(state, 1)).toEqual({ ok: true, hits: 2 });
+  });
+
   it('does nothing in setup, between waves, or for enemies not yet on the road', () => {
     const state = createGame({ level: beds });
     expect(shakeWindow(state, 0)).toEqual({ ok: false, reason: 'not-in-wave' });
