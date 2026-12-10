@@ -3128,3 +3128,7 @@ can change it; "Kyle" means Kyle decided.
   tablets keep the shared camera. The `&lcam=` review switch is removed.
   Coordinator: the wall still fills much of the left of the screen
   sideways; offered a bolder view, not asked for.
+- **Decided (Kyle), 2026-12-09:** "Yes, push it and open a PR once the
+  recheck passes." The second recheck of step C5 (b26fea5, Sonnet) found
+  no must-fix and no should-fix; `citadel-c5` is pushed as pull request
+  83. Merging waits for his word.
