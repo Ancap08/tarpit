@@ -10,7 +10,7 @@
 //
 // The art's tops stand at relief.ts's heights (round five built it on that
 // module's port), so the figures, marks, taps and effects, which read only
-// relief.ts, stand on it. No water, glow or spray (step C6).
+// relief.ts, stand on it. Its water, glow and spray are step C6's (ambience.ts).
 import * as THREE from 'three';
 import { CELL, MAP_HEIGHT, MAP_WIDTH } from '../../../sim';
 import type { Model } from '../assets';

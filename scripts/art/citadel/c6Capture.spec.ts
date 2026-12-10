@@ -7,6 +7,10 @@
 //                bare-<view>.png before the first wave
 //   MODE=record  rec-<view>/NNNN.png: the game stepped two ticks a frame (30 frames a second of game time) for
 //                SECONDS, mid-game, full setting: frames for ffmpeg (an MP4 for the owner's phone)
+//   MODE=busy    busy-<view>.json: six towers and 40 enemies walking (the game stepped 60 ticks a second),
+//                on each setting: triangles, draw calls and the gauge's median and 95th frame time over 8 s.
+//                Runs against any build with the C5 hooks (main's too), for before and after; with UNLOCK=1
+//                frames are not held to 60 Hz, so the times are what a frame costs this Mac
 // Reads the game only through window.__tarpit (test mode), so the frames are the same on every run.
 import { test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -110,11 +114,61 @@ for (const [name, viewport, scale] of VIEWS) {
       }
       // Everything the automatic step down can shed (the light setting, then the foam's motion and the flicker).
       await setQuality(page, 'light');
-      await page.evaluate(`${VIEW3D}.shedNext() && ${VIEW3D}.shedNext()`);
+      // (A build before step C6 has no shedNext: its stills are the light setting's again.)
+      await page.evaluate(`${VIEW3D}.shedNext?.() && ${VIEW3D}.shedNext?.()`);
       await api(page, t => t.step!(0));
       states.shedAll = await page.evaluate(() => window.__tarpit!.look3d!()!.ambience);
       await page.screenshot({ path: `${OUT}/still-${name}-shed-all.png` });
       writeFileSync(`${OUT}/states-${name}.json`, JSON.stringify(states, null, 2));
+    });
+
+    test(`busy wave on level 31 ${name}`, async ({ page }) => {
+      test.skip(MODE !== 'busy' || name === 'desktop');
+      mkdirSync(OUT, { recursive: true });
+      await open3d(page, true);
+      await page.evaluate((towers) => {
+        const t = window.__tarpit!;
+        t.state!().gold = 5000;
+        for (const [c, r, type] of towers as [number, number, never][]) if (!t.buildAt!(c, r, type).ok) throw new Error(`build ${c},${r}`);
+        t.startWave!();
+        // The game walks at its own pace (60 ticks a second of real time, as in play), the wave kept at 40 alive.
+        let last = performance.now(), owed = 0;
+        const walk = (now: number) => {
+          owed += Math.min(100, now - last) * 0.06;
+          last = now;
+          const ticks = Math.floor(owed);
+          owed -= ticks;
+          const s = t.state!();
+          s.lives = 1000;
+          for (const e of s.enemies) e.hp = Math.max(e.hp, 100_000);
+          if (s.enemies.length < 40) t.spawnHorde!(40 - s.enemies.length);
+          if (s.enemies.length > 40) s.enemies.length = 40;
+          for (const e of s.enemies) if (e.distance > 1500) e.distance -= 1400;
+          if (ticks) t.step!(ticks);
+          requestAnimationFrame(walk);
+        };
+        requestAnimationFrame(walk);
+      }, TOWERS);
+      const out: Record<string, unknown> = {};
+      for (const quality of ['full', 'light'] as const) {
+        await page.evaluate(`${VIEW3D}.setQuality('${quality}')`);
+        await page.waitForTimeout(1500);
+        await page.evaluate(`${VIEW3D}.frameGap(null)`);
+        const samples: { triangles: number; drawCalls: number }[] = [];
+        const until = Date.now() + 8000;
+        while (Date.now() < until) {
+          samples.push(await page.evaluate(`(() => { const s = ${VIEW3D}.renderer.info.render; return { triangles: s.triangles, drawCalls: s.calls }; })()`) as { triangles: number; drawCalls: number });
+          await page.waitForTimeout(250);
+        }
+        const view = await page.evaluate(() => window.__tarpit!.look3d!() as unknown as { medianMs: number; p95Ms: number; quality: string; enemies: number; towers: number });
+        const tri = samples.map((s) => s.triangles).sort((a, b) => a - b), calls = samples.map((s) => s.drawCalls).sort((a, b) => a - b);
+        out[quality] = {
+          quality: view.quality, enemies: view.enemies, towers: await api(page, t => t.state!().towers.length),
+          medianMs: Math.round(view.medianMs * 100) / 100, p95Ms: Math.round(view.p95Ms * 100) / 100,
+          triangles: tri[Math.floor(tri.length / 2)], drawCalls: calls[Math.floor(calls.length / 2)],
+        };
+      }
+      writeFileSync(`${OUT}/busy-${name}.json`, JSON.stringify(out, null, 2));
     });
 
     test(`recording of level 31 ${name}`, async ({ page }) => {

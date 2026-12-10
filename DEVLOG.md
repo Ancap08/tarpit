@@ -12059,3 +12059,30 @@ An independent verifier checked c507028
 - **A scratch search file inside `src/` was picked up by a whole-folder
   `vitest run`** and ran a 10-minute search. Run it by path, or keep such
   files outside the include pattern.
+
+## 2026-12-09: citadel C6, moving water, glow and spray (level 31)
+
+Builder: Claude Opus 5.5, branch `citadel-c6`. Evidence and the owner's
+decisions are in `docs/review/citadel-c6/README.md`.
+
+What went wrong:
+
+- Each brazier first got two flames. The coal finder clusters vertices of the
+  coal colour, and a 0.45 cell threshold split one disc in two. A unit test on
+  a synthetic, ordered disc passed anyway; only a test fed the kit's real
+  vertex order caught it. Fixed at 0.8, and the test now uses that order.
+- The stream on the ravine floor cannot be seen from the sideways camera: the
+  near lip hides the floor. Raising the water would hide Specials and shots
+  that land there, so the waterfall from picture rounds three and four came
+  back instead; it shows from every camera.
+- The fall's culvert was first placed inside the wall's plinth and could not be
+  seen. Moved out to (355, 277).
+- Spray at the bridge piers was built and then removed: the piers' feet are
+  hidden from every camera, so it cost draws for nothing.
+- Flames first bloomed into blobs on the full setting. Shrunk to 4.6 x 14 px
+  with colours about 1.15, just over the bloom threshold.
+- The live-play test first waited for `title:stop:31` on the map; the map opens
+  on Act Three and level 31 needs `?owner=1` and Act Four's page.
+- Frame times with vsync on read the 60 Hz frame on this Mac, so before and
+  after look the same. The capture script's `UNLOCK=1` turns vsync off to show
+  what the effects cost (+0.1 to +0.4 ms median on full).

@@ -1,0 +1,38 @@
+{
+  "full": {
+    "water": 29.04,
+    "fall": 290.4,
+    "foam": 29.04,
+    "spray": 9,
+    "flames": 43,
+    "patches": 75,
+    "flicker": true,
+    "shed": []
+  },
+  "light": {
+    "water": 29.04,
+    "fall": 290.4,
+    "foam": 29.04,
+    "spray": 0,
+    "flames": 43,
+    "patches": 75,
+    "flicker": true,
+    "shed": [
+      "spray"
+    ]
+  },
+  "shedAll": {
+    "water": 29.04,
+    "fall": 290.4,
+    "foam": 29.04,
+    "spray": 0,
+    "flames": 43,
+    "patches": 75,
+    "flicker": false,
+    "shed": [
+      "spray",
+      "foam",
+      "flicker"
+    ]
+  }
+}

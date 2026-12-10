@@ -15,6 +15,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: `http://localhost:${PORT}`,
-    launchOptions: { args: ['--use-angle=metal', '--enable-gpu'] },
+    // UNLOCK=1 (MODE=busy): frames are not held to the display's 60 Hz, so a frame's time is what it costs.
+    launchOptions: { args: ['--use-angle=metal', '--enable-gpu', ...(process.env.UNLOCK ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] },
   },
 });
