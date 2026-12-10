@@ -3184,3 +3184,15 @@ can change it; "Kyle" means Kyle decided.
 - Kyle played the gate mending build (c9f1271) and said he likes it and the level.
   The 0.1 share stays provisional until the level 31 closing step.
 - Who: readings and verdict by Kyle; reading of the numbers by the coordinator.
+
+## 2026-12-10: Pull requests 84 and 85 opened; batch one of tiers two to five scoped and started
+
+- Kyle: "Yes, sounds good I agree. Push both, write the scope and get it started
+  unless you need me for bigger decisions." Pushed `citadel-c6` as pull request 84
+  and `gate-mend` as pull request 85. Merging each still needs Kyle's word.
+- Scope written: "The citadel, tiers two to five, batch one" in `docs/SCOPE-v5.md`.
+- Coordinator's choices inside Kyle's direction, for him to overrule: free placement
+  on the ground outside the wall, but the wall-walk keeps named spots, so that the
+  Royal Survey and Quartering keep their rules; gate damage spread over several
+  waves on these levels; level 32 is built first and shown to Kyle before 33 to 35
+  follow its pattern.
