@@ -49,6 +49,7 @@ import { boardOf } from './citadel/board';
 import { CitadelGate } from './citadel/gate';
 import { Drape } from './drape';
 import { bridgeRoad, cellOutlines } from './citadel/mesh';
+import { CitadelAmbience, groupsOff, shedOf, type AmbienceState, type Coverage, type Group } from './citadel/ambience';
 import { citadelArt } from './citadel/art';
 import { CITADEL_LOOK } from './citadel/look';
 import { paintCitadelGround } from './citadel/paint';
@@ -142,6 +143,8 @@ export interface ViewState {
   cast: { walked: EnemyType[]; fell: EnemyType[] };
   /** Citadel step C3: the gate's damage stage drawn and how far over it has fallen (0 standing, 1 flat); null on other boards. */
   gate: { stage: number; fallen: number } | null;
+  /** Citadel step C6: the stream, foam, spray, flames and warm patches, and what the setting has shed; null on other boards. */
+  ambience: AmbienceState | null;
 }
 
 /** Milestone 61b: the machines and effects alone, read without drawing a frame. */
@@ -351,6 +354,9 @@ export class BoardView {
   private citadelGate: CitadelGate | null = null;
   /** Citadel step C5: every mesh of tier one's art, for the sight test hook. */
   private citadelSolids: THREE.Mesh[] = [];
+  /** Citadel step C6: its water, foam, spray, flames and warm patches; and the automatic steps taken past the light setting. */
+  private ambience: CitadelAmbience | null = null;
+  private shedSteps = 0;
   private water: Water | null = null;
   private tufts: THREE.InstancedMesh | null = null;
   private smoke: Smoke | null = null;
@@ -586,6 +592,12 @@ export class BoardView {
     this.scene.add(art.root, bridgeRoad(), cellOutlines());
     this.scenery.push(...art.scenery);
     this.citadelSolids = art.solids;
+    // Step C6: moving water, glow and spray. The flames and spray move only where the trees would sway.
+    // ?fxoff=fall,foam,...: groups left out, to read each one's cost on a phone with ?perf=1 (test support, no menu).
+    this.ambience = new CitadelAmbience(this.assets.kit, this.assets.layout, this.camera.quaternion, this.options.world.motion && !stillness(),
+      groupsOff(typeof location === 'undefined' ? '' : location.search));
+    this.water = this.ambience.water;
+    this.scene.add(this.ambience.root);
   }
 
   /** The board's scenery, each kit piece as one instanced mesh. */
@@ -724,6 +736,7 @@ export class BoardView {
       if (!item.casts) item.mesh.castShadow = spec.sceneryShadows;
     }
     if (this.tufts) this.tufts.count = Math.ceil(TUFTS_LAID(this.tufts) * spec.trees);
+    this.ambience?.setShed(shedOf(this.quality, this.shedSteps));
     this.fx.setDetail(this.quality);
     this.warmStuck();
     this.blockers.warm();
@@ -744,9 +757,36 @@ export class BoardView {
     this.gauge.reset();
   }
 
+  /**
+   * Citadel step C6: on the light setting, shed the next of the effects it keeps (the foam's motion, then the
+   * flicker; the light setting itself sheds the spray). False when there is nothing left to shed, or no
+   * effects (every other board). The automatic step down calls it; tests call it to step by hand.
+   */
+  shedNext(): boolean {
+    if (!this.ambience || this.quality !== 'light' || shedOf('light', this.shedSteps + 1).length === shedOf('light', this.shedSteps).length) return false;
+    this.shedSteps++;
+    const shed = shedOf('light', this.shedSteps);
+    this.stepsDown.push(`${shed[shed.length - 1]} off at ${((performance.now() - this.bornAt) / 1000).toFixed(0)} s: `
+      + `median ${this.gauge.median.toFixed(1)} 95th ${this.gauge.p95.toFixed(1)}, ${this.enemies.size} enemies ${this.towers.size} towers ${this.flights.length} shots`);
+    this.ambience.setShed(shed);
+    this.gauge.reset();
+    return true;
+  }
+
+  /**
+   * Citadel step C6, test support: what each of its effects costs the GPU in this frame (fragments shaded,
+   * overlaps counted; CitadelAmbience.coverage). Null on other boards.
+   */
+  ambienceCoverage(): (Record<Group, Coverage> & { screen: number; rest: Coverage }) | null {
+    if (!this.ambience) return null;
+    this.scene.updateMatrixWorld(true);
+    return this.ambience.coverage(this.renderer, this.scene, this.camera);
+  }
+
   /** Choose the setting by hand ('auto' lets the measured speed choose again, from full). */
   setQuality(choice: Quality | 'auto'): void {
     this.pinned = choice !== 'auto';
+    this.shedSteps = 0;
     // Auto measures again from the top: the full setting with its grade.
     if (choice === 'auto') this.options.world.tooSlowForGrade = false;
     this.quality = choice === 'auto' ? 'full' : choice;
@@ -1099,7 +1139,8 @@ export class BoardView {
     const t = state.tick + alpha;
     this.dt = Math.max(0, Math.min(30, t - this.time));
     this.time = t;
-    this.water?.flow(t);
+    if (this.ambience) this.ambience.pose(t);
+    else this.water?.flow(t);
     WIND.value = t * WIND_PER_TICK;
     this.smoke?.pose(t);
     const dt = this.dt, frame = this.frames;
@@ -1471,7 +1512,10 @@ export class BoardView {
     this.camera.position.y -= jolt.y;
     this.frames++;
     // Too slow, measured: step down to the light setting, once, for the rest of the visit.
-    if (this.gauge.frame(this.gaugeClock()) && !this.pinned && !this.options.steady && this.quality === 'full') {
+    const slow = this.gauge.frame(this.gaugeClock()) && !this.pinned && !this.options.steady;
+    // Citadel step C6: still too slow on the light setting, which shed the spray: the foam's motion goes, then the flicker.
+    if (slow && this.quality === 'light') this.shedNext();
+    if (slow && this.quality === 'full') {
       // Bloom and the grade go first; the light setting only if that was not enough (world.ts).
       const next = stepDown({ quality: this.quality, graded: this.graded });
       this.stepsDown.push(`${next.quality === this.quality ? 'grade off' : 'light'} at ${((performance.now() - this.bornAt) / 1000).toFixed(0)} s: `
@@ -1490,7 +1534,8 @@ export class BoardView {
       this.readout.text.textContent = `3D ${this.quality}${this.pinned ? '' : ' (auto)'}  ${this.options.sky}  grade ${this.graded ? 'on' : 'off'}\n`
         + `median ${this.gauge.median.toFixed(1)} ms  95th ${this.gauge.p95.toFixed(1)} ms  (${this.gauge.samples} frames, display ${this.gauge.display.toFixed(1)} ms)\n`
         + `${this.enemies.size} enemies  ${this.towers.size} towers  ${Math.round(info.triangles / 1000)}k triangles`
-        + this.stepsDown.map((step) => `\nstepped: ${step}`).join('');
+        + this.stepsDown.map((step) => `\nstepped: ${step}`).join('')
+        + (this.ambience?.groupsOff.length ? `\nfx off: ${this.ambience.groupsOff.join(', ')}` : '');
     }
   }
 
@@ -1637,6 +1682,7 @@ export class BoardView {
       town: this.town.counts(),
       cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() },
       gate: this.citadelGate?.drawn ?? null,
+      ambience: this.ambience?.state() ?? null,
     };
   }
 
@@ -1649,13 +1695,15 @@ export class BoardView {
     const eye = this.camera.position, ray = new THREE.Raycaster(), to = new THREE.Vector3(), dir = new THREE.Vector3();
     this.scene.updateMatrixWorld(true);
     const art: boolean[] = [], grey: boolean[] = [];
+    // Step C6: the flames and the spray stand above the ground too, so they are held to the same rule as the art.
+    const solids = [...this.citadelSolids, ...(this.ambience?.standing ?? [])];
     for (const p of points) {
       to.set(p.x, p.h, p.y);
       const far = dir.subVectors(to, eye).length();
       dir.normalize();
       ray.set(eye, dir);
       ray.far = far - 1;
-      art.push(ray.intersectObjects(this.citadelSolids, false).length > 0);
+      art.push(ray.intersectObjects(solids, false).length > 0);
       const hit = reliefHit({ x: eye.x, y: eye.y, z: eye.z }, { x: dir.x, y: dir.y, z: dir.z });
       grey.push(!!hit && hit.t < far - 2);
     }

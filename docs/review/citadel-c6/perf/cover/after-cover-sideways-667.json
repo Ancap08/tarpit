@@ -1,0 +1,93 @@
+{
+  "full": {
+    "screen": 999166,
+    "rest": {
+      "fragments": 1020252,
+      "pixels": 995933,
+      "deepest": 14,
+      "blended": true
+    },
+    "stream": {
+      "fragments": 2400,
+      "pixels": 2400,
+      "deepest": 1,
+      "blended": false
+    },
+    "fall": {
+      "fragments": 8066,
+      "pixels": 8054,
+      "deepest": 2,
+      "blended": false
+    },
+    "foam": {
+      "fragments": 4976,
+      "pixels": 4729,
+      "deepest": 2,
+      "blended": true
+    },
+    "spray": {
+      "fragments": 4843,
+      "pixels": 2115,
+      "deepest": 4,
+      "blended": true
+    },
+    "flames": {
+      "fragments": 405,
+      "pixels": 405,
+      "deepest": 1,
+      "blended": false
+    },
+    "patches": {
+      "fragments": 3618,
+      "pixels": 3201,
+      "deepest": 2,
+      "blended": true
+    }
+  },
+  "light": {
+    "screen": 562000,
+    "rest": {
+      "fragments": 573408,
+      "pixels": 560173,
+      "deepest": 7,
+      "blended": true
+    },
+    "stream": {
+      "fragments": 1344,
+      "pixels": 1344,
+      "deepest": 1,
+      "blended": false
+    },
+    "fall": {
+      "fragments": 4530,
+      "pixels": 4525,
+      "deepest": 2,
+      "blended": false
+    },
+    "foam": {
+      "fragments": 2795,
+      "pixels": 2653,
+      "deepest": 2,
+      "blended": true
+    },
+    "spray": {
+      "fragments": 0,
+      "pixels": 0,
+      "deepest": 0,
+      "blended": true
+    },
+    "flames": {
+      "fragments": 233,
+      "pixels": 233,
+      "deepest": 1,
+      "blended": false
+    },
+    "patches": {
+      "fragments": 2045,
+      "pixels": 1808,
+      "deepest": 2,
+      "blended": true
+    }
+  },
+  "poseMicros": 0.1
+}
