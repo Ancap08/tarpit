@@ -395,7 +395,10 @@ export class TitleScene extends Phaser.Scene {
           const level = campaignLevels(false).at(-1)!;
           if (level.map !== 'keep') this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
         } else if (which === 'siegeEnding' && this.replayLevel) {
-          this.playKeep(campaignLevels(true).at(-1)!);
+          // As the card starts it: since step T3 the finale is played on the citadel's tier five, not the Old Keep.
+          const level = campaignLevels(true).at(-1)!;
+          if (level.map === 'keep') this.playKeep(level);
+          else this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
         } else if (opensAct && this.card) {
           this.visit('levelCard', this.card.id);
         } else this.visit('levelMap', undefined, opensAct, this.focusId);
@@ -853,6 +856,9 @@ export class TitleScene extends Phaser.Scene {
     // The Mountain Pass and the citadel's tiers have no painted board: they play in Classic whatever look is chosen.
     const paintedMap = look === 'painted' && data.map !== 'pass' && !isCitadelBoard(data.map) ? data.map ?? DEFAULT_MAP : undefined;
     if (!paintedMap) {
+      // A siege on the citadel releases the painted fields, as the Old Keep's siege did (since step T3 the finale is
+      // on tier five): the Painted and Showpiece art would otherwise stay decoded through the Classic fight.
+      if (isCitadelBoard(data.map)) releasePaintedTextures(this.textures);
       if (newInterface()) void this.startClassic(data);
       else this.scene.start('game', data);
       return;

@@ -897,6 +897,9 @@ export class GameScene extends Phaser.Scene {
     this.overlay = world();
     this.dynamic = world();
     this.enemySprites = new EnemySprites(this, isTestMode(), this.layout, this.painted, this.clock, this.siegeScreens, rentOverdue);
+    if ((this.state.level?.waves ?? this.state.fixedWaves ?? []).some(wave => wave.groups.some(group => group.type === 'ram'))) {
+      this.enemySprites.prepareRam();
+    }
     this.shotFx = world();
     this.towerBadges = clean ? uiObject(world()) : undefined;
     if (this.towerBadges) uiBounds(this.towerBadges, this.layout.map);
@@ -1876,7 +1879,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openEnding(replayLevel: boolean): boolean {
-    const screen = this.campaignKeep ? 'siegeEnding' : 'ending';
+    // The finale's ending follows the Keep levels wherever they are played: since step T3 level 35 is on the
+    // citadel's tier five, which has no Keep module.
+    const screen = this.campaignKeep || (this.state.level?.id ?? 0) >= KEEP_FIRST_LEVEL ? 'siegeEnding' : 'ending';
     if (!this.campaignResult()?.complete || broadsideStore(screen).has(screen)) return false;
     this.leaveForTitle({ screen, replayLevel });
     return true;
