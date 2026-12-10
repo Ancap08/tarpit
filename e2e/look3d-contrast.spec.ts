@@ -11,7 +11,8 @@ import { openLook3d, SPIKE_CELLS } from './look3d';
 // them, and the part of them that differs plainly.
 
 const TOWERS = ['longbow', 'musketeer', 'cannon', 'mortar', 'tarpit', 'firepot'] as const;
-const ENEMIES = Object.keys(ENEMY_KINDS) as (keyof typeof ENEMY_KINDS)[];
+// The ram (step T3) is drawn only on the citadel's tier five, in grey, not on the fields measured here.
+const ENEMIES = (Object.keys(ENEMY_KINDS) as (keyof typeof ENEMY_KINDS)[]).filter(kind => kind !== 'ram');
 // The Guards stand on the road, and the Barricade lies across it.
 const ON_THE_ROAD = ['guard', 'barricade'] as const;
 
