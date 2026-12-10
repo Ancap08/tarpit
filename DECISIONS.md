@@ -3152,3 +3152,10 @@ can change it; "Kyle" means Kyle decided.
     whether it adds to the paid Repair or replaces it.
   - The look of level 31 with water, glow and spray "is ok for now, the
     newer update helped."
+- **Observed (Kyle's iPhone, level 31 with water, glow and spray,
+  citadel-c6 at ed4ccb4, 2026-12-10), setting full (auto):** sideways,
+  40 enemies and 5 towers, 327k triangles, grade on: median 19.0 ms,
+  95th 26.0 ms (before the effects: 17.0 and 26.0 at 372k). Upright, 40
+  enemies and 9 towers, 354k, grade stepped off: median 16.0, 95th 22.0.
+  Idle: 16.0 to 17.0 median, 18.0 95th. Coordinator: the effects cost
+  about 2 ms sideways on the phone, more than the Mac's 0.4 ms.
