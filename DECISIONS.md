@@ -3159,3 +3159,17 @@ can change it; "Kyle" means Kyle decided.
   enemies and 9 towers, 354k, grade stepped off: median 16.0, 95th 22.0.
   Idle: 16.0 to 17.0 median, 18.0 95th. Coordinator: the effects cost
   about 2 ms sideways on the phone, more than the Mac's 0.4 ms.
+- **Decided (Kyle), 2026-12-10:** "I think we should add the healing to
+  the paid Repair." The gate mends itself between waves on level 31 and
+  the paid Repair stays (`docs/SCOPE-v5.md`, "The gate mends itself
+  between waves"). Coordinator's choices inside that, told to Kyle: each
+  break mends at most a fixed share, because the break has no clock and
+  an uncapped rule would give a free full gate to anyone who waits; a
+  fallen gate does not mend; levels 32 to 35 get the rule when rebuilt.
+  Correction, told to Kyle: the paid Repair works only in the break
+  between waves, not during a wave as the coordinator had said.
+- **Agreed (Kyle), 2026-12-10:** build levels 32 to 35 in batches (grey
+  roads and rules for all four, then cameras, then art); cut the phone
+  cost of level 31's effects sideways after the verifier reports; make
+  the Repair button's "nothing to repair" state easier to read in the
+  closing step.
