@@ -131,6 +131,8 @@ export function moveEnemies(enemies: Enemy[], events: GameEvent[], blockers?: re
   if (!attacks) return false;
   for (const [blocker, dps] of attacks) {
     blocker.hp -= dps / TICKS_PER_SECOND;
+    // A gate that takes damage stops mending for the rest of the break (gate.ts).
+    if (isGate(blocker) && dps > 0) blocker.mendLeft = 0;
     if (blocker.hp <= KILL_EPSILON) {
       blocker.hp = 0;
       if (isGuard(blocker)) {

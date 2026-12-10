@@ -3,7 +3,7 @@
 import { barricadePlacement, guardsPlacement } from './blockers';
 import { BOONS, type BoonId } from './boons';
 import { ENEMY_STATS, isBoss } from './enemies';
-import { repairStatus } from './gate';
+import { isMending, repairStatus } from './gate';
 import { isSiegeLevel } from './levelTypes';
 import { tick } from './game';
 import { buildableCells, cellCenter, cellFromKey, cellKey, isWallSiteClosed, sameCell } from './grid';
@@ -538,6 +538,13 @@ export function runBot(state: GameState, bot: BotPolicy, throughWave = Infinity,
     if (state.phase === 'setup') {
       const reward = bot.reward(state);
       if (reward && !apply({ type: 'pickBoon', boon: reward })) break;
+      // The gate mends for free in the break (gate.ts): a player watches it finish before deciding on a Repair.
+      // It stops a tick before a No loitering start, so the break's own actions still happen.
+      while (isMending(state) && state.tick < endTick && state.autoWaveTicks !== 1) {
+        tick(state);
+        setupTicks++;
+      }
+      if (state.tick >= endTick) break;
       if (state.gate && bot.repair?.(state) && !apply({ type: 'repairGate' })) break;
       if (state.wallSiteTax && bot.quartering?.(state) && !apply({ type: 'payQuartering' })) break;
       let upgrades = 0;

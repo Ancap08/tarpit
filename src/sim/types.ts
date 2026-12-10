@@ -286,6 +286,12 @@ export interface Gate extends Blocker, Omit<GateDef, 'maxHp'> {
   kind: 'gate';
   fallen: boolean;
   lastStandTicksLeft: number;
+  /**
+   * HP the gate may still mend in this break (gate.ts startMending): set when a
+   * wave clears into setup, spent by setup ticks, and 0 once the gate is full,
+   * takes damage or the next wave starts.
+   */
+  mendLeft: number;
 }
 
 export type TrailBlocker = Barricade | Guard;

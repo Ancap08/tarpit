@@ -31,6 +31,11 @@ export interface GateDef {
   /** Trail pixels from the gate to the exit. */
   readonly yardLength: number;
   readonly ramGateDps?: number;
+  /**
+   * The share of maxHp the gate mends by itself in each break between waves
+   * (gate.ts). 0 or absent: the gate does not mend.
+   */
+  readonly mendShare?: number;
 }
 
 /**

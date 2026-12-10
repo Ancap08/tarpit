@@ -78,7 +78,7 @@ import { BOON_OFFER_WAVES, boonScale, boonOptions } from './boons';
 import { burnEnemies, fireTowers, PACK_INTERVAL_TICKS, removeDead } from './combat';
 import { ACT_TWO_HP_GROWTH, DEFAULT_DIFFICULTY, DIFFICULTY_DEFS, campaignHpFactor, enemyMaxHp, type Difficulty } from './difficulty';
 import { ENEMY_STATS, isBoss } from './enemies';
-import { createGate, LAST_STAND_TICKS } from './gate';
+import { createGate, LAST_STAND_TICKS, mendGate, startMending } from './gate';
 import { CAMPAIGN_START_LIVES, isSiegeLevel, type GateDef, type LevelDef, type SiegeDef } from './levelTypes';
 import { levelMap, pathLength, resolveMap, type LevelMapId } from './map';
 import { roadLength } from './roads';
@@ -172,6 +172,8 @@ export function startWave(state: GameState): StartWaveResult {
   state.wave += 1;
   state.phase = 'wave';
   state.waveTick = 0;
+  // The break is over: whatever share the gate had not mended yet is lost.
+  if (state.gate) state.gate.mendLeft = 0;
   state.spawnedPerGroup = gameWaveDef(state, state.wave).groups.map(() => 0);
   refillAtWaveStart(state);
   // Planning phase ends (milestone 25a): everything bought so far locks.
@@ -302,6 +304,7 @@ export function tick(state: GameState): void {
   state.events = [];
   if (state.phase === 'setup') {
     ageBlockers(state);
+    if (state.gate) mendGate(state.gate);
     if (!state.pendingBoon && state.autoWaveTicks !== undefined && --state.autoWaveTicks === 0) startWave(state);
     state.tick += 1;
     return;
@@ -467,7 +470,9 @@ function checkWaveClear(state: GameState): void {
   // An endless game (milestone 26) never wins again: it ends only by losing.
   state.phase = !state.endless && state.wave >= lastWave(state) && state.lives > 0 ? 'won' : 'setup';
   if (state.phase === 'won') state.events.push({ kind: 'won' });
-  else if (state.level?.taxes?.noLoitering !== undefined && state.wave + 1 < lastWave(state)) {
+  // A break begins: a damaged gate starts to mend this break's share (gate.ts).
+  if (state.phase === 'setup' && state.gate) startMending(state.gate);
+  if (state.phase === 'setup' && state.level?.taxes?.noLoitering !== undefined && state.wave + 1 < lastWave(state)) {
     state.autoWaveTicks = secondsToTicks(state.level.taxes.noLoitering);
   }
   const options = rewardsForWave(state, state.wave);

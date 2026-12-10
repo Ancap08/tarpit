@@ -720,6 +720,9 @@ export const GATE_TEXT = {
   label: 'Gate',
   countdown: (seconds: number) => `Last stand! ${seconds}s`,
   health: (hp: number, max: number) => `Gate ${Math.round(hp * 100 / max)}%`,
+  /** The plain sign that the gate is mending itself in a break (gate.ts isMending). */
+  mending: (hp: number, max: number) => `Mending ${Math.round(hp * 100 / max)}%`,
+  mendingLabel: 'Gate mending',
   repair: (cost?: number) => cost === undefined ? 'Repair' : `Repair ${cost}`,
   repairWarning: (feat: LevelFeat | undefined, boughtRepair: boolean | undefined) =>
     feat?.kind === 'noRepairs' && !boughtRepair ? 'Costs the third star' : '',
@@ -810,7 +813,7 @@ function campaignTips(touch: boolean): Readonly<Record<number, readonly string[]
     28: ['Towers reach less far. Check the ring before you build.', 'High ground gives back some of the reach.', thirdStarTip(28)],
     29: [`${ENEMY_SHORT_NAMES.wolf}s come by the goat track and miss the coil.`, 'Guard the crest, where the track meets the road.', thirdStarTip(29)],
     30: [`${BOSS_NAME} comes in wave ${numberWord(bossWaves(actThreeLevel(30))[0])}. Have upgrades ready.`, 'Keep gold back for the King at the end.', thirdStarTip(30)],
-    31: ['Use high ground to reach farther. The wall is ours.', 'Mend the gate between waves. Keep bows for Royal Harpies.', 'Gate down? Towers fire double for a moment. Hold the yard.'],
+    31: ['High ground reaches farther. Keep bows for Royal Harpies.', 'The gate mends a little after each wave. Repair mends more.', 'Gate down? Towers fire double for a moment. Hold the yard.'],
     32: [`${action} a lit window: tar and feathers on the crowd below.`, 'One pillow per window. Make the King count them.'],
     33: ['We paid for both roads. Put towers on both.', 'The Survey closes wall spots. Use the open spots.'],
     34: ['Pay off the Redcoat in setup to build on his spot.', 'He eats for free. Pay him off only if you need the spot.'],
