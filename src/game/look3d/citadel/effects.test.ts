@@ -317,6 +317,30 @@ describe('citadel C3: every effect stands on the citadel\'s ground', () => {
     expect(kept).toBeGreaterThan(96 * 24 * 2 * 0.8);
   });
 
+  it('a tower\'s reach edge laid over a cliff draws no piece down its face (C5 recheck: the bar down the ravine)', () => {
+    // The wall-foot cells by the ravine (13, 5) and (16, 2), and the Fire Pot's terrace cell (24, 8), at several reaches;
+    // the edge as the view lays it (a band of 96 pieces from 0.985 of the radius, unclipped).
+    for (const [col, row] of [[13, 5], [16, 2], [24, 8]]) {
+      for (const radius of [100, 130, 170, 220]) {
+        const drape = new Drape('band', 96, 1, 0.985);
+        const x = col * 32 + 16, z = row * 32 + 16;
+        drape.lay(ground, x, z, radius, 1, 1, false);
+        const p = drape.geometry.getAttribute('position');
+        let steep = 0, kept = 0;
+        for (let s = 0; s < 96; s++) {
+          const c = [0, 1, 2, 3].map((k) => new THREE.Vector3().fromBufferAttribute(p, s * 4 + k).multiply(new THREE.Vector3(radius, 1, radius)));
+          let rise = 0, across = 0;
+          for (const a of c) for (const b of c) { rise = Math.max(rise, a.y - b.y); across = Math.max(across, Math.hypot(a.x - b.x, a.z - b.z)); }
+          if (across === 0 && rise === 0) continue;
+          kept++;
+          if (rise > 3 && rise > across) steep++;
+        }
+        expect(steep, `${col},${row} radius ${radius}`).toBe(0);
+        expect(kept, `${col},${row} radius ${radius}`).toBeGreaterThan(48);
+      }
+    }
+  });
+
   it('on the flat boards nothing is laid: the marks keep their own flat shapes and heights', () => {
     const { fx, inside } = board(false);
     const t = 1000;

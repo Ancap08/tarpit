@@ -23,7 +23,7 @@ export type Ground = (x: number, z: number) => number;
  */
 export const DRAPE = { step: 2, edge: 3 } as const;
 
-/** A triangle of an unclipped disc rising more than this many times its width stands up a step: it is left out. */
+/** A piece of an unclipped disc or band rising more than this many times its width stands up a step: it is left out. */
 const STEEP = 1;
 
 export type DrapeKind = 'disc' | 'band';
@@ -174,7 +174,10 @@ export class Drape {
         put(o + 2, s + 1, this.inner);
         put(o + 3, s + 1, 1);
         // A piece that runs past a step is dropped: all four corners on one point.
-        const off = clip && (this.reach(s) < this.edge[s] * size || this.reach(s + 1) < this.edge[(s + 1) % this.spokes] * size);
+        // Unclipped, a piece standing up a step (rising more than STEEP times across, as a disc's triangle) is dropped
+        // too (C5 recheck: the reach's edge ran down the ravine's cliff from the wall-foot cells as a bright bar).
+        const off = clip ? this.reach(s) < this.edge[s] * size || this.reach(s + 1) < this.edge[(s + 1) % this.spokes] * size
+          : this.steep(p, [o, o + 1, o + 2, o + 3], size, ys);
         if (off) for (let c = 1; c < 4; c++) p.copyWithin((o + c) * 3, o * 3, o * 3 + 3);
       }
     }
@@ -186,13 +189,21 @@ export class Drape {
     const kept: number[] = [];
     const all = this.all;
     for (let i = 0; i < all.length; i += 3) {
-      const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3;
-      const rise = (Math.max(p[a + 1], p[b + 1], p[c + 1]) - Math.min(p[a + 1], p[b + 1], p[c + 1])) * ys;
-      const across = Math.max(Math.hypot(p[a] - p[b], p[a + 2] - p[b + 2]), Math.hypot(p[b] - p[c], p[b + 2] - p[c + 2]),
-        Math.hypot(p[c] - p[a], p[c + 2] - p[a + 2])) * size;
-      if (rise <= DRAPE.edge || rise <= STEEP * across) kept.push(all[i], all[i + 1], all[i + 2]);
+      if (!this.steep(p, [all[i], all[i + 1], all[i + 2]], size, ys)) kept.push(all[i], all[i + 1], all[i + 2]);
     }
     this.geometry.setIndex(kept);
+  }
+
+  /** Whether the piece with these corners stands up a step: it rises more than DRAPE.edge, and more than STEEP times its widest span across. */
+  private steep(p: Float32Array, corners: number[], size: number, ys: number): boolean {
+    let low = Infinity, high = -Infinity, across = 0;
+    for (const i of corners) {
+      low = Math.min(low, p[i * 3 + 1]);
+      high = Math.max(high, p[i * 3 + 1]);
+      for (const j of corners) across = Math.max(across, Math.hypot(p[i * 3] - p[j * 3], p[i * 3 + 2] - p[j * 3 + 2]));
+    }
+    const rise = (high - low) * ys;
+    return rise > DRAPE.edge && rise > STEEP * across * size;
   }
 
   dispose(): void {

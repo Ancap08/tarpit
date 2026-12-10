@@ -155,6 +155,24 @@ for (const [name, viewport, scale] of VIEWS) {
       }
     });
 
+    // MODE=rings: a Longbow's reach while it is placed on the wall-foot cells by the ravine (13, 5) and (16, 2),
+    // on the terrace by a ramp (20, 11) and on the top terrace (19, 8); the board before the first wave.
+    test(`reach rings on level 31 ${name}`, async ({ page }) => {
+      test.skip(MODE !== 'rings' || name === 'desktop');
+      mkdirSync(OUT, { recursive: true });
+      await open3d(page);
+      await setQuality(page, 'full');
+      await api(page, t => { t.state!().gold = 5000; t.step!(0); });
+      for (const [c, r] of [[13, 5], [16, 2], [20, 11], [19, 8]] as const) {
+        await press(page, 'bar:longbow', true);
+        await mapPress(page, c, r, true);
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${OUT}/rings-${c}-${r}-${name}.png` });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+      }
+    });
+
     test(`busy wave on level 31 ${name}: triangles and frame times`, async ({ page }) => {
       test.skip(MODE !== 'busy' || name === 'desktop');
       mkdirSync(OUT, { recursive: true });
