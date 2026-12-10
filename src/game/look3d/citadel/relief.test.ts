@@ -6,11 +6,12 @@
 // cell's own mound or platform (which belongs to the cell); and points on the
 // road at each of its heights find no build cell.
 import { describe, expect, it } from 'vitest';
-import { CELL, CITADEL, CITADEL_PATH, type Cell, type Point } from '../../../sim';
+import { CELL, CITADEL, CITADEL_PATH, type Cell, type Point, type Rect } from '../../../sim';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingControls, floatingLandscape, type Layout } from '../../layout';
 import { gateClashes, gateObstacles, gateRoom, gateSizes, placeGate } from '../../ui/gatePlace';
 import { BOARD_CAMERA, Layout3d, type CameraSpec } from '../camera';
 import { CITADEL_UPRIGHT } from './board';
+import { fitSideways, SIDEWAYS_CANDIDATES } from './sideways';
 import {
   BLOCKS, CITADEL_CELLS, CITADEL_RELIEF, DEEP, GATE, GATEHOUSE, heightAt, hit, PLATEAU, RAVINE, under, WALL_F, WALL_U,
 } from './relief';
@@ -24,12 +25,25 @@ const portrait = cleanPortrait({ width: 390, height: 844 }, false);
 /** The upright phones the citadel's camera is checked on (the map box is the same; the canvas is wider or narrower). */
 const PHONES = [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 430, height: 932 }];
 const sideways = floatingLandscape({ width: 844, height: 390 });
-const VIEWS: [string, Layout, CameraSpec][] = [
-  ['desktop (new interface, 960 x 676)', CLEAN_LANDSCAPE, BOARD_CAMERA],
-  ['phone sideways (layout A, 844 x 390)', sideways, BOARD_CAMERA],
-  ['phone upright (390 x 844)', portrait, CITADEL_UPRIGHT],
+/** A view: its name, layout, camera, the camera's own view rect if it has one, and the cell tops its walls are known to hide a sample of. */
+type View = [string, Layout, CameraSpec, Rect | undefined, string[]];
+/** From the landscape camera the west wall hides one sample at the far corner of bastion (12, 6) and of the platform (13, 5). */
+const WEST_WALL = ['12,6: 63/64', '13,5: 63/64'];
+const VIEWS: View[] = [
+  ['desktop (new interface, 960 x 676)', CLEAN_LANDSCAPE, BOARD_CAMERA, undefined, WEST_WALL],
+  ['phone sideways (layout A, 844 x 390)', sideways, BOARD_CAMERA, undefined, WEST_WALL],
+  ['phone upright (390 x 844)', portrait, CITADEL_UPRIGHT, undefined, []],
 ];
-const layoutOf = (base: Layout, spec: CameraSpec) => new Layout3d(base, base.map, spec, undefined, CITADEL_RELIEF);
+// Level 31 sideways, the cameras under review (&lcam=, sideways.ts), on the phone and on Safari with its tab bar.
+// Each hides the platform's (13, 5) far-corner sample behind the west wall, and not the bastion's.
+const LCAM_HIDDEN: Record<keyof typeof SIDEWAYS_CANDIDATES, string[]> = { b: ['13,5: 63/64'], c: ['13,5: 63/64'], d: ['13,5: 63/64'] };
+for (const page of [{ width: 844, height: 390 }, { width: 870, height: 300 }]) {
+  for (const [name, { spec }] of Object.entries(SIDEWAYS_CANDIDATES) as [keyof typeof SIDEWAYS_CANDIDATES, { spec: CameraSpec }][]) {
+    const base = floatingLandscape(page);
+    VIEWS.push([`phone sideways, camera ${name} (${page.width} x ${page.height})`, base, spec, fitSideways(spec, base), LCAM_HIDDEN[name]]);
+  }
+}
+const layoutOf = (base: Layout, spec: CameraSpec, view?: Rect) => new Layout3d(base, base.map, spec, undefined, CITADEL_RELIEF, view);
 
 /** True when the ground at `p` is the first thing a ray from the camera to it meets (nothing stands in front of it). */
 function seen(layout: Layout3d, p: Point): boolean {
@@ -129,9 +143,9 @@ describe('the citadel ground (step C3)', () => {
     }
   });
 
-  for (const [name, base, spec] of VIEWS) {
+  for (const [name, base, spec, view, known] of VIEWS) {
     describe(name, () => {
-      const layout = layoutOf(base, spec);
+      const layout = layoutOf(base, spec, view);
 
       it('taps each cell centre, at its real height, back to that cell', () => {
         for (const { cell } of CITADEL_CELLS) expect(tapAt(layout, { x: (cell.col + 0.5) * CELL, y: (cell.row + 0.5) * CELL }), JSON.stringify(cell)).toEqual(cell);
@@ -167,10 +181,8 @@ describe('the citadel ground (step C3)', () => {
           for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (same(tapAt(layout, { x: cell.col * CELL + 2 + i * 4, y: cell.row * CELL + 2 + j * 4 }), cell)) ok++;
           if (ok < 64) short.push(`${cell.col},${cell.row}: ${ok}/64`);
         }
-        // What the walls hide, found and kept: from the landscape camera the west wall hides one sample at the
-        // far corner of bastion (12, 6) and of the platform (13, 5). The tap there finds the wall, by the
+        // What the walls hide, found and kept (WEST_WALL, LCAM_HIDDEN). The tap there finds the wall, by the
         // first-hit rule; taps 3 px in from every edge and corner still reach the cell (above).
-        const known = spec === BOARD_CAMERA ? ['12,6: 63/64', '13,5: 63/64'] : [];
         expect(short).toEqual(known);
       });
 
@@ -215,7 +227,7 @@ describe('the citadel ground (step C3)', () => {
       });
 
       it('puts the gate plate and Repair clear of every cell, the road\'s ends and the floating plates', () => {
-        const floats = base === sideways ? floatingControls(base) : undefined;
+        const floats = base.frame ? floatingControls(base) : undefined;
         const others = floats ? [floats.stats, floats.topPlate, floats.cardsPlate, floats.controlsPlate] : [];
         expect(gateClashes(layout, gateSizes(layout, true, true), { ends: [CITADEL_PATH[0], CITADEL_PATH.at(-1)!], cells: CITADEL.buildSites!, others })).toEqual([]);
       });

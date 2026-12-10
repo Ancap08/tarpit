@@ -284,3 +284,32 @@ for (const [w, h] of [[870, 300], [844, 390]] as const) {
     });
   }
 }
+
+// MODE=lcam (the sideways cameras under review, &lcam=, src/game/look3d/citadel/sideways.ts): level 31 on a phone
+// on its side under today's camera (a) and each candidate, at 844 x 390 and 870 x 300 (the owner's Safari with its
+// tab bar), and for the README's figures at 932 x 430 and 667 x 375: before the first wave (bare-), then round
+// five's mid-game set-up (six towers, 18 enemies on the road, the bridge and in the yard, the gate fallen; lcam-).
+// The camera, its view rect and the interface's rects go to lcam.json.
+const lcamFrames: Record<string, unknown> = {};
+for (const [w, h] of [[844, 390], [870, 300], [932, 430], [667, 375]] as const) {
+  for (const cam of ['a', 'b', 'c', 'd'] as const) {
+    test.describe(`lcam ${cam} ${w}x${h}`, () => {
+      test.use({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      test(`level 31 sideways through ${cam} at ${w}x${h}`, async ({ page }) => {
+        test.skip(MODE !== 'lcam');
+        mkdirSync(OUT, { recursive: true });
+        await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
+        await openCitadel(page, true, `&lcam=${cam}`);
+        await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+        await setQuality(page, 'full');
+        await page.waitForTimeout(800);
+        await api(page, t => t.step!(0));
+        await page.screenshot({ path: `${OUT}/bare-lcam-${cam}-${w}x${h}.png` });
+        lcamFrames[`${cam}-${w}x${h}`] = await frame(page);
+        writeFileSync(`${OUT}/lcam.json`, JSON.stringify(lcamFrames, null, 2));
+        await setUp(page);
+        await page.screenshot({ path: `${OUT}/lcam-${cam}-${w}x${h}.png` });
+      });
+    });
+  }
+}

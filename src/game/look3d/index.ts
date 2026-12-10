@@ -14,7 +14,8 @@ import { spikeLevel } from './scenario';
 import { skyFor } from './sky';
 import { BOARDS } from './tables';
 import { BoardView } from './view';
-import { boardOf, cameraOf } from './citadel/board';
+import { boardOf, viewOf } from './citadel/board';
+import { sidewaysName } from './citadel/sideways';
 import { CITADEL_RELIEF } from './citadel/relief';
 import { parseWorld } from './world';
 
@@ -95,6 +96,8 @@ async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof 
   const board = boardOf(id)!;
   // Citadel step C3: its ground at several heights; upright, its own camera (cameraOf).
   const relief = id === 'citadel' ? CITADEL_RELIEF : undefined;
+  // Level 31 on a phone on its side: the camera under review asked for by &lcam= (citadel/sideways.ts), read once, stored nowhere.
+  const lcam = sidewaysName(new URLSearchParams(location.search).get('lcam'));
   // Milestone 63's review switches (?was=, ?grade= and ?bleed=): read once, stored nowhere.
   const world = parseWorld(location.search);
   // Only the board's kit and what this level can show is fetched; the display's own frame interval is measured meanwhile, before anything is drawn.
@@ -107,7 +110,10 @@ async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof 
     level,
     scenario,
     cells: board.cells,
-    layout: (base, scene) => new Layout3d(base, scene, cameraOf(id, base.kind === 'landscape', camera), raised, relief),
+    layout: (base, scene) => {
+      const { spec, view } = viewOf(id, base, camera, lcam);
+      return new Layout3d(base, scene, spec, raised, relief, view);
+    },
     view: (canvas, layout, map, keepSky, steady, perf) => new BoardView(canvas, layout, map, assets, {
       sky: skyFor(keepSky),
       world,

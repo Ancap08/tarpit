@@ -12043,3 +12043,19 @@ An independent verifier checked c507028
   Measuring only the road, turf and wall medians missed it. The snow paint
   is greyer and the art's brightest colours are compressed above a knee;
   `look_measure.py` now reports the near-white share beside the medians.
+
+## 2026-12-09: citadel C5 follow-up, level 31's sideways cameras (`&lcam=`)
+
+- **The first three candidates passed the unit checks and failed the art.**
+  They were found with the grey relief's sight, which has no houses in the
+  yard. At 33 to 35 degrees up, the yard's houses and wall in the art hide
+  the yard's road out to 259 to 269 px past the gate (today: 94.8). One
+  steeper camera also lost a corner point of (13, 5) to a merlon. The new
+  art sight test (`e2e/look3d-citadel-art.spec.ts`, cameras under review)
+  failed on them. The search was rerun with the art's rays in the loop
+  (each survivor's eye put in the running game's camera, `citadelSight`),
+  and every pick now passes both. Lesson: check a camera's sight against the
+  art, not only the grey relief, before it goes into a sheet.
+- **A scratch search file inside `src/` was picked up by a whole-folder
+  `vitest run`** and ran a 10-minute search. Run it by path, or keep such
+  files outside the include pattern.

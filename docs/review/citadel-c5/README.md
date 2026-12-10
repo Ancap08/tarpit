@@ -54,6 +54,8 @@ deterministic: two runs gave the same bytes.
 | `snow-before-after.jpg` | Recheck: tier two's snow behind the far wall (upright) and the crag (sideways): round five, before (7c37502), after |
 | `framing-870x300-844x390.jpg` | Recheck: level 31 and the Meadow (level 1) at 870 x 300 and 844 x 390; green: a point on screen and clear of the interface, red: not; yellow: the interface's rects |
 | `capture/framing.json` | The camera, view rects and interface rects for those four stills (`scripts/art/citadel/framing.py` reads it) |
+| `lcam-sideways-844x390.jpg`, `lcam-sideways-870x300.jpg` | Sideways cameras under review: today's (a) and b, c and d, round five's mid-game set-up, at 844 x 390 and at 870 x 300 (the owner's Safari with its tab bar) |
+| `capture/lcam.json` | The camera, view rect and interface rects of each, before the first wave, at 844 x 390, 870 x 300, 932 x 430 and 667 x 375 |
 | `other-boards-unchanged.jpg` | Meadow, Riverbend, Switchback and the Pass, upright and sideways, from this branch |
 | `capture/frames.json` | The game's camera and view rects for these stills |
 | `capture/busy.json`, `capture/busy-grey-main.json` | Busy-wave measures: this branch, and main's grey board |
@@ -275,6 +277,130 @@ layout are shared and are not this step's to change (the brief keeps the
 chosen cameras), so this is not fixed here; see "Not verified". Not
 simulated: Safari's own safe-area insets on a notched phone on its side.
 
+## Sideways cameras for level 31 (review, `&lcam=`)
+
+Follow-up to the framing above. Level 31 on a phone on its side now has
+three cameras of its own under review beside today's. Pick one in the
+address; nothing is stored:
+
+| Link | Camera |
+|---|---|
+| `?owner=1` or `?owner=1&lcam=a` | a: today's shared camera (any unknown value gives a too) |
+| `?owner=1&lcam=b` | b |
+| `?owner=1&lcam=c` | c (recommended) |
+| `?owner=1&lcam=d` | d |
+
+Then Campaign, level 31, as usual. The switch acts only on level 31 on a
+phone on its side (the floating layout). The desktop, tablets, the upright
+phone and every other board ignore it (`sideways.test.ts`,
+`e2e/look3d-citadel.spec.ts`). Code: `src/game/look3d/citadel/sideways.ts`;
+`viewOf()` in `board.ts`; `index.ts` reads `lcam`.
+
+**How each is framed (the fit rule; citadel only).** Today every board is
+drawn in a 2:1 box as wide as the canvas with its foot on the dock, and a
+short page cuts its top. For b, c and d the camera's picture is instead
+scaled and placed so that it is as large as possible while every build cell
+(centre and corners), a tower standing on each (60 px), the whole road and
+the gatehouse's top are on the canvas, below the gold/lives plate and the
+mute/pause plate where they are under them, above the dock's whole strip
+(tower cards, Next line, Special, Start Wave, speed), and clear of the gate
+plate and Repair's place above the tower cards (bottom left, where
+`gatePlace.ts` puts them). `fitSideways()` does this. One rule serves every
+page size. On a short page it draws the picture smaller and does not cut
+it. The interface, its frame and every other board's fit are unchanged.
+Only the camera's picture moves (a new optional `view` on `Layout3d`).
+
+**How they were found.** Search over tilt 33 to 52 degrees, turn 6 degrees
+west to 9 east, lens 18 to 36 degrees and four aim points. Kept: cameras
+that pass every per-view check at 844 x 390, 870 x 300, 932 x 430 and 667 x
+375. Then rays past the art in the running game (`citadelSight`) for each
+survivor: kept those that hide no cell top or road the grey relief shows and
+see the yard's road from no further past the gate than today. Below about
+37 degrees the yard's houses and wall hide the yard's road out to 220 to
+260 px past the gate. The first three picks (35, 33 and 49 degrees)
+passed with the grey relief but failed this, so the art test caught them.
+Of what was left: the largest cells (c), the most road on screen (b), and
+the one closest to the upright camera (d).
+
+| | a (today) | b | c | d |
+|---|---|---|---|---|
+| Tilt (degrees above the horizon) | 35 | 39 | 36 | 51 |
+| Turn | 0 | 6 (camera west of south) | 1.5 | 3 |
+| Lens (vertical) | 36 | 36 | 18 | 18 |
+| Position / target (sim px; y is height) | (480, 623, 964) / (480, 0, 74) | (507, 872, 1290) / (620, 0, 220) | (600, 1670, 2598) / (660, 0, 300) | (566, 2208, 2086) / (660, 0, 300) |
+| Smallest cell, 844 x 390 (canvas px / CSS px) | 33.4 / 18.7 | 44.8 / 25.1 | **46.7 / 26.1** | 42.2 / 23.6 |
+| Smallest cell, 870 x 300 | 34.5 / 19.3, but the east bastion (17, 1) is off the top | 32.7 / 18.3 | **34.1 / 19.1** | 30.9 / 17.3 |
+| Smallest cell, 932 x 430 / 667 x 375 (CSS px) | 20.7 / 14.8 (cell (28, 14) under the dock) | 28.1 / 23.3 | 29.3 / 25.0 | 26.5 / 22.6 |
+| Yard's road in sight from (px past the gate, art; the road ends at 284) | 94.8 | 92.8 | **90.8** | 92.8 |
+| Road (40 px band) share of the screen, 844 / 870 | 6.5% / 8.7% (cut) | **9.7%** / 6.5% | 8.7% / 5.9% | 9.1% / 6.1% |
+| Road and cells' outline share of the screen, 844 / 870 | 25% / 31% (cut) | 38% / 26% | 36% / 25% | 35% / 23% |
+| Road contrast, outside / yard, full (light) | 41.8 / 53.1 (38.5 / 48.9) | 40.7 / 54.1 (37.9 / 50.0) | 41.5 / 53.6 (38.2 / 49.7) | 41.3 / 53.0 (38.4 / 49.9) |
+| All on screen and clear of the plates at all four sizes | no: 870 x 300 and 667 x 375 | yes | yes | yes |
+
+(Figures from `sideways.test.ts`'s measures, the art sight and contrast
+tests' logs, and the review captures. The road shares at 870 x 300 are
+lower than a's because a fills the screen by cutting the castle off.)
+
+Trade-offs:
+
+- **b**: today's lens, a little higher, turned to look up the road. Puts the
+  most road on screen, a little more perspective (far cells smaller than
+  near). Its cells are a third larger than today's at 844 x 390 and 5%
+  smaller at 870 x 300.
+- **c**: as low as today, through a long lens from further off. Flatter
+  perspective, so far cells (the bastions, the gate) are nearly as large as
+  near ones. Largest cells at every size (40% larger than today at 844 x
+  390; at 870 x 300 the same as today, with nothing cut). Sees slightly more
+  of the yard. The wall reads a little less tall.
+- **d**: about the upright camera's tilt. Looks more down onto the board, the
+  wall less of a backdrop, closest to the upright view. Smallest cells of
+  the three (10% under today's at 870 x 300).
+
+**Recommendation: c.** It keeps the low, tilted look with the wall and gate
+behind. It draws the cells largest at every size. At 870 x 300 it shows
+everything at today's cell size where today loses the bastion. It sees the
+most of the yard. b is the pick if more road on the screen matters more than
+cell size.
+
+**Desktop and tablets: keep a (today's shared camera).** They use the
+other interface (`CLEAN_LANDSCAPE`: header above, dock below, a 2:1 map
+box): no plates float over the picture, nothing is cut, and every check
+already passes there. The candidates and their fit rule are made for the
+floating phone interface. Using one there needs its own fit and checks, and
+it would change a view nobody complained about. The phone's change can be
+carried over later if the owner wants it.
+
+**The short page.** No separate camera at 870 x 300: the fit rule above
+handles it. At 870 x 300 the canvas is 1,554 x 536 px. Under the plates
+and over the dock this leaves about 440 px of height for the castle and road,
+so the picture is height-limited. Cells stay about today's size there, and
+grow on every taller page.
+
+Checked for each of b, c and d:
+
+- `relief.test.ts`, every existing per-view check at 844 x 390 and 870 x
+  300: cell taps (centre, 3 px inside every edge and corner, 3 px outside),
+  8 x 8 reach (each hides one far-corner sample of (13, 5) behind the west
+  wall, as today's hides one of (12, 6) and one of (13, 5)), no build cell on
+  the road, road hidden only past the gate, the whole road, every tower and
+  the gatehouse in view, the gate seen in its passage, the gate plate and
+  Repair clear of cells, the road's ends and the plates.
+- `sideways.test.ts`: the switch (a, b, c, d, unknown, other views and
+  boards), and at 844 x 390, 870 x 300, 932 x 430 and 667 x 375: every cell,
+  tower, the road and the gatehouse's top on the canvas and under no plate;
+  the gate plate and Repair clear of every cell, tower, plate and the road;
+  cells a fifth larger than today's (at 870 x 300: at least 0.85 of today's,
+  which cuts the bastion). The fit was checked to matter: with the shared frame
+  in its place, 24 of these tests fail.
+- `e2e/look3d-citadel.spec.ts`, the running game: towers built by tap on all
+  ten cells with the gate plate and Repair clear, at 844 x 390 and 870 x
+  300; `&lcam=a` and `&lcam=zzz` give today's camera; the desktop ignores
+  `&lcam=c`.
+- `e2e/look3d-citadel-art.spec.ts`: the art sight check (cell tops, road,
+  yard) on full and light. The contrast pins and the `@smoke3d` tests stay
+  on today's camera until one is chosen; each candidate's contrast is
+  logged (table above) and clears today's sideways pins.
+
 ## Tests
 
 `e2e/look3d-citadel-art.spec.ts`, upright 390 x 844 and sideways 844 x 390,
@@ -320,6 +446,21 @@ fix pass (7c37502) it gave 2,610 passed, 82 skipped and 1 failed here
 the Meadow's draw calls read the wrong way round); it passed 24 of 24 times
 alone, and the verifier's full run of 7c37502 gave 2,611 passed, 0 failed.
 
+## Checks for the sideways cameras (2026-12-09, this Mac)
+
+| Check | Result |
+|---|---|
+| `npm run lint` | clean |
+| `npm run typecheck` | clean |
+| `npm test` | 191 files, 4,084 tests passed |
+| `PW_PORT=4173 npm run test:3d -- --retries=0` | 222 passed, 1 skipped (the C3 review stills, which need `CITADEL_REVIEW=1`), 0 failed |
+| `@smoke3d` art tests with `PW_GPU=0` | 4 passed, the same values as before (sideways full 41.5 / 53.1, light 38.2 / 48.7; yard in sight from 94.8) |
+| Other boards and today's level 31 against 0fea089 | 8 board stills (Meadow, Riverbend, Switchback, Pass; upright and sideways) and level 31 through `a` at 844 x 390 and 870 x 300 (before the first wave and mid-game): 0 pixels differ |
+| `npm run build` | built |
+
+A full `test:e2e` was not run: the change is in the 3D look's camera choice
+for level 31 sideways, which `test:3d` covers.
+
 ## Not verified
 
 - **The owner's iPhone.** No frame times on a phone. On this Mac the frame
@@ -331,11 +472,11 @@ alone, and the verifier's full run of 7c37502 gave 2,611 passed, 0 failed.
   colour"); the remaining gap is in the shared day light and grade, which
   the owner would have to decide to change for every board.
 - **Short screens.** At 870 x 300 (the owner's Safari on its side with the
-  tab bar) the shared layout cuts the top 158 px of the view; on level 31
+  tab bar) today's shared camera cuts the top 158 px of the view; on level 31
   that hides the east bastion (17, 1) and crowds the gate and the yard's
-  road against the top edge. Fixing it means a framing change for short
-  pages (every board) or a citadel camera at short heights: the owner's
-  call.
+  road against the top edge. Cameras b, c and d (`&lcam=`) do not cut it;
+  which one, if any, is the owner's choice. Not run in Safari: its own
+  safe-area insets on a notched phone on its side are not simulated.
 - **The reach over the bridge** lies on the relief under the bridge's deck
   (the ravine), so the deck hides it there; only its edge shows beside the
   deck. Unchanged from c507028.

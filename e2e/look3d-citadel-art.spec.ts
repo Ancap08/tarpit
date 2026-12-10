@@ -35,9 +35,9 @@ const GATE_DISTANCE = (() => {
 /** Round five's art (docs/review/citadel-stills/round-5): the yard's road is in sight from this far past the gate. */
 const YARD_SEEN_FROM = { upright: 158.1, sideways: 94.8 } as const;
 
-async function open3d(page: Page, touch: boolean): Promise<void> {
+async function open3d(page: Page, touch: boolean, query = ''): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
-  await openCitadel(page, touch, '');
+  await openCitadel(page, touch, query);
   await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
 }
 
@@ -192,6 +192,34 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
     });
   });
 }
+
+// Citadel C5 follow-up: the sideways cameras under review (&lcam=, src/game/look3d/citadel/sideways.ts) through
+// the same sight check as today's camera above: the art hides no cell top or road the grey shows, and the yard's
+// road comes into view no later than today's sideways camera lets it. The contrast pins above stay on today's
+// camera until one is chosen; each candidate's contrast is logged for the review.
+test.describe('level 31\'s art on a phone sideways through the cameras under review', () => {
+  test.use({ viewport: SIDEWAYS, hasTouch: true, isMobile: true });
+  for (const cam of ['b', 'c', 'd'] as const) {
+    test(`&lcam=${cam}: hides no cell top, no road to the gate, and no more of the yard than today`, async ({ page }) => {
+      await open3d(page, true, `&lcam=${cam}`);
+      for (const setting of ['full', 'light'] as const) {
+        await quality(page, setting);
+        const s = await measureSight(page);
+        console.log(`sight lcam=${cam} ${setting}: ${JSON.stringify(s)}`);
+        for (const [cell, row] of Object.entries(s.cells)) {
+          expect(row.lost, `cell ${cell}: points the art hides that the grey shows`).toBeLessThanOrEqual(1);
+          expect(row.art, `cell ${cell}: points in sight (of ${row.of})`).toBeGreaterThanOrEqual(row.grey);
+          expect(row.grey, `cell ${cell}: the grey relief shows most of its top`).toBeGreaterThanOrEqual(row.of - 1);
+        }
+        expect(Object.keys(s.cells)).toHaveLength(10);
+        expect(s.roadHidden).toEqual([]);
+        expect(s.yardSeenFrom).toBeLessThanOrEqual(YARD_SEEN_FROM.sideways);
+        await page.waitForTimeout(300);
+        console.log(`contrast lcam=${cam} ${setting}: ${JSON.stringify(await measureContrast(page))}`);
+      }
+    });
+  }
+});
 
 /** Round five's six towers (docs/review/citadel-stills/round-5/grey_capture.spec.ts). */
 const TOWERS = [[12, 6, 'longbow'], [29, 6, 'mortar'], [13, 5, 'musketeer'], [19, 8, 'cannon'], [20, 11, 'tarpit'], [24, 8, 'firepot']] as const;

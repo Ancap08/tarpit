@@ -4,12 +4,15 @@
 // scenery() and the painted flat patch, so the rules every BOARDS entry is held
 // to (boards.test.ts) are not its rules; e2e/look3d-citadel-art.spec.ts holds
 // its own. index.ts and view.ts reach it through boardOf().
+import type { Rect } from '../../../sim';
+import type { Layout } from '../../layout';
 import type { CameraSpec } from '../camera';
 import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../camera';
 import { MEADOW } from '../boards/meadow';
 import { landscapeCamera } from '../candidates';
 import { BOARDS, type BoardKind } from '../tables';
 import { CITADEL_CELLS } from './relief';
+import { fitSideways, SIDEWAYS_CANDIDATES, type SidewaysName } from './sideways';
 
 /**
  * Level 31's upright (portrait phone) camera, chosen by the owner on 2026-12-09
@@ -54,4 +57,17 @@ export function cameraOf(id: string, landscape: boolean, camera: string | null):
   const board = boardOf(id)!;
   if (landscape) return landscapeCamera(camera, board.cameras.landscape);
   return id === 'citadel' ? CITADEL_UPRIGHT : board.cameras.portrait;
+}
+
+/**
+ * The camera `base` is seen through, and its own view rect where it has one.
+ * On level 31 on a phone on its side (the floating layout, which has a frame)
+ * `lcam` (&lcam=, sideways.ts) picks one of the cameras under review, fitted
+ * to the canvas by fitSideways(); `a` is today's shared camera. Every other
+ * board, the desktop and tablets (no frame) and upright are cameraOf()'s.
+ */
+export function viewOf(id: string, base: Layout, camera: string | null, lcam: SidewaysName = 'a'): { spec: CameraSpec; view?: Rect } {
+  const candidate = id === 'citadel' && base.kind === 'landscape' && base.frame && lcam !== 'a' ? SIDEWAYS_CANDIDATES[lcam] : undefined;
+  if (!candidate) return { spec: cameraOf(id, base.kind === 'landscape', camera) };
+  return { spec: candidate.spec, view: fitSideways(candidate.spec, base) };
 }
