@@ -2171,3 +2171,65 @@ level 31. Level 31 keeps its ten cells. The four levels are built in
 batches (roads and rules in grey for all four; then cameras; then art
 and effects), so that Kyle reviews three times and not twelve. Level 35
 needs a ramp for the ram.
+
+## The citadel, tiers two to five, batch one: roads and rules in grey (Kyle, 2026-12-10)
+
+Kyle, after playing level 31 with the mending gate: "Push both, write
+the scope and get it started unless you need me for bigger decisions."
+This turns the direction above into a build order for the first of the
+three batches. Cameras, art and effects are the later batches and are
+not in this one.
+
+**What each level keeps.** Levels 32 to 35 keep their names, their one
+new thing and their third star from milestone 52's table (as renumbered
+by milestones 66 to 70): 32 pillow windows, 33 two roads and the Royal
+Survey, 34 Quartering, 35 the ram and then King Grumblemaw. Stars
+already earned are kept. Each level gets its own map on its own tier of
+the mountain, after the five-tier sketch in
+`docs/review/citadel-stills/round-4/`; `keepSite.json` is not edited and
+the Painted Old Keep stops being used by a level only when that level's
+tier replaces it.
+
+**New in these four levels (Kyle's direction):**
+- **Towers go anywhere the ground allows.** Outside the wall the player
+  builds along the road as on levels 1 to 30: far enough from the road,
+  not in the ravine or water, not on a slope too steep to stand on. The
+  ground beside the road is shaped with flat shelves for this from the
+  start. The same one ground-height module as level 31 answers "may a
+  tower stand here" for the rules, the taps and the drawing.
+- **Wall spots stay as named spots.** The wall-walk is narrow, so the
+  high ground on it stays a short list of named spots per level, with
+  the high-ground range bonus. The Royal Survey and Quartering keep
+  acting on wall spots, so their rules and words do not change.
+- **Better reach behind the wall.** On every tier, the yard road is in
+  range of at least two wall spots and of open ground the player can
+  build on, so that a player can defend the yard on purpose. A test
+  pins it: with towers on those places, every point of the yard road is
+  in range of at least two towers.
+- **The gate mends** on each of these levels, with a share set per
+  level in the retune. Gate damage is spread over several waves and not
+  one, so that the mending and the paid Repair both matter to a player
+  who is close to losing the gate.
+- **Level 35 has a ramp** up to the gate that the ram climbs; the ram's
+  rules do not change.
+
+**Steps, each ending in something Kyle can play in grey:**
+
+| Step | Work | Evidence |
+|---|---|---|
+| T1 | The free-placement rule on shaped ground, and level 32 whole in grey: map, road, shelves, wall spots, gate, yard, pillow windows, playable in 3D and in the Classic drawing | Unit tests of where a tower may stand (exact cases: shelf, slope, ravine, road edge, wall spot); taps land where the picture shows, phone and desktop; the reach test; a link to Kyle before T2 |
+| T2 | Levels 33 and 34 in grey: two roads, the Royal Survey, Quartering | The same tests per level; which-road notice shown; a link |
+| T3 | Level 35 in grey: the ramp, the ram, King Grumblemaw | The same tests; the ram climbs the ramp and rolls back when feathered; a link |
+| T4 | All four tuned: gold, gate, Repair, mend share, waves | `checkKeep` targets and misses before and after, per level; `docs/DESIGN.md`; Kyle plays all four |
+
+**Limits.** Level 31 and levels 1 to 30 do not change in outcome
+(`npm run sim` identical; level 31's `checkKeep` rows identical). No
+new enemy, tower, tax or special. Grey means plain shaded ground, the
+shared citadel kit where a piece already exists, and no new art files;
+each tier's own art is batch three. The levels stay hidden behind the
+owner's link. The shared board camera is used unless a tier cannot be
+played with it; per-tier cameras are batch two. No new dependency.
+
+Evidence for the batch: the checks in `CLAUDE.md`; verification by a
+different model per step; Kyle sees a link at T1 before the other three
+levels are built on its pattern.
