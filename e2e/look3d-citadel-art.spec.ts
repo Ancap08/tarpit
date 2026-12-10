@@ -114,8 +114,9 @@ async function measureSight(page: Page) {
  * terraces, not the bridge) and in the yard.
  */
 async function measureContrast(page: Page) {
-  const road = roadSamples(12);
+  // Every 12 px outside the wall; every 3 px in the yard, whose stretch in sight is short.
   const inYard = (d: number) => d > GATE_DISTANCE + 40;
+  const road = [...roadSamples(12).filter((r) => !inYard(r.d)), ...roadSamples(3).filter((r) => inYard(r.d))];
   // Not over the ravine (relief.ts RAVINE, x + y from 612 to 800) or at its rims.
   const onLand = (x: number, y: number) => x + y < 600 || x + y > 812;
   const centres = road.filter((r) => onLand(r.x, r.y) && (inYard(r.d) || r.d < GATE_DISTANCE - 200));
@@ -170,12 +171,11 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
         const c = await measureContrast(page);
         console.log(`contrast ${name} ${setting}: ${JSON.stringify(c)}`);
         expect(c.samples.outside).toBeGreaterThan(10);
-        expect(c.samples.yard).toBeGreaterThan(3);
+        expect(c.samples.yard).toBeGreaterThan(30);
         expect(c.outside).toBeGreaterThanOrEqual(CONTRAST_PIN[name][setting].outside);
         expect(c.yard).toBeGreaterThanOrEqual(CONTRAST_PIN[name][setting].yard);
-        // The yard's road reads about as plainly as the road outside the wall (the owner's decision 2). Upright,
-        // the yard's far end lies in the wall's shade: 82% of the outside's contrast on the full setting.
-        expect(c.yard).toBeGreaterThanOrEqual(0.8 * c.outside);
+        // The yard's road reads at least as plainly as the road outside the wall (the owner's decision 2).
+        expect(c.yard).toBeGreaterThanOrEqual(c.outside);
       }
     });
 
@@ -254,11 +254,16 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
 }
 
 /**
- * Pinned a little under the medians measured on 2026-12-09 on the Mac's GPU (docs/review/citadel-c5/README.md):
- * upright full 39.4 outside, 32.2 in the yard; light 35.6 and 34.3; sideways full 41.6 and 45.6; light 37.5 and 41.9.
- * Round five's still measured 37.9 and 15.8 upright, 39.0 and 24.0 sideways (scripts/art/citadel/road_contrast.py).
+ * Pinned about 10% under the lower of the medians measured on 2026-12-09 on the Mac's GPU and in software
+ * (PW_GPU=0, as CI draws), after the C5 fix pass (docs/review/citadel-c5/README.md):
+ *   upright full: outside 40.4 (GPU) / 40.6 (software), yard 52.0 / 51.5
+ *   upright light: 37.4 / 37.3, yard 51.7 / 51.3
+ *   sideways full: 41.3 / 41.0, yard 52.5 / 52.6
+ *   sideways light: 38.6 / 38.2, yard 48.9 / 48.7
+ * Round five's still measured 37.9 outside and 15.8 in the yard upright, 39.0 and 24.0 sideways
+ * (scripts/art/citadel/road_contrast.py).
  */
 const CONTRAST_PIN = {
-  upright: { full: { outside: 37, yard: 30 }, light: { outside: 33, yard: 32 } },
-  sideways: { full: { outside: 39, yard: 43 }, light: { outside: 35, yard: 39 } },
+  upright: { full: { outside: 36, yard: 46 }, light: { outside: 33, yard: 46 } },
+  sideways: { full: { outside: 37, yard: 47 }, light: { outside: 34, yard: 44 } },
 };

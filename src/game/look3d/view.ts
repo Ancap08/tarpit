@@ -50,6 +50,7 @@ import { CitadelGate } from './citadel/gate';
 import { Drape } from './drape';
 import { bridgeRoad, cellOutlines } from './citadel/mesh';
 import { citadelArt } from './citadel/art';
+import { CITADEL_LOOK } from './citadel/look';
 import { paintCitadelGround } from './citadel/paint';
 import { hit as reliefHit } from './citadel/relief';
 
@@ -435,7 +436,9 @@ export class BoardView {
     this.scene.background = new THREE.Color(sky.haze);
     // Distance haze: the far trees fade toward the sky's colour.
     const { haze } = layout.camera.spec;
-    this.scene.fog = new THREE.Fog(sky.haze, haze.near, haze.far);
+    // The citadel's haze starts further off (citadel/look.ts).
+    const hazeScale = layout.relief ? CITADEL_LOOK.haze : 1;
+    this.scene.fog = new THREE.Fog(sky.haze, haze.near * hazeScale, haze.far * hazeScale);
     // The same numbers as the camera that places taps (lens.test.ts).
     this.camera = drawingCamera(layout);
 
@@ -486,9 +489,19 @@ export class BoardView {
 
   private light(): void {
     const sky = skyLight(this.options.sky, this.options.world.lighting);
-    this.above = new THREE.HemisphereLight(sky.above, sky.below, sky.ambient);
+    // The citadel's sky light is stronger, and a soft light from the camera's side lifts the faces it sees (citadel/look.ts).
+    const ambient = sky.ambient * (this.layout.relief ? CITADEL_LOOK.ambient : 1);
+    this.above = new THREE.HemisphereLight(sky.above, sky.below, ambient);
     this.scene.add(this.above);
-    this.bright = { key: sky.keyPower, above: sky.ambient, haze: new THREE.Color(sky.haze) };
+    this.bright = { key: sky.keyPower, above: ambient, haze: new THREE.Color(sky.haze) };
+    if (this.layout.relief) {
+      // From the camera's side, low (CITADEL_LOOK.fill.rise of the camera's own height), so it lights upright faces most.
+      const eye = this.layout.camera.spec.position;
+      const fill = new THREE.DirectionalLight(CITADEL_LOOK.fill.colour, CITADEL_LOOK.fill.power);
+      fill.position.set(eye.x, eye.y * CITADEL_LOOK.fill.rise, eye.z);
+      fill.target.position.set(MAP_WIDTH / 2, 0, MAP_HEIGHT / 2);
+      this.scene.add(fill, fill.target);
+    }
     const sun = this.sun;
     sun.color.set(sky.key);
     sun.intensity = sky.keyPower;

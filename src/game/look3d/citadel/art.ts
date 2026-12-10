@@ -14,7 +14,9 @@
 import * as THREE from 'three';
 import { CELL, MAP_HEIGHT, MAP_WIDTH } from '../../../sim';
 import type { Model } from '../assets';
+import { CITADEL_LOOK } from './look';
 import { GROUND_RECT } from './paint';
+import { TIER_TWO } from './relief';
 
 /** The material name of the faces that take the painted ground (scripts/art/c5_citadel_art.py). */
 const GROUND = 'CitadelGround';
@@ -57,7 +59,15 @@ function groundUv(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4): void {
 /** The side of a patch of the board whose copies of a piece are drawn together, in the layout's units (cells: 192 px). */
 const CHUNK = 6;
 
-/** Whether a copy at (x, z), in cells, stands on the board or within MARGIN cells of it: only those cast shadows. */
+/**
+ * Whether a copy at (x, z), in cells, casts a shadow: on the board or within MARGIN cells of it, and not up on
+ * tier two (x + z under its edge), whose walls and drums would shade the yard's road at the end of the day.
+ */
+function casts(x: number, z: number): boolean {
+  return nearBoard(x, z) && (x + z) * CELL >= TIER_TWO.edge;
+}
+
+/** Whether a copy at (x, z), in cells, stands on the board or within MARGIN cells of it. */
 function nearBoard(x: number, z: number): boolean {
   return x > -MARGIN && x < MAP_WIDTH / CELL + MARGIN && z > -MARGIN && z < MAP_HEIGHT / CELL + MARGIN;
 }
@@ -65,8 +75,6 @@ const MARGIN = 1;
 /** The Pass kit's pieces: the costliest in triangles (a house is about 2,000). On the light setting they cast no shadow. */
 const FULL_SHADOWS = new Set(['AlpinePine', 'SnowPine', 'DeadPine', 'HouseA', 'HouseB', 'Boulder', 'SnowBoulder', 'Shrub', 'MountainCrag']);
 
-/** How much brighter than its colours tier one's art is drawn (see citadelArt). */
-const LIFT = 1.3;
 
 /** Tier one's art: `kit` (the shared pieces), `layout` (tier one's own pieces and placements), on the painted `ground`. */
 export function citadelArt(kit: Model, layout: Model, ground: THREE.Texture): CitadelArt {
@@ -76,12 +84,12 @@ export function citadelArt(kit: Model, layout: Model, ground: THREE.Texture): Ci
   // The kits' own material (m60_meadow_kit.py: flat colours per corner, rough, not metal, both sides), one for all.
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   // Round five's stills were lit in Blender; under the game's day light the same colours come out about a third
-  // darker (docs/review/citadel-c5/README.md), so tier one's art is lifted by LIFT to meet them. Its own materials only.
-  paint.color.setScalar(LIFT);
+  // darker (docs/review/citadel-c5/README.md), so tier one's art is lifted by CITADEL_LOOK.lift to meet them. Its own materials only.
+  paint.color.setScalar(CITADEL_LOOK.lift);
   paint.name = 'citadel-kit';
   // Both sides, as the file's material asks: some turf tops are wound clockwise seen from above.
   const turf = new THREE.MeshLambertMaterial({ map: ground, side: THREE.DoubleSide });
-  turf.color.setScalar(LIFT);
+  turf.color.setScalar(CITADEL_LOOK.groundLift);
   turf.name = 'citadel-ground';
   const solids: THREE.Mesh[] = [];
   const scale = new THREE.Matrix4().makeScale(CELL, CELL, CELL);
@@ -121,7 +129,7 @@ export function citadelArt(kit: Model, layout: Model, ground: THREE.Texture): Ci
       q.set(spots.rotation.getX(i), spots.rotation.getY(i), spots.rotation.getZ(i), spots.rotation.getW(i));
       s.fromBufferAttribute(spots.scale, i);
       // By patch, and by whether this copy stands on the board or near it (only those cast shadows).
-      const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)},${nearBoard(t.x, t.z) ? 1 : 0}`;
+      const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)},${casts(t.x, t.z) ? 1 : 0}`;
       const list = patches.get(key) ?? [];
       list.push(m.compose(t, q, s).clone());
       patches.set(key, list);

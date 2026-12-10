@@ -29,6 +29,8 @@ const FIELD = 0.5;
 export const PAINTED_ROAD: readonly Point[] = [{ x: 1160, y: 424 }, ...CITADEL_PATH];
 
 const TURF = '#636D5E';
+/** How far inside tier two's edge (px) its pale turf starts. */
+const TIER_TWO_INSET = 16;
 const hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const smooth = (e0: number, e1: number, v: number): number => {
   const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
@@ -88,7 +90,7 @@ function fields(): HTMLCanvasElement {
   const turf = hex(TURF);
   const layers = {
     dark: hex('#596356'), pale: hex('#77796E'), green: hex('#6E7568'), deep: hex('#525C50'), light: hex('#80847A'),
-    driftEdge: hex('#B7C0BE'), snow: hex('#E8EEF2'), rim: hex('#E6ECF0'), high: hex('#6A7266'), highSnow: hex('#E4EAEE'),
+    driftEdge: hex('#B7C0BE'), snow: hex('#D9E0E5'), rim: hex('#D8DFE4'), high: hex('#6A7266'), highSnow: hex('#D6DDE2'),
   };
   const px = [0, 0, 0];
   const lay = (c: readonly number[], m: number) => {
@@ -129,9 +131,12 @@ function fields(): HTMLCanvasElement {
       if (top && x > 904) rim = Math.max(rim, smooth(12, 4, 262 - y));
       if (top && x < 852) rim = Math.max(rim, smooth(12, 4, 290 - y));
       if (x >= 540 && y >= 262 && y < 386 && x > 584 && s > RAVINE[1]) rim = Math.max(rim, smooth(12, 4, 386 - y));
-      lay(layers.rim, rim * smooth(0.38, 0.5, edgeNoise(x, y)) * smooth(26, 34, d) * 0.95);
+      // Not on a cell: the wall-foot platforms' tops sit at the ravine's lip (C5 fix pass: a pale streak in their marks).
+      lay(layers.rim, rim * smooth(0.38, 0.5, edgeNoise(x, y)) * smooth(26, 34, d) * smooth(20, 30, c) * 0.95);
       // Tier two and above: turf going pale and snowy as it climbs (round five's snow turf).
-      if (s < TIER_TWO.edge) {
+      // From a little inside its edge (C5 fix pass): the ground is one texture seen from above, and the yard's turf
+      // at the cliff's foot shares its texels with tier two's lip; pale there, it drew a bright line across the yard.
+      if (s < TIER_TWO.edge - TIER_TWO_INSET) {
         const t = turfTwo(x, y), high = smooth(0.42, 0.55, t);
         px[0] = layers.high[0] + (layers.highSnow[0] - layers.high[0]) * high;
         px[1] = layers.high[1] + (layers.highSnow[1] - layers.high[1]) * high;
@@ -185,16 +190,6 @@ function road(ctx: CanvasRenderingContext2D): void {
   stroke(40, '#8C897E', 1.5);
   stroke(34, '#C8C2B2', 1);
   stroke(20, 'rgba(230, 226, 210, 0.6)', 3);
-  // In the yard, in the wall's shade, the earth is a little paler (the plateau: x + y under the ravine's near lip).
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(GROUND_RECT.x, GROUND_RECT.y);
-  ctx.lineTo(RAVINE[0] - GROUND_RECT.y, GROUND_RECT.y);
-  ctx.lineTo(GROUND_RECT.x, RAVINE[0] - GROUND_RECT.x);
-  ctx.closePath();
-  ctx.clip();
-  stroke(32, 'rgba(244, 240, 228, 0.55)', 2);
-  ctx.restore();
   const rand = mulberry(3180);
   const points = along(line, 2);
   // The edges broken up: the bank scuffed out onto the verge, turf grown in over the bank.

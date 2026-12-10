@@ -146,6 +146,13 @@ for (const [name, viewport, scale] of VIEWS) {
       await mapPress(page, 19, 8, touch);
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/marks-select-${name}.png` });
+      // The reach over the terraces' lips: the Fire Pot (24, 8) and the Mortar (29, 6) selected.
+      for (const [c, r] of [[24, 8], [29, 6]] as const) {
+        await page.keyboard.press('Escape');
+        await mapPress(page, c, r, touch);
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${OUT}/marks-select-${c}-${r}-${name}.png` });
+      }
     });
 
     test(`busy wave on level 31 ${name}: triangles and frame times`, async ({ page }) => {
