@@ -100,7 +100,7 @@ export class GateHud {
     const mending = isMending(state);
     const text = gate.fallen ? GATE_TEXT.fallen
       : this.siege && !this.plate ? mending ? GATE_TEXT.mendingLabel : GATE_TEXT.label
-        : (mending ? GATE_TEXT.mending : GATE_TEXT.health)(gate.hp, gate.maxHp);
+        : mending ? GATE_TEXT.mending : GATE_TEXT.health(gate.hp, gate.maxHp);
     const { x, y, width, height } = this.bounds;
     const setup = state.phase === 'setup' && !gate.fallen && !paused;
     const top = setup ? Math.min(this.repair.rect.y, y) : y;

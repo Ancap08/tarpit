@@ -720,8 +720,11 @@ export const GATE_TEXT = {
   label: 'Gate',
   countdown: (seconds: number) => `Last stand! ${seconds}s`,
   health: (hp: number, max: number) => `Gate ${Math.round(hp * 100 / max)}%`,
-  /** The plain sign that the gate is mending itself in a break (gate.ts isMending). */
-  mending: (hp: number, max: number) => `Mending ${Math.round(hp * 100 / max)}%`,
+  /**
+   * The plain sign that the gate is mending itself in a break (gate.ts isMending), in place of "Gate NN%"; the
+   * bar shows the rise. No percentage: "Mending 88%" did not fit the new plate on an upright phone.
+   */
+  mending: 'Mending',
   mendingLabel: 'Gate mending',
   repair: (cost?: number) => cost === undefined ? 'Repair' : `Repair ${cost}`,
   repairWarning: (feat: LevelFeat | undefined, boughtRepair: boolean | undefined) =>

@@ -912,9 +912,10 @@ an early call has no break, so nothing mends. A fallen gate never mends.
 Repair is unchanged and can be bought before, during or after the
 mending: a partial Repair leaves the share running, and a Repair that
 fills the gate ends it. Mending is not a bought repair, so it keeps Not a
-nail. While the gate mends, the Gate panel reads “Mending 72%” in place
-of “Gate 72%” (the siege plate's label reads “Gate mending”) and its bar
-rises.
+nail. While the gate mends, the Gate panel reads “Mending” in place of
+“Gate 72%” (the siege plate's label reads “Gate mending” in place of
+“Gate”) and its bar rises. The last of the 240 ticks mends all that is
+left of the share, so the mending ends on that tick for any share.
 
 The first tick that reduces the gate to zero still holds every walker that
 reaches it. From the next tick, the held walkers and those arriving later

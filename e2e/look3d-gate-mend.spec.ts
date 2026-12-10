@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { watch } from './actThreePass';
-import { expectMending, openMend, type Interface } from './gateMend';
+import { expectMending, expectMendingLabelShown, openMend, phoneStill, PHONE_SIZES, type Interface } from './gateMend';
 import { finishDrawing } from './look3d';
 
 // The gate mends itself between waves, on level 31's gate plate in the 3D look
@@ -26,3 +26,21 @@ for (const ui of ['new', 'old'] as Interface[]) {
     await finishDrawing(page);
   });
 }
+
+// The mending sign on phones in 3D (touch): upright and on its side, in both interfaces.
+test.describe('on phones', () => {
+  test.use({ deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  for (const [width, height] of PHONE_SIZES) {
+    for (const ui of ['new', 'old'] as Interface[]) {
+      test(`3D, ${ui} interface, ${width} x ${height}: the mending sign shows on the plate`, async ({ page }) => {
+        test.setTimeout(180_000);
+        const errors = watch(page);
+        await page.setViewportSize({ width, height });
+        await openMend(page, '3d', ui, true);
+        console.log(`${ui} ${width}x${height}: ${(await expectMendingLabelShown(page, ui, true, phoneStill(page, `3d-${ui}-${width}x${height}`))).join(' | ')}`);
+        expect(errors).toEqual([]);
+        await finishDrawing(page);
+      });
+    }
+  }
+});
