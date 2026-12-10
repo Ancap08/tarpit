@@ -13,7 +13,8 @@ import { landscapeCamera } from '../candidates';
 import { BOARDS, type BoardKind } from '../tables';
 import { CITADEL_CELLS } from './relief';
 import { fitSideways, fitView, SIDEWAYS_CAMERA } from './sideways';
-import { TIER_TWO_KEEP } from './tierTwo';
+import { isTierBoard, type TierMapId } from '../../../sim';
+import { tierView } from './tiers';
 
 /**
  * Level 31's upright (portrait phone) camera, chosen by the owner on 2026-12-09
@@ -57,9 +58,16 @@ export const TIER_TWO_BOARD: BoardKind = {
   scenery: () => [],
 };
 
+/** Step T2: levels 33 and 34 (tiers three and four), as tier two; their ?perf=1 cells are their own open cells. */
+const TIER_BOARD_KINDS: Readonly<Record<TierMapId, BoardKind>> = {
+  citadel2: TIER_TWO_BOARD,
+  citadel3: { ...TIER_TWO_BOARD, cells: [{ col: 16, row: 4 }, { col: 19, row: 4 }, { col: 5, row: 9 }, { col: 23, row: 12 }, { col: 6, row: 12 }, { col: 16, row: 6 }] },
+  citadel4: { ...TIER_TWO_BOARD, cells: [{ col: 23, row: 4 }, { col: 25, row: 3 }, { col: 8, row: 8 }, { col: 15, row: 12 }, { col: 10, row: 9 }, { col: 19, row: 6 }] },
+};
+
 /** The 3D look's board for a map: a BOARDS entry, or a citadel tier's. */
 export function boardOf(id: string): BoardKind | undefined {
-  return id === 'citadel' ? CITADEL_BOARD : id === 'citadel2' ? TIER_TWO_BOARD : BOARDS[id];
+  return id === 'citadel' ? CITADEL_BOARD : isTierBoard(id) ? TIER_BOARD_KINDS[id] : BOARDS[id];
 }
 
 /**
@@ -86,6 +94,6 @@ export function viewOf(id: string, base: Layout, camera: string | null): { spec:
   // Step T1: level 32 on a phone on its side keeps the shared camera, but its castle stands above the flat boards' far
   // row, so the shared frame loses the wall spots off the top of a short page (870 x 300: Safari with its tab bar).
   // Its picture is fitted by level 31's rule instead, keeping every open cell, wall spot, tower and the road in sight.
-  if (id === 'citadel2' && base.kind === 'landscape' && base.frame) return { spec: BOARD_CAMERA, view: fitView(BOARD_CAMERA, base, TIER_TWO_KEEP) };
+  if (isTierBoard(id) && base.kind === 'landscape' && base.frame) return { spec: BOARD_CAMERA, view: fitView(BOARD_CAMERA, base, tierView(id).keep) };
   return { spec: cameraOf(id, base.kind === 'landscape', camera) };
 }

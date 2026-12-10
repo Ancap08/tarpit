@@ -1,13 +1,15 @@
 // Step T1 of the citadel's tiers: level 32's board (tier two) in the 3D look,
-// in grey: plain shaded shapes, no art file. The ground is tierTwo.ts's
+// in grey: plain shaded shapes, no art file; from step T2 any upper tier's
+// (33 and 34), each from its own relief (tierRelief.ts). The ground is the relief's
 // lattice (the rules' heights), coloured by what it is: the road, a shelf a
 // tower may stand on, a bank too steep, the ravine, the castle's plateau.
 // On it the works of tierTwo.ts: the wall, a bastion on each wall spot, the
 // two houses whose windows are the pillow windows and the keep on its ward. The
 // wall spots are outlined on the bastions' tops, as level 31's cells are.
 import * as THREE from 'three';
-import { CELL, CITADEL_TWO, CITADEL_TWO_GROUND, CITADEL_TWO_WALL, CITADEL_TWO_WALL_SPOTS, CITADEL_TWO_WARD, distanceToPath, groundBlock, inPolygon, inRavine } from '../../../sim';
-import { BASTION, HOUSE, LATTICE_X, LATTICE_Y, latticeHeight, TIER_TWO_BLOCKS } from './tierTwo';
+import { CELL, distanceToPath, groundBlock, inPolygon, inRavine, TIER_BANDS } from '../../../sim';
+import { HOUSE, LATTICE_X, LATTICE_Y, type TierRelief } from './tierRelief';
+import { TIER_TWO } from './tierTwo';
 
 /** The grey board's colours (linear tones of the Classic drawing's palette). */
 const TONE = {
@@ -18,31 +20,34 @@ const TONE = {
 } as const;
 
 const colour = new THREE.Color();
+const B = TIER_BANDS;
 /** The ground's tone at a lattice point. */
-function toneAt(x: number, y: number): number {
+function toneAt(tier: TierRelief, x: number, y: number): number {
+  const { map, wall, ward } = tier.board, ground = map.ground!;
   // Inside the wall: the yard's road, the keep's ward (a lighter stone, higher ground), the plateau.
-  const road = distanceToPath({ x, y }, CITADEL_TWO), inside = y < CITADEL_TWO_WALL.y1;
+  const road = distanceToPath({ x, y }, map), inside = y < wall.y1;
   if (road <= 18) return inside ? TONE.yard : TONE.road;
   if (road <= 22) return inside ? TONE.yardEdge : TONE.roadEdge;
-  if (inPolygon(x, y, CITADEL_TWO_WARD)) return TONE.ward;
-  if (inPolygon(x, y, CITADEL_TWO_GROUND.castle)) return TONE.plateau;
-  if (inRavine(CITADEL_TWO_GROUND, x, y)) return TONE.ravine;
+  if (inPolygon(x, y, ward)) return TONE.ward;
+  if (inPolygon(x, y, ground.castle)) return TONE.plateau;
+  if (inRavine(ground, x, y)) return TONE.ravine;
   // A bank: ground whose 32 px around rises more than a tower may stand on (the rules' steepness limit).
   const cell = { col: Math.floor(x / CELL), row: Math.floor(y / CELL) };
-  const steep = x >= 0 && x < 960 && y >= 0 && y < 480 ? groundBlock(CITADEL_TWO_GROUND, cell) === 'steep' : (y > 416 && y < 432) || (y > 320 && y < 336);
+  const steep = x >= 0 && x < 960 && y >= 0 && y < 480 ? groundBlock(ground, cell) === 'steep'
+    : (y > B.lowBank && y < B.lowFoot) || (y > B.bermBank && y < B.middleTop);
   if (steep) return TONE.bank;
-  return y >= 432 ? TONE.low : TONE.shelf;
+  return y >= B.lowFoot ? TONE.low : TONE.shelf;
 }
 
-/** The ground: the lattice of tierTwo.ts, split as drawnHeight() splits it, its tones per point. */
-export function tierTwoGround(): THREE.Mesh {
+/** The ground: the tier's lattice (tierRelief.ts), split as drawnHeight() splits it, its tones per point. */
+export function tierTwoGround(tier: TierRelief = TIER_TWO): THREE.Mesh {
   const nx = LATTICE_X.length, ny = LATTICE_Y.length;
   const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3);
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i, x = LATTICE_X[i], y = LATTICE_Y[j];
-      pos.set([x, latticeHeight(i, j), y], k * 3);
-      colour.setHex(toneAt(x, y));
+      pos.set([x, tier.latticeHeight(i, j), y], k * 3);
+      colour.setHex(toneAt(tier, x, y));
       col.set([colour.r, colour.g, colour.b], k * 3);
     }
   }
@@ -73,8 +78,8 @@ function box(x0: number, y0: number, x1: number, y1: number, bottom: number, top
   return mesh;
 }
 
-/** The castle's works, as tierTwo.ts's blocks say, with merlons on the wall, roofs on the houses and lit windows. */
-export function tierTwoWorks(): { root: THREE.Group; solids: THREE.Mesh[] } {
+/** The castle's works, as the tier's blocks say, with merlons on the wall, roofs on the houses and lit windows. */
+export function tierTwoWorks(tier: TierRelief = TIER_TWO): { root: THREE.Group; solids: THREE.Mesh[] } {
   const root = new THREE.Group(), solids: THREE.Mesh[] = [];
   root.name = 'tier-two-works';
   const stone = new THREE.MeshLambertMaterial({ color: TONE.stone }), walk = new THREE.MeshLambertMaterial({ color: TONE.walk });
@@ -83,13 +88,13 @@ export function tierTwoWorks(): { root: THREE.Group; solids: THREE.Mesh[] } {
     root.add(m);
     solids.push(m);
   };
-  for (const b of TIER_TWO_BLOCKS) {
+  for (const b of tier.blocks) {
     const x0 = b.c.x - b.hu, x1 = b.c.x + b.hu, y0 = b.c.y - b.hf, y1 = b.c.y + b.hf;
     if (b.name === 'wall') {
       add(box(x0, y0, x1, y1, b.bottom, b.top, stone));
       // Merlons on the outer (south) edge of the walk, cut back where a bastion stands.
       for (let x = Math.ceil(Math.max(x0, -320) / 12) * 12; x < Math.min(x1, 1280); x += 12) {
-        if (CITADEL_TWO_WALL_SPOTS.some((s) => Math.abs(x - (s.col + 0.5) * CELL) < BASTION.radius + 2)) continue;
+        if (tier.board.wallSpots.some((s) => Math.abs(x - (s.col + 0.5) * CELL) < tier.bastion.radius + 2)) continue;
         add(box(x - 3, y1 - 5, x + 3, y1, b.top, b.top + 6, stone));
       }
     } else if (b.name === 'bastion') {
@@ -127,11 +132,11 @@ export function tierTwoWorks(): { root: THREE.Group; solids: THREE.Mesh[] } {
 }
 
 /** Each wall spot outlined on its bastion's top, as level 31's cells are (mesh.ts cellOutlines). */
-export function wallSpotOutlines(): THREE.Mesh {
+export function wallSpotOutlines(tier: TierRelief = TIER_TWO): THREE.Mesh {
   const pos: number[] = [];
   const quad = (x0: number, y0: number, x1: number, y1: number, h: number) => pos.push(x0, h, y0, x1, h, y0, x1, h, y1, x0, h, y0, x1, h, y1, x0, h, y1);
-  for (const cell of CITADEL_TWO_WALL_SPOTS) {
-    const x = cell.col * CELL + 3, y = cell.row * CELL + 3, s = CELL - 6, h = BASTION.top + 0.8, w = 2;
+  for (const cell of tier.board.wallSpots) {
+    const x = cell.col * CELL + 3, y = cell.row * CELL + 3, s = CELL - 6, h = tier.bastion.top + 0.8, w = 2;
     quad(x, y, x + s, y + w, h);
     quad(x, y + s - w, x + s, y + s, h);
     quad(x, y, x + w, y + s, h);

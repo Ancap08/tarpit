@@ -154,6 +154,7 @@ import {
   buildableCells,
   cellFromKey,
   isCitadelBoard,
+  isTierBoard,
   moveTower,
   sellTower,
   setTargeting,
@@ -568,6 +569,8 @@ export class GameScene extends Phaser.Scene {
         y: Math.max(0, Math.min(this.layout.height - height, p.y - height / 2)), width, height,
       };
     });
+    // The main road's mouth and the keep's door. Step T2: the east road's mouth on tiers three and four is not kept
+    // clear; upright, the pair stands at the board's east end, by that mouth (the west's is under the windows).
     return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, controls: windows, road: map.path, fewest: !map.buildSites };
   }
 
@@ -647,7 +650,7 @@ export class GameScene extends Phaser.Scene {
    * The new interface's tower drawer keeps clear of the gate plate, Repair and the siege buttons: on the Old Keep,
    * and on the citadel's tier two (step T1 fix round), whose wall spots stand by the gate.
    */
-  private get drawerClearsGate(): boolean { return this.clean && (this.siegeScreens || this.state.map.id === 'citadel2'); }
+  private get drawerClearsGate(): boolean { return this.clean && (this.siegeScreens || isTierBoard(this.state.map.id)); }
   private get siegeScreens(): boolean { return (this.actFour || this.modernInterface) && this.campaignLevel?.map === 'keep'; }
   private siegeActors?: SiegeActors;
   private siegeGate?: SiegeGateEffects;
@@ -964,6 +967,8 @@ export class GameScene extends Phaser.Scene {
       onSpecialPick: (type) => this.selectSpecial(type),
     }, this.layout, towerIcon, this.pauseOnResult, this.siegeScreens, this.state.map.path[0],
       isCitadelBoard(this.state.map.id) ? this.citadelGateAvoid() : undefined);
+    // The Old Keep's signs at the road mouths. On an upper tier with two roads (step T2) the HUD's next-wave line
+    // names each road's groups (hud.ts previewText); the signs are not shown there, as they would cover open cells.
     this.roadBanners = this.siegeScreens ? new RoadBanners(this, this.layout, this.state) : undefined;
     const actorsStart = this.children.length;
     this.siegeActors = this.siegeScreens && (this.state.windows || this.state.wallSiteTax)

@@ -16,6 +16,8 @@ export class SiegeControls {
   private readonly sites: Button[];
   private readonly paySign?: Phaser.GameObjects.Graphics;
   private readonly clean: boolean;
+  /** On an upper tier of the citadel (step T2) the tax's buttons are chips on their wall spots. */
+  private readonly tier: boolean;
   private readonly badges: WindowBadge[] = [];
   private readonly surveyMarks: Phaser.GameObjects.Graphics[] = [];
   private readonly anchors: { button: Button; point: Point; leader?: { site: Point; line: Phaser.GameObjects.Graphics } }[] = [];
@@ -58,7 +60,8 @@ export class SiegeControls {
       return button;
     });
     const tax = state.wallSiteTax;
-    if (!clean && framed && tax?.kind === 'quartering') {
+    this.tier = !!state.map.ground;
+    if (!clean && framed && !this.tier && tax?.kind === 'quartering') {
       this.paySign = scene.add.graphics().setVisible(false);
       this.paySign.fillStyle(0x362822).fillRect(-3, 10, 6, 21);
       this.paySign.fillStyle(0x553824).fillRoundedRect(-40, -14, 80, 28, 3);
@@ -76,16 +79,28 @@ export class SiegeControls {
         : framed ? (tax?.kind === 'quartering' ? layout.turned ? { x: 43, y: 39 } : { x: 73, y: 50 } : { x: 0, y: 0 })
         : !siegePortrait ? { x: 0, y: 0 } : tax?.kind === 'quartering' ? { x: 190, y: 42 }
           : site.row === 13 ? { x: 0, y: 60 } : { x: 106, y: 0 };
-      const point = { x: cell.x + offset.x, y: cell.y + offset.y };
-      const rect = center(point, framed ? tax?.kind === 'quartering' ? 100 : 112 : 136,
+      // Step T2: on an upper tier the taxed site is a wall spot, with open ground in the rows under the wall and on
+      // the yard shelf over it, so its button is a chip on the spot, as tall as a cell and along the wall over its
+      // neighbours (wall, where no tower stands).
+      const foot = layout.cellRect(site);
+      // Upright the wall runs down the screen.
+      const [along, across] = layout.turned ? [foot.height, foot.width] : [foot.width, foot.height];
+      const long = Math.round(along * 2.6), short = Math.round(across * 1.1);
+      const chip = this.tier ? layout.turned ? { width: short, height: long } : { width: long, height: short } : undefined;
+      // In the 3D look (landscape) the yard shelf's nearest row shows just over the wall-walk and the wall's face
+      // under it, so the chip hangs a little down the face.
+      const drop = chip && 'camera' in layout && !layout.turned ? Math.round(short * 0.35) : 0;
+      const point = chip ? { x: foot.x + foot.width / 2, y: foot.y + foot.height / 2 + drop } : { x: cell.x + offset.x, y: cell.y + offset.y };
+      const rect = chip ? center(point, chip.width, chip.height) : center(point, framed ? tax?.kind === 'quartering' ? 100 : 112 : 136,
         framed && !layout.turned ? Math.max(54, 44 * scene.scale.displayScale.y) : 80);
       if (clean) {
-        const width = layout.turned ? tax?.kind === 'quartering' ? 142 : 112 : 102;
-        const height = Math.max(target, layout.turned ? 96 : 54);
+        const width = chip?.width ?? (layout.turned ? tax?.kind === 'quartering' ? 142 : 112 : 102);
+        const height = chip?.height ?? Math.max(target, layout.turned ? 96 : 54);
         if (tax?.kind === 'royalSurvey') {
           const mark = scene.add.graphics().setVisible(false);
           rounded(mark, { x: -18, y: -16, width: 36, height: 32 }, CLEAN.panel, CLEAN.rose, 10);
           glyph(mark, 'lock', 0, 0, 22, CLEAN.rose);
+          if (chip) mark.setScale(Math.min(1, chip.height / 32));
           this.surveyMarks.push(mark);
         }
         const button = new Button(scene, center(point, width, height), '', pay, {
@@ -157,8 +172,8 @@ export class SiegeControls {
     }
     const tax = state.wallSiteTax;
     const text = tax?.kind === 'quartering'
-      ? this.framed ? SIEGE_TEXT.pay(tax.price) : `${SIEGE_TEXT.quartering}\n${SIEGE_TEXT.pay(tax.price)}`
-      : this.framed ? '' : SIEGE_TEXT.survey;
+      ? this.framed || this.tier ? SIEGE_TEXT.pay(tax.price) : `${SIEGE_TEXT.quartering}\n${SIEGE_TEXT.pay(tax.price)}`
+      : this.framed || this.tier ? '' : SIEGE_TEXT.survey;
     for (const [index, site] of this.sites.entries()) {
       site.setShown(shown && !!tax);
       site.set(text, quarteringStatus(state).ok);
@@ -166,7 +181,7 @@ export class SiegeControls {
       const mark = this.surveyMarks[index];
       if (mark) {
         const { x, y, width, height } = site.rect;
-        mark.setVisible(shown).setPosition(x + width / 2, y + height / 2 + 15);
+        mark.setVisible(shown).setPosition(x + width / 2, y + height / 2 + (this.tier ? 0 : 15));
       }
     }
     if (this.paySign && this.sites[0] && shown && tax?.kind === 'quartering') {

@@ -74,7 +74,7 @@ import { MuteButton } from './ui/muteButton';
 import { LOOKS, LookStore, paintedDensity, type Look } from './skin/look';
 import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import { duringKeepLoad } from './keep/status';
-import { actThreeEnabled, keepSelection } from './keep/switch';
+import { actThreeEnabled, keepSelection, tierSelection } from './keep/switch';
 import { look3dChosen, look3dRequested, playsIn3d } from './look3d/switch';
 import { prefetch3dAfterTitle } from '../sw/prefetch3d';
 import { ownerMode } from './ownerMode';
@@ -220,6 +220,8 @@ export class TitleScene extends Phaser.Scene {
   private starting = false;
   private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
   private enterKeep = keepSelection(window.location.search);
+  /** Steps T1 and T2 of the citadel's tiers: ?keep=32 to ?keep=34 open the level on its own board. */
+  private enterTier = tierSelection(window.location.search);
   /** Milestone 60: ?look=3d opens the spike's scenario once; the title after it is the usual one. */
   private enterLook3d = look3dRequested(window.location.search);
   /** True from the first render after create(); see "Ready" above. */
@@ -309,6 +311,14 @@ export class TitleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(COLORS.titleBg);
     this.restartPending = false;
     this.starting = this.progress !== null;
+    if (this.enterTier) {
+      const level = this.enterTier;
+      this.enterTier = undefined;
+      // The title is skipped, so its first render does not take the new interface's loading card away.
+      if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
+      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
+      return;
+    }
     if (this.enterKeep) {
       const { level } = this.enterKeep;
       this.enterKeep = undefined;

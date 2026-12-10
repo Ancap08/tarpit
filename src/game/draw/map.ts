@@ -9,7 +9,7 @@
 import type Phaser from 'phaser';
 import type { MapDef, Point, Rect } from '../../sim';
 import { COLORS } from '../palette';
-import { CELL, sameCell, type Cell } from '../../sim';
+import { CELL, isTierBoard, roadIds, roadPath, sameCell, TIER_BOARDS, type Cell } from '../../sim';
 import { cragsOf, decorFor, hash01, type Decor } from '../decor/recipe';
 import { drawCitadelGround, drawCitadelRoad, drawCitadelThumbnail, drawCitadelWorks } from './citadel';
 import { drawTierTwoGround, drawTierTwoRoad, drawTierTwoThumbnail, drawTierTwoWorks } from './citadelTwo';
@@ -224,7 +224,7 @@ export function drawMapThumbnail(g: Phaser.GameObjects.Graphics, map: MapDef, x:
   g.fillStyle(COLORS.grass, 1);
   g.fillRect(x, y, map.width * s, map.height * s);
   if (map.id === 'citadel') drawCitadelThumbnail(g, px);
-  if (map.id === 'citadel2') drawTierTwoThumbnail(g, px);
+  if (isTierBoard(map.id)) drawTierTwoThumbnail(g, px, TIER_BOARDS[map.id]);
   g.fillStyle(COLORS.highTurf, 1);
   for (const site of highGround(map)) g.fillRect(x + site.col * CELL * s, y + site.row * CELL * s, CELL * s, CELL * s);
   for (const rock of cragsOf(map)) {
@@ -290,13 +290,14 @@ export function drawMap(g: Phaser.GameObjects.Graphics, map: MapDef, decor: Deco
     drawCitadelWorks(g);
     return;
   }
-  if (map.id === 'citadel2') {
-    // Step T1: tier two (level 32), in grey (draw/citadelTwo.ts).
-    drawTierTwoGround(g);
-    drawTierTwoRoad(g, map, PATH_WIDTH);
+  if (isTierBoard(map.id)) {
+    // Steps T1 and T2: the upper tiers (levels 32 to 34), in grey (draw/citadelTwo.ts).
+    const board = TIER_BOARDS[map.id];
+    drawTierTwoGround(g, board);
+    drawTierTwoRoad(g, map, PATH_WIDTH, board);
     trailTexture(g, decor);
-    spawnMarker(g, map.path[0]);
-    drawTierTwoWorks(g);
+    for (const id of roadIds(map)) spawnMarker(g, roadPath(map, id).path[0]);
+    drawTierTwoWorks(g, board);
     return;
   }
 
