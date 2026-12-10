@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { GameScene } from '../src/game/GameScene';
 import { keepId } from './campaignOrder';
+import { KEEP_LEVELS } from '../src/sim/keepLevels';
+
+// The lamps and the lightning are the night storm's: the Old Keep level that has it, if any (since step T2 none:
+// levels 33 and 34 moved to the citadel's tiers).
+const STORM_LEVEL = KEEP_LEVELS.find(level => level.map === 'keep' && level.keepSky === 'night storm')?.id;
 
 async function openKeep(page: Page, level: number, still = true, ui = 'new'): Promise<void> {
   await page.goto(`/?${still ? 'test=1&' : ''}ui=${ui}&owner=1&keep=${level}`);
@@ -18,17 +23,13 @@ const views = [
 // second level's approach from the opposite side. The sprite is part of the
 // sample. The Keep's first level has one continuous board from approach to
 // sill (rent-overdue.ts).
-// Level 32 left the Old Keep for the citadel's tier two (step T1).
-const levels = [keepId(3), keepId(4), keepId(5)];
+// Levels 32 to 34 left the Old Keep for the citadel's tiers (steps T1 and T2).
+const levels = [keepId(5)];
 const approaches: Record<'landscape' | 'portrait', Record<number, number[][]>> = {
   landscape: {
-    [keepId(3)]: [[-2, 12], [-2, 28], [2, 44], [15, 58], [28, 71], [51, 81]],
-    [keepId(4)]: [[-2, 12], [6, 23], [14, 40], [15, 58], [21, 79], [40, 100]],
     [keepId(5)]: [[-2, 12], [6, 23], [11, 41], [10, 58], [21, 79], [39, 100]],
   },
   portrait: {
-    [keepId(3)]: [[-2, 12], [-16, 22], [-36, 28], [-55, 33], [-72, 42], [-82, 62], [-85, 80]],
-    [keepId(4)]: [[-2, 12], [-15, 22], [-34, 28], [-54, 29], [-76, 32], [-95, 44], [-113, 56]],
     [keepId(5)]: [[-2, 12], [-15, 22], [-35, 27], [-55, 25], [-74, 27], [-93, 37], [-110, 58]],
   },
 };
@@ -221,8 +222,9 @@ test('leaving the portrait keep removes its camera listener', async ({ page }) =
 
 for (const { name, width, height } of views) for (const lightning of [false, true]) {
   test(`the ${name} siege ${lightning ? 'drops ground pools in lightning' : 'lights the ground immediately below low lamps'}`, async ({ page }) => {
+    test.skip(STORM_LEVEL === undefined, 'no Old Keep level has the night storm since citadel step T2');
     await page.setViewportSize({ width, height });
-    await page.goto(`/?test=1&ui=new&owner=1&keep=${keepId(3)}&keepLightning=${Number(lightning)}`);
+    await page.goto(`/?test=1&ui=new&owner=1&keep=${STORM_LEVEL}&keepLightning=${Number(lightning)}`);
     await page.waitForFunction(() => !!window.__tarpit?.keep?.());
     const result = await page.evaluate(() => {
       const keep = (window.__tarpit!.game.scene.getScene('game') as GameScene)['keep']!;

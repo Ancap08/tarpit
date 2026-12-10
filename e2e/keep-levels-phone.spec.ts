@@ -16,15 +16,20 @@ async function capture(page: Page, name: string) {
   if (review) await page.screenshot({ path: `${review}/390x844-${name}.png`, scale: 'css' });
 }
 
+// The first level still on the Old Keep (35 since step T2) and its sky's plates; the strike is the night storm's.
+const OLD_FIRST = KEEP_LEVELS.find(level => level.id === oldKeepId(1))!;
+const STORM = OLD_FIRST.keepSky === 'night storm';
+const SKY = `sky-${STORM ? 'night' : OLD_FIRST.keepSky}-half.webp`;
+
 test('the painted outer gate follows the blocker through damage, repair and breach', async ({ page }) => {
   const plates: string[] = [];
   page.on('request', request => {
     const name = new URL(request.url()).pathname.split('/').at(-1)!;
     if (request.url().includes('/assets/keep/') && name.endsWith('.webp')) plates.push(name);
   });
-  await page.goto(`/?test=1&act3=1&keep=${keepId(3)}`);
+  await page.goto(`/?test=1&act3=1&keep=${oldKeepId(1)}`);
   await page.waitForFunction(() => !!window.__tarpit?.keep?.());
-  expect(plates).toEqual(expect.arrayContaining(['siege-portrait-half.webp', 'sky-night-half.webp', 'strike-half.webp']));
+  expect(plates).toEqual(expect.arrayContaining(['siege-portrait-half.webp', SKY, ...(STORM ? ['strike-half.webp'] : [])]));
   expect(plates.every(name => name.endsWith('-half.webp') && !name.includes('-wide'))).toBe(true);
   const gate = () => page.evaluate(() => {
     const scene = window.__tarpit!.game.scene.getScene('game') as GameScene;
@@ -56,15 +61,15 @@ test('the painted outer gate follows the blocker through damage, repair and brea
     const scene = window.__tarpit!.game.scene.getScene('game') as GameScene;
     return !!scene['keep']?.outerGate && !scene.boardLayout.turned;
   });
-  expect(plates).toEqual(expect.arrayContaining(['siege-wide-half.webp', 'sky-night-half.webp', 'strike-wide-half.webp']));
+  expect(plates).toEqual(expect.arrayContaining(['siege-wide-half.webp', SKY, ...(STORM ? ['strike-wide-half.webp'] : [])]));
   expect(plates.every(name => name.endsWith('-half.webp') && !name.includes('-portrait'))).toBe(true);
   expect(await gate()).toEqual({ frame: '3', aligned: true });
 });
 
 test('a full two-road gate renders an ID-stable fan at its true contact point', async ({ page }) => {
-  const { map, gate } = createGame({ level: KEEP_LEVELS[2] });
+  const { map, gate } = createGame({ level: KEEP_LEVELS.find(level => level.id === oldKeepId(1))! });
   const sill = { east: distanceOnRoad(map, 'east', gate!)!, west: distanceOnRoad(map, 'west', gate!)! };
-  await page.goto(`/?test=1&act3=1&keep=${keepId(3)}`);
+  await page.goto(`/?test=1&act3=1&keep=${oldKeepId(1)}`);
   await page.waitForFunction(() => window.__tarpit?.keep?.());
   const proof = await page.evaluate(sill => {
     const scene = window.__tarpit!.game.scene.getScene('game') as GameScene;

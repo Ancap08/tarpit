@@ -5,7 +5,7 @@ import { ACT_TWO_LAST_LEVEL } from '../src/game/ui/campaignMap';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import type { CampaignProgress, EnemyType, Rect, Stars } from '../src/sim';
 import { api, mapPress, press } from './campaign';
-import { ACT_THREE_IDS, CAMPAIGN_IDS, KEEP_IDS, LAST_BEFORE_KEEP, countThrough, keepId, wonThrough } from './campaignOrder';
+import { ACT_THREE_IDS, CAMPAIGN_IDS, KEEP_IDS, LAST_BEFORE_KEEP, countThrough, keepId, wonThrough, oldKeepId } from './campaignOrder';
 import { useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { checkSpacing, onScreen } from './campaignScreens';
 import { waitForFirstScreen } from './title';
@@ -245,7 +245,7 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
                 if (viewport.width === 960) await capture('view-before');
               }
               if (nth === 4 && wave === 0) {
-                expect(view.labels).toEqual(expect.arrayContaining([GATE_TEXT.label, 'Repair 80', 'Costs the third star']));
+                expect(view.labels).toEqual(expect.arrayContaining([GATE_TEXT.label, `Repair ${level.gate!.repairCost}`, 'Costs the third star']));
                 const pixels = await page.evaluate(async () => {
                   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
                   const t = window.__tarpit!, gate = t.uiRects().gate;
@@ -429,7 +429,7 @@ export function actThreeView() {
   for (const height of [664, 844]) {
     test('the keep view preserves real touch targets through both moves and pause at 390x' + height, async ({ page }) => {
       await page.setViewportSize({ width: 390, height });
-      await page.goto(`/?act3=1&keep=${keepId(4)}&renderer=canvas`);
+      await page.goto(`/?act3=1&keep=${oldKeepId(1)}&renderer=canvas`);
       await page.waitForFunction(() => window.__tarpit?.keep?.());
       const setTime = (time: number) => page.evaluate(time => {
         const s = window.__tarpit!.game.scene.getScene('game') as GameScene;
@@ -498,10 +498,15 @@ export function actThreeView() {
       expect((await view()).zoom).toBeCloseTo(middle.zoom);
       await checkTower();
       const gold = () => page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as GameScene).state.gold);
-      const beforePayment = await gold();
-      await press(page, 'wallSite', true);
-      expect(await gold()).toBe(beforePayment - 80);
-      expect(await page.evaluate(() => window.__tarpit!.uiRects().wallSite)).toBeUndefined();
+      // Quartering's payment on the Old Keep: since step T2 no Old Keep level has it (level 34 is on tier four,
+      // where e2e/citadelTwo.ts expectWallSpotTax pays it).
+      const tax = KEEP_LEVELS.find(level => level.id === oldKeepId(1))!.wallSiteTax;
+      if (tax?.kind === 'quartering') {
+        const beforePayment = await gold();
+        await press(page, 'wallSite', true);
+        expect(await gold()).toBe(beforePayment - tax.price);
+        expect(await page.evaluate(() => window.__tarpit!.uiRects().wallSite)).toBeUndefined();
+      }
       await setTime(4000);
       expect((await view()).zoom).toBe(open.zoom);
       await checkTower();
@@ -511,7 +516,7 @@ export function actThreeView() {
   for (const frozen of [true, false]) {
     test(`the Act Three camera stays fixed under ${frozen ? 'test mode' : 'reduced motion'}`, async ({ page }) => {
       if (!frozen) await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto(`/?act3=1&keep=${keepId(3)}&renderer=canvas` + (frozen ? '&test=1' : ''));
+      await page.goto(`/?act3=1&keep=${oldKeepId(1)}&renderer=canvas` + (frozen ? '&test=1' : ''));
       await page.waitForFunction(() => window.__tarpit?.keep?.());
       const scales = await page.evaluate(() => {
         const s = window.__tarpit!.game.scene.getScene('game') as GameScene;

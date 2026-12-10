@@ -5,7 +5,7 @@ import { FEATHERS } from '../src/sim/feathers';
 import { BARREL_RECHARGE_TICKS, SPECIAL_RECHARGE_TICKS } from '../src/sim/specials';
 import { TICKS_PER_SECOND } from '../src/sim/time';
 import { api, mapPress, press, visibleTexts } from './campaign';
-import { keepId } from './campaignOrder';
+import { oldKeepId } from './campaignOrder';
 import { checkLabel } from './hudButtonLabels';
 import { useTallFontMetrics, useWideFontMetrics } from './campaignFont';
 import { checkSpacing, onScreen } from './campaignScreens';
@@ -190,7 +190,7 @@ export function cleanFeatherBarrelLabels(touch: boolean, phone = false) {
         if (height) await page.setViewportSize({ width: 390, height });
         if (mode === 'wide') await useWideFontMetrics(page, wideFactor, 'Inter');
         if (mode === 'fixed fallback') await useTallFontMetrics(page, true);
-        for (const id of [14, keepId(3)]) {
+        for (const id of [14, oldKeepId(1)]) {
           if (id === 14) {
             await page.goto('/?test=1&ui=new&look=painted');
             await waitForFirstScreen(page);

@@ -5,7 +5,7 @@ import { waitForFirstScreen } from './title';
 import { onScreen } from './campaignScreens';
 import { openTierTwo } from './citadelTwo';
 import { CAMPAIGN_ACTS, levelAct } from '../src/game/ui/campaignMap';
-import { ACT_THREE_IDS, OLD_KEEP_IDS, keepId } from './campaignOrder';
+import { ACT_THREE_IDS, OLD_KEEP_IDS, keepId, oldKeepId } from './campaignOrder';
 
 // Milestone 55c verifier. Everything is enumerated from the live scene at the
 // primary phone size (390 x 656, Safari with its bars, DPR 3, ?ui=new), not
@@ -100,8 +100,8 @@ for (const id of [1, 11, 20]) {
   });
 }
 
-// Levels 31 and 32 are played on the citadel's tiers and the ?keep= link no longer opens them.
-for (const id of [keepId(4), keepId(5)]) {
+// Levels 31 to 34 are played on the citadel's tiers and the ?keep= link opens them there (steps T1 and T2).
+for (const id of OLD_KEEP_IDS) {
   test(`Old Keep level ${id}: type, targets and contrast at 390x656`, async ({ page, context }) => {
     const decoder = context.pages().find(p => p !== page)!;
     await decoder.goto('about:blank');
@@ -132,13 +132,13 @@ test('level 32 (Feather Beds): type, targets and contrast at 390x656', async ({ 
   await audit(page, decoder, 'level 32 wave', { skipTexts: CITADEL_KNOWN });
 });
 
-test(`Old Keep level ${keepId(3)}: the CONDEMNED sign text is at least 11 CSS px at 390x656`, async ({ page, context }) => {
+test(`Old Keep level ${oldKeepId(1)}: the CONDEMNED sign text is at least 11 CSS px at 390x656`, async ({ page, context }) => {
   const decoder = context.pages().find(p => p !== page)!;
   await decoder.goto('about:blank');
-  await page.goto(`/?test=1&ui=new&keep=${keepId(3)}`);
+  await page.goto(`/?test=1&ui=new&keep=${oldKeepId(1)}`);
   await onScreen(page, 'game');
   await page.waitForTimeout(1500);
-  await audit(page, decoder, `keep ${keepId(3)} setup`);
+  await audit(page, decoder, `keep ${oldKeepId(1)} setup`);
 });
 
 test('Old Keep road banners show the approaching groups without tap targets', async ({ page }) => {

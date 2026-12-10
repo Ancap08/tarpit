@@ -7,6 +7,11 @@ import { OLD_KEEP_IDS, oldKeepId, keepId } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 import { waitForTitle } from './title';
 import { openTierTwo } from './citadelTwo';
+import { KEEP_LEVELS } from '../src/sim/keepLevels';
+
+// The Old Keep level with the Royal Survey, if any (since step T2 none: level 33 moved to tier three, where
+// e2e/citadelTwo.ts expectWallSpotTax checks its locks).
+const SURVEY_LEVEL = KEEP_LEVELS.find(level => level.map === 'keep' && level.wallSiteTax?.kind === 'royalSurvey')?.id;
 
 const viewports = [
   { width: 960, height: 580 }, { width: 1024, height: 768 },
@@ -104,7 +109,8 @@ for (const viewport of viewports) {
     });
 
     test('Royal Survey signs stay readable and clear of controls', async ({ page }) => {
-      await page.goto(`/?test=1&ui=new&keep=${keepId(3)}`);
+      test.skip(SURVEY_LEVEL === undefined, 'no Old Keep level has the Royal Survey since citadel step T2');
+      await page.goto(`/?test=1&ui=new&keep=${SURVEY_LEVEL}`);
       await onScreen(page, 'game');
       const samples = await page.evaluate(text => {
         const t = window.__tarpit!;
