@@ -9,6 +9,7 @@ import { checkLabel } from './hudButtonLabels';
 import { waitForGame } from './painted';
 import { rectPage } from './phone';
 import { waitForTitle } from './title';
+import { casesOf } from './casesOf';
 import type { GameScene } from '../src/game/GameScene';
 
 const review = process.env.PW_KEEP_LEVEL_REVIEW;
@@ -97,8 +98,9 @@ test('a full two-road gate renders an ID-stable fan at its true contact point', 
   expect(proof).toEqual({ distinct: 30, stable: true, held: true });
 });
 
-// The ?keep= link opens the Old Keep levels only; level 31 is played on the citadel (e2e/citadel-phone.spec.ts).
-for (const level of KEEP_LEVELS.filter(level => level.map === 'keep')) {
+// The ?keep= link opens 32 to 35, on the citadel's tiers since step T3; level 31 is played on the citadel
+// (e2e/citadel-phone.spec.ts).
+for (const level of casesOf('private Keep levels', KEEP_LEVELS.filter(level => level.map !== 'citadel'))) {
   test(`private Keep level ${level.id} loads and plays its own waves`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto(`/?test=1&keep=${level.id}`);
@@ -108,9 +110,9 @@ for (const level of KEEP_LEVELS.filter(level => level.map === 'keep')) {
       return { level: state.level, gold: state.gold, lives: state.lives, map: state.map.id, roads: state.map.otherRoads?.length ?? 0,
         mainRoad: state.map.mainRoad, gateHp: state.gate?.hp, windows: state.windows?.length ?? 0, tax: state.wallSiteTax };
     });
+    const board = createGame({ level }).map;
     expect(initial).toMatchObject({
-      level, gold: level.startGold, lives: 20, map: 'keep', roads: Number(level.keepRoads === 'both'),
-      mainRoad: level.keepRoads === 'west' ? 'west' : 'east',
+      level, gold: level.startGold, lives: 20, map: level.map, roads: board.otherRoads?.length ?? 0, mainRoad: board.mainRoad,
       gateHp: level.gate.maxHp, windows: level.windows?.length ?? 0,
     });
     expect(initial.tax).toEqual(level.wallSiteTax);
@@ -138,7 +140,8 @@ for (const level of KEEP_LEVELS.filter(level => level.map === 'keep')) {
           const rect = api.uiRects()[key];
           return rect.x >= 0 && rect.x + rect.width <= api.game.scale.width;
         }, key)).toBe(true);
-        await checkLabel(page, key, 'Surveyed');
+        // A tier's Survey chip carries a lock and no word (step T2).
+        if (level.map === 'keep') await checkLabel(page, key, 'Surveyed');
         const pos = await rectPage(page, key);
         await page.touchscreen.tap(pos.x, pos.y);
         expect(await page.evaluate(({ col, row }) => [
