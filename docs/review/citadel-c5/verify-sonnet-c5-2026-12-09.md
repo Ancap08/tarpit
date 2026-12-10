@@ -183,3 +183,78 @@ None.
 
 Safari/WebKit and phones; a ring over the bridge's deck as a filled disc; the same six towers on Meadow; `check:assets`, `npm run sim`; z-fighting from other
 cameras (the camera is fixed on this level); whether the band bar exists at `c507028`.
+
+---
+
+# Recheck of b26fea5 (Sonnet 5.5, 2026-12-09)
+
+Checkout detached at `b26fea5` (11 commits since `de7d84d`), `npm ci`. Images: `verify-sonnet/recheck2-*.jpg`.
+Build comparisons were made against `git archive` builds of `de7d84d`, `7c37502` and `0fea089` in a scratch directory (served on other ports).
+
+## Must-fix
+
+None.
+
+## Should-fix
+
+None that blocks. See notes for two things worth a decision.
+
+## Notes
+
+- **Yard road at the edge on the smallest page.** At 667x375 the yard road's far end is 17 px from the left edge of the screen and the round tower
+  at the west wall is cut by it (`yardEnd` at x = 17; in view, not under any plate). Fine for play (the end of the road is where enemies leave
+  the board), but it is the tightest point of the fit.
+- **Tower panel over Repair.** At 844x390 and 667x375 a selected tower's panel covers part of the Repair plate (for example the Musketeer's panel on (13,5)). The
+  interface rectangles did not change in this step (the gate and Repair plates are in the same place as before), so I treat this as existing
+  behaviour; I did not compare it with the shared camera.
+- **The Special menu covers the east end of the board.** At 870x300 and 667x375 the open menu hides the right part of the board: the low road's start and the
+  lowest cells (`recheck2-special-menu-870x300-667x375.jpg`). The same menu rectangle as before; the picture is now placed differently under it.
+- **First-run flake in my capture, not the code.** In the 39-still comparison one still (level 32, default look, 844x390) differed (25,374 pixels) on the branch's first capture; three
+  later captures (branch twice, main twice) are pixel-identical. The Old Keep levels carry time-based animation.
+- Nothing other than `src/game/look3d/citadel/*` and the `Layout3d` `view` parameter (undefined for every other caller) changed in shared code.
+  `?camera=` candidates are used only by `candidates.ts` and tests of other boards; no e2e test used them on level 31.
+
+## Per item
+
+1. **Confirmed.** Towers placed (Longbow) and selected (Musketeer on (13,5), Cannon (16,2), Mortar (19,8), Fire Pot (24,8), Mortar (29,6)) on all five cells,
+   upright and sideways (`recheck2-place-rings-*.jpg`, `recheck2-selected-rings-sideways.jpg`): no bright bar down a cliff, no saw teeth on any lip, rings
+   whole on flat ground and over the ramps. The wall-foot cells' rings are mostly a thin arc (the ring falls in the ravine). The old bar at (16,2) is gone.
+2. **Mostly confirmed.** Near-white share (all channels >= 245), same six-tower set-up, gate fallen, full setting, `7c37502` -> `b26fea5`:
+   upright 1.58% -> **0.00%** (claim 0.01), desktop 1.16% -> **0.76%** (claim 0.75), sideways 1.16% -> **1.02%** (claim 0.80, not reproduced: the sideways picture is now
+   a different camera, and my box is the whole 1688x780 canvas including plates; the measure is not the same, and the direction is the same).
+   Snow on the roof and crag is shaded, not blown (`look-bare-upright`: roof snow L* 92.2 -> 77.7, crag snow 75.3 -> 60.2). Same boxes, upright bare board:
+   outside road L* 87.0 -> 87.0, turf 47.9 -> 47.8 (both within 1 L*); wall stone 40.4 -> 39.1 and a drum 49.8 -> 48.9 (about -1.3 and -1.0, a little over "within 1 L*"),
+   cliff face in shadow 21.2 -> 18.5 (-2.7, darker, not claimed). Small boxes by hand, so treat as indicative.
+3. **Confirmed for what I could check.**
+   - Camera: upright and desktop and tablet are unchanged. Desktop 1280x800 and tablet sideways 1024x768, bare board and with the six-tower set-up: **0 differing pixels** against a build of `0fea089`
+     (4 of 4). Upright 390x844 also 0 against `0fea089`. Sideways phone differs as intended (about 1.14 million pixels).
+   - Geometry through `cellToPage`, `worldToPage` and `uiRects` at **844x390, 870x300, 932x430 and 667x375**: all ten cells inside the page and under no interface rectangle;
+     road start, bridge head, gate, yard 1, yard 2 and yard end inside the page and under no rectangle (smallest margin: yard end at 17 px from the left edge at 667x375).
+   - In the running game I built a Longbow by tap on **all ten cells at all four sizes** (BUILT 10 each, not only 870x300 and 667x375). Panels (a built tower's panel on (20,11) and on (12,6)),
+     the pause panel and the Special menu all fit on screen at 870x300 and 667x375 and hide nothing that is not behind them in every layout (see notes for what they cover).
+     The Special menu needed a started wave and charges to open; I did that by test hook.
+   - `?camera=`: the shared review candidates still apply to the desktop and tablet; on a phone sideways level 31 ignores them and `&lcam=` (unit test and e2e `&lcam=` cases pass).
+     Nothing else in `e2e` or `src` used them on level 31 (grep for `camera=` and `landscapeCamera`; the board tests use them for the other boards).
+   - Yard seen from **90.8 px** past the gate sideways (grey 92.8): confirmed in the run below.
+   - Not checked: the 932x430 panel/Special/pause screens (I took them at 870x300 and 667x375 only; at 844x390 I took the built and panel states).
+4. **Confirmed.** Pixel diff against `de7d84d` at 844x390, 870x300 and 390x844: Meadow, Riverbend, Switchback, Pass, Classic 31, Classic 32 to 35 and the default look of 32 to 35: 39 stills, **0 differing pixels in 38**;
+   the one difference was a one-off animation frame (notes) and is 0 on every re-run. The sideways phone camera is gated on `id === 'citadel'`, a landscape layout and a layout frame (`board.ts viewOf`).
+5. **Confirmed.** `test:3d`: no cell top hidden beyond the allowance and no road point hidden, both settings and orientations; sideways the yard is seen from 90.8 px (grey 92.8), upright 158.1 (grey 168).
+   Contrast GPU, outside/yard: upright full 41.4/56.3, light 37.7/51.7; **sideways full 41.5/53.6, light 38.2/49.7** (match the claim). Software (`PW_GPU=0`): upright full 41.2/55.9, light 37.6/51.3;
+   **sideways full 41.4/53.3, light 37.7/49.1** (match). Pins are 37/48 and 34/44 for sideways. Mutation (a 100-unit box over cell (12,6), reverted): both orientations fail with
+   `Expected <= 1, Received 63`, sideways included.
+6. **Confirmed.** `test:3d` busy wave (40 enemies, 6 towers, this Mac): upright full 293,024 triangles, 314 calls, median 16.7 ms, p95 17.9; upright light 279,939 (max 290,321), 16.7 ms;
+   **sideways full 292,662 triangles, 315 calls, median 16.7 ms, p95 18.2; sideways light 277,973, 283 calls, 16.7 ms, p95 17.7.** All under the 340k pin; the new camera draws about 27k fewer triangles
+   than the old sideways one (319,241 at `7c37502`).
+7. **Confirmed.** `lint`, `typecheck` clean. `npm test`: 191 files, **4,033 passed**. `npm run build`: built. `check:size`: art 599,056 of 754,992; 3D look under budget (unchanged files). `check:assets`: passed, 471 rows.
+   `npm run sim`: ran to completion with the usual table; I did not capture its exit code (my shell printed `tail`'s). `test:3d`: **218 passed, 1 skipped**, 0 failed (3.3 min).
+   `PW_GPU=0 ... --grep @smoke3d`: **10 passed** (1.7 min). `test:e2e`: **2,619 passed, 82 skipped, 0 failed** (16.7 min).
+   Merge-gate smoke tests now (software, seconds each): art upright sight 9 and contrast 8.5; art sideways sight 9 and contrast 8.7; default look 7.7; phone portrait taps 27.1; reward cards 9.0; specials Keg 9.5;
+   look3d load 6.9; far/near row tap 6.6. The four art tests are the only ones added by this branch, and their count and time are as in the first pass (8 to 10 s each). I did not time main's smoke set.
+8. **Confirmed.** `package.json` and the lockfile unchanged since `de7d84d` (empty diff). No `e2e/__screenshots__` path and no file with "final" in its name in the diff. All 11 commits since `de7d84d`
+   carry a `Co-Authored-By` trailer. DEVLOG has four new `## ` entries since `de7d84d`. No file under `src/sim` and no `relief.ts` in `git diff de7d84d b26fea5 --name-only`.
+
+## What I did not check in this recheck
+
+Safari/WebKit and any phone (the 870x300 case is a viewport, not Safari's real chrome); 932x430 beyond the geometry and the ten builds; the Special menu without test-hook charges; main's smoke-set times;
+the exit code of `npm run sim`; the sideways near-white share on the same box as the builder's (0.80%); wall-stone L* with a better-chosen sample; whether the panel-over-Repair overlap is new.
