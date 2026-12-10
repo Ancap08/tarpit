@@ -3196,7 +3196,8 @@ trail px. Levels 23 and 25 have west windows at the same screen positions
 covering 170–420 and 320–510 trail px. Level 24 covers 443–472 and
 510–605 trail px. The Ram keeps 360 base HP, 30 px/s,
 12 bounty, one life on exit and 4 damage/s against other blockers. It
-deals 375 damage/s to the level 25 gate.
+deals 400 damage/s to level 35's gate on tier five (step T3; 375 on the Old
+Keep, where the level was numbered 25).
 
 Spawn groups are given as road, enemy, count, interval and delay. Both
 timings are in seconds. E is east and W is west. A Harpy flight contains

@@ -9,8 +9,8 @@ actThreeFit([{ width: 960, height: 580 }], false);
 actThreeFlow(false);
 
 test('a keg at the farthest drawn foot hits the held crowd and matches the aim preview', async ({ page }) => {
-  // The held crowd's fan at the Old Keep's painted siege gate. No level has it since step T3 (on tier five, in
-  // Classic, the same crowd's farthest foot is 152 px out; the exhibition draws a narrower crowd, under 35 px).
+  // The held crowd's fan at the Old Keep's painted siege gate. No level has it since step T3: on tier five the held
+  // crowd stacks at the sill (at most 32 px out in Classic, 4 px in 3D), and the keg there is citadel-five.spec.ts.
   test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
   await page.goto(`/?test=1&act3=1&keep=${OLD_KEEP_LEVEL}`);
   await onScreen(page, 'game');

@@ -145,7 +145,16 @@ banners, siege sounds, the siege gate art, the gate footing or the crowd fan
   the yard. The Keep-range check of `?keep=26` and Act Three numbers is now
   its own test.
 - `keep-cost-phone.spec.ts`, `feathers.ts`, the other
-  `siege-verifier-cases.ts` cases: unchanged, on 35.
+  `siege-verifier-cases.ts` cases: unchanged, on 35. **Corrected in the fix
+  round:** this was wrong. `siege-verifier-cases.ts` and the private-level
+  check in `keep-levels-phone.spec.ts` looped over the levels on map `keep`;
+  after T3 that list was empty. Of the 56 level-35 tests that left the
+  `--list` with no skip, 49 were siege verifier cases and one the
+  private-level load (both now run on 32 to 35); the two Old Keep audits are
+  replaced by the tier audit, and the four painted-roster entries leave tier
+  levels out on purpose (they draw no painted art). The `@keep-cost` stage
+  failed on the tier (it waited for the Old Keep's build sites). See "Fix
+  round" below.
 - `m55c-visual-fixes.spec.ts`: tower drawers clear the siege controls at tier
   five's six wall spots (new).
 - `m55c-audit-phone.spec.ts`: level 35's type, targets and contrast on tier
@@ -214,8 +223,10 @@ siegeFormation.test.ts` (`OLD_KEEP_BOTH`: level 35's data on map `keep`).
   the Old Keep's private link did not.
 - The tiers have no siege sounds (drum, creak, bell, ram); level 35 had them
   on the Old Keep. The ending's cue still plays on the title.
-- On tier five a held crowd's farthest drawn foot is 152 px from the sill at
-  960x580 (the Old Keep's fan kept it within 40 px).
+- On tier five a held crowd stacks at the sill: its farthest drawn foot is at
+  most 32 px out in Classic and 4 px in 3D (the T3 verification's figures).
+  The 152 px given here first came from a wrong distance (the east road's gate
+  distance is 1,168) in a skipped test.
 - W3 (see above), W6 and W9 on 35.
 - Classic keeps the decor and ram textures it draws for the session; the
   revisit checks take their reference after a tier visit.
@@ -234,3 +245,36 @@ docs/review/citadel-tiers/t3:
 35-classic-setup-390x844.png
 35-classic-setup-960x580.png
 README.md
+
+## Fix round (after the T3 verification)
+
+- `npm run test:e2e` stage `@keep-cost`: the Old Keep case runs on the
+  exhibition (`?keep=1`); a new case measures the same 3D phone battle on
+  level 35 (low detail at or under 0.9 of full detail's frame cost).
+- `siege-verifier-cases.ts` runs on every `?keep=` level, 32 to 35, on the
+  chromium, tablet and phone projects, old and new interface, at 656, 664
+  and 844 px on the phone: windows on all, Survey on 33, pay-off on 34,
+  Repair on all, the 44 px target rule by touch. `keep-levels-phone.spec.ts`
+  loads 32 to 35. `e2e/casesOf.ts` registers a failing test when such a
+  generator has no cases.
+- On the tiers the cases expect the tier's own copy: the old interface labels
+  the gate "Gate" over its bar (as level 31 does), there are no road signs,
+  and the new interface names the tax in the level's title.
+- Three findings are kept as expected failures (`test.fail`, named "open
+  finding"), so each turns red once it is fixed:
+  1. a tier's tax chip (33, 34) is a cell across its wall spot: under 44 px by
+     touch (17 to 37 px), and on the smaller phones its price has under 4 px
+     of room or is hidden;
+  2. the new interface's last-wave preview on 35 (and 34 in one font mode)
+     wraps to three lines at 960x580 and 1024x768 and is hidden;
+  3. upright in the new interface, the gate plate at the board's bottom left
+     covers the second road's last stretch on 33 and 35; no corner is clear of
+     both roads.
+- 3D: a tier gate (32 to 35) now leans and falls outward over the road, so the
+  passage opens when it falls (`look3d-citadel-tier-gate.spec.ts`).
+- New tier tests: Repair on 35 by touch in Classic and 3D, the keg on a held
+  crowd, `?owner=1&keep=32..35` (a win saves to the owner's record only), the
+  pause and result screens at 390x664, 390x844, 1024x768 and 960x580, and the
+  wave horn and a shot in real mode. The rules raise no event for a blow on
+  the gate, so there is no ordinary gate-hit sound to test; the gate's sounds
+  are the Old Keep's siege sounds.

@@ -260,7 +260,7 @@ test.afterEach(({ page }) => expect(browserErrors.get(page)).toEqual([]));
 
 
 for (const route of ['loss', 'win', 'pause'] as const) {
-  test(`painted siege: restart from ${route} preserves the setup and combat frames`, async ({ page, hasTouch }) => {
+  test(`level 35 under Painted (Classic on tier five): restart from ${route} preserves the setup and combat frames`, async ({ page, hasTouch }) => {
     await open(page, hasTouch, 'painted');
     await enter(page, hasTouch, PAINTED_FIRST);
     const fresh = await field(page);
@@ -270,7 +270,7 @@ for (const route of ['loss', 'win', 'pause'] as const) {
 }
 
 for (const look of ['classic', 'showpiece'] as const) {
-  test(`${look} switch: siege replay keeps the keep's combat art`, async ({ page, hasTouch }) => {
+  test(`${look} switch: level 35 replay keeps tier five's Classic art`, async ({ page, hasTouch }) => {
     await open(page, hasTouch, look);
     await enter(page, hasTouch, FINALE);
     const fresh = await field(page, true, look);
@@ -291,7 +291,7 @@ for (const actThree of [true, false]) {
 test('map revisits and five restarts keep the right sky and a stable decoded footprint', async ({ page, hasTouch, context }, info) => {
   test.setTimeout(90_000);
   const fresh = new Map<number, Awaited<ReturnType<typeof field>>>();
-  // Levels 31 to 34 are played on the citadel's tiers (steps T1 and T2): 35 is the only Old Keep level left.
+  // Levels 31 to 35 are played on the citadel and its tiers since step T3; no level is on the Old Keep.
   for (const level of [1, keepId(5)]) {
     const reference = await context.newPage();
     await open(reference, hasTouch, 'painted');
