@@ -12076,3 +12076,9 @@ An independent verifier checked c507028
 - **`npm run test:e2e -- <args>` drops the default `@nightly|@keep-cost`
   filter** (scripts/test-e2e.ts), so the brief's command runs the nightly
   tests too.
+- **The "no other Playwright run" check missed another checkout's run.**
+  `pgrep -f "playwright test"` does not match a run started as
+  `node .../@playwright/test/cli.js test`, so the first full `test:e2e`
+  overlapped a verifier's full run (load average above 50) and 15 unrelated
+  tests timed out or failed. It was stopped and rerun alone, checking for
+  both command lines.
