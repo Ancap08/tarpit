@@ -3173,3 +3173,14 @@ can change it; "Kyle" means Kyle decided.
   cost of level 31's effects sideways after the verifier reports; make
   the Repair button's "nothing to repair" state easier to read in the
   closing step.
+
+## 2026-12-10: Level 31 effects are not the phone's 2 ms; Kyle likes the gate mending (Kyle's iPhone readings)
+
+- Observation, Kyle's iPhone, level 31 sideways, wave 1, build ec624ee with `&perf=1`:
+  effects on 17.0 ms median / 20.0 95th (370k triangles, grade off) and 18.0 / 29.0
+  (320k, grade on); effects off (`&fxoff=all`) 17.0 / 26.0 (416k, grade off) and
+  18.0 / 23.0 (323k, grade on). Medians match, so the water, glow and spray do not
+  cost a measurable frame time on the phone. No further cut is needed.
+- Kyle played the gate mending build (c9f1271) and said he likes it and the level.
+  The 0.1 share stays provisional until the level 31 closing step.
+- Who: readings and verdict by Kyle; reading of the numbers by the coordinator.
