@@ -53,7 +53,7 @@ import { citadelArt } from './citadel/art';
 import { CITADEL_LOOK } from './citadel/look';
 import { paintCitadelGround } from './citadel/paint';
 import { hit as reliefHit } from './citadel/relief';
-import { TIER_TWO_GATE } from './citadel/tierTwo';
+import { hit as tierTwoHit, TIER_TWO_GATE } from './citadel/tierTwo';
 import { tierTwoGround, tierTwoWorks, wallSpotOutlines } from './citadel/tierTwoMesh';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
@@ -1666,7 +1666,9 @@ export class BoardView {
       ray.set(eye, dir);
       ray.far = far - 1;
       art.push(ray.intersectObjects(this.citadelSolids, false).length > 0);
-      const hit = reliefHit({ x: eye.x, y: eye.y, z: eye.z }, { x: dir.x, y: dir.y, z: dir.z });
+      // Tier two (step T1) answers with its own relief; level 31 with relief.ts.
+      const o = { x: eye.x, y: eye.y, z: eye.z }, d = { x: dir.x, y: dir.y, z: dir.z };
+      const hit = this.map.id === 'citadel2' ? tierTwoHit(o, d) : reliefHit(o, d);
       grey.push(!!hit && hit.t < far - 2);
     }
     return { art, grey };

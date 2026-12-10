@@ -11,17 +11,19 @@ import { BASTION, HOUSE, LATTICE_X, LATTICE_Y, latticeHeight, TIER_TWO_BLOCKS } 
 
 /** The grey board's colours (linear tones of the Classic drawing's palette). */
 const TONE = {
-  road: 0xb9ae96, roadEdge: 0x93896f, shelf: 0x8ea877, bank: 0x6f7f5c, low: 0x86a56e, ravine: 0x4b4a4f, plateau: 0xa9a49a,
+  road: 0xb9ae96, roadEdge: 0x93896f, shelf: 0x8ea877, bank: 0x6f7f5c, low: 0x86a56e, ravine: 0x4b4a4f, plateau: 0x767982,
+  // The yard's road behind the wall: a light warm sand on the cool slate plateau, so it reads through the haze (T1 fix).
+  yard: 0xe3c88e, yardEdge: 0x9c8660,
   stone: 0x9a968e, walk: 0xbdb7ab, roof: 0x8a5a44, window: 0xffd27a,
 } as const;
 
 const colour = new THREE.Color();
 /** The ground's tone at a lattice point. */
 function toneAt(x: number, y: number): number {
-  const road = distanceToPath({ x, y }, CITADEL_TWO);
-  if (road <= 18) return TONE.road;
-  if (road <= 22) return TONE.roadEdge;
-  if (inPolygon(x, y, CITADEL_TWO_GROUND.castle)) return TONE.plateau;
+  const road = distanceToPath({ x, y }, CITADEL_TWO), castle = inPolygon(x, y, CITADEL_TWO_GROUND.castle);
+  if (road <= 18) return castle ? TONE.yard : TONE.road;
+  if (road <= 22) return castle ? TONE.yardEdge : TONE.roadEdge;
+  if (castle) return TONE.plateau;
   if (inRavine(CITADEL_TWO_GROUND, x, y)) return TONE.ravine;
   // A bank: ground whose 32 px around rises more than a tower may stand on (the rules' steepness limit).
   const cell = { col: Math.floor(x / CELL), row: Math.floor(y / CELL) };

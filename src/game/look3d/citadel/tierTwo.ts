@@ -114,7 +114,7 @@ export const TIER_TWO_WALL = { top: H.plateau + 16, y0: 96, y1: 128, passage: [5
 /** A bastion's top, where a tower on a wall spot stands, and its radius. */
 export const BASTION = { top: TIER_TWO_WALL.top + 8, radius: 18 } as const;
 /** The two houses inside the wall whose windows are level 32's pillow windows, and the keep's door at the yard's end. */
-export const HOUSES: readonly Point[] = [{ x: 848, y: 64 }, { x: 304, y: 56 }];
+export const HOUSES: readonly Point[] = [{ x: 304, y: 24 }, { x: 64, y: 24 }];
 export const HOUSE = { width: 44, depth: 30, wall: 24, ridge: 16 } as const;
 export const KEEP_DOOR = { c: { x: 436, y: 64 }, width: 40, depth: 56, height: 44 } as const;
 /** The gate leaf: across the passage, as high as a troll stands. */
@@ -220,7 +220,7 @@ export const TIER_TWO_MAP = CITADEL_TWO;
 /**
  * What level 32's picture keeps on a phone on its side (board.ts viewOf, the
  * fit rule of sideways.ts): each open cell's centre and corners, the top of
- * a tower on it (as level 31's fit stands it, 60 px), and the road every 16 px.
+ * a tower on it (as level 31's fit stands it, 60 px), the road every 16 px, and in the yard a walker's head.
  */
 export const TIER_TWO_KEEP: readonly Keep[] = (() => {
   const out: Keep[] = [];
@@ -231,8 +231,10 @@ export const TIER_TWO_KEEP: readonly Keep[] = (() => {
     out.push({ x, y, h: h + 60, m: 2 });
   });
   for (let d = 0; d <= 976; d += 16) {
-    const p = positionAlongPath(CITADEL_TWO, d);
-    out.push({ x: p.x, y: p.y, h: heightAt(p.x, p.y), m: 10 });
+    const p = positionAlongPath(CITADEL_TWO, d), h = heightAt(p.x, p.y);
+    out.push({ x: p.x, y: p.y, h, m: 10 });
+    // In the yard (past the gate, 816 px in) a walker's head too, 40 px up, clear of the plates (T1 fix).
+    if (d >= 816) out.push({ x: p.x, y: p.y, h: h + 40, m: 8 });
   }
   return out;
 })();
