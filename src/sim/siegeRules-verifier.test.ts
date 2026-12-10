@@ -168,7 +168,8 @@ describe('the ram, the King and the other rules', () => {
   it('a ram is not a boss, and a window feathers it while the King is skipped', () => {
     expect(isBoss({ type: 'ram' })).toBe(false);
     expect(isBoss({ type: 'grumblemaw' })).toBe(true);
-    const state = inWave(KEEP_LEVELS[4], [walker(1, 'west', 200, 'ram'), walker(2, 'west', 200, 'grumblemaw')]);
+    // On the siege ramp, in level 35's first window (992 to 1360 px of the west road, step T3).
+    const state = inWave(KEEP_LEVELS[4], [walker(1, 'west', 1100, 'ram'), walker(2, 'west', 1100, 'grumblemaw')]);
     expect(windowTargets(state, 0).map(enemy => enemy.id)).toEqual([1]);
   });
 

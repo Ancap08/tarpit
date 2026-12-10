@@ -63,6 +63,8 @@ export interface TierBoard {
   /** The keep on its ward, its door on its south face at the road's end. */
   readonly keep: { readonly c: Point; readonly width: number; readonly depth: number };
   readonly wallSpots: readonly Cell[];
+  /** Level 35's siege ramp (tier five, step T3): the climb up the wall's face to the gate, and its landing. */
+  readonly siegeRamp?: { readonly ramp: Climb; readonly landing: Climb };
 }
 
 /** The ground of a tier: the shelves and banks across the board, the plateau, the ward, the ravines and the road's climbs. */

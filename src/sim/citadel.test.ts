@@ -21,12 +21,12 @@ const key = ({ col, row }: Cell) => `${col},${row}`;
 const round = (n: number) => Math.round(n * 100) / 100;
 
 describe('the citadel board', () => {
-  it('is level 31\'s board only; 32 to 34 are on tiers two to four, 35 stays on the Old Keep and 1 to 30 on their own maps', () => {
+  it('is level 31\'s board only; 32 to 35 are on tiers two to five and 1 to 30 on their own maps', () => {
     expect(rent.id).toBe(KEEP_FIRST_LEVEL);
     expect(rent.map).toBe('citadel');
     expect(levelMap(rent)).toBe(CITADEL);
     expect(resolveMap('citadel')).toBe(CITADEL);
-    expect(KEEP_LEVELS.slice(1).map(level => [level.id, levelMap(level).id])).toEqual([[32, 'citadel2'], [33, 'citadel3'], [34, 'citadel4'], [35, 'keep']]);
+    expect(KEEP_LEVELS.slice(1).map(level => [level.id, levelMap(level).id])).toEqual([[32, 'citadel2'], [33, 'citadel3'], [34, 'citadel4'], [35, 'citadel5']]);
     expect([...LEVELS, ...ACT_THREE_LEVELS].some(level => SIEGE_BOARDS.includes(level.map))).toBe(false);
     // Free play's maps are the same three, and the citadel is not one of them.
     expect(MAP_IDS).toEqual(['meadow', 'switchback', 'riverbend']);
@@ -97,7 +97,7 @@ describe('the citadel gate', () => {
 
 describe('the siege level check', () => {
   it('is true exactly for the levels with a gate, on a board with a gate', () => {
-    expect(SIEGE_BOARDS).toEqual(['keep', 'citadel', 'citadel2', 'citadel3', 'citadel4']);
+    expect(SIEGE_BOARDS).toEqual(['keep', 'citadel', 'citadel2', 'citadel3', 'citadel4', 'citadel5']);
     for (const level of [...LEVELS, ...ACT_THREE_LEVELS]) expect(isSiegeLevel(level), String(level.id)).toBe(false);
     for (const level of KEEP_LEVELS) expect(isSiegeLevel(level), String(level.id)).toBe(true);
     expect(isSiegeLevel(createGame({ level: rent }))).toBe(true);

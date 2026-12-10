@@ -26,8 +26,12 @@ import { LEVELS } from './levels';
  * last stretch, the wall spots and the yard) and W12 misses on 33 and 34 (the
  * Survey's and Quartering's wall spots change no score for the Good bot yet).
  * Rows 31, 32 and 35 are unchanged.
+ * Since step T3 (docs/review/citadel-tiers/t3/) level 35 is on tier five with a first-pass tune (enemy health 1.1,
+ * gate mending 0.1, the ram 400 a second at the gate): W3 misses again, as before T2 (the Person bot no longer wins
+ * level 35 after a breach: on tier five it takes less gate damage than the Good bot, low 11,865 of 16,900); W6 also
+ * misses on 35. Rows 31 to 34 are unchanged.
  */
-const MISSES = ['W2', 'W6', 'W9', 'W10', 'W12', 'W16'];
+const MISSES = ['W2', 'W3', 'W6', 'W9', 'W10', 'W12', 'W16'];
 
 describe('Act Three targets (W17)', () => {
   it('matches the measured misses and pins the bot scores on all five levels', () => {
@@ -49,7 +53,8 @@ describe('Act Three targets (W17)', () => {
       // On the Old Keep these rows were [33, 2, 20, 0, 2, 14, 0] and [34, 2, 19, 4539, 1, 8, 0] (step T2).
       [33, 3, 15, 2405, 1, 6, 0],
       [34, 2, 20, 1999, 2, 17, 0],
-      [35, 3, 20, 1406, 1, 10, 0],
+      // On the Old Keep this row was [35, 3, 20, 1406, 1, 10, 0] (step T3).
+      [35, 3, 19, 6250, 1, 10, 0],
     ]);
     expect(report.ok).toBe(MISSES.length === 0);
   }, 240_000);

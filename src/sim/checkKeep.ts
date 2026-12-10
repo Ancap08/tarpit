@@ -79,7 +79,14 @@ export function ramTrial(level: LevelDef, reply: boolean) {
   if (!ramGroup) return { fell: false, feathered: false, ended: false, hp: 0 };
   const state = createGame({ level: { ...level, waves: [{ groups: [ramGroup] }] } });
   const gate = state.gate!;
-  buildTower(state, { col: 22, row: 10 }, 'firepot');
+  // The Fire Pot on the open cell nearest the gate: (22, 10) on the Old Keep; on tier five (step T3) (13, 8), on the
+  // berm beside the siege ramp's landing.
+  let pot: { col: number; row: number } | undefined, best = Infinity;
+  buildableCells(state.map).forEach((ok, key) => {
+    const cell = cellFromKey(key), c = cellCenter(cell), d = Math.hypot(c.x - gate.x, c.y - gate.y);
+    if (ok && !state.map.highSites?.some(site => cellKey(site) === key) && d < best) [pot, best] = [cell, d];
+  });
+  if (pot) buildTower(state, pot, 'firepot');
   startWave(state);
   let feathered = false;
   while (state.phase === 'wave' && state.tick < RUN_LIMIT) {
@@ -110,7 +117,7 @@ const introductions = [
   [32, 'citadel2', 'west', 'dusk', true, undefined, 'noRepairs'],
   [33, 'citadel3', 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
   [34, 'citadel4', 'both', 'night storm', true, 'quartering', 'noRepairs'],
-  [35, 'keep', 'both', 'dawn', true, undefined, 'unbroken'],
+  [35, 'citadel5', 'both', 'dawn', true, undefined, 'unbroken'],
 ] as const;
 
 export function introductionMatches(level: LevelDef, index: number): boolean {

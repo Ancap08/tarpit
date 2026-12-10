@@ -94,6 +94,7 @@ export const MAP_NAMES: Readonly<Record<LevelMapId, string>> = {
   citadel2: 'Citadel II',
   citadel3: 'Citadel III',
   citadel4: 'Citadel IV',
+  citadel5: 'Citadel V',
   pass: 'Mountain Pass',
   meadow: 'Meadow',
   switchback: 'Switchback',

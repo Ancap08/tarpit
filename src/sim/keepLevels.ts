@@ -33,10 +33,6 @@ export interface KeepLevel extends LevelDef {
 const kit = { map: 'keep', featherBarrels: true, allowedTowers: allTowers,
   maxTowerLevel: 3, allowedSpecials: allSpecials, hpScale: 1, hpGrowthStart: null, rewardWaves: [] } as const;
 
-const twoRoadWindows = [
-  { position: { x: 540, y: 325 }, road: 'west', from: 170, to: 420 },
-  { position: { x: 564, y: 170 }, road: 'west', from: 320, to: 510 },
-] as const;
 // Level 32 (tier two): the houses stand inside the wall (citadelTwo.ts CITADEL_TWO_HOUSES); the first window
 // covers the berm's run and the stair to the gate, the second the yard.
 const featherBedsWindows = [
@@ -50,6 +46,13 @@ const royalRoadsWindows = [
 ] as const;
 // Level 34 (tier four, step T2): the first window over the shared road's last ramp, its run along the berm and the
 // stair to the gate; the second over the yard.
+// Level 35 (tier five, step T3): the first window over the siege ramp and its landing, where the ram climbs (the
+// shared road from the berm at 992 px to the gate); the second over the yard. Before (on the Old Keep): 170 to 420
+// and 320 to 510 px of the west road.
+const siegeRampWindows = [
+  { position: CITADEL_TWO_HOUSES[0], road: 'west', from: 992, to: 1360 },
+  { position: CITADEL_TWO_HOUSES[1], road: 'west', from: 1380, to: 1660 },
+] as const;
 const quarteringWindows = [
   { position: CITADEL_TWO_HOUSES[0], road: 'west', from: 896, to: 1168 },
   { position: CITADEL_TWO_HOUSES[1], road: 'west', from: 1188, to: 1468 },
@@ -61,7 +64,7 @@ export const KEEP_FIRST_LEVEL = 31;
 export const KEEP_LEVELS: readonly KeepLevel[] = [
   // Level 31's numbers are the citadel retune Kyle chose on 2026-12-09 (DECISIONS.md;
   // before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8/14/10). Its gate mends 0.1 of its
-  // health in each break (2026-12-10, docs/review/gate-mend/); 32 to 34 mend 0.1 on their tiers, 35 keeps 0 until its own.
+  // health in each break (2026-12-10, docs/review/gate-mend/); 32 to 35 mend 0.1 on their tiers.
   {
     ...kit, id: KEEP_FIRST_LEVEL, map: 'citadel', keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
     startGold: 290, gate: { maxHp: 4800, repairHp: 1300, repairCost: 45, yardLength: 284, mendShare: 0.1 },
@@ -122,10 +125,13 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
       w(a('shieldbearer', 41, 1.55), e('shieldbearer', 32, 1.8), a('troll', 24, 1.75, 9), ...harpyFlights('east', 9, 4, 5.8)),
     ],
   },
+  // Level 35 on the citadel's tier five (step T3, docs/review/citadel-tiers/t3/): a first-pass tune, full tuning is
+  // step T4. Before (on the Old Keep): enemy health 1.25, a 295 px yard, no mending, the ram 375 a second at the
+  // gate (400 keeps checkKeep W11: an ignored ram alone breaks the gate, with 125 HP to spare at 375 on this board).
   {
-    ...kit, hpScale: 1.25, id: 35, keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
-    startGold: 295, gate: { maxHp: 16900, repairHp: 4300, repairCost: 105, yardLength: 295, ramGateDps: 375, mendShare: 0 },
-    windows: twoRoadWindows, endingBoss: 'grumblemaw',
+    ...kit, hpScale: 1.1, id: 35, map: 'citadel5', keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
+    startGold: 295, gate: { maxHp: 16900, repairHp: 4300, repairCost: 105, yardLength: 300, ramGateDps: 400, mendShare: 0.1 },
+    windows: siegeRampWindows, endingBoss: 'grumblemaw',
     waves: [
       w(e('goblin', 31, 1.5), a('goblin', 26, 1.8, 2)),
       w(e('troll', 7, 6.4), a('shieldbearer', 34, 1.51), a('harpy', 28, 1.08, 4)),

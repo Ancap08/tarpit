@@ -8,6 +8,7 @@ export * from './citadelTier';
 export * from './citadelTwo';
 export * from './citadelThree';
 export * from './citadelFour';
+export * from './citadelFive';
 export * from './shapedGround';
 export * from './grid';
 export * from './enemies';
