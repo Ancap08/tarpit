@@ -153,6 +153,7 @@ import {
   isBuildable,
   buildableCells,
   cellFromKey,
+  isCitadelBoard,
   moveTower,
   sellTower,
   setTargeting,
@@ -549,7 +550,8 @@ export class GameScene extends Phaser.Scene {
    * space it is drawn in, up to 75 px over its ground, is kept clear too.
    */
   private citadelGateAvoid(): GateAvoid {
-    const map = this.state.map, cells = map.buildSites ?? [];
+    // Level 31's ten cells; on tier two (step T1) every cell a tower may stand on, the wall spots among them.
+    const map = this.state.map, cells = map.buildSites ?? buildableCells(map).flatMap((open, key) => open ? [cellFromKey(key)] : []);
     const layout = this.look3d ? this.layout as Layout3d : undefined;
     const columns = layout ? cells.map((cell) => {
       const foot = layout.cellRect(cell), centre = { x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 };
@@ -946,7 +948,7 @@ export class GameScene extends Phaser.Scene {
       onSpecial: () => this.onSpecialButton(),
       onSpecialPick: (type) => this.selectSpecial(type),
     }, this.layout, towerIcon, this.pauseOnResult, this.siegeScreens, this.state.map.path[0],
-      this.state.map.id === 'citadel' ? this.citadelGateAvoid() : undefined);
+      isCitadelBoard(this.state.map.id) ? this.citadelGateAvoid() : undefined);
     this.roadBanners = this.siegeScreens ? new RoadBanners(this, this.layout, this.state) : undefined;
     const actorsStart = this.children.length;
     this.siegeActors = this.siegeScreens && (this.state.windows || this.state.wallSiteTax)

@@ -40,7 +40,7 @@ function hazed(fov: number, position: CameraSpec['position'], target: CameraSpec
 export const SIDEWAYS_CAMERA: CameraSpec = hazed(18, { x: 600, y: 1670, z: 2598 }, { x: 660, y: 0, z: 300 });
 
 /** A board point at a height, and how far (canvas px) it is kept from an edge or a plate. */
-interface Keep { x: number; y: number; h: number; m: number }
+export interface Keep { x: number; y: number; h: number; m: number }
 
 /** What the fit keeps on the canvas and clear: each cell's centre and corners, the tower on it, the road every 16 px, the gatehouse's top. */
 const KEEP: readonly Keep[] = (() => {
@@ -75,8 +75,17 @@ const ASPECT = 2;
  * largest picture fits, the middle one across.
  */
 export function fitSideways(spec: CameraSpec, layout: Layout): Rect {
+  return fitView(spec, layout, KEEP);
+}
+
+/**
+ * The fit rule of fitSideways() for any board: `keep`, the points kept on the
+ * canvas and clear. Step T1 of the citadel's tiers fits level 32's picture
+ * through the shared camera with it (tierTwo.ts TIER_TWO_KEEP).
+ */
+export function fitView(spec: CameraSpec, layout: Layout, keep: readonly Keep[]): Rect {
   const unit = new BoardCamera(spec, { x: 0, y: 0, width: ASPECT, height: 1 });
-  const pts = KEEP.map((k) => { const s = unit.project(k, k.h); return { u: s.x / ASPECT, v: s.y, m: k.m }; });
+  const pts = keep.map((k) => { const s = unit.project(k, k.h); return { u: s.x / ASPECT, v: s.y, m: k.m }; });
   const f = floatingControls(layout);
   const W = layout.width, dock = f.cardsPlate.y;
   const g = gateSizes(layout, true, true);

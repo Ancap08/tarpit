@@ -1,0 +1,159 @@
+// Step T1 of the citadel's tiers: level 32's ground in the 3D look and its
+// taps under the shared cameras. The drawn ground is the rules' ground laid
+// on a lattice; every cell the rules let a tower stand on taps back to
+// itself from its centre and from 3 px inside each corner, in every view the
+// level is played through; the road and the castle tap to no buildable cell;
+// a wall spot's bastion taps to its spot; and the yard road behind the wall
+// is in sight.
+import { describe, expect, it } from 'vitest';
+import {
+  buildableCells, CELL, cellFromKey, CITADEL_TWO, CITADEL_TWO_GROUND, CITADEL_TWO_PATH, CITADEL_TWO_WALL_SPOTS, groundHeight,
+  isBuildableTerrain, positionAlongPath, type Cell, type Point,
+} from '../../../sim';
+import { cleanPortrait, CLEAN_LANDSCAPE, floatingLandscape, type Layout } from '../../layout';
+import { BOARD_CAMERA, Layout3d, PORTRAIT_CAMERA, type CameraSpec } from '../camera';
+import { cameraOf, viewOf } from './board';
+import { BASTION, drawnHeight, heightAt, hit, LATTICE_X, LATTICE_Y, TIER_TWO_RELIEF, TIER_TWO_WALL } from './tierTwo';
+
+const same = (a: Cell | null, b: Cell) => !!a && a.col === b.col && a.row === b.row;
+const OPEN = buildableCells(CITADEL_TWO).flatMap((ok, k) => ok ? [cellFromKey(k)] : []);
+const isSpot = (c: Cell) => CITADEL_TWO_WALL_SPOTS.some(s => same(c, s));
+
+/** Each view the level is played through, by the board camera it gets (board.ts viewOf). */
+const VIEWS: [string, Layout][] = [
+  ['desktop (960 x 676)', CLEAN_LANDSCAPE],
+  ['phone upright (390 x 844)', cleanPortrait({ width: 390, height: 844 }, false)],
+  ['phone sideways (844 x 390)', floatingLandscape({ width: 844, height: 390 })],
+  ['phone sideways, Safari with its tab bar (870 x 300)', floatingLandscape({ width: 870, height: 300 })],
+];
+function layoutOf(base: Layout): Layout3d {
+  const { spec, view } = viewOf('citadel2', base, null);
+  return new Layout3d(base, base.map, spec, undefined, TIER_TWO_RELIEF, view);
+}
+function tapAt(layout: Layout3d, p: Point): Cell | null {
+  const s = layout.camera.project(p, heightAt(p.x, p.y));
+  return layout.cellAt(s.x, s.y);
+}
+/** True when the ground at `p` is the first thing a ray from the camera meets. */
+function seen(layout: Layout3d, p: Point): boolean {
+  const o = layout.camera.spec.position, h = heightAt(p.x, p.y);
+  const met = hit(o, { x: p.x - o.x, y: h - o.y, z: p.y - o.z });
+  return !!met && Math.hypot(met.x - p.x, met.y - p.y) < 1.5 && Math.abs(met.height - h) < 1.5;
+}
+
+describe('tier two\'s drawn ground', () => {
+  it('is the rules\' ground at every lattice point on the board, but on a step\'s line', () => {
+    let steps = 0;
+    for (const x of LATTICE_X.filter(v => v >= 0 && v <= 960)) {
+      for (const y of LATTICE_Y.filter(v => v >= 0 && v <= 480)) {
+        if (drawnHeight(x, y) === groundHeight(CITADEL_TWO_GROUND, x, y)) continue;
+        steps++;
+        // On a step's line: the height half a px away on one side.
+        const near = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([dx, dy]) => groundHeight(CITADEL_TWO_GROUND, x + dx, y + dy));
+        expect(near).toContain(drawnHeight(x, y));
+      }
+    }
+    // The ravine's west and north lips, and the road's climbs' sides.
+    expect(steps).toBeGreaterThan(0);
+  });
+
+  it('is flat on every cell a tower may stand on, at the rules\' height, and a tower on a wall spot stands on its bastion', () => {
+    for (const cell of OPEN) {
+      const c = { x: (cell.col + 0.5) * CELL, y: (cell.row + 0.5) * CELL };
+      if (isSpot(cell)) {
+        expect(heightAt(c.x, c.y)).toBe(BASTION.top);
+        continue;
+      }
+      const h = groundHeight(CITADEL_TWO_GROUND, c.x, c.y);
+      // The low ground's gentle slope is the only open ground that is not level.
+      const tilt = cell.row >= 13 ? 4 : 0;
+      for (const [dx, dy] of [[1, 1], [16, 16], [31, 31], [1, 31], [31, 1]]) {
+        expect(Math.abs(heightAt(cell.col * CELL + dx, cell.row * CELL + dy) - h), JSON.stringify(cell)).toBeLessThanOrEqual(tilt);
+      }
+    }
+    expect(TIER_TWO_WALL.top).toBe(112);
+    expect(BASTION.top).toBe(120);
+  });
+
+  it('walks the road with no step: never more than 1 px between points 1 px apart, up the ramp and the stair to the yard', () => {
+    let last = heightAt(CITADEL_TWO_PATH[0].x, CITADEL_TWO_PATH[0].y), worst = 0;
+    for (let d = 1; d <= 976; d++) {
+      const p = positionAlongPath(CITADEL_TWO, d), h = heightAt(p.x, p.y);
+      worst = Math.max(worst, Math.abs(h - last));
+      last = h;
+    }
+    expect(worst).toBeLessThanOrEqual(1);
+    expect(heightAt(0, 352)).toBe(24);
+    expect(heightAt(576, 112)).toBe(96);
+    expect(heightAt(464, 64)).toBe(96);
+  });
+});
+
+describe('the cameras of tier two', () => {
+  it('are the shared board cameras in every layout', () => {
+    for (const [, base] of VIEWS) {
+      const spec: CameraSpec = viewOf('citadel2', base, null).spec;
+      expect(spec).toBe(base.kind === 'landscape' ? BOARD_CAMERA : PORTRAIT_CAMERA);
+      // Only on a phone on its side (the floating layout) is the picture fitted to the canvas.
+      expect(!!viewOf('citadel2', base, null).view).toBe(!!base.frame);
+    }
+    expect(cameraOf('citadel2', false, null)).toBe(PORTRAIT_CAMERA);
+  });
+});
+
+for (const [name, base] of VIEWS) {
+  describe(name, () => {
+    const layout = layoutOf(base);
+
+    it('taps every open cell and wall spot back to itself, from its centre and 3 px inside each corner', () => {
+      const misses: string[] = [], hiddenCorners: string[] = [];
+      for (const cell of OPEN) {
+        for (const [dx, dy] of [[16, 16], [3, 3], [29, 3], [3, 29], [29, 29]]) {
+          const got = tapAt(layout, { x: cell.col * CELL + dx, y: cell.row * CELL + dy });
+          // A bastion is round: its corners are the wall's, so only its centre and points on its top are asked.
+          if (isSpot(cell) && Math.hypot(dx - 16, dy - 16) > BASTION.radius) continue;
+          // A corner something stands in front of (the stair, from the upright camera) taps that thing, by the first-hit rule.
+          if (!(dx === 16 && dy === 16) && !isSpot(cell) && !seen(layout, { x: cell.col * CELL + dx, y: cell.row * CELL + dy })) {
+            hiddenCorners.push(`${cell.col},${cell.row} +(${dx},${dy})`);
+            continue;
+          }
+          if (!same(got, cell)) misses.push(`${cell.col},${cell.row} +(${dx},${dy}) -> ${JSON.stringify(got)}`);
+        }
+      }
+      expect(misses).toEqual([]);
+      // No more than one corner of an open cell is hidden in any view.
+      expect(hiddenCorners.length, hiddenCorners.join(' ')).toBeLessThanOrEqual(1);
+    });
+
+    it('keeps every open cell, wall spot and the whole road on the canvas', () => {
+      for (const cell of OPEN) {
+        const c = { x: (cell.col + 0.5) * CELL, y: (cell.row + 0.5) * CELL }, s = layout.camera.project(c, heightAt(c.x, c.y));
+        expect(s.y, JSON.stringify(cell)).toBeGreaterThan(0);
+        expect(s.y, JSON.stringify(cell)).toBeLessThan(base.height);
+        expect(s.x, JSON.stringify(cell)).toBeGreaterThan(0);
+        expect(s.x, JSON.stringify(cell)).toBeLessThan(base.width);
+      }
+    });
+
+    it('finds no buildable cell on the road or in the castle', () => {
+      for (let d = 0; d <= 976; d += 8) {
+        const p = positionAlongPath(CITADEL_TWO, d);
+        if (!seen(layout, p)) continue;
+        const got = tapAt(layout, p);
+        expect(got && isBuildableTerrain(got, CITADEL_TWO), `road at ${d}: ${JSON.stringify(got)}`).toBeFalsy();
+      }
+      for (const p of [{ x: 100, y: 60 }, { x: 700, y: 50 }, { x: 300, y: 20 }]) {
+        const got = tapAt(layout, p);
+        expect(got && isBuildableTerrain(got, CITADEL_TWO), JSON.stringify(p)).toBeFalsy();
+      }
+    });
+
+    it('sees the whole road to the gate and most of the yard behind the wall', () => {
+      const hidden: number[] = [];
+      for (let d = 0; d <= 976; d += 4) if (!seen(layout, positionAlongPath(CITADEL_TWO, d))) hidden.push(d);
+      expect(hidden.filter(d => d <= 816)).toEqual([]);
+      // Of the yard's 41 samples (160 px), no more than 8 are out of sight.
+      expect(hidden.length).toBeLessThanOrEqual(8);
+    });
+  });
+}

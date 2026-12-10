@@ -86,9 +86,10 @@ export interface Look3dAssets {
 }
 
 /** Fetch `names` (what the level in play can show, needs.ts) and the board's `kit`, and no other model. */
-export async function loadAssets(names: readonly ModelName[], kit: KitName): Promise<Look3dAssets> {
+export async function loadAssets(names: readonly ModelName[], kit: KitName, withLayout = true): Promise<Look3dAssets> {
   const loader = new GLTFLoader();
-  const layoutUrl = LAYOUT_URLS[kit];
+  // Step T1 of the citadel's tiers: tier two (level 32) is drawn in grey and fetches the kit without tier one's layout.
+  const layoutUrl = withLayout ? LAYOUT_URLS[kit] : undefined;
   const urls = [...names.map((name) => URLS[name]), KIT_URLS[kit], ...(layoutUrl ? [layoutUrl] : [])];
   const loaded = await Promise.all(urls.map((url) => loader.loadAsync(url)));
   const made = await Promise.all(loaded.map(async (gltf): Promise<Model> => {

@@ -12,7 +12,8 @@ import { MEADOW } from '../boards/meadow';
 import { landscapeCamera } from '../candidates';
 import { BOARDS, type BoardKind } from '../tables';
 import { CITADEL_CELLS } from './relief';
-import { fitSideways, SIDEWAYS_CAMERA } from './sideways';
+import { fitSideways, fitView, SIDEWAYS_CAMERA } from './sideways';
+import { TIER_TWO_KEEP } from './tierTwo';
 
 /**
  * Level 31's upright (portrait phone) camera, chosen by the owner on 2026-12-09
@@ -42,9 +43,23 @@ export const CITADEL_BOARD: BoardKind = {
   scenery: () => [],
 };
 
-/** The 3D look's board for a map: a BOARDS entry, or the citadel's. */
+/**
+ * Step T1 of the citadel's tiers: level 32's board (tier two), in grey. Its ground and works are drawn by
+ * tierTwoMesh.ts from the rules' ground as plain shaded shapes; no kit piece is laid, and the board fetches the
+ * shared citadel kit without tier one's layout (assets.ts). Seen through the shared board cameras (viewOf).
+ * Its six cells, beside the road on the berm, the middle shelf and a wall spot, are the ?perf=1 load's.
+ */
+export const TIER_TWO_BOARD: BoardKind = {
+  kit: 'citadelKit',
+  ground: MEADOW.ground,
+  cameras: { landscape: BOARD_CAMERA, portrait: PORTRAIT_CAMERA },
+  cells: [{ col: 16, row: 4 }, { col: 19, row: 4 }, { col: 14, row: 9 }, { col: 16, row: 8 }, { col: 10, row: 9 }, { col: 16, row: 3 }],
+  scenery: () => [],
+};
+
+/** The 3D look's board for a map: a BOARDS entry, or a citadel tier's. */
 export function boardOf(id: string): BoardKind | undefined {
-  return id === 'citadel' ? CITADEL_BOARD : BOARDS[id];
+  return id === 'citadel' ? CITADEL_BOARD : id === 'citadel2' ? TIER_TWO_BOARD : BOARDS[id];
 }
 
 /**
@@ -68,5 +83,9 @@ export function cameraOf(id: string, landscape: boolean, camera: string | null):
  */
 export function viewOf(id: string, base: Layout, camera: string | null): { spec: CameraSpec; view?: Rect } {
   if (id === 'citadel' && base.kind === 'landscape' && base.frame) return { spec: SIDEWAYS_CAMERA, view: fitSideways(SIDEWAYS_CAMERA, base) };
+  // Step T1: level 32 on a phone on its side keeps the shared camera, but its castle stands above the flat boards' far
+  // row, so the shared frame loses the wall spots off the top of a short page (870 x 300: Safari with its tab bar).
+  // Its picture is fitted by level 31's rule instead, keeping every open cell, wall spot, tower and the road in sight.
+  if (id === 'citadel2' && base.kind === 'landscape' && base.frame) return { spec: BOARD_CAMERA, view: fitView(BOARD_CAMERA, base, TIER_TWO_KEEP) };
   return { spec: cameraOf(id, base.kind === 'landscape', camera) };
 }

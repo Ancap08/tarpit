@@ -53,6 +53,8 @@ import { citadelArt } from './citadel/art';
 import { CITADEL_LOOK } from './citadel/look';
 import { paintCitadelGround } from './citadel/paint';
 import { hit as reliefHit } from './citadel/relief';
+import { TIER_TWO_GATE } from './citadel/tierTwo';
+import { tierTwoGround, tierTwoWorks, wallSpotOutlines } from './citadel/tierTwoMesh';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
 const BLEND_TICKS = 3;
@@ -524,7 +526,8 @@ export class BoardView {
   private ground(): void {
     // Citadel step C5: tier one's art (citadel/art.ts) on its painted ground, the bridge's road and the cells' outlines.
     if (this.layout.relief) {
-      this.citadel();
+      if (this.map.id === 'citadel2') this.tierTwo();
+      else this.citadel();
       return;
     }
     const board = BOARDS[this.map.id];
@@ -586,6 +589,13 @@ export class BoardView {
     this.scene.add(art.root, bridgeRoad(), cellOutlines());
     this.scenery.push(...art.scenery);
     this.citadelSolids = art.solids;
+  }
+
+  /** Step T1 of the citadel's tiers: tier two (level 32) in grey, its ground, works and wall spots (citadel/tierTwoMesh.ts). */
+  private tierTwo(): void {
+    const works = tierTwoWorks();
+    this.scene.add(tierTwoGround(), works.root, wallSpotOutlines());
+    this.citadelSolids = works.solids;
   }
 
   /** The board's scenery, each kit piece as one instanced mesh. */
@@ -1134,7 +1144,7 @@ export class BoardView {
     this.town.pose(state, t, this.calm.matches);
     if (this.layout.relief && state.gate && !this.citadelGate) {
       // Made at the first pose, where the rules' gate stands.
-      this.citadelGate = new CitadelGate(state.gate);
+      this.citadelGate = this.map.id === 'citadel2' ? new CitadelGate(state.gate, TIER_TWO_GATE) : new CitadelGate(state.gate);
       this.scene.add(this.citadelGate.root);
     }
     this.citadelGate?.pose(state.gate, performance.now());

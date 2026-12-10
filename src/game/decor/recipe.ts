@@ -33,6 +33,7 @@ import {
   type Rect,
 } from '../../sim';
 import { citadelBare } from '../draw/citadel';
+import { tierTwoBare } from '../draw/citadelTwo';
 import { AIM_BANNER, aimBannerMaxWidth } from '../names';
 
 /** Trail strip half-width (draw/map.ts PATH_WIDTH / 2). */
@@ -206,8 +207,8 @@ function nearBox(x: number, y: number, r: number, boxes: readonly Rect[], margin
 
 /** True when the cell may hold a tree or bush (the rules in the header). */
 export function canGrow(cell: Cell, map: MapDef): boolean {
-  // The citadel's only buildable cells are its ten marked ones; nothing grows on them.
-  if (map.id === 'citadel' || !isBuildableTerrain(cell, map)) return false;
+  // The citadel's only buildable cells are its ten marked ones; nothing grows on them. Tier two (step T1) is grey: no trees.
+  if (map.id === 'citadel' || map.id === 'citadel2' || !isBuildableTerrain(cell, map)) return false;
   const c = cellCenter(cell);
   if (distanceToPath(c, map) < GROWTH_TRAIL_CLEARANCE) return false;
   const x = cell.col * CELL;
@@ -230,6 +231,7 @@ function onGrass(p: Point, map: MapDef, margin: number): boolean {
   if (distanceToPath(p, map) < TRAIL_HALF + 4 + margin) return false;
   if (nearBox(p.x, p.y, margin, [...(map.water ?? []), ...(map.landmarks ?? []), ...cragsOf(map)], 3)) return false;
   if (map.id === 'citadel' && citadelBare(p)) return false;
+  if (map.id === 'citadel2' && tierTwoBare(p)) return false;
   const cave = map.path[0];
   return Math.hypot(p.x - cave.x, p.y - cave.y) > 34 + margin;
 }

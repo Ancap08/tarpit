@@ -53,17 +53,23 @@ export class CitadelGate {
   private struckAt = -1e9;
   private fellAt: number | null = null;
 
-  constructor(gate: { x: number; y: number }) {
-    const width = GATEHOUSE.passage - 2, height = GATEHOUSE.arch - 1;
+  /**
+   * `place`: the leaf's width and height, the ground it stands on and the wall's direction. Level 31's gatehouse by
+   * default; tier two (step T1) passes its own passage (tierTwo.ts TIER_TWO_GATE).
+   */
+  constructor(gate: { x: number; y: number }, place: { width: number; height: number; base: number; along: { x: number; y: number } } = {
+    width: GATEHOUSE.passage - 2, height: GATEHOUSE.arch - 1, base: PLATEAU, along: WALL_U,
+  }) {
+    const { width, height } = place;
     const slab = new THREE.Mesh(new THREE.BoxGeometry(width, height, THICK), this.material);
     // The slab's foot is the hinge: it falls about its bottom edge, back into the yard.
     slab.position.set(0, height / 2, 0);
     slab.castShadow = true;
     this.hinge.add(slab);
     this.root.add(this.hinge);
-    this.root.position.set(gate.x, PLATEAU, gate.y);
+    this.root.position.set(gate.x, place.base, gate.y);
     // The slab's width runs along the wall; its face looks out along the passage, toward the bridge.
-    this.root.rotation.y = -Math.atan2(WALL_U.y, WALL_U.x);
+    this.root.rotation.y = -Math.atan2(place.along.y, place.along.x);
     this.root.name = 'citadel-gate';
   }
 
