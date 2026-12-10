@@ -184,8 +184,8 @@ describe('the gate mends itself between waves', () => {
     expect(state.gate.mendLeft).toBe(0);
     ticks(state, 600);
     expect(state.gate.hp).toBe(300);
-    // Level 31's share, and level 32's from its tier two (step T1); 33 to 35 stay at 0 until their tiers.
-    expect(KEEP_LEVELS.map(level => level.gate.mendShare)).toEqual([0.1, 0.1, 0, 0, 0]);
+    // Level 31's share, 32's from its tier two (step T1), 33's and 34's from theirs (step T2); 35 stays at 0 until its tier.
+    expect(KEEP_LEVELS.map(level => level.gate.mendShare)).toEqual([0.1, 0.1, 0.1, 0.1, 0]);
     // Levels 1 to 30 have no gate at all.
     expect([...LEVELS, ...ACT_THREE_LEVELS].map(level => level.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
     expect([...LEVELS, ...ACT_THREE_LEVELS].some(level => level.gate)).toBe(false);

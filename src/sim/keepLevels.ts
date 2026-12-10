@@ -1,7 +1,8 @@
 // The Old Keep is Act Four, the finale. It is a separate list behind its switch.
 // Each spawn group specifies the approach and its timing in seconds. Level 31
 // is played on the citadel's first tier (citadel.ts); 32 to 35 stay on the Old
-// Keep until each one's tier is built (docs/SCOPE-v5.md, "The citadel, tier one").
+// Keep until each one's tier is built (docs/SCOPE-v5.md, "The citadel, tier one"); 32 from step T1 of the
+// citadel's tiers, 33 and 34 from step T2.
 import { CITADEL_TWO_HOUSES } from './citadelTwo';
 import type { GateDef, KeepRoads, KeepSky, LevelDef } from './levelTypes';
 import { allSpecials, allTowers } from './levels';
@@ -42,9 +43,16 @@ const featherBedsWindows = [
   { position: CITADEL_TWO_HOUSES[0], road: 'west', from: 1200, to: 1360 },
   { position: CITADEL_TWO_HOUSES[1], road: 'west', from: 1380, to: 1660 },
 ] as const;
+// Level 33 (tier three, step T2): one window over each road's run along the berm, before the two roads meet.
+const royalRoadsWindows = [
+  { position: CITADEL_TWO_HOUSES[0], road: 'west', from: 960, to: 1120 },
+  { position: CITADEL_TWO_HOUSES[1], road: 'east', from: 960, to: 1120 },
+] as const;
+// Level 34 (tier four, step T2): the first window over the shared road's last ramp, its run along the berm and the
+// stair to the gate; the second over the yard.
 const quarteringWindows = [
-  { ...twoRoadWindows[0], from: 443, to: 472 },
-  { ...twoRoadWindows[1], from: 510, to: 605 },
+  { position: CITADEL_TWO_HOUSES[0], road: 'west', from: 896, to: 1168 },
+  { position: CITADEL_TWO_HOUSES[1], road: 'west', from: 1188, to: 1468 },
 ] as const;
 
 /** The Keep's first level. Its stars were saved from 21 before Act Three took those numbers. */
@@ -53,7 +61,7 @@ export const KEEP_FIRST_LEVEL = 31;
 export const KEEP_LEVELS: readonly KeepLevel[] = [
   // Level 31's numbers are the citadel retune Kyle chose on 2026-12-09 (DECISIONS.md;
   // before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8/14/10). Its gate mends 0.1 of its
-  // health in each break (2026-12-10, docs/review/gate-mend/); 33 to 35 keep 0 until their tiers.
+  // health in each break (2026-12-10, docs/review/gate-mend/); 32 to 34 mend 0.1 on their tiers, 35 keeps 0 until its own.
   {
     ...kit, id: KEEP_FIRST_LEVEL, map: 'citadel', keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
     startGold: 290, gate: { maxHp: 4800, repairHp: 1300, repairCost: 45, yardLength: 284, mendShare: 0.1 },
@@ -83,23 +91,28 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
       w(a('troll', 6, 0.3, 4), a('troll', 14, 1.75, 8), a('shieldbearer', 22, 1.8, 12), ...harpyFlights('west', 9, 7, 5.35)),
     ],
   },
+  // Level 33 on the citadel's tier three (step T2, docs/review/citadel-tiers/t2/): a first-pass tune, full tuning is
+  // step T4. Before (on the Old Keep): health 1.08, gate 16,900, repair 3,700 for 72, a 330 px yard, no mending, the
+  // Survey on (13, 7) and (23, 13), 15 and 14 trolls in wave 5, start gold 275.
   {
-    ...kit, hpScale: 1.08, id: 33, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'unbroken' },
-    startGold: 275, gate: { maxHp: 16900, repairHp: 3700, repairCost: 72, yardLength: 330, mendShare: 0 },
-    windows: twoRoadWindows, wallSiteTax: { kind: 'royalSurvey', sites: [{ col: 13, row: 7 }, { col: 23, row: 13 }] },
+    ...kit, hpScale: 0.95, id: 33, map: 'citadel3', keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'unbroken' },
+    startGold: 300, gate: { maxHp: 10000, repairHp: 3000, repairCost: 70, yardLength: 300, mendShare: 0.1 },
+    windows: royalRoadsWindows, wallSiteTax: { kind: 'royalSurvey', sites: [{ col: 10, row: 6 }, { col: 19, row: 6 }] },
     waves: [
       w(e('goblin', 28, 1.6), a('goblin', 24, 1.9, 2)),
       w(e('troll', 5, 7), a('shieldbearer', 26, 1.6), ...harpyFlights('west', 8, 7, 5.1)),
       w(e('shieldbearer', 30, 1.65), a('troll', 8, 6.1), ...harpyFlights('east', 9, 6, 4.5)),
       w(e('wolf', 30, 1.6), a('wolf', 24, 2.05), ...harpyFlights('west', 11, 1, 4.4)),
-      w(e('troll', 15, 2.7), a('troll', 14, 2.7, 4), ...harpyFlights('east', 6, 9, 7.2)),
+      w(e('troll', 11, 3.4), a('troll', 10, 3.4, 4), ...harpyFlights('east', 6, 9, 7.2)), // T2: 11 and 10 trolls
       w(e('shieldbearer', 36, 1.46), a('shieldbearer', 29, 1.84), ...harpyFlights('west', 8, 6, 6.1)),
     ],
   },
+  // Level 34 on the citadel's tier four (step T2): a first-pass tune. Before (on the Old Keep): health 1, gate 21,000,
+  // repair 4,200 for 80, a 290 px yard, no mending, Quartering on (22, 10).
   {
-    ...kit, id: 34, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'noRepairs' },
-    startGold: 285, gate: { maxHp: 21000, repairHp: 4200, repairCost: 80, yardLength: 290, mendShare: 0 },
-    windows: quarteringWindows, wallSiteTax: { kind: 'quartering', site: { col: 22, row: 10 }, price: 80 },
+    ...kit, hpScale: 1.1, id: 34, map: 'citadel4', keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'noRepairs' },
+    startGold: 285, gate: { maxHp: 5600, repairHp: 1900, repairCost: 66, yardLength: 300, mendShare: 0.1 },
+    windows: quarteringWindows, wallSiteTax: { kind: 'quartering', site: { col: 16, row: 6 }, price: 80 },
     waves: [
       w(e('goblin', 31, 1.5), a('goblin', 24, 1.9, 2)),
       w(a('troll', 6, 7), e('shieldbearer', 33, 1.5), ...harpyFlights('west', 4, 16, 8.3)),

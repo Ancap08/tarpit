@@ -20,8 +20,14 @@ import { LEVELS } from './levels';
  * falls to 11.60) and W10 and W16 miss on level 32 (its windows and its
  * Repair change no score for the bots yet). Full tuning is step T4; rows 31
  * and 33 to 35 are unchanged.
+ * Since step T2 (docs/review/citadel-tiers/t2/) levels 33 and 34 are on tiers
+ * three and four with a first-pass tune: W3 now passes; W6 misses on 33 and
+ * 34 (Good defending one road's own stretch still wins: the roads share their
+ * last stretch, the wall spots and the yard) and W12 misses on 33 and 34 (the
+ * Survey's and Quartering's wall spots change no score for the Good bot yet).
+ * Rows 31, 32 and 35 are unchanged.
  */
-const MISSES = ['W2', 'W3', 'W9', 'W10', 'W16'];
+const MISSES = ['W2', 'W6', 'W9', 'W10', 'W12', 'W16'];
 
 describe('Act Three targets (W17)', () => {
   it('matches the measured misses and pins the bot scores on all five levels', () => {
@@ -40,8 +46,9 @@ describe('Act Three targets (W17)', () => {
       // On the Old Keep this row was [32, 2, 13, 437, 2, 17, 0]; on tier two's first shape [32, 3, 20, 1382, 1, 9, 0];
       // reshaped (T1 fix round) with those numbers [32, 3, 20, 5567, 3, 16, 0].
       [32, 3, 20, 3688, 1, 10, 0],
-      [33, 2, 20, 0, 2, 14, 0],
-      [34, 2, 19, 4539, 1, 8, 0],
+      // On the Old Keep these rows were [33, 2, 20, 0, 2, 14, 0] and [34, 2, 19, 4539, 1, 8, 0] (step T2).
+      [33, 3, 15, 2405, 1, 6, 0],
+      [34, 2, 20, 1999, 2, 17, 0],
       [35, 3, 20, 1406, 1, 10, 0],
     ]);
     expect(report.ok).toBe(MISSES.length === 0);

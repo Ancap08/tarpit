@@ -24,14 +24,12 @@
 //   a ramp onto the middle shelf, back east up a ramp onto the berm and north
 //   up a stair to the gate (480, 208); behind it, west along the wall and up
 //   the ward's ramp to the keep's door.
+import { box, FAR, lowAt, point, TIER_HEIGHTS, tierGround, type Climb, type TierBoard } from './citadelTier';
 import type { Cell } from './grid';
 import type { ShapedGround } from './shapedGround';
 import type { MapDef, Point } from './types';
 
-const point = ([x, y]: readonly [number, number]): Point => ({ x, y });
-const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [
-  { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 },
-];
+export type { Climb } from './citadelTier';
 
 /** The road's id: level 32's groups name it, as on the Old Keep. */
 export const CITADEL_TWO_ROAD = 'west';
@@ -50,12 +48,9 @@ export const CITADEL_TWO_PATH: readonly Point[] = ([
 /** The gate point on the road. */
 export const CITADEL_TWO_GATE: Point = { x: 480, y: 208 };
 
-/** Heights, px. */
-export const TIER_TWO_HEIGHTS = { low: 0, lowTop: 8, middle: 24, berm: 48, plateau: 96, ward: 168, ravine: -40 } as const;
+/** Heights, px (the same on every tier, citadelTier.ts). */
+export const TIER_TWO_HEIGHTS = TIER_HEIGHTS;
 const H = TIER_TWO_HEIGHTS;
-
-/** Far enough past the board that every camera's view of the ground is covered. */
-const FAR = { x0: -1600, x1: 2600, y0: -1600, y1: 2200 } as const;
 
 /** The wall: its band (row 6) and the gate passage through it (the stair's width). */
 export const CITADEL_TWO_WALL = { y0: 192, y1: 224, passage: [456, 504] as const } as const;
@@ -81,12 +76,6 @@ export const CITADEL_TWO_WARD: readonly Point[] = box(264, FAR.y0, 352, 104);
 /** The ravine, columns 26 to 29, from the wall's foot down past the board's south edge; its east bank is off the board. */
 export const CITADEL_TWO_RAVINE: readonly Point[] = box(832, 224, 960, FAR.y1);
 
-/** A climb of the road, 48 px wide: from `from` (height h0) to `to` (height h1). */
-export interface Climb { poly: readonly Point[]; from: Point; to: Point; h0: number; h1: number; steps: number }
-
-/** The low ground's height at y: 8 at its top (y 432), 0 at the board's south edge. */
-const lowAt = (y: number) => H.lowTop * (480 - y) / 48;
-
 /**
  * The road's climbs: the ramp from the low ground to the middle shelf, the ramp from the middle shelf to the berm,
  * the stair to the gate and the ward's ramp to the keep's door. `steps`: the drawing's tread, px.
@@ -101,24 +90,7 @@ export const CITADEL_TWO_CLIMBS: readonly Climb[] = [
   { poly: box(264, 104, 312, 180), from: { x: 288, y: 160 }, to: { x: 288, y: 104 }, h0: H.plateau + 24, h1: H.ward, steps: 8 },
 ];
 
-export const CITADEL_TWO_GROUND: ShapedGround = {
-  base: H.low,
-  patches: [
-    // The low ground rises gently toward the bank: 8 px over 48 (allowed: 5 px across a cell).
-    { kind: 'slope', poly: box(FAR.x0, 432, FAR.x1, FAR.y1), from: { x: 0, y: 480 }, to: { x: 0, y: 432 }, h0: H.low, h1: H.lowTop },
-    // The bank up to the middle shelf: 16 px over 16 (too steep).
-    { kind: 'slope', poly: box(FAR.x0, 416, FAR.x1, 432), from: { x: 0, y: 432 }, to: { x: 0, y: 416 }, h0: H.lowTop, h1: H.middle },
-    { kind: 'flat', poly: box(FAR.x0, 336, FAR.x1, 416), height: H.middle },
-    // The bank up to the berm: 24 px over 16 (too steep).
-    { kind: 'slope', poly: box(FAR.x0, 320, FAR.x1, 336), from: { x: 0, y: 336 }, to: { x: 0, y: 320 }, h0: H.middle, h1: H.berm },
-    { kind: 'flat', poly: box(FAR.x0, 224, FAR.x1, 320), height: H.berm },
-    { kind: 'flat', poly: box(FAR.x0, FAR.y0, FAR.x1, 224), height: H.plateau },
-    { kind: 'flat', poly: [...CITADEL_TWO_WARD], height: H.ward },
-    { kind: 'ravine', poly: [...CITADEL_TWO_RAVINE], height: H.ravine },
-    ...CITADEL_TWO_CLIMBS.map((c) => ({ kind: 'slope' as const, poly: c.poly, from: c.from, to: c.to, h0: c.h0, h1: c.h1 })),
-  ],
-  castle: CITADEL_TWO_CASTLE,
-};
+export const CITADEL_TWO_GROUND: ShapedGround = tierGround(CITADEL_TWO_CASTLE, CITADEL_TWO_WARD, [CITADEL_TWO_RAVINE], CITADEL_TWO_CLIMBS);
 
 /**
  * The two townsfolk's houses inside the wall whose lit windows are level 32's pillow windows, on the plateau west
@@ -143,4 +115,11 @@ export const CITADEL_TWO: MapDef = {
   mainRoad: CITADEL_TWO_ROAD,
   highSites: CITADEL_TWO_WALL_SPOTS,
   ground: CITADEL_TWO_GROUND,
+};
+
+/** Level 32's board, all of it (citadelTier.ts). */
+export const CITADEL_TWO_TIER: TierBoard = {
+  map: CITADEL_TWO, gate: CITADEL_TWO_GATE, gateDistance: 1360, yardLength: 300, wall: CITADEL_TWO_WALL,
+  castle: CITADEL_TWO_CASTLE, yardShelf: CITADEL_TWO_YARD_SHELF, ward: CITADEL_TWO_WARD, ravines: [CITADEL_TWO_RAVINE],
+  climbs: CITADEL_TWO_CLIMBS, houses: CITADEL_TWO_HOUSES, keep: CITADEL_TWO_KEEP, wallSpots: CITADEL_TWO_WALL_SPOTS,
 };
