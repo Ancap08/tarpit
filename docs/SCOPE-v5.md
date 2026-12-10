@@ -2117,3 +2117,57 @@ between two styles. Kyle chose to restyle the upright screen to match.
 Evidence: the pictures; the existing upright tap, text-size and
 no-overlap tests green in the new style; the 3D project on the Mac's GPU.
 
+
+## The gate mends itself between waves (Kyle, 2026-12-10)
+
+Kyle, after playing level 31 on the citadel: the gate should repair
+itself with time, starting when a wave ends and stopping when it is
+attacked again. It adds to the paid Repair; it does not replace it.
+
+**The rule:**
+- When a wave ends and the gate stands damaged, it starts to mend. It
+  stops when the gate is full, when the gate next takes damage, or when
+  it has mended this break's share, whichever comes first.
+- Each break mends at most a fixed share of the gate's full health, set
+  per level. Waiting longer before starting the next wave mends no
+  more: the break has no clock a player could sit out for a free gate.
+- A fallen gate does not mend, as it cannot be repaired.
+- The paid Repair is unchanged: same price, same amount, in the break
+  only. A player may buy it before, during or after the mending.
+- The share is a number on the level's gate, 0 on a level without the
+  rule. Level 31 gets it now. Levels 32 to 35 stay at 0 until each is
+  rebuilt on its own tier, so their outcomes do not change.
+- Deterministic like the rest of the rules: fixed steps, no randomness.
+
+**Shown to the player:** the gate plate shows the health rising and a
+plain sign that the gate is mending, in the new interface and the old
+one, in the 3D look and Classic. The level's how-to text and
+`docs/DESIGN.md` say what the gate does. No new sound is required.
+
+**Tuning:** level 31 is retuned with the rule on, with the same search
+and test players as step C2. The share is chosen so that the rule
+matters (a clean wave visibly helps) and the paid Repair still has a
+use. `checkKeep`'s misses are listed before and after. The numbers stay
+provisional until Kyle has played the level.
+
+**Not in this step:** any change to levels 1 to 30, to the Repair's
+price or amount beyond what the retune needs, to how towers are placed,
+or to levels 32 to 35.
+
+Evidence: unit tests of the rule with exact values (starts, stops on
+damage, the cap, full, fallen, a level at 0 unchanged); levels 1 to 30
+and 32 to 35 unchanged in outcome for every test player; the retune's
+numbers before and after; stills of the plate mending in both
+interfaces; the checks in `CLAUDE.md`; verification by a different
+model.
+
+## Direction for the citadel's tiers two to five (Kyle, 2026-12-10)
+
+Not a build order yet. For levels 32 to 35: towers are placed anywhere
+along the road that the ground allows, as on levels 1 to 30, not on a
+fixed set of cells; the ground beside the road is shaped for that from
+the start; and towers can reach the road behind the wall better than on
+level 31. Level 31 keeps its ten cells. The four levels are built in
+batches (roads and rules in grey for all four; then cameras; then art
+and effects), so that Kyle reviews three times and not twelve. Level 35
+needs a ramp for the ram.
