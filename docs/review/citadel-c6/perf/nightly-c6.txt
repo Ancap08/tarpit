@@ -1,0 +1,7 @@
+busy upright: {"setting":"full","medianMs":16.7,"p95Ms":18.3,"enemies":40,"towers":6,"triangles":{"median":294636,"max":294636},"drawCalls":320}
+busy upright: {"setting":"light","medianMs":16.8,"p95Ms":17.7,"enemies":40,"towers":6,"triangles":{"median":281533,"max":291915},"drawCalls":413}
+  ✓  1 [look3d] › e2e/look3d-citadel-art.spec.ts:360:3 › a busy wave on level 31's art, upright: triangles and frame times on both settings @nightly (18.0s)
+busy sideways: {"setting":"full","medianMs":16.8,"p95Ms":18.3,"enemies":40,"towers":6,"triangles":{"median":294274,"max":294274},"drawCalls":321}
+busy sideways: {"setting":"light","medianMs":16.8,"p95Ms":17.9,"enemies":40,"towers":6,"triangles":{"median":279567,"max":289949},"drawCalls":414}
+  ✓  2 [look3d] › e2e/look3d-citadel-art.spec.ts:360:3 › a busy wave on level 31's art, sideways: triangles and frame times on both settings @nightly (17.9s)
+  2 passed (37.2s)
