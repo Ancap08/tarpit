@@ -218,6 +218,17 @@ Before the reshape the yard's north leg was 16 px tall at 844x390 and 13 px at
 - Fix round: `uiRects()` lists a siege button that is shown with its icon
   alone (its label does not fit, Classic ui=new at 870x300). Before, those
   window buttons were missing from the list.
+  This is a deliberate change to the test hook on the Old Keep too: at
+  870x300 levels 33 to 35 now list `window:0` and `window:1` (and `wallSite`
+  on level 34), which the base did not; the pixels are identical. The Old
+  Keep specs that read `uiRects()` on levels 33 to 35 pass unchanged.
+- Recheck of cece8b5: the yard contrast check now also compares the yard's
+  road with the plateau and the ward beside it (the yard shelf's turf alone
+  let a road in the plateau's own tone pass). Median 37.7 to 56.4 full and
+  32.5 to 44.7 light over 50 to 62 samples; pinned at 30 and 26. With the
+  yard road in the plateau's tone (yard 0x777a84, yardEdge 0x757880, plateau
+  0x767982) all four views fail (1.8 to 8.4). A sim test pins that a spent
+  window cannot fire again.
 - Fix round, unused map: the Old Keep's west-only map `westKeep` is used by
   no level now. It is not deleted; the owner decides.
 - Fix round, known and shared with level 31 (not changed): at 390x656 in the

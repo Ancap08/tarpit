@@ -12168,3 +12168,19 @@ An independent verifier checked c507028
   the open cells; window 1's button covers the yard's last 16 px there,
   pinned and reported.
 
+## 2026-12-10: citadel tiers, step T1 recheck (cece8b5)
+
+- **The yard contrast check could not see the original defect.** Its side
+  samples, 36 px off the road, landed on the yard shelf's turf, so a yard
+  road in the plateau's own tone still passed in all four views. It now also
+  compares the road with the plateau and the ward beside it; with that
+  mutation all four views fail (1.8 to 8.4 against a pin of 30).
+- **`uiRects()` changed on the Old Keep (deliberate).** Listing an icon-only
+  siege button adds `window:0`, `window:1` (and `wallSite` on level 34) at
+  870x300 on levels 33 to 35; the pixels are identical. The Old Keep specs
+  that read `uiRects()` there pass unchanged.
+- **A spent window's rule had no sim test.** The e2e second press passes even
+  without the sim guard, because the button blocks the press. A unit test in
+  `siegeRules-verifier.test.ts` now fires a spent window with fresh walkers
+  on its stretch and expects `spent-window` and an unchanged state.
+
