@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { deltaE } from '../src/game/look3d/contrast';
-import { CITADEL_TWO, CITADEL_TWO_GATE, pathLength, positionAlongPath } from '../src/sim';
+import { CITADEL_TWO, CITADEL_TWO_GATE, CITADEL_TWO_WARD, CITADEL_TWO_WALL, CITADEL_TWO_YARD_SHELF, pathLength, positionAlongPath, TIER_TWO_HEIGHTS } from '../src/sim';
 import { api } from './campaign';
 import { openTierTwo, stillTwo } from './citadelTwo';
 
@@ -38,7 +38,31 @@ function road(step: number, from: number, to: number) {
   return out;
 }
 
-/** Median colour difference between the road's centre and level ground 36 px to a side, outside the wall and in the yard. */
+/** True inside the polygon (even-odd). */
+function within(poly: readonly { x: number; y: number }[], p: { x: number; y: number }): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * The stone beside the yard's road: the plateau (inside the castle, off the wall and the yard shelf) and the keep's
+ * ward, at their own flat heights. Null where the point is something else (the yard shelf's turf, the wall).
+ */
+function stoneBeside(p: { x: number; y: number }, h: number): 'plateau' | 'ward' | null {
+  if (p.y >= CITADEL_TWO_WALL.y0 || within(CITADEL_TWO_YARD_SHELF, p)) return null;
+  if (within(CITADEL_TWO_WARD, p)) return Math.abs(h - TIER_TWO_HEIGHTS.ward) < 0.5 ? 'ward' : null;
+  return Math.abs(h - TIER_TWO_HEIGHTS.plateau) < 0.5 ? 'plateau' : null;
+}
+
+/**
+ * Median colour difference between the road's centre and level ground 36 px to a side, outside the wall and in the
+ * yard; and, in the yard, between the road and the plateau or the ward beside it wherever the road runs beside them
+ * (the recheck of cece8b5: the yard shelf's turf alone let a road in the plateau's own tone pass).
+ */
 async function contrast(page: Page) {
   // Outside: the middle shelf's and the berm's runs, whose ground beside the road is level on one side (not the
   // low road, with a bank on one side and the board's edge on the other; not the ramps, the stair or their corners).
@@ -49,7 +73,7 @@ async function contrast(page: Page) {
   const points: P[] = [...samples.map((r, i) => ({ x: r.x, y: r.y, h: hc[i] })), ...sides.map((s, i) => ({ ...s, h: hs[i] }))];
   const away = await hidden(page, points.map((p) => ({ ...p, h: p.h + 1 })));
   const drawn = await colours(page, points);
-  const yard: number[] = [], outside: number[] = [];
+  const yard: number[] = [], outside: number[] = [], stone: number[] = [];
   samples.forEach((r, i) => {
     const centre = drawn[i];
     if (!centre || away[i]) return;
@@ -57,8 +81,15 @@ async function contrast(page: Page) {
     if (!near.length) return;
     (r.d > GATE ? yard : outside).push(Math.min(...near.map((k) => deltaE(centre, drawn[k]!))));
   });
+  samples.forEach((r, i) => {
+    const centre = drawn[i];
+    if (r.d <= GATE || !centre || away[i]) return;
+    for (const k of [0, 1].map((j) => samples.length + 2 * i + j)) {
+      if (drawn[k] && !away[k] && stoneBeside(points[k], points[k].h)) stone.push(deltaE(centre, drawn[k]!));
+    }
+  });
   const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 10) / 10; };
-  return { outside: median(outside), yard: median(yard), samples: { outside: outside.length, yard: yard.length } };
+  return { outside: median(outside), yard: median(yard), stone: median(stone), samples: { outside: outside.length, yard: yard.length, stone: stone.length } };
 }
 
 /** The yard's road every 8 px, at the ground and at a walker's head: off the page, under a control, or hidden behind the wall. */
@@ -126,7 +157,7 @@ const VIEWS = [
  * castle keeps both buttons off the yard and the open cells, so the yard's end is the cost; sideways and on the desktop
  * none may).
  */
-const PIN = { yard: { full: 32, light: 26 }, outside: { full: 22, light: 18 } } as const;
+const PIN = { yard: { full: 32, light: 26 }, outside: { full: 22, light: 18 }, stone: { full: 30, light: 26 } } as const;
 const HIDDEN: Record<string, number> = { desktop: 0, upright: 0, sideways: 0, 'small sideways': 0 };
 const UNDER_WINDOW: Record<string, number> = { upright: 6 };
 /** The yard's depth on the page, CSS px, at least (measured 81 at 844 x 390 and 74 at 667 x 375; 78 on the desktop, 115 upright). */
@@ -146,6 +177,8 @@ for (const [name, viewport, touch] of VIEWS) {
         console.log(`YARD contrast ${name} ${setting}: ${JSON.stringify(c)}`);
         expect(c.samples.yard).toBeGreaterThan(20);
         expect(c.samples.outside).toBeGreaterThan(10);
+        expect(c.samples.stone).toBeGreaterThan(20);
+        expect(c.stone).toBeGreaterThanOrEqual(PIN.stone[setting]);
         expect(c.yard).toBeGreaterThanOrEqual(PIN.yard[setting]);
         expect(c.outside).toBeGreaterThanOrEqual(PIN.outside[setting]);
         // The yard's road reads at least as plainly as the road outside the wall, as on level 31.
