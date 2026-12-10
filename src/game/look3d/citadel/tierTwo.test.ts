@@ -12,7 +12,10 @@ import {
 } from '../../../sim';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingLandscape, type Layout } from '../../layout';
 import { BOARD_CAMERA, Layout3d, PORTRAIT_CAMERA, type CameraSpec } from '../camera';
+import { KEEP_LEVELS } from '../../../sim/keepLevels';
 import { cameraOf, viewOf } from './board';
+
+const FEATHER_WINDOWS = KEEP_LEVELS.find(l => l.id === 32)!.windows!;
 import { BASTION, drawnHeight, heightAt, hit, LATTICE_X, LATTICE_Y, TIER_TWO_RELIEF, TIER_TWO_WALL } from './tierTwo';
 
 const same = (a: Cell | null, b: Cell) => !!a && a.col === b.col && a.row === b.row;
@@ -157,3 +160,22 @@ for (const [name, base] of VIEWS) {
     });
   });
 }
+
+describe('the pillow windows of tier two', () => {
+  // Their buttons (siegeControls.ts, the new interface: 108 x 65 canvas px, 154 x 96 turned) stand at the houses.
+  for (const [name, base] of VIEWS) {
+    it(`cover no open cell and stay on the canvas: ${name}`, () => {
+      const layout = layoutOf(base), width = base.turned ? 154 : 108, height = base.turned ? 96 : 65;
+      const covers: string[] = [];
+      for (const w of FEATHER_WINDOWS) {
+        const p = layout.toScreen(w.position), box = { x0: p.x - width / 2, y0: p.y - height / 2, x1: p.x + width / 2, y1: p.y + height / 2 };
+        expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= base.width && box.y1 <= base.height, `${JSON.stringify(w.position)} on the canvas`).toBe(true);
+        for (const cell of OPEN) {
+          const c = layout.cellCenter(cell);
+          if (c.x > box.x0 && c.x < box.x1 && c.y > box.y0 && c.y < box.y1) covers.push(`${JSON.stringify(w.position)} covers ${cell.col},${cell.row}`);
+        }
+      }
+      expect(covers).toEqual([]);
+    });
+  }
+});

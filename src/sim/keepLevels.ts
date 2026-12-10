@@ -38,8 +38,8 @@ const twoRoadWindows = [
 // Level 32 on the citadel's tier two (citadelTwo.ts): the townsfolk's houses stand inside the wall, one each side
 // of the yard. The east one looks down on the stair to the gate, the west one on the yard.
 const featherBedsWindows = [
-  { position: { x: 848, y: 40 }, road: 'west', from: 720, to: 816 },
-  { position: { x: 272, y: 40 }, road: 'west', from: 840, to: 976 },
+  { position: { x: 848, y: 64 }, road: 'west', from: 720, to: 816 },
+  { position: { x: 304, y: 56 }, road: 'west', from: 840, to: 976 },
 ] as const;
 const quarteringWindows = [
   { ...twoRoadWindows[0], from: 443, to: 472 },

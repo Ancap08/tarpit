@@ -558,7 +558,13 @@ export class GameScene extends Phaser.Scene {
       const top = layout.camera.project(centre, layout.heightAt(centre) + 75);
       return { x: foot.x - foot.width * 0.2, y: top.y, width: foot.width * 1.4, height: foot.y + foot.height - top.y };
     }) : [];
-    return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, road: map.path };
+    // Tier two's pillow windows (step T1): their buttons stand at the houses; the pair keeps clear of them
+    // (siegeControls.ts sizes them up to 154 x 96 turned, 116 x 80 otherwise).
+    const windows = (this.state.windows ?? []).map((w) => {
+      const p = this.layout.toScreen(w.position), width = this.layout.turned ? 154 : 116, height = this.layout.turned ? 96 : 80;
+      return { x: p.x - width / 2, y: p.y - height / 2, width, height };
+    });
+    return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, controls: windows, road: map.path, fewest: !map.buildSites };
   }
 
   /** Where the 3D look stands a guard: down the road's crown, the file stretched along the road (look3d/guardFile.ts). */

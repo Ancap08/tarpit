@@ -114,7 +114,7 @@ export const TIER_TWO_WALL = { top: H.plateau + 16, y0: 96, y1: 128, passage: [5
 /** A bastion's top, where a tower on a wall spot stands, and its radius. */
 export const BASTION = { top: TIER_TWO_WALL.top + 8, radius: 18 } as const;
 /** The two houses inside the wall whose windows are level 32's pillow windows, and the keep's door at the yard's end. */
-export const HOUSES: readonly Point[] = [{ x: 848, y: 40 }, { x: 272, y: 40 }];
+export const HOUSES: readonly Point[] = [{ x: 848, y: 64 }, { x: 304, y: 56 }];
 export const HOUSE = { width: 44, depth: 30, wall: 24, ridge: 16 } as const;
 export const KEEP_DOOR = { c: { x: 436, y: 64 }, width: 40, depth: 56, height: 44 } as const;
 /** The gate leaf: across the passage, as high as a troll stands. */

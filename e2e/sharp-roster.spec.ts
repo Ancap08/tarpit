@@ -19,9 +19,9 @@ import { waitForFirstScreen, waitForTitle } from './title';
 const levels = [...LEVELS, ...ACT_THREE_LEVELS, ...KEEP_LEVELS];
 // The Mountain Pass has no Painted board until milestone 69: its levels
 // (26 to 30) play in Classic under ?look=painted and are left out here, and so
-// does level 31 on the citadel (citadel step C1).
+// do levels 31 and 32 on the citadel's tiers (steps C1 and T1).
 const cases = [
-  ...levels.filter(level => level.map !== 'pass' && level.map !== 'citadel').map(level => ({ name: 'level ' + level.id, options: { level } })),
+  ...levels.filter(level => level.map !== 'pass' && level.map !== 'citadel' && level.map !== 'citadel2').map(level => ({ name: 'level ' + level.id, options: { level } })),
   ...MAP_IDS.flatMap(map => DIFFICULTIES.map(difficulty => ({ name: map + ' ' + difficulty, options: { map, difficulty } }))),
   { name: 'Showpiece', options: { map: 'meadow' }, showpiece: true },
   { name: 'Old Keep exhibition', options: {}, exhibition: true },
