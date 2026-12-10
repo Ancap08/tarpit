@@ -4,7 +4,7 @@ import { ENEMY_STATS } from '../src/sim/enemies';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { distanceOnRoad } from '../src/sim/roads';
 import { LEVEL_STORY } from '../src/game/names';
-import { ACT_THREE_IDS, keepId } from './campaignOrder';
+import { ACT_THREE_IDS, keepId, oldKeepId } from './campaignOrder';
 import { checkLabel } from './hudButtonLabels';
 import { waitForGame } from './painted';
 import { rectPage } from './phone';
@@ -201,7 +201,7 @@ test('a private win shows the reply, saves nothing and offers another play of th
     localStorage.setItem('tarpit.campaign', '{"v":2,"stars":{"1":3}}');
     localStorage.setItem('tarpit.seenTips', '["1"]');
   });
-  const second = keepId(2);
+  const second = oldKeepId(1);
   await page.goto(`/?test=1&keep=${second}`);
   await waitForGame(page);
   const storage = () => page.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).sort()));

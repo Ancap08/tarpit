@@ -4,7 +4,7 @@ import { collectTexts, measureContrast, type TextRecord } from './m55cAudit';
 import { waitForFirstScreen } from './title';
 import { onScreen } from './campaignScreens';
 import { CAMPAIGN_ACTS, levelAct } from '../src/game/ui/campaignMap';
-import { ACT_THREE_IDS, KEEP_IDS, keepId } from './campaignOrder';
+import { ACT_THREE_IDS, OLD_KEEP_IDS, keepId } from './campaignOrder';
 
 // Milestone 55c verifier. Everything is enumerated from the live scene at the
 // primary phone size (390 x 656, Safari with its bars, DPR 3, ?ui=new), not
@@ -99,8 +99,8 @@ for (const id of [1, 11, 20]) {
   });
 }
 
-// Level 31 is played on the citadel and the ?keep= link no longer opens it.
-for (const id of [keepId(2), keepId(4), keepId(5)]) {
+// Levels 31 and 32 are played on the citadel's tiers and the ?keep= link no longer opens them.
+for (const id of [keepId(4), keepId(5)]) {
   test(`Old Keep level ${id}: type, targets and contrast at 390x656`, async ({ page, context }) => {
     const decoder = context.pages().find(p => p !== page)!;
     await decoder.goto('about:blank');
@@ -121,12 +121,12 @@ test(`Old Keep level ${keepId(3)}: the CONDEMNED sign text is at least 11 CSS px
 });
 
 test('Old Keep road banners show the approaching groups without tap targets', async ({ page }) => {
-  for (const id of KEEP_IDS.slice(1)) {
+  for (const id of OLD_KEEP_IDS) {
     await page.goto(`/?test=1&ui=new&keep=${id}`);
     await onScreen(page, 'game');
     const { texts, targets } = await collectTexts(page);
     const headings = texts.filter(({ text }) => /^(East|West) road$/.test(text)).map(({ text }) => text);
-    expect(headings).toEqual(id === keepId(2) ? ['West road'] : ['East road', 'West road']);
+    expect(headings).toEqual(['East road', 'West road']);
     expect(Object.keys(targets).filter(key => key.startsWith('road:'))).toEqual([]);
   }
 });

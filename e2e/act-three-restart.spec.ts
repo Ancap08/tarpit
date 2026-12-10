@@ -4,6 +4,7 @@ import type { GameScene } from '../src/game/GameScene';
 import { enemyArt, towerArt } from '../src/game/skin/frames';
 import { levelAct } from '../src/game/ui/campaignMap';
 import { serializeProgress } from '../src/sim';
+import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { api, press } from './campaign';
 import { CAMPAIGN_IDS, KEEP_IDS, keepId, wonThrough } from './campaignOrder';
 import { onScreen } from './campaignScreens';
@@ -12,6 +13,10 @@ import { waitForFirstScreen } from './title';
 
 type Look = 'painted' | 'classic' | 'showpiece';
 type Restart = 'loss' | 'win' | 'pause';
+
+// Levels 31 and 32 are played on the citadel's tiers (Classic only), so the painted checks start at
+// the first level still on the Old Keep (33 since citadel step T1).
+const PAINTED_FIRST = KEEP_LEVELS.find(level => level.map === 'keep')!.id;
 
 async function open(page: Page, touch: boolean, look: Look, link = '', actThree = true, endingSeen = true) {
   // Every level of the campaign is won, written as the game writes it.
@@ -22,7 +27,7 @@ async function open(page: Page, touch: boolean, look: Look, link = '', actThree 
       endingSeen ? ['thirdAct', 'fourthAct', 'siegeEnding'] : ['thirdAct', 'fourthAct']));
   }, { save: serializeProgress(wonThrough(CAMPAIGN_IDS.length, () => 3 as const)), endingSeen });
   await page.goto(`/?test=1&look=${look}${actThree ? '&act3=1' : ''}${link}`);
-  if (link) await readyGame(page, keepId(2));
+  if (link) await readyGame(page, PAINTED_FIRST);
   else {
     await waitForFirstScreen(page, { showStory: true });
     await press(page, 'title:campaign', touch);
@@ -242,9 +247,6 @@ test.beforeEach(({ page, context }) => {
 
 test.afterEach(({ page }) => expect(browserErrors.get(page)).toEqual([]));
 
-// Level 31 is played on the citadel (Classic only), so the painted checks start at
-// the Keep's second level.
-const PAINTED_FIRST = keepId(2);
 
 for (const route of ['loss', 'win', 'pause'] as const) {
   test(`painted siege: restart from ${route} preserves the setup and combat frames`, async ({ page, hasTouch }) => {

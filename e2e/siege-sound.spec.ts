@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
 import { serializeProgress } from '../src/sim';
-import { CAMPAIGN_IDS, keepId, wonThrough } from './campaignOrder';
+import { CAMPAIGN_IDS, keepId, oldKeepId, wonThrough } from './campaignOrder';
 import { audio, count, countContexts, contexts, press } from './sound';
 import { keepLook, waitForFirstScreen } from './title';
 
@@ -18,7 +18,7 @@ async function waitForKeep(page: Page) {
 }
 
 async function openKeep(page: Page, options: string) {
-  await page.goto(`/?keep=${keepId(2)}&renderer=canvas${options}`);
+  await page.goto(`/?keep=${oldKeepId(1)}&renderer=canvas${options}`);
   await waitForKeep(page);
   await page.mouse.click(1, 1);
 }

@@ -26,8 +26,11 @@ export class SiegeControls {
     const clean = this.clean = skinFor(scene) === 'battle';
     const target = Math.ceil(44 * Math.max(scene.scale.displayScale.x, scene.scale.displayScale.y));
     const labelSize = layout.turned ? 24 : 15;
-    const center = (p: Point, width: number, height: number): Rect =>
-      ({ x: p.x - width / 2, y: p.y - height / 2, width, height });
+    // Centred on its point, and kept whole on the canvas (a pillow window near the board's edge: level 32, citadel step T1).
+    const center = (p: Point, width: number, height: number): Rect => ({
+      x: Math.max(0, Math.min(layout.width - width, p.x - width / 2)),
+      y: Math.max(0, Math.min(layout.height - height, p.y - height / 2)), width, height,
+    });
     const make = (rect: Rect, action: () => void, tailLabel = false) => {
       const bare = framed;
       const button = new Button(scene, rect, '', action, { fontSize: '22px', bare,

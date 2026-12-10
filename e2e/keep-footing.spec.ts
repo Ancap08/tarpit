@@ -18,16 +18,15 @@ const views = [
 // second level's approach from the opposite side. The sprite is part of the
 // sample. The Keep's first level has one continuous board from approach to
 // sill (rent-overdue.ts).
-const levels = [keepId(2), keepId(3), keepId(4), keepId(5)];
+// Level 32 left the Old Keep for the citadel's tier two (step T1).
+const levels = [keepId(3), keepId(4), keepId(5)];
 const approaches: Record<'landscape' | 'portrait', Record<number, number[][]>> = {
   landscape: {
-    [keepId(2)]: [[-2, 12], [10, 17], [25, 21], [46, 25], [68, 27], [90, 33], [110, 43], [129, 60]],
     [keepId(3)]: [[-2, 12], [-2, 28], [2, 44], [15, 58], [28, 71], [51, 81]],
     [keepId(4)]: [[-2, 12], [6, 23], [14, 40], [15, 58], [21, 79], [40, 100]],
     [keepId(5)]: [[-2, 12], [6, 23], [11, 41], [10, 58], [21, 79], [39, 100]],
   },
   portrait: {
-    [keepId(2)]: [[-2, 12], [12, 23], [30, 33], [48, 42], [57, 57], [54, 77], [36, 93]],
     [keepId(3)]: [[-2, 12], [-16, 22], [-36, 28], [-55, 33], [-72, 42], [-82, 62], [-85, 80]],
     [keepId(4)]: [[-2, 12], [-15, 22], [-34, 28], [-54, 29], [-76, 32], [-95, 44], [-113, 56]],
     [keepId(5)]: [[-2, 12], [-15, 22], [-35, 27], [-55, 25], [-74, 27], [-93, 37], [-110, 58]],

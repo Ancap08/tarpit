@@ -103,7 +103,7 @@ async function inspectField(page: Page) {
         owner, name: label.name, text: label.text, font: parseFloat(String(label.style.fontSize)) * Math.min(label.scaleX, label.scaleY), x: r.x, y: r.y, width: r.width, height: r.height,
       }] : [];
     });
-    const sites = scene.state.map.buildSites!.map(cell => {
+    const sites = (scene.state.map.buildSites ?? []).map(cell => {
       const point = scene.displayedMapPoint(scene.boardLayout.cellCenter(cell));
       return { x: point.x - 10, y: point.y - 10, width: 20, height: 20 };
     });
