@@ -87,12 +87,14 @@ async function measureSight(page: Page) {
     ...road.map((r, i) => ({ x: r.x, y: r.y, h: roadH[i] + 1 })),
     ...yard.map((r, i) => ({ x: r.x, y: r.y, h: yardH[i] + 1 })),
   ]);
-  const cells: Record<string, { of: number; art: number; grey: number }> = {};
+  // Per cell: points in sight past the art, points in sight past the grey relief, and points the art hides that the grey shows.
+  const cells: Record<string, { of: number; art: number; grey: number; lost: number }> = {};
   cellPoints.forEach((c, i) => {
-    const row = (cells[c.cell] ??= { of: 0, art: 0, grey: 0 });
+    const row = (cells[c.cell] ??= { of: 0, art: 0, grey: 0, lost: 0 });
     row.of++;
     if (!seen.art[i]) row.art++;
     if (!seen.grey[i]) row.grey++;
+    if (seen.art[i] && !seen.grey[i]) row.lost++;
   });
   const n = cellPoints.length, m = road.length;
   const roadHidden = road.filter((_, i) => seen.art[n + i] && !seen.grey[n + i]).map((r) => Math.round(r.d));
@@ -147,7 +149,13 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
         const s = await measureSight(page);
         console.log(`sight ${name} ${setting}: ${JSON.stringify(s)}`);
         // Every cell's top: the art hides no point of it the grey relief shows.
-        for (const [cell, row] of Object.entries(s.cells)) expect(row.art, `cell ${cell} (${row.of} points)`).toBeLessThanOrEqual(row.grey);
+        for (const [cell, row] of Object.entries(s.cells)) {
+          // One point at most: sideways, cell (13, 5)'s corner by the wall is cut by the wall's merlon in the art
+          // and another of its points by the grey block's edge (63 of 64 in sight either way).
+          expect(row.lost, `cell ${cell}: points the art hides that the grey shows`).toBeLessThanOrEqual(1);
+          expect(row.art, `cell ${cell}: points in sight (of ${row.of})`).toBeGreaterThanOrEqual(row.grey);
+          expect(row.grey, `cell ${cell}: the grey relief shows most of its top`).toBeGreaterThanOrEqual(row.of - 1);
+        }
         expect(Object.keys(s.cells)).toHaveLength(10);
         expect(s.roadHidden).toEqual([]);
         expect(s.yardSeenFrom).toBeLessThanOrEqual(YARD_SEEN_FROM[name]);
