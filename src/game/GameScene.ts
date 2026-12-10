@@ -2280,7 +2280,8 @@ export class GameScene extends Phaser.Scene {
     this.ground.clear();
     // The 3D look draws the citadel's gate itself (look3d/citadel/gate.ts).
     if (isSiegeLevel(this.state) && !this.look3d) {
-      if (!this.keep?.outerGate) drawSiegeRoads(this.ground, this.state);
+      // The citadel's tiers draw every road on their own ground (step T2: levels 33 and 34 have two).
+      if (!this.keep?.outerGate && !isTierBoard(this.state.map.id)) drawSiegeRoads(this.ground, this.state);
       drawGateMarker(this.ground, this.state.gate, this.layout, this.keep?.outerGate);
       if (this.siegeGate && this.keep?.outerGate) {
         this.siegeGate.update(this.state, this.keep.outerGate, this.clock.nowMs, project ?? (p => p),

@@ -18,6 +18,7 @@ export class SiegeControls {
   private readonly clean: boolean;
   /** On an upper tier of the citadel (step T2) the tax's buttons are chips on their wall spots. */
   private readonly tier: boolean;
+  private readonly turned: boolean;
   private readonly badges: WindowBadge[] = [];
   private readonly surveyMarks: Phaser.GameObjects.Graphics[] = [];
   private readonly anchors: { button: Button; point: Point; leader?: { site: Point; line: Phaser.GameObjects.Graphics } }[] = [];
@@ -61,6 +62,7 @@ export class SiegeControls {
     });
     const tax = state.wallSiteTax;
     this.tier = !!state.map.ground;
+    this.turned = layout.turned;
     if (!clean && framed && !this.tier && tax?.kind === 'quartering') {
       this.paySign = scene.add.graphics().setVisible(false);
       this.paySign.fillStyle(0x362822).fillRect(-3, 10, 6, 21);
@@ -112,6 +114,14 @@ export class SiegeControls {
       }
       const x = Math.max(0, Math.min(rect.x, scene.scale.width - rect.width));
       const button = make({ ...rect, x }, pay);
+      // On a tier the old interface's Survey chip carries the new interface's lock (step T2).
+      if (chip && tax?.kind === 'royalSurvey') {
+        const mark = scene.add.graphics().setVisible(false).setDepth(2);
+        rounded(mark, { x: -18, y: -16, width: 36, height: 32 }, CLEAN.panel, CLEAN.rose, 10);
+        glyph(mark, 'lock', 0, 0, 22, CLEAN.rose);
+        mark.setScale(Math.min(1, chip.height / 32, chip.width / 36));
+        this.surveyMarks.push(mark);
+      }
       const leader = !framed && siegePortrait ? { site: cell, line: scene.add.graphics() } : undefined;
       this.anchors.push({ button, point, leader });
       return button;
@@ -171,13 +181,18 @@ export class SiegeControls {
       if (!this.framed) button.setPicked(!used);
     }
     const tax = state.wallSiteTax;
+    // A tier's chip upright is a cell wide: its price on two lines (step T2).
+    const pay = tax?.kind === 'quartering' ? SIEGE_TEXT.pay(tax.price) : '';
     const text = tax?.kind === 'quartering'
-      ? this.framed || this.tier ? SIEGE_TEXT.pay(tax.price) : `${SIEGE_TEXT.quartering}\n${SIEGE_TEXT.pay(tax.price)}`
+      ? this.tier ? this.turned ? pay.replace(' ', '\n') : pay : this.framed ? pay : `${SIEGE_TEXT.quartering}\n${pay}`
       : this.framed || this.tier ? '' : SIEGE_TEXT.survey;
     for (const [index, site] of this.sites.entries()) {
       site.setShown(shown && !!tax);
       site.set(text, quarteringStatus(state).ok);
-      if (this.framed && !this.clean) site.setFontSize('18px');
+      if (this.tier && !this.clean) {
+        site.setFontSize(this.turned ? '17px' : '14px');
+      }
+      else if (this.framed && !this.clean) site.setFontSize('18px');
       const mark = this.surveyMarks[index];
       if (mark) {
         const { x, y, width, height } = site.rect;
