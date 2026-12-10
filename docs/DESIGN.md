@@ -3081,7 +3081,7 @@ or west road. The night storm and dawn prints show both approaches.
 | Level | Name | Roads | Sky | Gold | HP scale | Gate HP | Yard px | Repair HP | Gold per full repair | Third star | Wall-site rule |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
 | 21 | Rent Overdue | east | dusk | 290 | 1 | 4800 | 284 | 1300 | 45 | Unbroken | — |
-| 22 | Feather Beds | west | dusk | 300 | 1.12 | 5600 | 160 | 1900 | 66 | Not a nail | — |
+| 22 | Feather Beds | west | dusk | 300 | 1.5 | 5600 | 300 | 1900 | 66 | Not a nail | — |
 | 23 | Both Roads | both | night storm | 275 | 1.08 | 16900 | 330 | 3700 | 72 | Unbroken | Royal Survey at (13, 7) and (23, 13) |
 | 24 | Quartering | both | night storm | 285 | 1 | 21000 | 290 | 4200 | 80 | Not a nail | Quartering, 80 gold at (22, 10) |
 | 25 | The Final Notice | both | dawn | 295 | 1.25 | 16900 | 295 | 4300 | 105 | Unbroken | — |
@@ -3096,27 +3096,34 @@ no pillow windows. Its gate mends a share of 0.1 in each break (480 HP over
 4 seconds); levels 23 to 25 have a share of 0 (`docs/review/gate-mend/`).
 
 Level 22 (now level 32) is played on the citadel's tier two, in grey, not the
-Old Keep (step T1, `docs/review/citadel-tiers/t1/`). Its gate mends a share
-of 0.1 in each break. Its first-pass tune (full tuning is step T4): 300 gold
-(was 240), gate 5,600 (was 4,800), 3 harpy flights in wave 2 (was 9), 6
-trolls and 4 flights in wave 3 (was 9 and 8). Its pillow windows stand on two
-houses at the castle's west end: (304, 24) over road 720 to 816 px (the stair
-to the gate) and (64, 24) over road 840 to 976 px (the yard). In the 3D look the
-yard's road is light sand on a slate plateau so it reads behind the wall.
+Old Keep (step T1, reshaped in its fix round, `docs/review/citadel-tiers/t1/`).
+Its gate mends a share of 0.1 in each break. Its first-pass tune (full tuning
+is step T4): 300 gold (was 240), gate 5,600 (was 4,800), enemy health ×1.5
+(was 1.12), 4 harpy flights in wave 2 (was 9), 6 trolls and 4 flights in wave
+3 (was 9 and 8). Its pillow windows stand on two houses on the plateau west of
+the keep's ward: (28, 118) over road 1,200 to 1,360 px (the berm's run and the
+stair to the gate) and (180, 30) over road 1,380 to 1,660 px (the yard). In the
+3D look the yard's road is light sand so it reads behind the wall.
 
 The tier two board (`src/sim/citadelTwo.ts`, id `citadel2`), 960 × 480 px,
-one road named west: (0, 352), (576, 352), (576, 112) the gate, (576, 64),
-(464, 64); 976 px long, the gate 816 px in, a 160 px yard. The ground has
+one road named west: (0, 448), (608, 448), (608, 352), (288, 352), (288, 256),
+(480, 256), (480, 208) the gate, (480, 160), (288, 160), (288, 100) the keep's
+door; 1,660 px long, the gate 1,360 px in, a 300 px yard. The ground has
 heights (`MapDef.ground`, `src/sim/shapedGround.ts`): low ground rising from
-0 to 8 toward the north, a bank to the middle shelf (24, y 256 to 384), a
-bank to the berm (48, y 128 to 224), the castle's plateau (96, y < 128), a
-ravine (−40, x 800 to 864 from y 160), a ramp (24 to 48) and a stair (48 to
-96) on the road. Free placement: a cell outside the castle takes a tower
-when its centre is at least 36 px from the road, it is not in the ravine,
-and of 9 samples (3 × 3 at 1, 16 and 31 px into the cell) the highest is at
-most 8 px above the lowest. Inside the wall only the four wall spots take
-towers, high ground (×1.1 range): (13, 3), (16, 3), (19, 3), (22, 3). That
-gives 206 open cells and the 4 spots.
+0 to 8 toward the north (y 432 to 480), a bank to the middle shelf (24, y 336
+to 416), a bank to the berm (48, y 224 to 320), the castle's wall (y 192 to
+224) and plateau (96), the keep's ward (168, x 264 to 352, y < 104), a ravine
+(−40, x 832 to 960 from y 224), ramps (about 5 to 24, 24 to 48) and a stair (48 to
+96) on the road outside, and in the yard a rise (96 to 120) and the ward's
+ramp (120 to 168). Free placement: a cell outside the castle takes a tower
+when its centre is at least 36 px from the road, it is not in the ravine, and
+of 9 samples (3 × 3 at 1, 16 and 31 px into the cell) the highest is at most
+8 px above the lowest. The castle is the wall, row 5, the plateau west of x
+352, rows 0 to 2 east of x 480 and rows 3 and 4 east of x 832; the rest of the
+plateau, the yard shelf, is open ground. On the wall only the four wall spots
+take towers, high ground (×1.1 range): (7, 6), (10, 6), (13, 6), (16, 6).
+That gives 145 open cells: the 4 spots, 37 on the yard shelf and 104 below
+the wall.
 
 The citadel board (`src/sim/citadel.ts`), 960 × 480 px, one road named
 east. Road points, in order: (960, 424), (600, 424), (566, 410),
@@ -3157,8 +3164,8 @@ groups of the same enemy type on the same road.
 | 21 | 5 | E Troll, 8, 3.5, 0 · E Collector, 20, 2.4, 7 · E Harpy flights ×6, first 8, every 7 |
 | 21 | 6 | E Redcoat, 52, 0.85, 0 · E Troll, 10, 1.2, 43 · E Harpy flights ×10, first 5, every 5.1 |
 | 22 | 1 | W Collector, 28, 1.3, 0 |
-| 22 | 2 | W Redcoat, 34, 1.26, 0 · W Harpy flights ×9, first 7, every 4.45 |
-| 22 | 3 | W Troll, 9, 5.8, 0 · W Hound, 16, 2.8, 8 · W Harpy flights ×8, first 11, every 4.8 |
+| 22 | 2 | W Redcoat, 34, 1.26, 0 · W Harpy flights ×4, first 7, every 4.45 |
+| 22 | 3 | W Troll, 6, 5.8, 0 · W Hound, 16, 2.8, 8 · W Harpy flights ×4, first 11, every 4.8 |
 | 22 | 4 | W Troll, 6, 4.6, 4 · W Hound, 31, 1.51, 4 · W Harpy, 34, 0.8, 2 |
 | 22 | 5 | W Redcoat, 38, 1.23, 0 · W Troll, 10, 4.8, 3 · W Harpy flights ×5, first 8, every 8.8 |
 | 22 | 6 | W Troll, 6, 0.3, 4 · W Troll, 14, 1.75, 8 · W Redcoat, 22, 1.8, 12 · W Harpy flights ×9, first 7, every 5.35 |

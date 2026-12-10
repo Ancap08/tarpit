@@ -12146,3 +12146,25 @@ An independent verifier checked c507028
 - **The walkers in the review still stood on the low road** although the
   sim had them in the yard: the view draws a tick behind, so the still now
   steps twice.
+
+## 2026-12-10: citadel tiers, step T1 reshape (level 32's board)
+
+- **The yard was a map problem.** Behind a wall near the top of the board, the
+  yard's leg was 13 to 16 px tall on a phone on its side; no camera inside the
+  rules could make it larger. Measuring the camera first showed which aims
+  could hold together; the owner chose a raised keep's ward.
+- **The first ward height fell short.** At 48 px over the plateau the yard
+  measured 53 px deep at 667x375 against an aim of 60; the ward went to 72 px,
+  with the yard's run rising first so no walker climbs faster than 1 px a px.
+- **The house search used the wrong geometry at first.** It assumed the
+  window buttons' landscape size, no clamping to the canvas, the house at
+  ground height and the wrong 3D layouts, so places it found failed in the
+  browser. A probe in the browser gave the real rectangles. The gate pair's
+  own avoid rectangles had the same unclamped fault (fixed in `GameScene`).
+- **The camera fit missed the road's end.** It sampled the road every 16 px,
+  so the head of a walker at the keep's door (the highest point) fell off the
+  top of the page at 844x390. The fit now includes the road's end.
+- **Upright in 3D** no castle place keeps both window buttons off the yard and
+  the open cells; window 1's button covers the yard's last 16 px there,
+  pinned and reported.
+

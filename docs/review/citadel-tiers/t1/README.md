@@ -26,50 +26,67 @@ Old Keep; level 31 and its ten cells do not change.
 - **Classic drawing** (`src/game/draw/citadelTwo.ts`). Classic and Painted
   players see it, as on level 31.
 
-## Map sketch (from the rules, 30 x 15 cells)
+## Map sketch (reshaped in the fix round, from the rules, 30 x 15 cells)
 
 `.` open ground, `=` road (too close), `#` castle, `~` ravine, `/` too steep,
-`W` wall spot.
+`W` wall spot. The yard shelf is the open ground inside the wall (rows 0 to 4).
 
 ```
-##############################   row 0   castle plateau, height 96
-#############======###########   row 1   the yard road (y 64)
-#############======###########   row 2
-#############W##W==W##W#######   row 3   the wall; gate between (16,3) and (19,3)
-.................==...........   row 4   berm, height 48
-.................==......~~...   row 5   ravine x 800..864 from y 160
-.................==......~~...   row 6
-/////////////////==//////~~///   row 7   bank 48 -> 24
-.................==......~~...   row 8   middle shelf, height 24
-.................==......~~...   row 9
-===================......~~...   row 10  the road comes in from the west (y 352)
-===================......~~...   row 11
-/////////////////////////~~///   row 12  bank 24 -> 8
-.........................~~...   row 13  low ground, 8 -> 0 toward the south
-.........................~~...   row 14
+###########....###############   row 0   plateau 96; keep's ward 168 (x 264..352)
+###########....###############   row 1   yard shelf (open) x 352..480
+########==#....###############   row 2
+########==#...............####   row 3   the ward's ramp (x 288), yard shelf to x 832
+########========..........####   row 4   the yard's run (y 160)
+########========##############   row 5   behind the wall: castle
+#######W##W##W==W#############   row 6   the wall; spots (7,6) (10,6) (13,6) (16,6); gate (480, 208)
+........========..........~~~~   row 7   berm, height 48
+........========..........~~~~   row 8   the berm's run (y 256) to the stair
+........==................~~~~   row 9
+////////============//////~~~~   row 10  bank 48 -> 24; ramp at x 288
+........============......~~~~   row 11  middle shelf, height 24; its run (y 352)
+..................==......~~~~   row 12
+====================//////~~~~   row 13  bank 24 -> 8; ramp at x 608
+====================......~~~~   row 14  low ground, 8 -> 0 toward the south; road in at (0, 448)
 ```
 
-Road: (0, 352) east to (576, 352), north up a ramp (24 to 48) and a stair
-(48 to 96) to the gate at (576, 112), then west along the yard to the keep's
-door at (464, 64). Length 976 px; gate 816 px in; yard 160 px.
+Road, 1,660 px: in from the west along the low ground (0, 448) to (608, 448);
+up a ramp to the middle shelf (24) and back west to (288, 352) (first
+switchback); up a ramp to the berm (48) and back east to (480, 256) (second
+switchback); up the stair to the gate at (480, 208), 1,360 px in (96). The
+yard, 300 px: north to (480, 160), west along the wall to (288, 160) (its last
+72 px rise to 120), then up the ward's ramp to the keep's door at (288, 100)
+on the ward (168, 72 px over the plateau).
 
-206 open cells and 4 wall spots, (13, 3), (16, 3), (19, 3), (22, 3). The
-pillow windows' houses stand inside the wall at the castle's west end,
-(304, 24) and (64, 24) (moved in the fix round; first (848, 64) and (304, 56)),
-where their buttons are clear of every open cell in every view.
+145 open cells: 4 wall spots, 37 on the yard shelf, 104 below the wall. The
+pillow windows' houses stand on the plateau west of the ward, (28, 118) and
+(180, 30).
 
 ## Design choices
 
-- **Map shape.** An L road, as in the five-tier sketch. The castle is a band
-  across the north (rows 0 to 3) with a low wall (walk 16 px over the
-  plateau), so the shared cameras see the yard over it.
+- **Map shape (reshape).** A tiered mountain: the road climbs three shelves
+  in two switchbacks to a wall at row 6 (about 28% down the screen sideways,
+  accepted), and the yard behind it ramps up to the keep's ward, a terrace
+  over the plateau. The yard is deep on the page because it climbs toward the
+  camera's far edge: the ward is 72 px over the plateau (the aim was about 48;
+  at 48 the yard measured 53 px deep at 667x375, short of 60, so it was raised).
+  The yard's run rises 24 px over its last 72 px and the ward's ramp 48 px over
+  56 px, so a walker climbs no faster than 1 px per px.
+- **Castle and yard shelf.** The castle is the wall, row 5 behind it, the
+  plateau west of x 352 (the ward among it), rows 0 to 2 east of x 480 and
+  rows 3 and 4 east of x 832. The rest of the plateau is the yard shelf, open
+  ground. The castle's top right is where the gate plate and Repair go in
+  landscape, and the plateau's west is where the houses' window buttons go;
+  that is what lets every control stay off every open cell.
+- **Ravine.** Along the board's east edge, columns 26 to 29 (its east bank
+  past the edge). Narrower, it left open cells at the board's east end, under
+  the gate pair upright.
 - **Shelves.** Two flat shelves beside the road (berm, middle shelf) and the
   gently sloping low ground (rise 3.75 px per cell, under the limit). The
   banks between them are too steep and take nothing.
 - **Steepness limit: 8 px** rise inside one cell. The case table pins 8 as
   allowed and 8.1 as steep.
-- **Wall spots.** Four, two flanking the gate and one further along each
-  side.
+- **Wall spots.** Four on the wall walk: (13, 6) and (16, 6) flank the gate,
+  (7, 6) and (10, 6) stand over the yard's run and the ward's ramp.
 - **How allowed ground is shown.** As on levels 1 to 30, with nothing new:
   - the green or red cell mark and ghost tower when you hover or arm a cell;
   - the scattered tower-spot marks in the new interface;
@@ -82,80 +99,80 @@ where their buttons are clear of every open cell in every view.
   its tab bar). There the picture (same camera) is placed by level 31's fit
   rule (`sideways.ts fitView`). No new camera.
 - **Pillow windows** stand on houses inside the wall. Their buttons are kept
-  on the page and off every part of every open cell in every view; the gate
-  plate keeps clear of them.
-- **Gate plate and Repair.** With towers allowed almost anywhere, no corner of
-  the screen is clear of open cells in some layouts. The pair then takes, of
-  its usual eight places, the one where Repair covers the fewest cells and
-  then the plate the fewest (`gatePlace.ts`). It never covers a road end or a
-  window button. What remains is in the table below.
+  on the page and off every part of every open cell in every view, and off
+  the yard's road and a walker on it on a phone on its side and on the
+  desktop; the gate plate keeps clear of them (found by a search over the
+  Classic and 3D layouts). Upright in 3D no place in the castle keeps both
+  buttons off the yard and the open cells: window 1's button covers the
+  yard's last 16 px (pinned in the yard spec).
+- **Gate plate and Repair.** Where no corner is clear the pair takes, of its
+  usual eight places, the one where Repair covers the fewest cells and then
+  the plate the fewest (`gatePlace.ts`). After the reshape a clear corner
+  exists in every layout (table below).
 - **The yard road in 3D** (fix round). The yard's road is light warm sand
   (0xe3c88e, edge 0x9c8660) on a cool slate plateau (0x767982); the road
   outside is unchanged. Drawn colour difference, road against the plateau
   beside it (CIE76, as level 31 measures it): 48 to 51 full, 40 to 41 light, in
-  every view; the old tones measured 9.6 (a control run, pinned at 40/32).
+  every view; the old tones measured 9.6. After the reshape the yard runs
+  beside the yard shelf's turf, the ward and its ramp: 34.8 to 35.7 full, 28.5
+  to 29.2 light (pinned 32/26); the road outside 24.8 to 25.8 and 20.5 to 21.6.
 
-## Covered cells (fix round, by footprint)
+## Covered cells (by footprint; reshape)
 
 A cell counts as covered when its centre or any point 10% in from a corner is
 under the control on the page. Measured by
-`e2e/look3d-citadel-two-cover.spec.ts` at setup and pinned there
-(`e2e/citadelTwo.ts STILL_COVERED`). Window buttons: none in any layout.
+`e2e/look3d-citadel-two-cover.spec.ts` at setup (`e2e/citadelTwo.ts
+STILL_COVERED`, now empty).
 
-| Look | Size | Gate plate | Repair |
-|---|---|---|---|
-| Classic | 960x580, 844x390, 667x375, 870x300 | 0 | 0 |
-| Classic | 390x844, 390x656 | 5: (25,4) (26,4) (27,4) (27,5) (27,6) | 9: (27..29, 4..6) |
-| Classic, ui=new | 960x580, 844x390, 667x375, 870x300 | 0 | 0 |
-| Classic, ui=new | 390x844 | 18: (27..29, 8..11), (27..29, 13..14) | 13: (26..29, 4), (27..29, 5..6), (27..29, 8) |
-| Classic, ui=new | 390x656 | 8: (2..5, 13..14) | 12: (5..8, 9), (5..8, 13..14) |
-| 3D | 960x580, 390x844, 667x375, 390x656, 870x300 | 0 | 0 |
-| 3D | 844x390 | 1: wall spot (22,3) | 0 |
+| Look | Sizes | Gate plate | Repair | Window buttons |
+|---|---|---|---|---|
+| Classic | 960x580, 390x844, 844x390, 667x375, 390x656, 870x300 | 0 | 0 | 0 |
+| Classic, ui=new | the same six | 0 | 0 | 0 |
+| 3D | the same six | 0 | 0 | 0 |
 
-Before the fix round, counted the same way: Repair covered 6 to 8 cells in
-every Classic landscape layout; window buttons covered 8 to 9 cells upright
-(Classic ui=new and 3D); 3D 844x390 had 6 under the plate.
-
-**Left for the owner (not changed, scope does not allow it):** upright in
-Classic, none of the pair's eight places leaves Repair clear of open cells
-(tier two's open cells reach every corner of the turned board), so the cells
-in the table stay covered. Making them unbuildable is a rule change outside
-the scope.
+Before the reshape: upright Classic 5 under the plate and 9 under Repair;
+upright Classic ui=new 18 and 13 (390x844), 8 and 12 (390x656); 3D 844x390 one
+wall spot under the plate.
 
 ## Reach behind the wall
 
 `src/sim/citadelTwo.test.ts`, "reach behind the wall": every point of the
-yard road (161 points, 1 px apart, gate to door) is in range of at least two
-Musketeers on the wall spots; open cells on the berm reach every point at
-least once; together at least two. A control moving the wall spots to (4, 3)
-and (27, 3) leaves points in range of none, so the test can fail.
+yard road (301 points, 1 px apart, gate to door) is in range of at least two
+Musketeers on the wall spots; open cells on the yard shelf reach every point at
+least once; together at least two. A control moving the wall spots to (1, 6)
+and (28, 6) leaves points in range of none, so the test can fail. Open cells
+from which a Musketeer (range 110) reaches some of the yard: 27, of them 14 on
+the yard shelf, the 4 wall spots and 9 more below the wall.
 
 ## Tune (first pass; full tuning is step T4)
 
-| | Before (Old Keep) | After (tier two) |
-|---|---|---|
-| Start gold | 240 | 300 |
-| Gate HP | 4,800 | 5,600 |
-| Gate mends per break | 0 | 0.1 |
-| Wave 2 harpy flights | 9 | 3 |
-| Wave 3 trolls / harpy flights | 9 / 8 | 6 / 4 |
+| | Old Keep | First tier-two shape | Reshape |
+|---|---|---|---|
+| Start gold | 240 | 300 | 300 |
+| Gate HP | 4,800 | 5,600 | 5,600 |
+| Gate mends per break | 0 | 0.1 | 0.1 |
+| Enemy health scale | 1.12 | 1.12 | 1.5 |
+| Wave 2 harpy flights | 9 | 3 | 4 |
+| Wave 3 trolls / harpy flights | 9 / 8 | 6 / 4 | 6 / 4 |
 
 Test players (`npm run sim:keep`):
 
-| Player | Before | After |
-|---|---|---|
-| Good | won, 2 stars, 13 lives, gate low 437 | won, 3 stars, 20 lives, gate low 1,382 |
-| Person | won, 2 stars, 17 lives | won, 1 star, 9 lives, gate low 1,943 |
-| Beginner | lost | lost in wave 2 |
+| Player | First shape | Reshape, old numbers | Reshape, retuned |
+|---|---|---|---|
+| Good | won, 3 stars, 20 lives, gate low 1,382 | won, 3 stars, 20 lives, gate low 5,567 | won, 3 stars, 20 lives, gate low 3,688 |
+| Person | won, 1 star, 9 lives | won, 3 stars, 16 lives | won, 1 star, 10 lives (all 10 lost in wave 2), gate low 948 |
+| Beginner | lost in wave 2 | lost in wave 6 | lost in wave 2 |
 
-Good's gate at each wave's end: 5,600, 5,600, 3,854, 4,069, 3,453, 1,382.
-Damage lands in waves 3 to 6, and mending lifts it after wave 3.
+On the longer road the old numbers were too easy (Person kept 3 stars).
+Good's gate at each wave's end, retuned: 5,600, 5,600, 4,253, 3,688, 3,688,
+3,688: damage in waves 3 and 4. Nearby settings: health 1.45 leaves Good
+4,161 and Person 1 star; 1.55 drops Person's gate (lost after a breach);
+5 flights in wave 2 leaves Person 7 lives.
 
-Act targets: W7 now passes (Person's mean falls to 11.60). W10 and W16 now
-miss on level 32: with no windows Good's gate low is 1,174, so the windows
-change no star for the test players yet, and Repair changes no score. W2,
-W3 and W9 missed before and still miss. Rows 31, 33, 34 and 35 are
-byte-identical to the base.
+Act targets: the same five miss as before the reshape (W2, W3, W9, W10, W16);
+W7 passes (Person's mean 13.80 to 11.80). Rows 31, 33, 34 and 35 are
+identical to the base (`src/sim/checkKeep-verifier.test.ts`), and `npm run
+sim` is identical to the base.
 
 ## Stills
 
@@ -163,23 +180,26 @@ In this folder, written by the browser tests with `CITADEL_REVIEW=1`:
 
 - 3D: `3d-setup-*`, `3d-built-*`, `3d-wave-*` at 960x580 (desktop),
   390x844 (upright), 844x390 and 870x300 (sideways).
-- 3D yard (fix round): `3d-yard-*` at 960x580, 390x844, 844x390 and 667x375,
-  six walkers on the yard road past the fallen gate.
+- 3D yard: `3d-yard-*` at 960x580, 390x844, 844x390 and 667x375, six walkers
+  on the yard road past the fallen gate.
+- Classic: `classic-setup-*`, `classic-built-*` at 960x580, 390x844, 844x390
+  and 667x375.
 
-### The yard road on a phone on its side (fix round)
+### The yard on the page (reshape)
 
-At 844x390 and 667x375 the picture is already placed by level 31's fit rule
-(`fitView`), as at 870x300: every open cell, the road, and now a walker's
-head 40 px over each yard point are kept on the page and below the stats and
-sound plates. The board then fills the page's width, so the fit cannot make
-the yard larger. Through the shared camera the yard's north leg (gate to the
-turn) is 16 px tall at 844x390 and 13 px at 667x375, and a walker 22 px and
-18 px. The westward leg 80 to 104 px past the gate (4 of 21 points) is behind
-the wall's top in these views and on the desktop; upright none is hidden.
-Walkers on the yard read clearly (see `3d-yard-844x390.png`); the road itself
-is a thin sand band behind the wall. A deeper view of the yard would need a
-different camera angle, which this round excludes.
-- Classic: `classic-setup-*`, `classic-built-*` at 960x580, 390x844, 844x390.
+The yard's depth on the page, CSS px, from the gate's foot to the keep's door
+(each at its own height), measured by `e2e/look3d-citadel-two-yard.spec.ts`
+and pinned at 60 or more sideways:
+
+| View | Yard depth | A walker's height | Yard points hidden | Under a control |
+|---|---|---|---|---|
+| 844x390 | 81 | 25 | 0 of 38 | none |
+| 667x375 | 74 | 23 | 0 of 38 | none |
+| 960x580 | 78 | 24 | 0 of 38 | none |
+| 390x844 | 115 | 13 | 0 of 38 | the last 16 px under window 1 |
+
+Before the reshape the yard's north leg was 16 px tall at 844x390 and 13 px at
+667x375, and 4 of its 21 points were behind the wall.
 
 ## Other changes this step needed
 
