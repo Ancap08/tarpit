@@ -3196,3 +3196,12 @@ can change it; "Kyle" means Kyle decided.
   Royal Survey and Quartering keep their rules; gate damage spread over several
   waves on these levels; level 32 is built first and shown to Kyle before 33 to 35
   follow its pattern.
+
+## 2026-12-10: Pull requests 84 and 85 merged
+
+- Kyle: "Yes, merge 84 and 85". Merged 84 as 6b75f08 and 85 as 4e9a542; the site
+  deployed from 4e9a542. Level 31 stays hidden behind the owner's link.
+- After main was merged into `gate-mend`, shard 1 of 5 failed once on
+  `e2e/campaignActs.ts:102` ("the two roads, first visit, feat awards and the last
+  writ": "Outside 480x1194: playAgain"), marked flaky by its own retry; the rerun
+  passed. Added to the flaky-test list; not investigated.
