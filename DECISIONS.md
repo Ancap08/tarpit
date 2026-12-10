@@ -3135,3 +3135,9 @@ can change it; "Kyle" means Kyle decided.
 - **Decided (Kyle), 2026-12-09:** "Yes, merge 83." Pull request 83 (step C5:
   level 31's art, its own sideways phone camera) merged at 2c57740. Level 31
   stays hidden from players.
+- **Decided (Kyle), 2026-12-10, after the step C6 recordings:** the
+  waterfall beside the bridge stays ("Keep it, toned down"). The builder
+  added it, beyond the step's wording, so that water shows from the
+  sideways camera, where the ravine's near lip hides the stream. Its
+  brightness comes down. The quality setting behaves as built: light by
+  hand drops the spray; foam motion and flicker go by automatic stepping.
