@@ -12098,3 +12098,26 @@ An independent verifier checked c507028
 - **My own wait loop matched itself:** `pgrep -f` on a pattern that is
   also in the waiting shell's command line never reports "free". The wait
   moved into a script file that greps `ps` for node processes only.
+
+## 2026-12-10: citadel tiers, step T1 (level 32 on tier two, in grey)
+
+- **Touch and the 3D mouse never refuse a tap outright.** The first browser
+  test expected a tap on the bank or the ravine to build nothing; the
+  levels 1 to 30 assist helped it to the nearest open cell instead (in 3D by
+  mouse too, because the click is read on the ground plane under the
+  ravine's floor). The rules still refuse the cell itself; the test now
+  checks that.
+- **Free placement leaves the gate plate no clear corner.** Level 31's plate
+  avoids its ten cells; with 206 open cells no corner is clear upright in
+  Classic or sideways at 844 x 390 in 3D. The plate now takes the corner
+  covering the fewest cells, and never a road end or a window button.
+- **The pillow windows' buttons first sat half off the page upright** and,
+  once moved, over row 4 in 3D upright. A unit test now checks every view
+  and the houses moved to where all views keep the buttons whole and off
+  open cells.
+- **The shared sideways frame lost the wall spots off a short page**
+  (870 x 300). The castle stands 96 to 120 px above the flat boards' far
+  row. The same camera is now placed by level 31's fit rule there.
+- **A lattice point on a step's line took the low side's height,** so the
+  bank's slope reached into open cells and the tap test failed at their
+  edges. Such points now take the open shelf's height.

@@ -3056,8 +3056,8 @@ Hounds, 0.87× for Redcoats and 0.79× for Toll Trolls. Harpies use 0.91×.
 Built towers stand on pale stone bases with mint rims above the road
 crowd. Their nominal body height is 66 canvas px. All aim previews and
 casts use the rule positions.
-The presentation of levels 22 to 25 uses the preceding siege art and
-formation.
+The presentation of levels 23 to 25 uses the preceding siege art and
+formation (level 22 too until citadel step T1 moved it to tier two).
 
 A usable bedroom window glows and carries a feather. A successful tap
 tips a pot, shakes a pillow from 370 ms and closes the shutters at
@@ -3081,7 +3081,7 @@ or west road. The night storm and dawn prints show both approaches.
 | Level | Name | Roads | Sky | Gold | HP scale | Gate HP | Yard px | Repair HP | Gold per full repair | Third star | Wall-site rule |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
 | 21 | Rent Overdue | east | dusk | 290 | 1 | 4800 | 284 | 1300 | 45 | Unbroken | — |
-| 22 | Feather Beds | west | dusk | 240 | 1.12 | 4800 | 160 | 1900 | 66 | Not a nail | — |
+| 22 | Feather Beds | west | dusk | 300 | 1.12 | 5600 | 160 | 1900 | 66 | Not a nail | — |
 | 23 | Both Roads | both | night storm | 275 | 1.08 | 16900 | 330 | 3700 | 72 | Unbroken | Royal Survey at (13, 7) and (23, 13) |
 | 24 | Quartering | both | night storm | 285 | 1 | 21000 | 290 | 4200 | 80 | Not a nail | Quartering, 80 gold at (22, 10) |
 | 25 | The Final Notice | both | dawn | 295 | 1.25 | 16900 | 295 | 4300 | 105 | Unbroken | — |
@@ -3093,7 +3093,29 @@ gold, gate, repair and troll counts are the citadel retune Kyle chose on
 2026-12-09 (before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8 in
 wave 2 and 14 in wave 5; `docs/review/citadel-c1/balance.md`). Level 21 has
 no pillow windows. Its gate mends a share of 0.1 in each break (480 HP over
-4 seconds); levels 22 to 25 have a share of 0 (`docs/review/gate-mend/`).
+4 seconds); levels 23 to 25 have a share of 0 (`docs/review/gate-mend/`).
+
+Level 22 (now level 32) is played on the citadel's tier two, in grey, not the
+Old Keep (step T1, `docs/review/citadel-tiers/t1/`). Its gate mends a share
+of 0.1 in each break. Its first-pass tune (full tuning is step T4): 300 gold
+(was 240), gate 5,600 (was 4,800), 3 harpy flights in wave 2 (was 9), 6
+trolls and 4 flights in wave 3 (was 9 and 8). Its pillow windows stand on two
+houses inside the wall: (848, 64) over road 720 to 816 px (the stair to the
+gate) and (304, 56) over road 840 to 976 px (the yard).
+
+The tier two board (`src/sim/citadelTwo.ts`, id `citadel2`), 960 × 480 px,
+one road named west: (0, 352), (576, 352), (576, 112) the gate, (576, 64),
+(464, 64); 976 px long, the gate 816 px in, a 160 px yard. The ground has
+heights (`MapDef.ground`, `src/sim/shapedGround.ts`): low ground rising from
+0 to 8 toward the north, a bank to the middle shelf (24, y 256 to 384), a
+bank to the berm (48, y 128 to 224), the castle's plateau (96, y < 128), a
+ravine (−40, x 800 to 864 from y 160), a ramp (24 to 48) and a stair (48 to
+96) on the road. Free placement: a cell outside the castle takes a tower
+when its centre is at least 36 px from the road, it is not in the ravine,
+and of 9 samples (3 × 3 at 1, 16 and 31 px into the cell) the highest is at
+most 8 px above the lowest. Inside the wall only the four wall spots take
+towers, high ground (×1.1 range): (13, 3), (16, 3), (19, 3), (22, 3). That
+gives 206 open cells and the 4 spots.
 
 The citadel board (`src/sim/citadel.ts`), 960 × 480 px, one road named
 east. Road points, in order: (960, 424), (600, 424), (566, 410),
