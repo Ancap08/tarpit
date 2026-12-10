@@ -12184,3 +12184,49 @@ An independent verifier checked c507028
   `siegeRules-verifier.test.ts` now fires a spent window with fresh walkers
   on its stretch and expects `spent-window` and an unchanged state.
 
+## 2026-12-10: citadel tiers, step T2 (levels 33 and 34 in grey)
+
+- **The first boards left the gate plate nowhere to go.** Level 33's east
+  road looped to x 864 and level 34's yard shelf reached the top right, so
+  upright (and on 34 also in landscape) every corner the gate pair tries
+  covered open cells (up to 15). Level 32 keeps its east end clear with a
+  ravine; both new boards now have one there, 33's east road loops at x 576
+  and 800, and 34's shelf is a band under the castle (x 544 to 832, y 96 to
+  160, a hole in the castle's ring). Open cells: 111 to 93 and 128 to 97.
+- **The tax's buttons kept the Old Keep's sizes** (up to 142 x 96) and
+  covered the open cells beside the wall spots. On the tiers they are chips
+  on their spots, along the wall; in the 3D look they hang a little down the
+  wall's face, as the yard shelf's nearest row shows just over the walk.
+- **The road signs were never measured in the new interface.** `uiRects()`
+  leaves `RoadBanners` out when the skin is clean, so the coverage check could
+  not see them. On the tiers the signs are not shown; the next-wave line,
+  which names each road's groups, is the which-road notice there, and a spec
+  checks it is on the page.
+- **`?keep=33` kept the loading card.** The direct tier link skips the
+  title's first render, which is what removes the new interface's card; it
+  is now removed when the title hands over.
+- **Start gold has a ceiling of 300** (`GATE_LIMITS`): a first try at 305
+  on level 33 failed `checkKeep` with L7.
+- **Level 34's Person bot stays ahead of the Good bot.** More enemy health
+  (1.14 to 1.25) breaks the Good bot's gate before the Person bot drops below
+  2 stars, which loses W3; the first pass keeps 1.1 and leaves it to T4.
+- **The night storm greys the yard.** Levels 33 and 34 keep their night
+  storm grading, under which the yard's road matches the outside road's
+  contrast only on the full setting (24.9 to 24.8; on the light one 20.2 to
+  21.7). The yard spec pins those levels separately; the stone check still
+  fails when the yard is drawn in the plateau's tone (10.9 and 12.1 against
+  30).
+- **The east road's mouth is not kept clear of the gate pair.** Upright, the
+  pair stands at the board's east end, next to the east road's mouth; only
+  the main road's ends are kept clear, as before.
+
+- **Moving the Old Keep specs on to 35 broke what was only 33's.** The night
+  storm's lamps and lightning, the Royal Survey's signs, the Quartering
+  payment and the night sky plates were 33's and 34's; those checks now skip
+  or follow 35's own sky. One check fails on 35 at the branch head too: a
+  restart without the Act Three switch decodes 4,320 bytes more; it is marked
+  `test.fixme` for T3.
+- **"Pay 80" did not fit a one-cell chip upright** (390x664), and at 14 px it
+  fell below the 9 CSS px floor; it now breaks onto two lines at 17 px.
+- **Classic traced the Old Keep's unpainted branch over the tier boards**,
+  a dark line across 34's shelves; the trace is now for the Old Keep only.

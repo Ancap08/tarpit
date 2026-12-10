@@ -3125,6 +3125,38 @@ take towers, high ground (×1.1 range): (7, 6), (10, 6), (13, 6), (16, 6).
 That gives 145 open cells: the 4 spots, 37 on the yard shelf and 104 below
 the wall.
 
+Levels 33 and 34 are played on the citadel's tiers three and four, in grey
+(step T2, `docs/review/citadel-tiers/t2/`), on tier two's pattern
+(`src/sim/citadelTier.ts`: the same bands, heights, wall, gate stair, yard
+climbs and free placement). Each gate mends a share of 0.1. First-pass tunes
+(full tuning is step T4): level 33, enemy health ×0.95 (was 1.08), 300 gold
+(was 275), gate 10,000 with Repair 3,000 for 70 (was 16,900, 3,700 for 72), a
+300 px yard (was 330), 11 and 10 trolls in wave 5 (was 15 and 14); level 34,
+health ×1.1 (was 1), 285 gold, gate 5,600 with Repair 1,900 for 66 (was 21,000,
+4,200 for 80), a 300 px yard (was 290). Their pillow windows stand on tier
+two's houses.
+
+Tier three (`src/sim/citadelThree.ts`, id `citadel3`, "Citadel III"): two
+roads, west (the main one): (0, 448), (320, 448), (320, 352), (96, 352), (96,
+256), (480, 256), (480, 208) the gate, then tier two's yard to (288, 100); and
+east: (960, 448), (576, 448), (576, 352), (800, 352), (800, 256), joining at
+(480, 256). Both are 1,468 px long, the gate 1,168 px in. Ravines (−40): x 416
+to 544 from y 320 down the middle, and x 832 to 960, y 224 to 416. Six wall
+spots: (7, 6), (10, 6), (13, 6), (16, 6), (19, 6), (22, 6); the Royal Survey
+closes (10, 6) and (19, 6). 93 open cells: 6 spots, 37 on the yard shelf, 50
+below the wall.
+
+Tier four (`src/sim/citadelFour.ts`, id `citadel4`, "Citadel IV"): two roads
+that meet head on at (384, 448): west (the main one): (0, 448), (384, 448),
+(384, 352), (800, 352), (800, 256), (672, 256), (672, 208) the gate, (672,
+160), (480, 160), (480, 100) the keep's door, 1,468 px, the gate 1,168 px in;
+east: (960, 448) to the join, 1,660 px in all. The keep's ward is x 456 to 544;
+the castle is everything north of the wall's foot but the yard shelf (x 544 to
+832, y 96 to 160). Ravines: x 0 to 128 and x 832 to 960, both y 224 to 416. Five
+wall spots: (13, 6), (16, 6), (19, 6), (22, 6), (25, 6); Quartering holds
+(16, 6) until paid (80). 97 open cells: 5 spots, 13 on the yard shelf, 79
+below the wall.
+
 The citadel board (`src/sim/citadel.ts`), 960 × 480 px, one road named
 east. Road points, in order: (960, 424), (600, 424), (566, 410),
 (556, 384), (560, 344), (596, 320), (842, 320), (872, 302), (880, 276),
