@@ -3132,3 +3132,6 @@ can change it; "Kyle" means Kyle decided.
   recheck passes." The second recheck of step C5 (b26fea5, Sonnet) found
   no must-fix and no should-fix; `citadel-c5` is pushed as pull request
   83. Merging waits for his word.
+- **Decided (Kyle), 2026-12-09:** "Yes, merge 83." Pull request 83 (step C5:
+  level 31's art, its own sideways phone camera) merged at 2c57740. Level 31
+  stays hidden from players.
