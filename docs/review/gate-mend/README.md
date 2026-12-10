@@ -112,8 +112,10 @@ and after. Levels 32 to 35: identical rows in `checkKeep` and in the pinned
   listened to.
 - Phones and tablets: the plate's text was not checked on the phone and
   tablet layouts by a dedicated test (only the existing citadel phone specs,
-  which run in setup without mending). The label is the same length or
-  shorter than "Gate fallen", which those layouts already fit.
+  which run in setup without mending). "Mending 99%" is as long as "Gate
+  fallen", which those layouts already fit; "Gate mending" is one character
+  longer, and the new plate hides a label that does not fit rather than
+  overflow, so a too-narrow plate would show no label (not checked).
 - Kyle has not played it.
 
 ## Stills
