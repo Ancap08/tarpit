@@ -1,0 +1,923 @@
+{
+  "note": "Measured by citadel_r5.py (--costs) and make_sheets.py. Bytes: each piece exported alone as GLB, round four's method (upper bound).",
+  "options": {
+    "crest": "within",
+    "roofs": false,
+    "look": "a",
+    "figures": true
+  },
+  "camera_error_page_px": {
+    "upright": 0.0,
+    "sideways": 0.0
+  },
+  "enemies_shown": 18,
+  "sight": {
+    "upright": {
+      "cells": {
+        "(12, 6)": {
+          "where": "bastion (west)",
+          "of": 63,
+          "art": 63,
+          "grey": 63,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(17, 1)": {
+          "where": "bastion (east)",
+          "of": 63,
+          "art": 63,
+          "grey": 63,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(29, 6)": {
+          "where": "crag",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(14, 12)": {
+          "where": "knoll",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(20, 11)": {
+          "where": "terrace 24",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(19, 8)": {
+          "where": "terrace 48",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(24, 8)": {
+          "where": "terrace 48",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(28, 14)": {
+          "where": "low ground",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(13, 5)": {
+          "where": "wall-foot platform (west)",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(16, 2)": {
+          "where": "wall-foot platform (east)",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        }
+      },
+      "road_to_gate": {
+        "samples": 332,
+        "art_hidden": [],
+        "grey_hidden": [],
+        "covered": []
+      },
+      "bridge_deck": {
+        "samples": 34,
+        "art_seen": 34,
+        "grey_seen": 34
+      },
+      "yard": {
+        "samples": 144,
+        "art_hidden": 61,
+        "grey_hidden": 66,
+        "art_seen_from": 158.1,
+        "grey_seen_from": 168.0,
+        "art_passage_seen_to": 39.5,
+        "grey_passage_seen_to": 39.5,
+        "relief_port_seen_from": 168.01727672655568,
+        "art_blockers": {
+          "Gatehouse": 61
+        },
+        "art_hidden_d": [
+          39.5,
+          41.4,
+          43.4,
+          45.4,
+          47.3,
+          49.3,
+          51.3,
+          53.3,
+          55.2,
+          57.2,
+          59.2,
+          61.2,
+          63.1,
+          65.1,
+          67.1,
+          69.1,
+          71.0,
+          73.0,
+          75.0,
+          76.9,
+          78.9,
+          80.9,
+          82.9,
+          84.9,
+          86.8,
+          88.8,
+          90.8,
+          92.8,
+          94.8,
+          96.7,
+          98.7,
+          100.7,
+          102.7,
+          104.7,
+          106.6,
+          108.6,
+          110.6,
+          112.6,
+          114.6,
+          116.5,
+          118.5,
+          120.5,
+          122.5,
+          124.5,
+          126.4,
+          128.4,
+          130.4,
+          132.4,
+          134.4,
+          136.3,
+          138.3,
+          140.3,
+          142.3,
+          144.3,
+          146.2,
+          148.2,
+          150.2,
+          152.2,
+          154.2,
+          156.1,
+          158.1
+        ],
+        "grey_hidden_d": [
+          39.5,
+          41.4,
+          43.4,
+          45.4,
+          47.3,
+          49.3,
+          51.3,
+          53.3,
+          55.2,
+          57.2,
+          59.2,
+          61.2,
+          63.1,
+          65.1,
+          67.1,
+          69.1,
+          71.0,
+          73.0,
+          75.0,
+          76.9,
+          78.9,
+          80.9,
+          82.9,
+          84.9,
+          86.8,
+          88.8,
+          90.8,
+          92.8,
+          94.8,
+          96.7,
+          98.7,
+          100.7,
+          102.7,
+          104.7,
+          106.6,
+          108.6,
+          110.6,
+          112.6,
+          114.6,
+          116.5,
+          118.5,
+          120.5,
+          122.5,
+          124.5,
+          126.4,
+          128.4,
+          130.4,
+          132.4,
+          134.4,
+          136.3,
+          138.3,
+          140.3,
+          142.3,
+          144.3,
+          146.2,
+          148.2,
+          150.2,
+          152.2,
+          154.2,
+          156.1,
+          158.1,
+          160.1,
+          162.1,
+          164.1,
+          166.0,
+          168.0
+        ],
+        "covered": []
+      }
+    },
+    "sideways": {
+      "cells": {
+        "(12, 6)": {
+          "where": "bastion (west)",
+          "of": 63,
+          "art": 63,
+          "grey": 63,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(17, 1)": {
+          "where": "bastion (east)",
+          "of": 63,
+          "art": 63,
+          "grey": 63,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(29, 6)": {
+          "where": "crag",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(14, 12)": {
+          "where": "knoll",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(20, 11)": {
+          "where": "terrace 24",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(19, 8)": {
+          "where": "terrace 48",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(24, 8)": {
+          "where": "terrace 48",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(28, 14)": {
+          "where": "low ground",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        },
+        "(13, 5)": {
+          "where": "wall-foot platform (west)",
+          "of": 64,
+          "art": 63,
+          "grey": 63,
+          "art_blockers": {
+            "Bastion": 1
+          },
+          "covered_by": []
+        },
+        "(16, 2)": {
+          "where": "wall-foot platform (east)",
+          "of": 64,
+          "art": 64,
+          "grey": 64,
+          "art_blockers": {},
+          "covered_by": []
+        }
+      },
+      "road_to_gate": {
+        "samples": 332,
+        "art_hidden": [],
+        "grey_hidden": [],
+        "covered": []
+      },
+      "bridge_deck": {
+        "samples": 34,
+        "art_seen": 34,
+        "grey_seen": 34
+      },
+      "yard": {
+        "samples": 144,
+        "art_hidden": 41,
+        "grey_hidden": 41,
+        "art_seen_from": 94.8,
+        "grey_seen_from": 94.8,
+        "art_passage_seen_to": 15.8,
+        "grey_passage_seen_to": 15.8,
+        "relief_port_seen_from": 94.76070286231217,
+        "art_blockers": {
+          "Gatehouse": 41
+        },
+        "art_hidden_d": [
+          15.8,
+          17.8,
+          19.7,
+          21.7,
+          23.7,
+          25.6,
+          27.6,
+          29.6,
+          31.6,
+          33.5,
+          35.5,
+          37.5,
+          39.5,
+          41.4,
+          43.4,
+          45.4,
+          47.3,
+          49.3,
+          51.3,
+          53.3,
+          55.2,
+          57.2,
+          59.2,
+          61.2,
+          63.1,
+          65.1,
+          67.1,
+          69.1,
+          71.0,
+          73.0,
+          75.0,
+          76.9,
+          78.9,
+          80.9,
+          82.9,
+          84.9,
+          86.8,
+          88.8,
+          90.8,
+          92.8,
+          94.8
+        ],
+        "grey_hidden_d": [
+          15.8,
+          17.8,
+          19.7,
+          21.7,
+          23.7,
+          25.6,
+          27.6,
+          29.6,
+          31.6,
+          33.5,
+          35.5,
+          37.5,
+          39.5,
+          41.4,
+          43.4,
+          45.4,
+          47.3,
+          49.3,
+          51.3,
+          53.3,
+          55.2,
+          57.2,
+          59.2,
+          61.2,
+          63.1,
+          65.1,
+          67.1,
+          69.1,
+          71.0,
+          73.0,
+          75.0,
+          76.9,
+          78.9,
+          80.9,
+          82.9,
+          84.9,
+          86.8,
+          88.8,
+          90.8,
+          92.8,
+          94.8
+        ],
+        "covered": []
+      }
+    }
+  },
+  "triangles": {
+    "upright": {
+      "scenery_in_view": 32916,
+      "scenery_in_view_look_b": 24796,
+      "figures_in_view": 66198,
+      "enemies_18": 39050,
+      "towers_6_with_crew": 27148,
+      "by_tier": {
+        "1": 25398,
+        "2": 6076,
+        "3": 912,
+        "4": 530
+      },
+      "tris_by_piece": {
+        "1:lib:MountainCrag": 631,
+        "1:Wall": 420,
+        "1:WallBanner": 273,
+        "1:Brazier": 88,
+        "1:WallShort": 88,
+        "1:Bastion": 260,
+        "1:WallFoot": 704,
+        "1:Drum": 168,
+        "1:Gatehouse": 876,
+        "1:lib:HouseB": 6066,
+        "1:lib:HouseA": 2054,
+        "1:lib:AlpinePine": 1960,
+        "1:lib:SnowPine": 2096,
+        "1:TentRed": 18,
+        "1:TentTan": 18,
+        "1:Wagon": 108,
+        "1:KingsBanner": 30,
+        "1:Signpost": 20,
+        "2:WallBanner": 273,
+        "2:Wall": 504,
+        "2:Brazier": 88,
+        "2:DrumOpen": 202,
+        "2:lib:HouseA": 4108,
+        "2:Stair": 224,
+        "3:Stair": 224,
+        "3:Brazier": 88,
+        "1:own:ground": 4,
+        "1:own:tier1": 1705,
+        "1:own:roads": 96,
+        "1:own:marks": 440,
+        "1:own:tufts": 3500,
+        "1:own:mist": 0,
+        "2:own:tier2": 677,
+        "3:own:tier3": 600,
+        "4:own:tier4": 530,
+        "1:lib:DeadPine": 296,
+        "1:lib:Boulder": 980,
+        "1:lib:SnowBoulder": 1512,
+        "1:lib:Shrub": 987
+      },
+      "pieces_seen": {
+        "rays": 25667,
+        "step_page_px": 3.0,
+        "hits": {
+          "1:own:tier1": 13545,
+          "1:own:ground": 4093,
+          "2:own:tier2": 1728,
+          "1:lib:MountainCrag": 942,
+          "1:Wall": 813,
+          "1:Gatehouse": 796,
+          "2:Wall": 714,
+          "1:lib:HouseB": 367,
+          "1:WallBanner": 344,
+          "1:Bastion": 331,
+          "2:WallBanner": 329,
+          "1:Drum": 227,
+          "1:WallFoot": 212,
+          "1:WallShort": 179,
+          "3:Stair": 173,
+          "1:lib:AlpinePine": 144,
+          "1:lib:HouseA": 130,
+          "1:lib:Shrub": 125,
+          "2:DrumOpen": 85,
+          "1:lib:SnowPine": 84,
+          "1:lib:SnowBoulder": 83,
+          "1:TentRed": 63,
+          "1:lib:Boulder": 60,
+          "1:KingsBanner": 24,
+          "3:Brazier": 19,
+          "2:Stair": 15,
+          "1:lib:DeadPine": 13,
+          "2:Brazier": 13,
+          "1:Brazier": 10,
+          "1:Signpost": 6
+        }
+      }
+    },
+    "sideways": {
+      "scenery_in_view": 51941,
+      "scenery_in_view_look_b": 43821,
+      "figures_in_view": 66198,
+      "enemies_18": 39050,
+      "towers_6_with_crew": 27148,
+      "by_tier": {
+        "1": 36799,
+        "2": 11367,
+        "3": 996,
+        "0": 2779
+      },
+      "tris_by_piece": {
+        "1:lib:MountainCrag": 631,
+        "1:WallBanner": 546,
+        "1:Wall": 1008,
+        "1:Brazier": 132,
+        "1:WallShort": 88,
+        "1:Bastion": 260,
+        "1:WallFoot": 704,
+        "1:Drum": 336,
+        "1:Gatehouse": 876,
+        "1:lib:HouseB": 6066,
+        "1:lib:HouseA": 2054,
+        "1:lib:AlpinePine": 5880,
+        "1:lib:SnowPine": 6288,
+        "1:TentRed": 18,
+        "1:TentTan": 18,
+        "1:Wagon": 108,
+        "1:KingsBanner": 30,
+        "1:Signpost": 20,
+        "2:WallBanner": 273,
+        "2:Wall": 588,
+        "2:Brazier": 176,
+        "2:DrumOpen": 202,
+        "2:Gatehouse": 876,
+        "2:lib:HouseA": 4108,
+        "2:lib:Cottage": 2671,
+        "2:lib:SnowPine": 1572,
+        "2:Stair": 224,
+        "3:Wall": 84,
+        "3:Stair": 224,
+        "3:Brazier": 88,
+        "1:own:ground": 4,
+        "1:own:tier1": 1705,
+        "1:own:roads": 96,
+        "1:own:marks": 440,
+        "1:own:tufts": 3500,
+        "1:own:mist": 0,
+        "2:own:tier2": 677,
+        "3:own:tier3": 600,
+        "1:lib:DeadPine": 2960,
+        "1:lib:Boulder": 784,
+        "1:lib:SnowBoulder": 1260,
+        "1:lib:Shrub": 987,
+        "0:lib:PeakSaddle": 742,
+        "0:lib:MountainTall": 673,
+        "0:lib:PeakRidge": 1364
+      },
+      "pieces_seen": {
+        "rays": 31844,
+        "step_page_px": 3.0,
+        "hits": {
+          "1:own:tier1": 15512,
+          "1:own:ground": 4600,
+          "2:own:tier2": 2236,
+          "1:Wall": 1710,
+          "2:Wall": 1272,
+          "1:lib:MountainCrag": 944,
+          "1:Gatehouse": 719,
+          "1:WallBanner": 691,
+          "1:Drum": 469,
+          "1:lib:AlpinePine": 468,
+          "1:lib:SnowPine": 417,
+          "2:WallBanner": 378,
+          "1:Bastion": 304,
+          "2:Stair": 286,
+          "1:lib:HouseB": 233,
+          "1:lib:Shrub": 209,
+          "3:Stair": 188,
+          "1:WallFoot": 160,
+          "1:lib:HouseA": 156,
+          "2:lib:Cottage": 148,
+          "1:WallShort": 141,
+          "1:lib:SnowBoulder": 101,
+          "2:DrumOpen": 88,
+          "1:lib:Boulder": 68,
+          "1:lib:DeadPine": 59,
+          "3:own:tier3": 58,
+          "1:KingsBanner": 54,
+          "1:TentRed": 48,
+          "1:Brazier": 39,
+          "2:lib:HouseA": 21,
+          "1:Signpost": 19,
+          "2:Gatehouse": 18,
+          "2:Brazier": 17,
+          "3:Brazier": 13
+        }
+      }
+    },
+    "scenery_total_all_tiers": 210255,
+    "tufts": 3500,
+    "reference": {
+      "grey_board_iphone": "40 enemies + 6 towers, 234k triangles, median frame 17 ms"
+    }
+  },
+  "bytes_summary": {
+    "level31_only": {
+      "kit_pieces_tier1_uses": 163744,
+      "tier1_own": 168396,
+      "pass_pieces_tier1": 297116,
+      "pass_backdrop_all7": 471932,
+      "pass_backdrop_two_kinds": 125736,
+      "total_with_two_peaks": 754992
+    },
+    "citadel": {
+      "kit_all": 198472,
+      "pass_subset_copied_round4_plan": 495484,
+      "kit_plus_subset": 693956,
+      "own_all_tiers": 438700,
+      "pass_all_used": 841680,
+      "all_new_art": 1132656,
+      "game_3d_after_mb": 7.63
+    },
+    "round4_plan": {
+      "kit": 198952,
+      "tier1_own": 244360,
+      "kit_plus_subset": 696000,
+      "tier1_own_cap": 250000,
+      "kit_cap": 900000
+    },
+    "game_3d_today_mb": 6.5,
+    "game_cap_mb": 10
+  },
+  "tier1_parts_tris": {
+    "terraces": 552,
+    "plateau and its cliff": 581,
+    "near lip": 281,
+    "gorge floor": 2,
+    "bridge": 232,
+    "yard, crag rock, knoll": 57
+  },
+  "kit_pieces": {
+    "Wall": {
+      "tris": 84,
+      "bytes": 7696
+    },
+    "WallBanner": {
+      "tris": 91,
+      "bytes": 8220
+    },
+    "WallShort": {
+      "tris": 44,
+      "bytes": 4564
+    },
+    "Drum": {
+      "tris": 168,
+      "bytes": 14396
+    },
+    "DrumOpen": {
+      "tris": 202,
+      "bytes": 16624
+    },
+    "Bastion": {
+      "tris": 130,
+      "bytes": 10932
+    },
+    "WallFoot": {
+      "tris": 352,
+      "bytes": 28184
+    },
+    "Gatehouse": {
+      "tris": 876,
+      "bytes": 66184
+    },
+    "Stair": {
+      "tris": 224,
+      "bytes": 18104
+    },
+    "Brazier": {
+      "tris": 44,
+      "bytes": 4196
+    },
+    "TentRed": {
+      "tris": 18,
+      "bytes": 2744
+    },
+    "TentTan": {
+      "tris": 18,
+      "bytes": 2744
+    },
+    "Wagon": {
+      "tris": 108,
+      "bytes": 8968
+    },
+    "Signpost": {
+      "tris": 20,
+      "bytes": 2648
+    },
+    "KingsBanner": {
+      "tris": 15,
+      "bytes": 2268
+    }
+  },
+  "uses": {
+    "tier0": {
+      "lib:MountainBroad": 1,
+      "lib:MountainTall": 2,
+      "lib:PeakA": 1,
+      "lib:PeakD": 1,
+      "lib:PeakHorn": 1,
+      "lib:PeakRidge": 2,
+      "lib:PeakSaddle": 2
+    },
+    "tier1": {
+      "Bastion": 2,
+      "Brazier": 7,
+      "Drum": 5,
+      "Gatehouse": 1,
+      "KingsBanner": 2,
+      "Signpost": 1,
+      "TentRed": 3,
+      "TentTan": 2,
+      "Wagon": 1,
+      "Wall": 25,
+      "WallBanner": 12,
+      "WallFoot": 2,
+      "WallShort": 2,
+      "lib:AlpinePine": 113,
+      "lib:Boulder": 12,
+      "lib:DeadPine": 45,
+      "lib:HouseA": 1,
+      "lib:HouseB": 3,
+      "lib:MountainCrag": 1,
+      "lib:Shrub": 19,
+      "lib:SnowBoulder": 13,
+      "lib:SnowPine": 81
+    },
+    "tier2": {
+      "Brazier": 6,
+      "Drum": 2,
+      "DrumOpen": 2,
+      "Gatehouse": 1,
+      "Stair": 1,
+      "Wall": 12,
+      "WallBanner": 5,
+      "lib:Cottage": 1,
+      "lib:HouseA": 4,
+      "lib:HouseB": 1,
+      "lib:SnowPine": 13
+    },
+    "tier3": {
+      "Brazier": 6,
+      "Drum": 2,
+      "DrumOpen": 2,
+      "Gatehouse": 1,
+      "Stair": 1,
+      "Wall": 9,
+      "WallBanner": 5,
+      "lib:Cottage": 2,
+      "lib:HouseA": 4,
+      "lib:HouseB": 1,
+      "lib:SnowPine": 11
+    },
+    "tier4": {
+      "Brazier": 6,
+      "Drum": 2,
+      "DrumOpen": 2,
+      "Gatehouse": 1,
+      "Stair": 1,
+      "Wall": 6,
+      "WallBanner": 4,
+      "lib:Cottage": 1,
+      "lib:HouseA": 1,
+      "lib:HouseB": 3,
+      "lib:SnowPine": 10
+    },
+    "tier5": {
+      "Brazier": 8,
+      "Drum": 2,
+      "DrumOpen": 2,
+      "Gatehouse": 1,
+      "Stair": 1,
+      "Wall": 5,
+      "WallBanner": 3
+    }
+  },
+  "own": {
+    "tier1": {
+      "tris": 1705,
+      "bytes": 168396
+    },
+    "tier2": {
+      "tris": 677,
+      "bytes": 71552
+    },
+    "tier3": {
+      "tris": 600,
+      "bytes": 63564
+    },
+    "tier4": {
+      "tris": 530,
+      "bytes": 56304
+    },
+    "tier5": {
+      "tris": 831,
+      "bytes": 78884
+    }
+  },
+  "pass_kit_pieces_used": {
+    "AlpinePine": {
+      "tris": 392,
+      "bytes": 28576
+    },
+    "Boulder": {
+      "tris": 196,
+      "bytes": 17816
+    },
+    "Cottage": {
+      "tris": 2671,
+      "bytes": 72632
+    },
+    "DeadPine": {
+      "tris": 296,
+      "bytes": 8840
+    },
+    "HouseA": {
+      "tris": 2054,
+      "bytes": 57448
+    },
+    "HouseB": {
+      "tris": 2022,
+      "bytes": 56680
+    },
+    "MountainBroad": {
+      "tris": 663,
+      "bytes": 56244
+    },
+    "MountainCrag": {
+      "tris": 631,
+      "bytes": 53600
+    },
+    "MountainTall": {
+      "tris": 673,
+      "bytes": 57312
+    },
+    "PeakA": {
+      "tris": 768,
+      "bytes": 64020
+    },
+    "PeakD": {
+      "tris": 658,
+      "bytes": 55512
+    },
+    "PeakHorn": {
+      "tris": 756,
+      "bytes": 63592
+    },
+    "PeakRidge": {
+      "tris": 1364,
+      "bytes": 113108
+    },
+    "PeakSaddle": {
+      "tris": 742,
+      "bytes": 62144
+    },
+    "Shrub": {
+      "tris": 141,
+      "bytes": 11940
+    },
+    "SnowBoulder": {
+      "tris": 252,
+      "bytes": 23200
+    },
+    "SnowPine": {
+      "tris": 524,
+      "bytes": 39016
+    }
+  }
+}

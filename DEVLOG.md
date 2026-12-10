@@ -11952,3 +11952,110 @@ prices back to 25 px on a taller tag, darker inks for dimmed tags, the
 now say why timber differs. Lesson: a look behind a switch needs the
 existing size and contrast checks run with the switch on before review;
 read a test run's whole summary, and rerun a suspect list without retries.
+
+## 2026-12-09: citadel step C5, tier one's art on level 31
+
+Round five's look A, exported from Blender (`scripts/art/c5_citadel_art.py`)
+and drawn in the 3D look (`src/game/look3d/citadel/art.ts`, `paint.ts`).
+What went wrong on the way:
+
+- The first export was 558 KB for the layout and 611 KB for the kit, over
+  round five's 755 KB for both: float vertex colours, a normal on every
+  corner and a JSON node for each of 514 placements. A small packer
+  (`scripts/art/citadel/glb_pack.py`) quantises colours, welds flat meshes
+  and folds placements into accessors: 408,532 and 190,524 bytes.
+- Blender named the kit's nodes `Wall.001` and so on, because the scene
+  held placed copies of the same names. The game found pieces by node name;
+  the new art test found the mismatch. The packer now names each node from
+  its mesh.
+- Some ground faces are wound clockwise seen from above. A one-sided ground
+  material left holes through which the sky showed on the plateau. The
+  ground is drawn from both sides, as the file's material says.
+- The first road contrast test passed `lab()` colours into `deltaE()`,
+  which converts again, and read about 17 where the road differs from the
+  turf by about 40. Comparing it with the same measure on the stills
+  (`road_contrast.py`) showed it. The test now passes sRGB colours.
+- The first busy wave drew 645k triangles, against 245k for the grey board
+  on this Mac (234k on the owner's iPhone). One instanced mesh for every
+  copy of a piece is never culled, and every tree and house cast a shadow
+  into a map that covers the mountainside. The copies are now drawn in
+  patches of 6 by 6 cells; only copies on the board or within a cell of it
+  cast shadows; the Pass kit's houses, trees and rocks cast them on the full
+  setting only. A busy wave is now 281k to 320k. The same test read 2 towers
+  for 6, because the view's count leaves out the machines; it now counts the
+  rules' towers.
+- Under the game's light the art came out about a third darker than in
+  round five's Blender stills. Its two materials are drawn 1.3 times
+  brighter; nothing else in the scene changed.
+
+## 2026-12-09: citadel C5 fix pass (verifier's findings)
+
+An independent verifier checked c507028
+(`docs/review/citadel-c5/verify-sonnet-c5-2026-12-09.md` on branch
+`citadel-c5-verify`). What had gone wrong:
+
+- **The cell-top sight test could not fail.** It counted points the grey
+  relief hid that the art showed, which is the wrong way round: a box laid
+  over a cell passed. It now counts, per cell, points the art hides that the
+  grey shows (at most 1 of 64: sideways, a merlon takes one corner point of
+  (13,5) while the grey hides a different one), and the art must show at
+  least as many as the grey. A 0.6 x 6 x 0.6 box over cell (12,6) now fails
+  it (29 points lost upright, 30 sideways); boxes over the road and the yard's
+  road fail the road and yard assertions. Each mutation was reverted.
+- **The yard's road was weaker than the road outside** (82% upright on
+  full). Two causes: a pale wash laid on it to offset the wall's shade, which
+  made it grey rather than warm, and the shade itself, cast by tier two's
+  walls and drums. The wash is gone, so the yard's road is painted as the
+  road outside, and copies standing on tier two no longer cast shadows. The
+  yard's road now reads plainer than the road outside (52.0 against 40.4
+  upright on full).
+- **A bright line across the yard at the tier-two cliff's foot.** The
+  painted ground is one texture seen from above, so tier one's turf at the
+  cliff's foot and tier two's lip share texels; tier two's turf was painted
+  pale from its very edge. It now starts 16 px inside the edge.
+- **Saw teeth in reach rings on terrace lips.** A reach disc laid over a lip
+  had triangles with corners above and below it, which stood up in front of
+  the lip's face. A disc now leaves out any triangle rising more than its
+  width (the ramps rise at most 0.65 of it). A unit test laid the Fire Pot's
+  reach at (24,8) and failed without the change (200 standing triangles).
+- **A pale streak in the wall-foot cell marks** (13,5) and (16,2): the snow
+  rim along the ravine's lip was painted over the cells. It is now kept off
+  cells, as the snow already was.
+- **Level 31 darker and hazier than round five** (board mean L* 42.8
+  against 52.9 upright). Citadel-only light now: the sky light 1.35 times
+  stronger, a low fill light from the camera's side, haze starting 1.6 times
+  further off, the art's pieces 1.1 and its ground 1.18 times brighter
+  (`src/game/look3d/citadel/look.ts`). The other boards draw pixel-identical
+  stills to main's.
+
+## 2026-12-09: citadel C5 recheck (verifier's should-fix items)
+
+- **The reach's edge still stood down the cliffs.** The saw-teeth fix left
+  out a disc's standing triangles but not the edge band's pieces, and the
+  band is a separate mesh. From the wall-foot cells (13, 5) and (16, 2) the
+  edge ran down the ravine's cliff as a bright bar. The band now drops a
+  piece that rises more than its width, as the disc does. A unit test lays
+  the edge at (13, 5), (16, 2) and (24, 8) at four reaches; it failed
+  without the change (4 standing pieces at (13, 5)).
+- **The fix pass's brightening burnt snow out.** Lifting the ground and
+  the art for the road, turf and stone also lifted tier two's snow and the
+  crag's caps to flat white (near-white pixels 0.07% to 1.43% upright).
+  Measuring only the road, turf and wall medians missed it. The snow paint
+  is greyer and the art's brightest colours are compressed above a knee;
+  `look_measure.py` now reports the near-white share beside the medians.
+
+## 2026-12-09: citadel C5 follow-up, level 31's sideways cameras (`&lcam=`)
+
+- **The first three candidates passed the unit checks and failed the art.**
+  They were found with the grey relief's sight, which has no houses in the
+  yard. At 33 to 35 degrees up, the yard's houses and wall in the art hide
+  the yard's road out to 259 to 269 px past the gate (today: 94.8). One
+  steeper camera also lost a corner point of (13, 5) to a merlon. The new
+  art sight test (`e2e/look3d-citadel-art.spec.ts`, cameras under review)
+  failed on them. The search was rerun with the art's rays in the loop
+  (each survivor's eye put in the running game's camera, `citadelSight`),
+  and every pick now passes both. Lesson: check a camera's sight against the
+  art, not only the grey relief, before it goes into a sheet.
+- **A scratch search file inside `src/` was picked up by a whole-folder
+  `vitest run`** and ran a 10-minute search. Run it by path, or keep such
+  files outside the include pattern.

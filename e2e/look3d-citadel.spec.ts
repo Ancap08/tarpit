@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BOARD_CAMERA } from '../src/game/look3d/camera';
+import { SIDEWAYS_CAMERA } from '../src/game/look3d/citadel/sideways';
 import { ENEMY_KINDS } from '../src/game/look3d/tables';
 import { CITADEL_PATH } from '../src/sim';
 import { api, mapPress, press } from './campaign';
@@ -27,6 +29,12 @@ async function openCitadel3d(page: Page, touch: boolean, query = ''): Promise<vo
   expect(await page.evaluate(() => ({ map: window.__tarpit!.state!().map.id, look3d: !!window.__tarpit!.look3d?.(), canvas: !!document.querySelector('canvas[data-look="3d"]') })))
     .toEqual({ map: 'citadel', look3d: true, canvas: true });
 }
+
+/** The camera the running game sees the board through. */
+const cameraSpec = (page: Page) => page.evaluate(() => {
+  const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { boardLayout: { camera: { spec: unknown } } };
+  return JSON.parse(JSON.stringify(scene.boardLayout.camera.spec)) as Record<string, unknown>;
+});
 
 /** Pick the Longbow and build on every one of the ten cells by tap (two taps on touch: the first shows it, the second builds) or click. */
 async function buildEverywhere(page: Page, touch: boolean): Promise<void> {
@@ -169,6 +177,8 @@ test.describe('level 31 in grey in the 3D look', () => {
       test.setTimeout(240_000);
       await openCitadel3d(page, true);
       expect(await page.evaluate(() => !!(window.__tarpit!.game.scene.getScene('game') as unknown as { boardLayout: { frame?: unknown } }).boardLayout.frame)).toBe(true);
+      // The running game's camera is level 31's sideways phone camera (c, 2026-12-09).
+      expect(await cameraSpec(page)).toEqual(JSON.parse(JSON.stringify(SIDEWAYS_CAMERA)));
       await playThrough(page, true, 'sideways-844x390');
     });
   });
@@ -196,6 +206,51 @@ test.describe('level 31 in grey in the 3D look', () => {
         await finishDrawing(page);
       });
     }
+  });
+
+  // Citadel C5 follow-up: level 31 on a phone on its side is seen through the camera the owner chose (c, 2026-12-09,
+  // src/game/look3d/citadel/sideways.ts), on his phone and on his Safari with its tab bar (870 x 300). The `&lcam=`
+  // review switch is gone: any value changes nothing.
+  for (const viewport of [{ width: 844, height: 390 }, { width: 870, height: 300 }]) {
+    test.describe(`on a phone on its side, ${viewport.width} x ${viewport.height}, level 31's camera (touch)`, () => {
+      test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+      test('is seen through the chosen camera and builds on every cell by tap, with the gate plate and Repair clear', async ({ page }) => {
+        test.setTimeout(180_000);
+        const errors = watch(page);
+        await openCitadel3d(page, true);
+        expect(await api(page, t => t.layout())).toBe('landscape');
+        expect(await cameraSpec(page)).toEqual(JSON.parse(JSON.stringify(SIDEWAYS_CAMERA)));
+        await expectGateClear(page);
+        await buildEverywhere(page, true);
+        expect(errors).toEqual([]);
+        // The review still (CITADEL_REVIEW=1): ten towers built, before the wave, at the phone's own scale.
+        if (process.env.CITADEL_REVIEW) {
+          await api(page, t => t.step(0));
+          await page.screenshot({ path: `docs/review/citadel-c5/sideways-c-in-game-${viewport.width}x${viewport.height}.png` });
+        }
+        await finishDrawing(page);
+      });
+    });
+  }
+
+  test.describe('on a phone on its side, &lcam= changes nothing (touch)', () => {
+    test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+    for (const cam of ['a', 'b', 'c', 'd', 'zzz']) {
+      test(`&lcam=${cam} is the same camera as without it`, async ({ page }) => {
+        test.setTimeout(120_000);
+        await openCitadel3d(page, true, `&lcam=${cam}`);
+        expect(await cameraSpec(page)).toEqual(JSON.parse(JSON.stringify(SIDEWAYS_CAMERA)));
+        await finishDrawing(page);
+      });
+    }
+  });
+
+  test('on the desktop &lcam= changes nothing', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openCitadel3d(page, false, '&lcam=c');
+    expect(await api(page, t => t.layout())).toBe('landscape');
+    expect(await cameraSpec(page)).toEqual(JSON.parse(JSON.stringify(BOARD_CAMERA)));
+    await finishDrawing(page);
   });
 
   // The chosen camera on a short and a tall phone: the same picture in the map box, a narrower or wider canvas around it.

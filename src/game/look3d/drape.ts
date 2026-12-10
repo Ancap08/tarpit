@@ -23,6 +23,9 @@ export type Ground = (x: number, z: number) => number;
  */
 export const DRAPE = { step: 2, edge: 3 } as const;
 
+/** A piece of an unclipped disc or band rising more than this many times its width stands up a step: it is left out. */
+const STEEP = 1;
+
 export type DrapeKind = 'disc' | 'band';
 
 /**
@@ -46,6 +49,8 @@ export class Drape {
   private mx = NaN;
   private mz = NaN;
   private far = 0;
+  /** A disc's triangles, all of them; an unclipped disc draws those that do not stand up a step. */
+  private all: number[] = [];
   /** What it was last laid with: laid again only when one changes. */
   private last = '';
 
@@ -80,6 +85,7 @@ export class Drape {
     this.position.setUsage(THREE.DynamicDrawUsage);
     this.geometry.setAttribute('position', this.position);
     this.geometry.setIndex(index);
+    this.all = index;
     // Never culled by a stale bound: the meshes that wear it are not culled.
     this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   }
@@ -156,6 +162,10 @@ export class Drape {
       const row = this.rings + 1;
       for (let s = 0; s <= this.spokes; s++) for (let k = 0; k <= this.rings; k++) put(s * row + k, s, this.inner + ((1 - this.inner) * k) / this.rings);
       this.uv!.needsUpdate = true;
+      // Citadel step C5 (the verifier's saw teeth): an unclipped disc follows every step, and a triangle with
+      // corners above and below a terrace's lip stood up in front of the lip's face as a pale tooth. Such a
+      // triangle (rising more than STEEP times across) is left out; a ramp's (at most 0.65) is kept.
+      if (!clip) this.dropSteep(p, size, ys);
     } else {
       for (let s = 0; s < this.spokes; s++) {
         const o = s * 4;
@@ -164,11 +174,36 @@ export class Drape {
         put(o + 2, s + 1, this.inner);
         put(o + 3, s + 1, 1);
         // A piece that runs past a step is dropped: all four corners on one point.
-        const off = clip && (this.reach(s) < this.edge[s] * size || this.reach(s + 1) < this.edge[(s + 1) % this.spokes] * size);
+        // Unclipped, a piece standing up a step (rising more than STEEP times across, as a disc's triangle) is dropped
+        // too (C5 recheck: the reach's edge ran down the ravine's cliff from the wall-foot cells as a bright bar).
+        const off = clip ? this.reach(s) < this.edge[s] * size || this.reach(s + 1) < this.edge[(s + 1) % this.spokes] * size
+          : this.steep(p, [o, o + 1, o + 2, o + 3], size, ys);
         if (off) for (let c = 1; c < 4; c++) p.copyWithin((o + c) * 3, o * 3, o * 3 + 3);
       }
     }
     this.position.needsUpdate = true;
+  }
+
+  /** Set the index to the disc's triangles that do not stand up a step (positions `p`, `size` px and `ys` to the unit). */
+  private dropSteep(p: Float32Array, size: number, ys: number): void {
+    const kept: number[] = [];
+    const all = this.all;
+    for (let i = 0; i < all.length; i += 3) {
+      if (!this.steep(p, [all[i], all[i + 1], all[i + 2]], size, ys)) kept.push(all[i], all[i + 1], all[i + 2]);
+    }
+    this.geometry.setIndex(kept);
+  }
+
+  /** Whether the piece with these corners stands up a step: it rises more than DRAPE.edge, and more than STEEP times its widest span across. */
+  private steep(p: Float32Array, corners: number[], size: number, ys: number): boolean {
+    let low = Infinity, high = -Infinity, across = 0;
+    for (const i of corners) {
+      low = Math.min(low, p[i * 3 + 1]);
+      high = Math.max(high, p[i * 3 + 1]);
+      for (const j of corners) across = Math.max(across, Math.hypot(p[i * 3] - p[j * 3], p[i * 3 + 2] - p[j * 3 + 2]));
+    }
+    const rise = (high - low) * ys;
+    return rise > DRAPE.edge && rise > STEEP * across * size;
   }
 
   dispose(): void {

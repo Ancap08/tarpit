@@ -154,10 +154,12 @@ export class Layout3d extends Layout {
   /** The citadel's ground (step C3), when this board has it: then there are no slabs. */
   readonly relief: Relief | undefined;
 
-  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind], raised?: RaisedGround, relief?: Relief) {
+  constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind], raised?: RaisedGround, relief?: Relief, view?: Rect) {
     super(base.kind, { width: base.width, height: base.height }, base.map, base.frame);
     // The floating layout frames the board in its own box (layout.ts floatingLandscape); every other in the map box.
-    this.camera = new BoardCamera(spec, base.frame ?? this.map);
+    // `view`, when given, is the camera's own picture instead (level 31 sideways, citadel/sideways.ts);
+    // the layout's frame, which places the interface, is kept.
+    this.camera = new BoardCamera(spec, view ?? base.frame ?? this.map);
     this.scene = scene;
     this.raised = raised;
     this.relief = relief;

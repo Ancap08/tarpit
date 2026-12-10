@@ -48,7 +48,11 @@ import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
 import { boardOf } from './citadel/board';
 import { CitadelGate } from './citadel/gate';
 import { Drape } from './drape';
-import { citadelMeshes } from './citadel/mesh';
+import { bridgeRoad, cellOutlines } from './citadel/mesh';
+import { citadelArt } from './citadel/art';
+import { CITADEL_LOOK } from './citadel/look';
+import { paintCitadelGround } from './citadel/paint';
+import { hit as reliefHit } from './citadel/relief';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
 const BLEND_TICKS = 3;
@@ -329,7 +333,8 @@ export class BoardView {
   private readonly jolt = { x: 0, y: 0 };
   /** Each tower kind's body, stand and shot, taken apart once. */
   private readonly parts = new Map<TowerKind, { body: THREE.Object3D; stand: THREE.Object3D | undefined; shot: THREE.Object3D | undefined }>();
-  private readonly scenery: { mesh: THREE.InstancedMesh; spots: number; thins: boolean }[] = [];
+  // `casts` (citadel step C5's art): when the piece casts a shadow, on every setting, on the full one only, or never.
+  private readonly scenery: { mesh: THREE.InstancedMesh; spots: number; thins: boolean; casts?: 'always' | 'full' | 'never' }[] = [];
   private readonly cellMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly selectMark: THREE.Mesh;
   private readonly rings: THREE.Group[] = [];
@@ -342,8 +347,10 @@ export class BoardView {
   /** The lights and the sky at full strength; the Fire Arrows dim them for a moment (dusk()). */
   private bright = { key: 1, above: 1, haze: new THREE.Color() };
   private dusked = 0;
-  /** Citadel step C3: the grey gate in the gatehouse. */
+  /** Citadel step C3: the gate in the gatehouse. */
   private citadelGate: CitadelGate | null = null;
+  /** Citadel step C5: every mesh of tier one's art, for the sight test hook. */
+  private citadelSolids: THREE.Mesh[] = [];
   private water: Water | null = null;
   private tufts: THREE.InstancedMesh | null = null;
   private smoke: Smoke | null = null;
@@ -429,7 +436,9 @@ export class BoardView {
     this.scene.background = new THREE.Color(sky.haze);
     // Distance haze: the far trees fade toward the sky's colour.
     const { haze } = layout.camera.spec;
-    this.scene.fog = new THREE.Fog(sky.haze, haze.near, haze.far);
+    // The citadel's haze starts further off (citadel/look.ts).
+    const hazeScale = layout.relief ? CITADEL_LOOK.haze : 1;
+    this.scene.fog = new THREE.Fog(sky.haze, haze.near * hazeScale, haze.far * hazeScale);
     // The same numbers as the camera that places taps (lens.test.ts).
     this.camera = drawingCamera(layout);
 
@@ -480,9 +489,19 @@ export class BoardView {
 
   private light(): void {
     const sky = skyLight(this.options.sky, this.options.world.lighting);
-    this.above = new THREE.HemisphereLight(sky.above, sky.below, sky.ambient);
+    // The citadel's sky light is stronger, and a soft light from the camera's side lifts the faces it sees (citadel/look.ts).
+    const ambient = sky.ambient * (this.layout.relief ? CITADEL_LOOK.ambient : 1);
+    this.above = new THREE.HemisphereLight(sky.above, sky.below, ambient);
     this.scene.add(this.above);
-    this.bright = { key: sky.keyPower, above: sky.ambient, haze: new THREE.Color(sky.haze) };
+    this.bright = { key: sky.keyPower, above: ambient, haze: new THREE.Color(sky.haze) };
+    if (this.layout.relief) {
+      // From the camera's side, low (CITADEL_LOOK.fill.rise of the camera's own height), so it lights upright faces most.
+      const eye = this.layout.camera.spec.position;
+      const fill = new THREE.DirectionalLight(CITADEL_LOOK.fill.colour, CITADEL_LOOK.fill.power);
+      fill.position.set(eye.x, eye.y * CITADEL_LOOK.fill.rise, eye.z);
+      fill.target.position.set(MAP_WIDTH / 2, 0, MAP_HEIGHT / 2);
+      this.scene.add(fill, fill.target);
+    }
     const sun = this.sun;
     sun.color.set(sky.key);
     sun.intensity = sky.keyPower;
@@ -503,9 +522,9 @@ export class BoardView {
   }
 
   private ground(): void {
-    // Citadel step C3: grey blocks at several heights (citadel/mesh.ts), and its gate.
+    // Citadel step C5: tier one's art (citadel/art.ts) on its painted ground, the bridge's road and the cells' outlines.
     if (this.layout.relief) {
-      this.scene.add(...citadelMeshes());
+      this.citadel();
       return;
     }
     const board = BOARDS[this.map.id];
@@ -555,6 +574,18 @@ export class BoardView {
       this.water = new Water(shapes, board.ground.water);
       this.scene.add(this.water.mesh);
     }
+  }
+
+  /** Citadel step C5: tier one's art, its shared pieces thinned with the trees on the light setting. */
+  private citadel(): void {
+    if (!this.assets.layout) throw new Error('The citadel has no layout file');
+    const painted = new THREE.CanvasTexture(paintCitadelGround());
+    painted.colorSpace = THREE.SRGBColorSpace;
+    painted.anisotropy = 8;
+    const art = citadelArt(this.assets.kit, this.assets.layout, painted);
+    this.scene.add(art.root, bridgeRoad(), cellOutlines());
+    this.scenery.push(...art.scenery);
+    this.citadelSolids = art.solids;
   }
 
   /** The board's scenery, each kit piece as one instanced mesh. */
@@ -687,9 +718,10 @@ export class BoardView {
     box.bottom = -box.top;
     box.updateProjectionMatrix();
     for (const item of this.scenery) {
+      if (item.casts) item.mesh.castShadow = item.casts === 'always' || (item.casts === 'full' && spec.sceneryShadows);
       if (!item.thins) continue;
       item.mesh.count = Math.max(1, Math.ceil(item.spots * spec.trees));
-      item.mesh.castShadow = spec.sceneryShadows;
+      if (!item.casts) item.mesh.castShadow = spec.sceneryShadows;
     }
     if (this.tufts) this.tufts.count = Math.ceil(TUFTS_LAID(this.tufts) * spec.trees);
     this.fx.setDetail(this.quality);
@@ -1606,6 +1638,54 @@ export class BoardView {
       cast: { walked: [...this.walked].sort(), fell: [...this.fell].sort() },
       gate: this.citadelGate?.drawn ?? null,
     };
+  }
+
+  /**
+   * Test hook (citadel step C5): for each board point (x, y) at height h, whether it is hidden from the
+   * camera's eye by tier one's art (`art`: the first art surface a ray from the eye meets is more than a px
+   * short of the point) and by the grey board of relief.ts, which taps and figures read (`grey`).
+   */
+  citadelSight(points: readonly { x: number; y: number; h: number }[]): { art: boolean[]; grey: boolean[] } {
+    const eye = this.camera.position, ray = new THREE.Raycaster(), to = new THREE.Vector3(), dir = new THREE.Vector3();
+    this.scene.updateMatrixWorld(true);
+    const art: boolean[] = [], grey: boolean[] = [];
+    for (const p of points) {
+      to.set(p.x, p.h, p.y);
+      const far = dir.subVectors(to, eye).length();
+      dir.normalize();
+      ray.set(eye, dir);
+      ray.far = far - 1;
+      art.push(ray.intersectObjects(this.citadelSolids, false).length > 0);
+      const hit = reliefHit({ x: eye.x, y: eye.y, z: eye.z }, { x: dir.x, y: dir.y, z: dir.z });
+      grey.push(!!hit && hit.t < far - 2);
+    }
+    return { art, grey };
+  }
+
+  /**
+   * Test hook (citadel step C5): the colour drawn at each board point (x, y) at height h, the mean of the 3 x 3
+   * drawing-buffer pixels around where it falls, in a frame drawn now as the screen shows it (graded or not).
+   */
+  drawnColours(points: readonly { x: number; y: number; h: number }[]): ([number, number, number] | null)[] {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+    const pixels = new Uint8Array(width * height * 4);
+    this.draw();
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    const v = new THREE.Vector3();
+    return points.map((p) => {
+      v.set(p.x, p.h, p.y).project(this.camera);
+      const cx = Math.round(((v.x + 1) / 2) * width), cy = Math.round(((v.y + 1) / 2) * height);
+      if (v.z > 1 || cx < 1 || cy < 1 || cx > width - 2 || cy > height - 2) return null;
+      const sum = [0, 0, 0];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const k = ((cy + dy) * width + cx + dx) * 4;
+        sum[0] += pixels[k];
+        sum[1] += pixels[k + 1];
+        sum[2] += pixels[k + 2];
+      }
+      return [sum[0] / 9, sum[1] / 9, sum[2] / 9];
+    });
   }
 
   /**

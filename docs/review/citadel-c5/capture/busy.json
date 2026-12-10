@@ -1,0 +1,46 @@
+{
+  "upright": {
+    "full": {
+      "medianMs": 16.700000762939453,
+      "p95Ms": 17.5,
+      "graded": true,
+      "quality": "full",
+      "trianglesMedian": 293024,
+      "trianglesMax": 293024,
+      "drawCallsMax": 314,
+      "enemiesMin": 40
+    },
+    "light": {
+      "medianMs": 16.700000762939453,
+      "p95Ms": 18.200000762939453,
+      "graded": false,
+      "quality": "light",
+      "trianglesMedian": 279939,
+      "trianglesMax": 279939,
+      "drawCallsMax": 282,
+      "enemiesMin": 40
+    }
+  },
+  "sideways": {
+    "full": {
+      "medianMs": 16.700000762939453,
+      "p95Ms": 17.799999237060547,
+      "graded": true,
+      "quality": "full",
+      "trianglesMedian": 319241,
+      "trianglesMax": 319241,
+      "drawCallsMax": 353,
+      "enemiesMin": 40
+    },
+    "light": {
+      "medianMs": 16.700000762939453,
+      "p95Ms": 17.200000762939453,
+      "graded": false,
+      "quality": "light",
+      "trianglesMedian": 302196,
+      "trianglesMax": 302196,
+      "drawCallsMax": 321,
+      "enemiesMin": 40
+    }
+  }
+}

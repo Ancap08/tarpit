@@ -1,5 +1,6 @@
-// Citadel step C3: the gate in grey. A plain slab across the gatehouse's
-// passage at the rules' gate point. It stands while the gate holds, shakes
+// Citadel step C3: the gate, a slab across the gatehouse's passage at the
+// rules' gate point; from step C5 drawn as timber planks with three iron bands
+// (round five's gate leaf, scripts/art/citadel/citadel_scene.py gate_leaf). It stands while the gate holds, shakes
 // a little when it is struck, leans and darkens as it is broken (the same
 // four stages as the flat looks' gate, keep/siegeTiming.ts), and falls flat
 // into the yard when the rules say it has fallen. Drawn from the rules'
@@ -11,18 +12,42 @@ import { GATEHOUSE, PLATEAU, WALL_U } from './relief';
 
 /** Leaning back (radians) and shade for each stage: whole, worn, broken, fallen. */
 const LEAN = [0, 0.03, 0.09, Math.PI / 2] as const;
-// Paler and warmer than the stone around it, darker as it is broken.
-const SHADE = [0xc4a882, 0xa98f6c, 0x8a7358, 0x786550] as const;
+// A multiplier on the timber's own colours: whole, then darker as it is broken.
+const SHADE = [0xffffff, 0xd8cfc4, 0xaea193, 0x948778] as const;
 /** How long the fall takes, and a strike's shake, in ms. */
 const FALL_MS = 600;
 const SHAKE_MS = 160;
 const THICK = 7;
 
+/** The gate's face: vertical planks in round five's gate wood (#8A5A32, a paler top #9A6A3E), three iron bands, nail heads. */
+function timber(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const planks = ['#9A6A3E', '#8A5A32', '#94643A', '#86572F', '#9A6A3E'];
+  planks.forEach((colour, i) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(i * 12.8, 0, 12.8, 64);
+    ctx.fillStyle = 'rgba(40, 24, 12, 0.55)';
+    ctx.fillRect(i * 12.8, 0, 1.2, 64);
+  });
+  for (const y of [10, 30, 50]) {
+    ctx.fillStyle = '#34353A';
+    ctx.fillRect(0, y, 64, 5);
+    ctx.fillStyle = '#6A6C72';
+    for (let x = 4; x < 64; x += 12.8) ctx.fillRect(x, y + 1.5, 2, 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export class CitadelGate {
   readonly root = new THREE.Group();
   private readonly hinge = new THREE.Group();
-  // Unlit: a flat tone, so the gate reads in the passage's shade from every camera.
-  private readonly material = new THREE.MeshBasicMaterial({ color: SHADE[0] });
+  // Unlit: flat tones, so the gate reads in the passage's shade from every camera.
+  private readonly material = new THREE.MeshBasicMaterial({ color: SHADE[0], map: timber() });
   private stage = -1;
   private hp = -1;
   private struckAt = -1e9;

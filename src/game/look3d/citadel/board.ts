@@ -1,13 +1,18 @@
-// Citadel step C3: level 31's board in the 3D look, in grey. It is kept out of
-// tables.ts BOARDS: it has no kit pieces, no painted ground and no scenery,
-// and the rules every BOARDS entry is held to (boards.test.ts) are for boards
-// of that kind. index.ts and view.ts reach it through boardOf().
+// Citadel step C3: level 31's board in the 3D look. It is kept out of
+// tables.ts BOARDS: its ground stands at several heights (relief.ts) and, from
+// step C5, its art is laid from a layout file of its own (art.ts), not from
+// scenery() and the painted flat patch, so the rules every BOARDS entry is held
+// to (boards.test.ts) are not its rules; e2e/look3d-citadel-art.spec.ts holds
+// its own. index.ts and view.ts reach it through boardOf().
+import type { Rect } from '../../../sim';
+import type { Layout } from '../../layout';
 import type { CameraSpec } from '../camera';
 import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../camera';
 import { MEADOW } from '../boards/meadow';
 import { landscapeCamera } from '../candidates';
 import { BOARDS, type BoardKind } from '../tables';
 import { CITADEL_CELLS } from './relief';
+import { fitSideways, SIDEWAYS_CAMERA } from './sideways';
 
 /**
  * Level 31's upright (portrait phone) camera, chosen by the owner on 2026-12-09
@@ -29,8 +34,8 @@ export const CITADEL_UPRIGHT: CameraSpec = {
 };
 
 export const CITADEL_BOARD: BoardKind = {
-  // A kit must be fetched for the look to load; Meadow's is the smallest. None of it is laid.
-  kit: 'meadowKit',
+  // Step C5: the citadel's shared kit, and with it tier one's layout (assets.ts LAYOUT_URLS).
+  kit: 'citadelKit',
   ground: MEADOW.ground,
   cameras: { landscape: BOARD_CAMERA, portrait: PORTRAIT_CAMERA },
   cells: CITADEL_CELLS.filter((c) => !c.high).map((c) => c.cell),
@@ -52,4 +57,16 @@ export function cameraOf(id: string, landscape: boolean, camera: string | null):
   const board = boardOf(id)!;
   if (landscape) return landscapeCamera(camera, board.cameras.landscape);
   return id === 'citadel' ? CITADEL_UPRIGHT : board.cameras.portrait;
+}
+
+/**
+ * The camera `base` is seen through, and its own view rect where it has one.
+ * Level 31 on a phone on its side (the floating layout, which has a frame) is
+ * seen through SIDEWAYS_CAMERA (the owner's choice, c, 2026-12-09), fitted to
+ * the canvas by fitSideways(). Every other board, the desktop and tablets
+ * (no frame) and upright are cameraOf()'s.
+ */
+export function viewOf(id: string, base: Layout, camera: string | null): { spec: CameraSpec; view?: Rect } {
+  if (id === 'citadel' && base.kind === 'landscape' && base.frame) return { spec: SIDEWAYS_CAMERA, view: fitSideways(SIDEWAYS_CAMERA, base) };
+  return { spec: cameraOf(id, base.kind === 'landscape', camera) };
 }
