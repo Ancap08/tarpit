@@ -157,7 +157,7 @@ export class Layout3d extends Layout {
   constructor(base: Layout = LANDSCAPE, scene: Rect = base.map, spec: CameraSpec = BOARD_CAMERAS[base.kind], raised?: RaisedGround, relief?: Relief, view?: Rect) {
     super(base.kind, { width: base.width, height: base.height }, base.map, base.frame);
     // The floating layout frames the board in its own box (layout.ts floatingLandscape); every other in the map box.
-    // `view`, when given, is the camera's own picture instead (level 31 sideways under review, citadel/sideways.ts);
+    // `view`, when given, is the camera's own picture instead (level 31 sideways, citadel/sideways.ts);
     // the layout's frame, which places the interface, is kept.
     this.camera = new BoardCamera(spec, view ?? base.frame ?? this.map);
     this.scene = scene;

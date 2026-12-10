@@ -12,6 +12,9 @@ import { CITADEL_CELLS, openCitadel } from './citadel';
 //   (relief.ts): the art hides no cell top and no road the grey shows, and the
 //   yard's road comes into view no later than round five's art let it, 158.1 px
 //   past the gate upright and 94.8 sideways (docs/review/citadel-c5/README.md).
+//   Sideways, level 31 is seen through its own camera (c, chosen on 2026-12-09,
+//   src/game/look3d/citadel/sideways.ts), so these checks and the contrast pins
+//   below measure that camera.
 // - Contrast: the road's drawn colour against the ground beside it, outside
 //   the wall and in the yard, in drawn pixels (CIE76 colour difference,
 //   contrast.ts), pinned for both settings.
@@ -193,34 +196,6 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
   });
 }
 
-// Citadel C5 follow-up: the sideways cameras under review (&lcam=, src/game/look3d/citadel/sideways.ts) through
-// the same sight check as today's camera above: the art hides no cell top or road the grey shows, and the yard's
-// road comes into view no later than today's sideways camera lets it. The contrast pins above stay on today's
-// camera until one is chosen; each candidate's contrast is logged for the review.
-test.describe('level 31\'s art on a phone sideways through the cameras under review', () => {
-  test.use({ viewport: SIDEWAYS, hasTouch: true, isMobile: true });
-  for (const cam of ['b', 'c', 'd'] as const) {
-    test(`&lcam=${cam}: hides no cell top, no road to the gate, and no more of the yard than today`, async ({ page }) => {
-      await open3d(page, true, `&lcam=${cam}`);
-      for (const setting of ['full', 'light'] as const) {
-        await quality(page, setting);
-        const s = await measureSight(page);
-        console.log(`sight lcam=${cam} ${setting}: ${JSON.stringify(s)}`);
-        for (const [cell, row] of Object.entries(s.cells)) {
-          expect(row.lost, `cell ${cell}: points the art hides that the grey shows`).toBeLessThanOrEqual(1);
-          expect(row.art, `cell ${cell}: points in sight (of ${row.of})`).toBeGreaterThanOrEqual(row.grey);
-          expect(row.grey, `cell ${cell}: the grey relief shows most of its top`).toBeGreaterThanOrEqual(row.of - 1);
-        }
-        expect(Object.keys(s.cells)).toHaveLength(10);
-        expect(s.roadHidden).toEqual([]);
-        expect(s.yardSeenFrom).toBeLessThanOrEqual(YARD_SEEN_FROM.sideways);
-        await page.waitForTimeout(300);
-        console.log(`contrast lcam=${cam} ${setting}: ${JSON.stringify(await measureContrast(page))}`);
-      }
-    });
-  }
-});
-
 /** Round five's six towers (docs/review/citadel-stills/round-5/grey_capture.spec.ts). */
 const TOWERS = [[12, 6, 'longbow'], [29, 6, 'mortar'], [13, 5, 'musketeer'], [19, 8, 'cannon'], [20, 11, 'tarpit'], [24, 8, 'firepot']] as const;
 
@@ -286,12 +261,15 @@ for (const [name, viewport] of [['upright', UPRIGHT], ['sideways', SIDEWAYS]] as
  * (PW_GPU=0, as CI draws), after the C5 recheck (docs/review/citadel-c5/README.md):
  *   upright full: outside 41.4 (GPU) / 41.2 (software), yard 56.3 / 55.9
  *   upright light: 37.7 / 37.6, yard 51.7 / 51.3
- *   sideways full: 41.8 / 41.5, yard 53.1 / 53.1
- *   sideways light: 38.5 / 38.2, yard 48.9 / 48.7
+ *   sideways full: 41.5 (GPU) / 41.4 (software), yard 53.6 / 53.3
+ *   sideways light: 38.2 / 37.7, yard 49.7 / 49.1
+ * The sideways numbers are level 31's own camera (c, chosen on 2026-12-09, sideways.ts). The shared camera it
+ * replaced measured 41.8 / 41.5, yard 53.1 / 53.1 full and 38.5 / 38.2, yard 48.9 / 48.7 light, pinned 37 / 47
+ * and 34 / 44; the full yard pin is now 48.
  * Round five's still measured 37.9 outside and 15.8 in the yard upright, 39.0 and 24.0 sideways
  * (scripts/art/citadel/road_contrast.py).
  */
 const CONTRAST_PIN = {
   upright: { full: { outside: 36, yard: 46 }, light: { outside: 33, yard: 46 } },
-  sideways: { full: { outside: 37, yard: 47 }, light: { outside: 34, yard: 44 } },
+  sideways: { full: { outside: 37, yard: 48 }, light: { outside: 34, yard: 44 } },
 };

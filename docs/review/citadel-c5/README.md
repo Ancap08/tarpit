@@ -54,7 +54,8 @@ deterministic: two runs gave the same bytes.
 | `snow-before-after.jpg` | Recheck: tier two's snow behind the far wall (upright) and the crag (sideways): round five, before (7c37502), after |
 | `framing-870x300-844x390.jpg` | Recheck: level 31 and the Meadow (level 1) at 870 x 300 and 844 x 390; green: a point on screen and clear of the interface, red: not; yellow: the interface's rects |
 | `capture/framing.json` | The camera, view rects and interface rects for those four stills (`scripts/art/citadel/framing.py` reads it) |
-| `lcam-sideways-844x390.jpg`, `lcam-sideways-870x300.jpg` | Sideways cameras under review: today's (a) and b, c and d, round five's mid-game set-up, at 844 x 390 and at 870 x 300 (the owner's Safari with its tab bar) |
+| `sideways-c-in-game-844x390.jpg`, `sideways-c-in-game-870x300.jpg` | Level 31 sideways through the chosen camera c, ten Longbows built, in the running game (2026-12-09) |
+| `lcam-sideways-844x390.jpg`, `lcam-sideways-870x300.jpg` | Sideways cameras that were under review: today's (a) and b, c and d, round five's mid-game set-up, at 844 x 390 and at 870 x 300 (the owner's Safari with its tab bar) |
 | `capture/lcam.json` | The camera, view rect and interface rects of each, before the first wave, at 844 x 390, 870 x 300, 932 x 430 and 667 x 375 |
 | `other-boards-unchanged.jpg` | Meadow, Riverbend, Switchback and the Pass, upright and sideways, from this branch |
 | `capture/frames.json` | The game's camera and view rects for these stills |
@@ -277,11 +278,24 @@ layout are shared and are not this step's to change (the brief keeps the
 chosen cameras), so this is not fixed here; see "Not verified". Not
 simulated: Safari's own safe-area insets on a notched phone on its side.
 
-## Sideways cameras for level 31 (review, `&lcam=`)
+## Sideways cameras for level 31 (chosen: c, 2026-12-09)
 
-Follow-up to the framing above. Level 31 on a phone on its side now has
-three cameras of its own under review beside today's. Pick one in the
-address; nothing is stored:
+**Decision, 2026-12-09: the owner chose c.** Camera c, with its fit rule for
+short screens, is now the one camera of level 31 on a phone on its side (the
+floating layout, which has a frame). The `&lcam=` switch and candidates b and
+d are removed from the code; `&lcam=` in the address changes nothing. The
+desktop and tablets (no frame) and the upright phone keep their cameras. The
+rest of this section is the review as it was put to him, kept as history; the
+links below no longer do anything. Code: `SIDEWAYS_CAMERA` in
+`src/game/look3d/citadel/sideways.ts`; `viewOf()` in `board.ts`. In-game stills
+through c, ten towers built: `sideways-c-in-game-844x390.jpg` and
+`sideways-c-in-game-870x300.jpg`. Level 31's art checks (`e2e/look3d-citadel-art.spec.ts`)
+now measure c: yard's road in sight from 90.8 px past the gate, contrast pins
+re-set (sideways full 37 / 48, light 34 / 44).
+
+Follow-up to the framing above. Level 31 on a phone on its side had
+three cameras of its own under review beside today's. One was picked in the
+address; nothing was stored:
 
 | Link | Camera |
 |---|---|

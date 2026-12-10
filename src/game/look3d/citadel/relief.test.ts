@@ -11,7 +11,7 @@ import { cleanPortrait, CLEAN_LANDSCAPE, floatingControls, floatingLandscape, ty
 import { gateClashes, gateObstacles, gateRoom, gateSizes, placeGate } from '../../ui/gatePlace';
 import { BOARD_CAMERA, Layout3d, type CameraSpec } from '../camera';
 import { CITADEL_UPRIGHT } from './board';
-import { fitSideways, SIDEWAYS_CANDIDATES } from './sideways';
+import { fitSideways, SIDEWAYS_CAMERA } from './sideways';
 import {
   BLOCKS, CITADEL_CELLS, CITADEL_RELIEF, DEEP, GATE, GATEHOUSE, heightAt, hit, PLATEAU, RAVINE, under, WALL_F, WALL_U,
 } from './relief';
@@ -24,24 +24,20 @@ const mound = (c: Cell) => BLOCKS.find((b) => b.cell && same(b.cell, c));
 const portrait = cleanPortrait({ width: 390, height: 844 }, false);
 /** The upright phones the citadel's camera is checked on (the map box is the same; the canvas is wider or narrower). */
 const PHONES = [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 430, height: 932 }];
-const sideways = floatingLandscape({ width: 844, height: 390 });
 /** A view: its name, layout, camera, the camera's own view rect if it has one, and the cell tops its walls are known to hide a sample of. */
 type View = [string, Layout, CameraSpec, Rect | undefined, string[]];
 /** From the landscape camera the west wall hides one sample at the far corner of bastion (12, 6) and of the platform (13, 5). */
 const WEST_WALL = ['12,6: 63/64', '13,5: 63/64'];
 const VIEWS: View[] = [
   ['desktop (new interface, 960 x 676)', CLEAN_LANDSCAPE, BOARD_CAMERA, undefined, WEST_WALL],
-  ['phone sideways (layout A, 844 x 390)', sideways, BOARD_CAMERA, undefined, WEST_WALL],
   ['phone upright (390 x 844)', portrait, CITADEL_UPRIGHT, undefined, []],
 ];
-// Level 31 sideways, the cameras under review (&lcam=, sideways.ts), on the phone and on Safari with its tab bar.
-// Each hides the platform's (13, 5) far-corner sample behind the west wall, and not the bastion's.
-const LCAM_HIDDEN: Record<keyof typeof SIDEWAYS_CANDIDATES, string[]> = { b: ['13,5: 63/64'], c: ['13,5: 63/64'], d: ['13,5: 63/64'] };
-for (const page of [{ width: 844, height: 390 }, { width: 870, height: 300 }]) {
-  for (const [name, { spec }] of Object.entries(SIDEWAYS_CANDIDATES) as [keyof typeof SIDEWAYS_CANDIDATES, { spec: CameraSpec }][]) {
-    const base = floatingLandscape(page);
-    VIEWS.push([`phone sideways, camera ${name} (${page.width} x ${page.height})`, base, spec, fitSideways(spec, base), LCAM_HIDDEN[name]]);
-  }
+// Level 31 sideways through its own camera (sideways.ts, the owner's choice, c, 2026-12-09), on the phone, on Safari with
+// its tab bar and on a larger and a smaller phone. It hides the platform's (13, 5) far-corner sample behind the west wall,
+// and not the bastion's.
+for (const page of [{ width: 844, height: 390 }, { width: 870, height: 300 }, { width: 932, height: 430 }, { width: 667, height: 375 }]) {
+  const base = floatingLandscape(page);
+  VIEWS.push([`phone sideways, level 31's camera (${page.width} x ${page.height})`, base, SIDEWAYS_CAMERA, fitSideways(SIDEWAYS_CAMERA, base), ['13,5: 63/64']]);
 }
 const layoutOf = (base: Layout, spec: CameraSpec, view?: Rect) => new Layout3d(base, base.map, spec, undefined, CITADEL_RELIEF, view);
 

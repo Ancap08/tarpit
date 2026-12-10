@@ -1,33 +1,26 @@
-// Citadel C5 follow-up: level 31 on a phone on its side, under review. The
-// owner found the shared landscape camera (camera.ts BOARD_CAMERA, made for
-// flat boards) gives half the screen to the wall and the ravine, runs the road
-// off the right edge, and on a short page (Safari with its tab bar, about
-// 870 x 300 CSS px) loses the east bastion above the top. Three cameras of
-// the citadel's own are put to him beside today's, chosen in the address with
-// `&lcam=a|b|c|d` (docs/review/citadel-c5/README.md, "Sideways cameras"):
-// read once, stored nowhere, and only for level 31 on a phone on its side
-// (the floating layout). The desktop and tablets keep the shared camera.
+// Citadel C5 follow-up: level 31 on a phone on its side. The owner found the
+// shared landscape camera (camera.ts BOARD_CAMERA, made for flat boards) gives
+// half the screen to the wall and the ravine, runs the road off the right edge,
+// and on a short page (Safari with its tab bar, about 870 x 300 CSS px) loses
+// the east bastion above the top. Four cameras were put to him (a: the shared
+// one, b, c, d, chosen in the address with `&lcam=`); he chose c on 2026-12-09
+// (docs/review/citadel-c5/README.md, "Sideways cameras for level 31"). The
+// switch and the other candidates are gone: c is the one camera of level 31 on
+// a phone on its side (the floating layout, which has a frame; board.ts
+// viewOf). The desktop and tablets keep the shared camera.
 //
-// Each candidate is a fixed camera (place, aim and lens) and one fit rule,
-// fitSideways(): its picture is scaled and placed on the canvas as large as it
-// can be while every build cell, the tower standing on it, the whole road and
-// the gatehouse's top are on the canvas and clear of the corner plates, the
-// dock and the gate plate's place above the tower cards. The same rule serves
-// every page size; on a short page it draws the picture smaller instead of
-// cutting its top. No three.js here, so it is unit tested (sideways.test.ts).
+// It is a fixed camera (place, aim and lens) and one fit rule, fitSideways():
+// its picture is scaled and placed on the canvas as large as it can be while
+// every build cell, the tower standing on it, the whole road and the
+// gatehouse's top are on the canvas and clear of the corner plates, the dock
+// and the gate plate's place above the tower cards. The same rule serves every
+// page size; on a short page it draws the picture smaller instead of cutting
+// its top. No three.js here, so it is unit tested (sideways.test.ts).
 import { CELL, CITADEL_PATH, type Point, type Rect } from '../../../sim';
 import { floatingControls, type Layout } from '../../layout';
 import { gateSizes } from '../../ui/gatePlace';
 import { BOARD_CAMERA, BoardCamera, type CameraSpec } from '../camera';
 import { CITADEL_CELLS, GATE, GATEHOUSE, heightAt, PLATEAU } from './relief';
-
-export type SidewaysName = 'a' | 'b' | 'c' | 'd';
-
-export interface SidewaysCandidate {
-  /** What it is, for the review. */
-  note: string;
-  spec: CameraSpec;
-}
 
 /** The haze keeps its place against the camera's distance to what it looks at, as BOARD_CAMERA's does. */
 function hazed(fov: number, position: CameraSpec['position'], target: CameraSpec['target']): CameraSpec {
@@ -37,23 +30,14 @@ function hazed(fov: number, position: CameraSpec['position'], target: CameraSpec
 }
 
 /**
- * `a` is today's shared camera (BOARD_CAMERA, framed as every board is); these are the others. Found by a
- * search over tilt (33 to 52 degrees), turn (6 degrees west to 9 east), lens (18 to 36 degrees) and aim,
- * keeping the cameras that pass the checks in relief.test.ts and sideways.test.ts at 844 x 390, 870 x 300,
- * 932 x 430 and 667 x 375, and whose rays past the art (view.ts citadelSight) hide no cell top or road the grey
- * relief shows and see the yard's road from no further past the gate than today's camera (94.8 px). Lower
- * than 37 degrees the yard's houses and wall hide the yard's road to 220 px past the gate or more.
+ * Level 31's camera on a phone on its side (the owner's choice, c, 2026-12-09): about as low as the shared
+ * camera (36 degrees up) through a long lens (18 degrees), from the south: the largest cells. Found by a search
+ * over tilt (33 to 52 degrees), turn (6 degrees west to 9 east), lens (18 to 36 degrees) and aim, keeping the
+ * cameras that pass the checks in relief.test.ts and sideways.test.ts at 844 x 390, 870 x 300, 932 x 430 and
+ * 667 x 375, and whose rays past the art (view.ts citadelSight) hide no cell top or road the grey relief shows
+ * and see the yard's road from no further past the gate than the shared camera does (94.8 px).
  */
-export const SIDEWAYS_CANDIDATES: Record<Exclude<SidewaysName, 'a'>, SidewaysCandidate> = {
-  b: { note: "today's lens (36 degrees) a little higher (39 degrees up), turned 6 degrees to look up the road", spec: hazed(36, { x: 507, y: 872, z: 1290 }, { x: 620, y: 0, z: 220 }) },
-  c: { note: 'about as low (36 degrees up) through a long lens (18 degrees), from the south: the largest cells', spec: hazed(18, { x: 600, y: 1670, z: 2598 }, { x: 660, y: 0, z: 300 }) },
-  d: { note: "about the upright camera's tilt and lens (51 degrees up, 18 degree lens), turned 3 degrees", spec: hazed(18, { x: 566, y: 2208, z: 2086 }, { x: 660, y: 0, z: 300 }) },
-};
-
-/** The candidate asked for by `&lcam=`: one of b, c and d, else a (today's camera) for none or an unknown value. */
-export function sidewaysName(asked: string | null): SidewaysName {
-  return asked === 'b' || asked === 'c' || asked === 'd' ? asked : 'a';
-}
+export const SIDEWAYS_CAMERA: CameraSpec = hazed(18, { x: 600, y: 1670, z: 2598 }, { x: 660, y: 0, z: 300 });
 
 /** A board point at a height, and how far (canvas px) it is kept from an edge or a plate. */
 interface Keep { x: number; y: number; h: number; m: number }

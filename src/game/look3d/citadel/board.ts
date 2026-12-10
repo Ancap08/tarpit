@@ -12,7 +12,7 @@ import { MEADOW } from '../boards/meadow';
 import { landscapeCamera } from '../candidates';
 import { BOARDS, type BoardKind } from '../tables';
 import { CITADEL_CELLS } from './relief';
-import { fitSideways, SIDEWAYS_CANDIDATES, type SidewaysName } from './sideways';
+import { fitSideways, SIDEWAYS_CAMERA } from './sideways';
 
 /**
  * Level 31's upright (portrait phone) camera, chosen by the owner on 2026-12-09
@@ -61,13 +61,12 @@ export function cameraOf(id: string, landscape: boolean, camera: string | null):
 
 /**
  * The camera `base` is seen through, and its own view rect where it has one.
- * On level 31 on a phone on its side (the floating layout, which has a frame)
- * `lcam` (&lcam=, sideways.ts) picks one of the cameras under review, fitted
- * to the canvas by fitSideways(); `a` is today's shared camera. Every other
- * board, the desktop and tablets (no frame) and upright are cameraOf()'s.
+ * Level 31 on a phone on its side (the floating layout, which has a frame) is
+ * seen through SIDEWAYS_CAMERA (the owner's choice, c, 2026-12-09), fitted to
+ * the canvas by fitSideways(). Every other board, the desktop and tablets
+ * (no frame) and upright are cameraOf()'s.
  */
-export function viewOf(id: string, base: Layout, camera: string | null, lcam: SidewaysName = 'a'): { spec: CameraSpec; view?: Rect } {
-  const candidate = id === 'citadel' && base.kind === 'landscape' && base.frame && lcam !== 'a' ? SIDEWAYS_CANDIDATES[lcam] : undefined;
-  if (!candidate) return { spec: cameraOf(id, base.kind === 'landscape', camera) };
-  return { spec: candidate.spec, view: fitSideways(candidate.spec, base) };
+export function viewOf(id: string, base: Layout, camera: string | null): { spec: CameraSpec; view?: Rect } {
+  if (id === 'citadel' && base.kind === 'landscape' && base.frame) return { spec: SIDEWAYS_CAMERA, view: fitSideways(SIDEWAYS_CAMERA, base) };
+  return { spec: cameraOf(id, base.kind === 'landscape', camera) };
 }

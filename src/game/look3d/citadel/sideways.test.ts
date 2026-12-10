@@ -1,13 +1,14 @@
-// Citadel C5 follow-up: level 31's sideways cameras under review (sideways.ts).
-// `&lcam=` picks the camera on level 31 on a phone on its side and changes
-// nothing else: on the desktop and tablets, upright, on another board, with a
-// bad value or none, the camera is the one the page has without it, and `a` is
-// today's picture exactly. Each candidate, fitted by fitSideways() at each
-// phone size, keeps every cell, the tower on it, the road and the gatehouse on
-// the canvas and clear of the plates; the gate plate and Repair find a place
-// clear of every cell, tower and the road; the yard's road is in sight at
-// least as far as today's camera sees it; and the cells are drawn larger than
-// today's. The per-view tap, road and gate checks run in relief.test.ts.
+// Citadel C5 follow-up: level 31's sideways camera (sideways.ts), the owner's
+// choice (c, 2026-12-09). On a phone on its side (the floating layout, which
+// has a frame) level 31 is seen through it whatever `&lcam=` says; on the
+// desktop and tablets, upright and on another board the camera is the one the
+// page has, and `&lcam=` changes nothing anywhere. Fitted by fitSideways() at
+// each phone size, it keeps every cell, the tower on it, the road and the
+// gatehouse on the canvas and clear of the plates; the gate plate and Repair
+// find a place clear of every cell, tower and the road; the yard's road is in
+// sight at least as far as the shared camera sees it; and the cells are drawn
+// larger than the shared camera draws them. The per-view tap, road and gate
+// checks run in relief.test.ts.
 import { describe, expect, it } from 'vitest';
 import { CELL, CITADEL, CITADEL_PATH, type Point, type Rect } from '../../../sim';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingControls, floatingLandscape, type Layout } from '../../layout';
@@ -16,7 +17,7 @@ import { BOARD_CAMERA, Layout3d } from '../camera';
 import { BOARDS } from '../tables';
 import { CITADEL_UPRIGHT, viewOf } from './board';
 import { CITADEL_CELLS, CITADEL_RELIEF, GATE, GATEHOUSE, heightAt, hit, PLATEAU } from './relief';
-import { fitSideways, SIDEWAYS_CANDIDATES, sidewaysName } from './sideways';
+import { fitSideways, SIDEWAYS_CAMERA } from './sideways';
 
 const SIDEWAYS = floatingLandscape({ width: 844, height: 390 });
 const VIEWS: Record<'desktop' | 'sideways' | 'upright', Layout> = {
@@ -24,14 +25,12 @@ const VIEWS: Record<'desktop' | 'sideways' | 'upright', Layout> = {
   sideways: SIDEWAYS,
   upright: cleanPortrait({ width: 390, height: 844 }, false, true),
 };
-const ASKED = ['', '?lcam=a', '?lcam=b', '?lcam=c', '?lcam=d', '?lcam=zzz', '?lcam=', '?lcam=B', '?level=31&lcam=c&test=1&owner=1'];
-/** The phones on their side the candidates are fitted to: the owner's, his Safari with its tab bar, a larger and a smaller one. */
+/** The phones on their side the camera is fitted to: the owner's, his Safari with its tab bar, a larger and a smaller one. */
 const PAGES = [{ width: 844, height: 390 }, { width: 870, height: 300 }, { width: 932, height: 430 }, { width: 667, height: 375 }];
-const NAMES = Object.keys(SIDEWAYS_CANDIDATES) as (keyof typeof SIDEWAYS_CANDIDATES)[];
 
-/** The layout index.ts build() gives `base` for the address `search`. */
-function seen(id: string, base: Layout, search: string, camera: string | null = null): Layout3d {
-  const { spec, view } = viewOf(id, base, camera, sidewaysName(new URLSearchParams(search).get('lcam')));
+/** The layout index.ts build() gives `base`. Nothing in the address is read here: `&lcam=` is gone (e2e/look3d-citadel.spec.ts loads the game with it). */
+function seen(id: string, base: Layout, camera: string | null = null): Layout3d {
+  const { spec, view } = viewOf(id, base, camera);
   return new Layout3d(base, base.map, spec, undefined, id === 'citadel' ? CITADEL_RELIEF : undefined, view);
 }
 
@@ -76,59 +75,47 @@ function towers(l: Layout3d): Rect[] {
   });
 }
 
-describe('citadel C5: &lcam= picks level 31\'s camera on a phone on its side and nothing else', () => {
-  it('reads b, c and d; anything else is a', () => {
-    for (const asked of ['b', 'c', 'd'] as const) expect(sidewaysName(asked)).toBe(asked);
-    for (const asked of [null, '', 'a', 'A', 'B', 'zzz', 'e', ' b']) expect(sidewaysName(asked), String(asked)).toBe('a');
-  });
+describe('citadel C5: level 31\'s camera on a phone on its side, and nothing else', () => {
+  /** Today's shared camera, framed as every landscape board is: what the sideways camera replaced. */
+  const shared = new Layout3d(SIDEWAYS, SIDEWAYS.map, BOARD_CAMERA, undefined, CITADEL_RELIEF);
 
-  it('a, a bad value or none: today\'s camera and the shared frame, the same picture', () => {
-    const today = new Layout3d(SIDEWAYS, SIDEWAYS.map, BOARD_CAMERA, undefined, CITADEL_RELIEF);
-    for (const search of ['', '?lcam=a', '?lcam=zzz', '?lcam=', '?lcam=B']) {
-      const l = seen('citadel', SIDEWAYS, search);
-      expect(l.camera.spec, search).toBe(BOARD_CAMERA);
-      expect(l.camera.view, search).toBe(SIDEWAYS.frame);
-      expect(picture(l), search).toEqual(picture(today));
-    }
-  });
-
-  it.each(NAMES)('%s: its own camera, fitted to the canvas, a different picture; the interface\'s frame is kept', (name) => {
-    const l = seen('citadel', SIDEWAYS, `?test=1&lcam=${name}`);
-    expect(l.camera.spec).toBe(SIDEWAYS_CANDIDATES[name].spec);
-    expect(l.camera.view).toEqual(fitSideways(SIDEWAYS_CANDIDATES[name].spec, SIDEWAYS));
+  it('is its own camera, fitted to the canvas, a different picture from the shared one; the interface\'s frame is kept', () => {
+    const l = seen('citadel', SIDEWAYS);
+    expect(l.camera.spec).toBe(SIDEWAYS_CAMERA);
+    expect(l.camera.view).toEqual(fitSideways(SIDEWAYS_CAMERA, SIDEWAYS));
     expect(l.frame).toBe(SIDEWAYS.frame);
-    expect(picture(l)).not.toEqual(picture(seen('citadel', SIDEWAYS, '')));
+    expect(picture(seen('citadel', SIDEWAYS))).not.toEqual(picture(shared));
   });
 
-  it('the desktop and tablets (no floating frame) and upright keep their camera, whatever &lcam= says', () => {
-    for (const search of ASKED) {
-      expect(seen('citadel', VIEWS.desktop, search).camera.spec, search).toBe(BOARD_CAMERA);
-      expect(seen('citadel', VIEWS.desktop, search).camera.view, search).toBe(VIEWS.desktop.map);
-      expect(seen('citadel', VIEWS.upright, search).camera.spec, search).toBe(CITADEL_UPRIGHT);
-    }
-    // ?camera= (the shared landscape candidates) still works on the desktop, and &lcam= does not change it.
-    expect(seen('citadel', VIEWS.desktop, '?lcam=c', 'c').camera.spec).toEqual(seen('citadel', VIEWS.desktop, '', 'c').camera.spec);
+  it('is c: 36 degrees up, an 18 degree lens, from the south', () => {
+    expect(SIDEWAYS_CAMERA).toMatchObject({ fov: 18, position: { x: 600, y: 1670, z: 2598 }, target: { x: 660, y: 0, z: 300 } });
   });
 
-  it.each(Object.keys(BOARDS))('%s: every view is the board\'s own camera and frame, whatever &lcam= says', (id) => {
+  it('the desktop and tablets (no floating frame) and upright keep their camera', () => {
+    expect(seen('citadel', VIEWS.desktop).camera.spec).toBe(BOARD_CAMERA);
+    expect(seen('citadel', VIEWS.desktop).camera.view).toBe(VIEWS.desktop.map);
+    expect(seen('citadel', VIEWS.upright).camera.spec).toBe(CITADEL_UPRIGHT);
+    // ?camera= (the shared landscape candidates) still works on the desktop.
+    expect(seen('citadel', VIEWS.desktop, 'c').camera.spec).not.toBe(BOARD_CAMERA);
+  });
+
+  it.each(Object.keys(BOARDS).filter((id) => id !== 'citadel'))('%s: every view is the board\'s own camera and frame', (id) => {
     for (const [view, layout] of Object.entries(VIEWS)) {
       const board = BOARDS[id]!, own = layout.kind === 'landscape' ? board.cameras.landscape : board.cameras.portrait;
-      for (const search of ASKED) {
-        const l = seen(id, layout, search);
-        expect(l.camera.spec, `${view} ${search}`).toBe(own);
-        expect(l.camera.view, `${view} ${search}`).toBe(layout.frame ?? layout.map);
-      }
+      const l = seen(id, layout);
+      expect(l.camera.spec, view).toBe(own);
+      expect(l.camera.view, view).toBe(layout.frame ?? layout.map);
     }
   });
 });
 
-describe('citadel C5: the sideways cameras under review', () => {
+describe('citadel C5: the sideways camera', () => {
   const eyeToday = BOARD_CAMERA.position;
 
-  it.each(NAMES)('%s sees the yard\'s road at least as far as today\'s camera does', (name) => {
-    expect(yardSeenFrom(SIDEWAYS_CANDIDATES[name].spec.position)).toBeLessThanOrEqual(yardSeenFrom(eyeToday));
+  it('sees the yard\'s road at least as far as the shared camera does', () => {
+    expect(yardSeenFrom(SIDEWAYS_CAMERA.position)).toBeLessThanOrEqual(yardSeenFrom(eyeToday));
     // Before the gate nothing of the road is hidden.
-    expect(ROAD.filter((r) => r.d < 0 && !inSight(SIDEWAYS_CANDIDATES[name].spec.position, r.p))).toEqual([]);
+    expect(ROAD.filter((r) => r.d < 0 && !inSight(SIDEWAYS_CAMERA.position, r.p))).toEqual([]);
   });
 
   for (const page of PAGES) {
@@ -138,8 +125,8 @@ describe('citadel C5: the sideways cameras under review', () => {
       // Every plate of the sideways interface, and the dock's whole strip (the Next line is in its middle).
       const plates: [string, Rect][] = [['gold and lives', f.stats], ['mute and pause', f.topPlate], ['dock', { x: 0, y: f.cardsPlate.y, width: base.width, height: base.height - f.cardsPlate.y }]];
 
-      it.each(NAMES)('%s: every cell, its tower, the road and the gatehouse are on the canvas and under no plate', (name) => {
-        const l = seen('citadel', base, `?lcam=${name}`);
+      it('every cell, its tower, the road and the gatehouse are on the canvas and under no plate', () => {
+        const l = seen('citadel', base);
         const bad: string[] = [];
         const check = (what: string, s: Point) => {
           if (!(s.x >= 0 && s.x <= base.width && s.y >= 0 && s.y <= base.height)) bad.push(`${what} off the canvas`);
@@ -150,24 +137,24 @@ describe('citadel C5: the sideways cameras under review', () => {
           for (const [dx, dy] of [[0, 0], [-16, -16], [16, -16], [-16, 16], [16, 16]]) check(`cell ${cell.col},${cell.row}`, l.camera.project({ x: c.x + dx, y: c.y + dy }, height));
           check(`tower on ${cell.col},${cell.row}`, l.camera.project(c, height + 60));
         }
-        for (const r of ROAD) if (r.d < 0 || inSight(SIDEWAYS_CANDIDATES[name].spec.position, r.p)) check(`road ${Math.round(r.d)}`, l.toScreen(r.p));
+        for (const r of ROAD) if (r.d < 0 || inSight(SIDEWAYS_CAMERA.position, r.p)) check(`road ${Math.round(r.d)}`, l.toScreen(r.p));
         check('the gatehouse\'s top', l.camera.project(GATE, PLATEAU + GATEHOUSE.height));
         expect([...new Set(bad)]).toEqual([]);
       });
 
-      it.each(NAMES)('%s: the gate plate and Repair clear every cell, tower, plate and the road', (name) => {
-        const l = seen('citadel', base, `?lcam=${name}`);
+      it('the gate plate and Repair clear every cell, tower, plate and the road', () => {
+        const l = seen('citadel', base);
         const avoid = { ends: [CITADEL_PATH[0], CITADEL_PATH.at(-1)!], cells: CITADEL.buildSites!, others: [...towers(l), f.stats, f.topPlate, f.cardsPlate, f.controlsPlate], road: CITADEL_PATH };
         expect(gateClashes(l, gateSizes(l, true, true), avoid)).toEqual([]);
         const room = gateRoom(placeGate(l, gateSizes(l, true, true), avoid));
         expect(gateObstacles(l, avoid, true).filter((b) => overlaps(room, b))).toEqual([]);
       });
 
-      // On the short page today's camera draws its cells larger only by cutting the east bastion off the top.
+      // On the short page the shared camera draws its cells larger only by cutting the east bastion off the top.
       const short = page.height < 320;
-      it.each(NAMES)(`%s draws the smallest cell ${short ? 'at least 0.85 of' : 'a fifth larger than'} today's camera at this size`, (name) => {
-        const today = smallestCell(seen('citadel', base, ''));
-        expect(smallestCell(seen('citadel', base, `?lcam=${name}`))).toBeGreaterThan(today * (short ? 0.85 : 1.2));
+      it(`draws the smallest cell ${short ? 'at least 0.85 of' : 'a fifth larger than'} the shared camera's at this size`, () => {
+        const shared = smallestCell(new Layout3d(base, base.map, BOARD_CAMERA, undefined, CITADEL_RELIEF));
+        expect(smallestCell(seen('citadel', base))).toBeGreaterThan(shared * (short ? 0.85 : 1.2));
       });
     });
   }
