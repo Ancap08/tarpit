@@ -560,9 +560,13 @@ export class GameScene extends Phaser.Scene {
     }) : [];
     // Tier two's pillow windows (step T1): their buttons stand at the houses; the pair keeps clear of them
     // (siegeControls.ts sizes them up to 154 x 96 turned, 116 x 80 otherwise).
+    // Kept on the canvas as the buttons are (siegeControls.ts), so a house near the board's edge is avoided where its button is.
     const windows = (this.state.windows ?? []).map((w) => {
       const p = this.layout.toScreen(w.position), width = this.layout.turned ? 154 : 116, height = this.layout.turned ? 96 : 80;
-      return { x: p.x - width / 2, y: p.y - height / 2, width, height };
+      return {
+        x: Math.max(0, Math.min(this.layout.width - width, p.x - width / 2)),
+        y: Math.max(0, Math.min(this.layout.height - height, p.y - height / 2)), width, height,
+      };
     });
     return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, controls: windows, road: map.path, fewest: !map.buildSites };
   }
