@@ -31,9 +31,9 @@ function inWave(level: (typeof KEEP_LEVELS)[number], enemies: Enemy[]): GameStat
 }
 
 describe('pillow windows and the feather barrel on one crowd (Feather Beds)', () => {
-  // On tier two (citadelTwo.ts) the first window's stretch is the stair, 720 to 816 px along the west road.
+  // On tier two (citadelTwo.ts) the first window's stretch is the berm's run and the stair, 1,200 to 1,360 px along the west road.
   it('a window then a barrel feathers each enemy once and keeps the run it was given', () => {
-    const state = inWave(beds, [walker(1, 'west', 740), walker(2, 'west', 760)]);
+    const state = inWave(beds, [walker(1, 'west', 1280), walker(2, 'west', 1300)]);
     expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 2 });
     for (const enemy of state.enemies) enemy.runTicksLeft = 40;
     const { x, y } = enemyPosition(state.enemies[0], state.map);
@@ -43,23 +43,23 @@ describe('pillow windows and the feather barrel on one crowd (Feather Beds)', ()
   });
 
   it('a barrel leaves the window lit until an eligible enemy arrives', () => {
-    const state = inWave(beds, [walker(1, 'west', 740), walker(2, 'west', 760)]);
+    const state = inWave(beds, [walker(1, 'west', 1280), walker(2, 'west', 1300)]);
     const { x, y } = enemyPosition(state.enemies[0], state.map);
     expect(useSpecial(state, 'tarBarrel', { x, y })).toMatchObject({ ok: true, hits: 2 });
     expect(windowTargets(state, 0)).toEqual([]);
     const afterBarrel = structuredClone(state);
     expect(shakeWindow(state, 0)).toEqual({ ok: false, reason: 'empty-window' });
     expect(state).toEqual(afterBarrel);
-    state.enemies.push(walker(3, 'west', 750));
+    state.enemies.push(walker(3, 'west', 1290));
     expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 1 });
     expect(shakeWindow(state, 0)).toEqual({ ok: false, reason: 'spent-window' });
   });
 
   it('feathers a flyer on its stretch exactly as a barrel does, and never the King', () => {
-    const state = inWave(beds, [walker(1, 'west', 750, 'harpy'), walker(2, 'west', 750, 'grumblemaw'), walker(3, 'west', 750, 'boss')]);
+    const state = inWave(beds, [walker(1, 'west', 1290, 'harpy'), walker(2, 'west', 1290, 'grumblemaw'), walker(3, 'west', 1290, 'boss')]);
     expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 1 });
     expect(state.enemies.map(enemy => enemy.feathered === true)).toEqual([true, false, false]);
-    const barrel = inWave(beds, [walker(1, 'west', 750, 'harpy')]);
+    const barrel = inWave(beds, [walker(1, 'west', 1290, 'harpy')]);
     expect(useSpecial(barrel, 'tarBarrel', enemyPosition(barrel.enemies[0], barrel.map))).toMatchObject({ ok: true });
     expect(barrel.enemies[0].feathered).toBe(true);
   });

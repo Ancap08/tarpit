@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildableCells, CELL, cellFromKey, CITADEL_TWO, CITADEL_TWO_GROUND, CITADEL_TWO_PATH, CITADEL_TWO_WALL_SPOTS, groundHeight,
-  isBuildableTerrain, positionAlongPath, type Cell, type Point,
+  isBuildableTerrain, pathLength, positionAlongPath, type Cell, type Point,
 } from '../../../sim';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingLandscape, type Layout } from '../../layout';
 import { BOARD_CAMERA, Layout3d, PORTRAIT_CAMERA, type CameraSpec } from '../camera';
@@ -20,6 +20,8 @@ import { BASTION, drawnHeight, heightAt, hit, LATTICE_X, LATTICE_Y, TIER_TWO_REL
 
 const same = (a: Cell | null, b: Cell) => !!a && a.col === b.col && a.row === b.row;
 const OPEN = buildableCells(CITADEL_TWO).flatMap((ok, k) => ok ? [cellFromKey(k)] : []);
+/** The road's length and the gate's distance along it (citadelTwo.ts). */
+const ROAD = pathLength(CITADEL_TWO), GATE = ROAD - 300;
 const isSpot = (c: Cell) => CITADEL_TWO_WALL_SPOTS.some(s => same(c, s));
 
 /** Each view the level is played through, by the board camera it gets (board.ts viewOf). */
@@ -70,26 +72,26 @@ describe('tier two\'s drawn ground', () => {
       }
       const h = groundHeight(CITADEL_TWO_GROUND, c.x, c.y);
       // The low ground's gentle slope is the only open ground that is not level.
-      const tilt = cell.row >= 13 ? 4 : 0;
+      const tilt = cell.row >= 13 ? 5 : 0;
       for (const [dx, dy] of [[1, 1], [16, 16], [31, 31], [1, 31], [31, 1]]) {
         expect(Math.abs(heightAt(cell.col * CELL + dx, cell.row * CELL + dy) - h), JSON.stringify(cell)).toBeLessThanOrEqual(tilt);
       }
     }
     expect(TIER_TWO_WALL.top).toBe(112);
-    expect(BASTION.top).toBe(120);
+    expect(BASTION.top).toBe(113);
   });
 
-  it('walks the road with no step: never more than 1 px between points 1 px apart, up the ramp and the stair to the yard', () => {
+  it('walks the road with no step: never more than 1 px between points 1 px apart, up the ramps, the stair and the ward\'s ramp', () => {
     let last = heightAt(CITADEL_TWO_PATH[0].x, CITADEL_TWO_PATH[0].y), worst = 0;
-    for (let d = 1; d <= 976; d++) {
+    for (let d = 1; d <= ROAD; d++) {
       const p = positionAlongPath(CITADEL_TWO, d), h = heightAt(p.x, p.y);
       worst = Math.max(worst, Math.abs(h - last));
       last = h;
     }
     expect(worst).toBeLessThanOrEqual(1);
-    expect(heightAt(0, 352)).toBe(24);
-    expect(heightAt(576, 112)).toBe(96);
-    expect(heightAt(464, 64)).toBe(96);
+    expect(heightAt(0, 448)).toBeCloseTo(16 / 3, 6);
+    expect(heightAt(480, 208)).toBe(96);
+    expect(heightAt(288, 100)).toBe(168);
   });
 });
 
@@ -140,24 +142,25 @@ for (const [name, base] of VIEWS) {
     });
 
     it('finds no buildable cell on the road or in the castle', () => {
-      for (let d = 0; d <= 976; d += 8) {
+      for (let d = 0; d <= ROAD; d += 8) {
         const p = positionAlongPath(CITADEL_TWO, d);
         if (!seen(layout, p)) continue;
         const got = tapAt(layout, p);
         expect(got && isBuildableTerrain(got, CITADEL_TWO), `road at ${d}: ${JSON.stringify(got)}`).toBeFalsy();
       }
-      for (const p of [{ x: 100, y: 60 }, { x: 700, y: 50 }, { x: 300, y: 20 }]) {
+      // The plateau west of the yard shelf, and the keep's ward.
+      for (const p of [{ x: 100, y: 60 }, { x: 160, y: 150 }, { x: 250, y: 40 }]) {
         const got = tapAt(layout, p);
         expect(got && isBuildableTerrain(got, CITADEL_TWO), JSON.stringify(p)).toBeFalsy();
       }
     });
 
-    it('sees the whole road to the gate and most of the yard behind the wall', () => {
+    it('sees the whole road, the yard behind the wall included', () => {
       const hidden: number[] = [];
-      for (let d = 0; d <= 976; d += 4) if (!seen(layout, positionAlongPath(CITADEL_TWO, d))) hidden.push(d);
-      expect(hidden.filter(d => d <= 816)).toEqual([]);
-      // Of the yard's 41 samples (160 px), no more than 8 are out of sight.
-      expect(hidden.length).toBeLessThanOrEqual(8);
+      for (let d = 0; d <= ROAD; d += 4) if (!seen(layout, positionAlongPath(CITADEL_TWO, d))) hidden.push(d);
+      expect(hidden.filter(d => d <= GATE)).toEqual([]);
+      // The yard too: every one of its 76 samples (300 px) is in sight (the reshape; the bastions stand 1 px over the walk).
+      expect(hidden).toEqual([]);
     });
   });
 }

@@ -15,14 +15,13 @@
 // tower may stand on is drawn level to its edges.
 //
 // On the ground stand the castle's works, which the rules know only as the
-// castle's outline and its wall spots: the wall along row 3 (its walk 16 px
-// over the plateau, low enough that the shared cameras see the yard behind
-// it), a bastion on each wall spot (a tower stands on its top), the open gate
-// passage between the two spots that flank the gate, the keep's door at the
-// yard's end and two townsfolk's houses whose lit windows are the pillow
-// windows.
+// castle's outline and its wall spots: the wall along row 6 (its walk 16 px
+// over the plateau), a bastion on each wall spot (a tower stands on its top),
+// the open gate passage between the two spots that flank the gate, the keep on
+// its ward at the yard's end and two townsfolk's houses whose lit windows are
+// the pillow windows.
 import {
-  buildableCells, CELL, cellFromKey, CITADEL_TWO, positionAlongPath, CITADEL_TWO_GATE, CITADEL_TWO_GROUND, CITADEL_TWO_RAMP, CITADEL_TWO_STAIR, CITADEL_TWO_WALL_SPOTS, groundHeight,
+  buildableCells, CELL, cellFromKey, CITADEL_TWO, pathLength, positionAlongPath, CITADEL_TWO_CLIMBS, CITADEL_TWO_GATE, CITADEL_TWO_GROUND, CITADEL_TWO_HOUSES, CITADEL_TWO_KEEP, CITADEL_TWO_WALL, CITADEL_TWO_WALL_SPOTS, groundHeight,
   inPolygon, MAP_HEIGHT, patchAt, MAP_WIDTH, TIER_TWO_HEIGHTS, type Cell, type Point,
 } from '../../../sim';
 import type { Relief, Vec3 } from '../camera';
@@ -41,10 +40,10 @@ function lines(from: number, fine0: number, fine1: number, to: number): number[]
 export const LATTICE_X: readonly number[] = lines(-1536, -64, MAP_WIDTH + 64, 2496);
 export const LATTICE_Y: readonly number[] = lines(-1536, -64, MAP_HEIGHT + 64, 2176);
 
-/** True for open ground: outside the castle, the ravine and the road's two climbs. */
+/** True for open ground: outside the castle, the ravine and the road's climbs. */
 function openShelf(x: number, y: number): boolean {
   const patch = patchAt(CITADEL_TWO_GROUND, x, y);
-  return patch?.kind !== 'ravine' && patch?.poly !== CITADEL_TWO_RAMP.poly && patch?.poly !== CITADEL_TWO_STAIR.poly &&
+  return patch?.kind !== 'ravine' && !CITADEL_TWO_CLIMBS.some((c) => c.poly === patch?.poly) &&
     !inPolygon(x, y, CITADEL_TWO_GROUND.castle);
 }
 
@@ -109,14 +108,14 @@ export function drawnHeight(x: number, y: number): number {
 }
 
 const H = TIER_TWO_HEIGHTS;
-/** The wall: its walk over the plateau, its band (row 3), and the gate passage through it (the stair's width). */
-export const TIER_TWO_WALL = { top: H.plateau + 16, y0: 96, y1: 128, passage: [552, 600] as const, bottom: H.berm - 8 } as const;
+/** The wall: its walk over the plateau, its band (row 6), and the gate passage through it (the stair's width). */
+export const TIER_TWO_WALL = { top: H.plateau + 16, ...CITADEL_TWO_WALL, bottom: H.berm - 8 } as const;
 /** A bastion's top, where a tower on a wall spot stands, and its radius. */
-export const BASTION = { top: TIER_TWO_WALL.top + 8, radius: 18 } as const;
-/** The two houses inside the wall whose windows are level 32's pillow windows, and the keep's door at the yard's end. */
-export const HOUSES: readonly Point[] = [{ x: 304, y: 24 }, { x: 64, y: 24 }];
+export const BASTION = { top: TIER_TWO_WALL.top + 1, radius: 18 } as const;
+/** The two houses inside the wall whose windows are level 32's pillow windows, and the keep on its ward, its door south. */
+export const HOUSES: readonly Point[] = CITADEL_TWO_HOUSES;
 export const HOUSE = { width: 44, depth: 30, wall: 24, ridge: 16 } as const;
-export const KEEP_DOOR = { c: { x: 436, y: 64 }, width: 40, depth: 56, height: 44 } as const;
+export const KEEP_DOOR = { ...CITADEL_TWO_KEEP, height: 44, base: H.ward } as const;
 /** The gate leaf: across the passage, as high as a troll stands. */
 export const TIER_TWO_GATE = { at: CITADEL_TWO_GATE, width: TIER_TWO_WALL.passage[1] - TIER_TWO_WALL.passage[0] - 2, height: 40, base: H.plateau, along: { x: 1, y: 0 } } as const;
 
@@ -134,7 +133,7 @@ function works(): Block[] {
   }
   for (const h of HOUSES) out.push(box('house', h.x - HOUSE.width / 2, h.y - HOUSE.depth / 2, h.x + HOUSE.width / 2, h.y + HOUSE.depth / 2, H.plateau, H.plateau + HOUSE.wall + HOUSE.ridge));
   const k = KEEP_DOOR;
-  out.push(box('keep', k.c.x - k.width / 2, k.c.y - k.depth / 2, k.c.x + k.width / 2, k.c.y + k.depth / 2, H.plateau, H.plateau + k.height));
+  out.push(box('keep', k.c.x - k.width / 2, k.c.y - k.depth / 2, k.c.x + k.width / 2, k.c.y + k.depth / 2, k.base, k.base + k.height));
   return out;
 }
 /** The castle's works on the ground: walls, bastions (each its wall spot's), houses and the keep's door. */
@@ -159,7 +158,7 @@ function solidAt(x: number, y: number): { top: number; block: Block | null } {
 
 export interface TierTwoHit { t: number; x: number; y: number; height: number; block: Block | null }
 
-const TOP = H.plateau + HOUSE.wall + HOUSE.ridge + 2;
+const TOP = Math.max(H.plateau + HOUSE.wall + HOUSE.ridge, KEEP_DOOR.base + KEEP_DOOR.height) + 2;
 const STEP = 2;
 
 /**
@@ -212,8 +211,6 @@ export const TIER_TWO_RELIEF: Relief = {
   cellOf: (origin, dir) => cellOfHit(hit(origin, dir)),
 };
 
-/** The stair's foot and head, for the drawing. */
-export const STAIR = CITADEL_TWO_STAIR;
 /** The board the relief belongs to. */
 export const TIER_TWO_MAP = CITADEL_TWO;
 
@@ -230,11 +227,13 @@ export const TIER_TWO_KEEP: readonly Keep[] = (() => {
     for (const [dx, dy] of [[0, 0], [-16, -16], [16, -16], [-16, 16], [16, 16]]) out.push({ x: x + dx, y: y + dy, h, m: 6 });
     out.push({ x, y, h: h + 60, m: 2 });
   });
-  for (let d = 0; d <= 976; d += 16) {
+  const length = pathLength(CITADEL_TWO), gate = length - 300;
+  // Every 16 px and the road's end at the keep's door.
+  for (const d of [...Array.from({ length: Math.floor(length / 16) + 1 }, (_, i) => i * 16), length]) {
     const p = positionAlongPath(CITADEL_TWO, d), h = heightAt(p.x, p.y);
     out.push({ x: p.x, y: p.y, h, m: 10 });
-    // In the yard (past the gate, 816 px in) a walker's head too, 40 px up, clear of the plates (T1 fix).
-    if (d >= 816) out.push({ x: p.x, y: p.y, h: h + 40, m: 8 });
+    // In the yard (past the gate) a walker's head too, 40 px up, clear of the plates (T1 fix).
+    if (d >= gate) out.push({ x: p.x, y: p.y, h: h + 40, m: 8 });
   }
   return out;
 })();

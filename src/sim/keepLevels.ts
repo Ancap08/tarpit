@@ -2,6 +2,7 @@
 // Each spawn group specifies the approach and its timing in seconds. Level 31
 // is played on the citadel's first tier (citadel.ts); 32 to 35 stay on the Old
 // Keep until each one's tier is built (docs/SCOPE-v5.md, "The citadel, tier one").
+import { CITADEL_TWO_HOUSES } from './citadelTwo';
 import type { GateDef, KeepRoads, KeepSky, LevelDef } from './levelTypes';
 import { allSpecials, allTowers } from './levels';
 import type { CitadelMapId } from './map';
@@ -35,11 +36,11 @@ const twoRoadWindows = [
   { position: { x: 540, y: 325 }, road: 'west', from: 170, to: 420 },
   { position: { x: 564, y: 170 }, road: 'west', from: 320, to: 510 },
 ] as const;
-// Level 32 on the citadel's tier two (citadelTwo.ts): the townsfolk's houses stand inside the wall, one each side
-// of the yard. The east one looks down on the stair to the gate, the west one on the yard.
+// Level 32 (tier two): the houses stand inside the wall (citadelTwo.ts CITADEL_TWO_HOUSES); the first window
+// covers the berm's run and the stair to the gate, the second the yard.
 const featherBedsWindows = [
-  { position: { x: 304, y: 24 }, road: 'west', from: 720, to: 816 },
-  { position: { x: 64, y: 24 }, road: 'west', from: 840, to: 976 },
+  { position: CITADEL_TWO_HOUSES[0], road: 'west', from: 1200, to: 1360 },
+  { position: CITADEL_TWO_HOUSES[1], road: 'west', from: 1380, to: 1660 },
 ] as const;
 const quarteringWindows = [
   { ...twoRoadWindows[0], from: 443, to: 472 },
@@ -67,14 +68,15 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
   },
   // Level 32 on the citadel's tier two (step T1, docs/review/citadel-tiers/t1/): a first-pass tune, full tuning is
   // step T4. Before (on the Old Keep): 240 gold, gate 4,800, no mending, 9 harpy flights in wave 2, 9 trolls and 8
-  // flights in wave 3.
+  // flights in wave 3. Retuned for the reshaped board's 1,660 px road (T1 fix round): enemy health 1.12 to 1.5 and
+  // wave 2's harpy flights 3 to 4.
   {
-    ...kit, hpScale: 1.12, id: 32, map: 'citadel2', keepRoads: 'west', keepSky: 'dusk', feat: { kind: 'noRepairs' },
-    startGold: 300, gate: { maxHp: 5600, repairHp: 1900, repairCost: 66, yardLength: 160, mendShare: 0.1 },
+    ...kit, hpScale: 1.5, id: 32, map: 'citadel2', keepRoads: 'west', keepSky: 'dusk', feat: { kind: 'noRepairs' },
+    startGold: 300, gate: { maxHp: 5600, repairHp: 1900, repairCost: 66, yardLength: 300, mendShare: 0.1 },
     windows: featherBedsWindows,
     waves: [
       w(a('goblin', 28, 1.3)),
-      w(a('shieldbearer', 34, 1.26), ...harpyFlights('west', 3, 7, 4.45)),
+      w(a('shieldbearer', 34, 1.26), ...harpyFlights('west', 4, 7, 4.45)),
       w(a('troll', 6, 5.8), a('wolf', 16, 2.8, 8), ...harpyFlights('west', 4, 11, 4.8)),
       w(a('troll', 6, 4.6, 4), a('wolf', 31, 1.51, 4), a('harpy', 34, 0.8, 2)),
       w(a('shieldbearer', 38, 1.23), a('troll', 10, 4.8, 3), ...harpyFlights('west', 5, 8, 8.8)),

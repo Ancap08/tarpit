@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { deltaE } from '../src/game/look3d/contrast';
-import { CITADEL_TWO, positionAlongPath } from '../src/sim';
+import { CITADEL_TWO, CITADEL_TWO_GATE, pathLength, positionAlongPath } from '../src/sim';
 import { api } from './campaign';
 import { openTierTwo, stillTwo } from './citadelTwo';
 
@@ -11,7 +11,8 @@ import { openTierTwo, stillTwo } from './citadelTwo';
 
 type P = { x: number; y: number; h: number };
 const VIEW = `window.__tarpit.game.scene.getScene('game').view3d`;
-const GATE = 816, END = 976;
+// The road's end at the keep's door and the gate's distance along it (the yard is the last 300 px).
+const END = pathLength(CITADEL_TWO), GATE = END - 300;
 
 async function open3d(page: Page, touch: boolean): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
@@ -39,8 +40,10 @@ function road(step: number, from: number, to: number) {
 
 /** Median colour difference between the road's centre and level ground 36 px to a side, outside the wall and in the yard. */
 async function contrast(page: Page) {
-  // Outside: the low road (not the ramp, the stair or their corners). Yard: past the gate's passage.
-  const samples = [...road(12, 24, 560), ...road(3, GATE + 24, END - 6)];
+  // Outside: the middle shelf's and the berm's runs, whose ground beside the road is level on one side (not the
+  // low road, with a bank on one side and the board's edge on the other; not the ramps, the stair or their corners).
+  // Yard: past the gate's passage.
+  const samples = [...road(12, 724, 1004), ...road(12, 1140, 1300), ...road(3, GATE + 24, END - 6)];
   const sides = samples.flatMap((r) => [-36, 36].map((o) => ({ x: r.x - r.dir.y * o, y: r.y + r.dir.x * o })));
   const hc = await heights(page, samples), hs = await heights(page, sides);
   const points: P[] = [...samples.map((r, i) => ({ x: r.x, y: r.y, h: hc[i] })), ...sides.map((s, i) => ({ ...s, h: hs[i] }))];
@@ -77,14 +80,15 @@ async function yardInView(page: Page) {
     });
     return problems;
   }, { pts, hs });
-  // How large the yard is on the page, CSS px: the gate's foot to the road's turn, and a walker's 40 px.
-  const tall = await page.evaluate(({ a, b, h }) => {
+  // How large the yard is on the page, CSS px: its depth, the gate's foot to the keep's door, each at its own
+  // height (the door is on the ward, 48 px over the gate's plateau); and a walker's 40 px at the door.
+  const tall = await page.evaluate(({ a, b, ha, hb }) => {
     const t = window.__tarpit!;
     const scene = t.game.scene.getScene('game') as unknown as { boardLayout: { camera: { project(p: { x: number; y: number }, h: number): { x: number; y: number } } } };
     const at = (p: { x: number; y: number }, z: number) => { const c = scene.boardLayout.camera.project(p, z); return t.canvasToPage(c.x, c.y); };
     const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.round(Math.hypot(p.x - q.x, p.y - q.y));
-    return { leg: apart(at(a, h), at(b, h)), walker: apart(at(b, h), at(b, h + 40)) };
-  }, { a: { x: 576, y: 112 }, b: { x: 576, y: 64 }, h: hs[0] });
+    return { depth: Math.round(at(a, ha).y - at(b, hb).y), walker: apart(at(b, hb), at(b, hb + 40)) };
+  }, { a: CITADEL_TWO_GATE, b: pts.at(-1)!, ha: hs[0], hb: hs.at(-1)! });
   return { problems: out, hidden: pts.filter((_, i) => away[i]).map((p) => p.d - GATE), of: pts.length, ...tall };
 }
 
@@ -98,14 +102,14 @@ async function walkersInYard(page: Page): Promise<void> {
     // The gate down, so walkers may stand past it.
     s.gate!.hp = 0;
     s.gate!.fallen = true;
-    s.enemies.slice(0, 6).forEach((e, i) => { e.distance = 828 + i * 26; });
+    s.enemies.slice(0, 6).forEach((e, i) => { e.distance = 1372 + i * 52; });
     // The view draws a tick behind the sim: two ticks, so the figures stand where they are.
     t.step(1);
     t.step(1);
   });
   await page.waitForTimeout(600);
   const at = await api(page, t => t.state().enemies.slice(0, 6).map(e => Math.round(e.distance)));
-  expect(Math.min(...at), `walkers at ${at}`).toBeGreaterThan(816);
+  expect(Math.min(...at), `walkers at ${at}`).toBeGreaterThan(GATE);
 }
 
 const VIEWS = [
@@ -115,13 +119,18 @@ const VIEWS = [
   ['small sideways', { width: 667, height: 375 }, true],
 ] as const;
 /**
- * The least each view measures (fix round, 2026-12-10; measured full 48.1 to 51.2 in the yard, light 39.6 to 41.4; the
- * old tone, 0xb9ae96 on 0xa9a49a, measured about 10): the yard's road against the plateau on each setting, and
- * how many of the yard's 21 road points the wall may hide (sideways and on the desktop, 80 to 104 px past the gate,
- * the westward leg just behind the wall's top; upright none).
+ * The least each view measures (after the reshape, 2026-12-10; measured full 34.8 to 35.7 in the yard and 24.8 to 25.8
+ * outside, light 28.5 to 29.2 and 20.5 to 21.6): the yard's road against the ground beside it on each setting; how many
+ * of the yard's 38 road points the wall may hide (none); and upright, how many road or head points may lie under
+ * window 1's button (its house is the nearer the keep; measured 6, the road's last 16 px: upright no place in the
+ * castle keeps both buttons off the yard and the open cells, so the yard's end is the cost; sideways and on the desktop
+ * none may).
  */
-const PIN = { yard: { full: 40, light: 32 }, outside: { full: 18, light: 15 } } as const;
-const HIDDEN: Record<string, number> = { desktop: 4, upright: 0, sideways: 4, 'small sideways': 4 };
+const PIN = { yard: { full: 32, light: 26 }, outside: { full: 22, light: 18 } } as const;
+const HIDDEN: Record<string, number> = { desktop: 0, upright: 0, sideways: 0, 'small sideways': 0 };
+const UNDER_WINDOW: Record<string, number> = { upright: 6 };
+/** The yard's depth on the page, CSS px, at least (measured 81 at 844 x 390 and 74 at 667 x 375; 78 on the desktop, 115 upright). */
+const DEEP: Record<string, number> = { sideways: 60, 'small sideways': 60 };
 
 for (const [name, viewport, touch] of VIEWS) {
   test.describe(`level 32's yard in the 3D look, ${name} ${viewport.width} x ${viewport.height}`, () => {
@@ -144,12 +153,16 @@ for (const [name, viewport, touch] of VIEWS) {
       }
       const v = await yardInView(page);
       console.log(`YARD view ${name}: ${JSON.stringify(v)}`);
-      expect(v.problems).toEqual([]);
+      const under = v.problems.filter((p) => p.endsWith('under window:1'));
+      expect(v.problems.filter((p) => !under.includes(p))).toEqual([]);
+      expect(under.length).toBeLessThanOrEqual(UNDER_WINDOW[name] ?? 0);
       expect(v.hidden.length).toBeLessThanOrEqual(HIDDEN[name]);
-      // A walker in the yard is at least 10 px tall on the page (measured 11 upright, 18 to 22 elsewhere).
+      // A walker in the yard is at least 10 px tall on the page.
       expect(v.walker).toBeGreaterThanOrEqual(10);
+      // The yard is at least 60 px deep on the page on a phone on its side (the reshape's first priority).
+      if (DEEP[name]) expect(v.depth).toBeGreaterThanOrEqual(DEEP[name]);
       await walkersInYard(page);
-      expect((await yardInView(page)).problems).toEqual([]);
+      expect((await yardInView(page)).problems.filter((p) => !p.endsWith('under window:1')).length).toBe(0);
       await stillTwo(page, '3d-yard');
     });
   });

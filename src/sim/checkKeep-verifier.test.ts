@@ -37,8 +37,9 @@ describe('Act Three targets (W17)', () => {
       [level.id, good.stars, good.lives, good.lowestHp, person.stars, person.lives, beginner.stars])).toEqual([
       // On the Old Keep this row was [31, 3, 20, 1969, 2, 12, 0]; on the citadel with the old numbers [31, 2, 18, 0, 2, 16, 0].
       [31, 3, 20, 2397, 2, 17, 0],
-      // On the Old Keep this row was [32, 2, 13, 437, 2, 17, 0].
-      [32, 3, 20, 1382, 1, 9, 0],
+      // On the Old Keep this row was [32, 2, 13, 437, 2, 17, 0]; on tier two's first shape [32, 3, 20, 1382, 1, 9, 0];
+      // reshaped (T1 fix round) with those numbers [32, 3, 20, 5567, 3, 16, 0].
+      [32, 3, 20, 3688, 1, 10, 0],
       [33, 2, 20, 0, 2, 14, 0],
       [34, 2, 19, 4539, 1, 8, 0],
       [35, 3, 20, 1406, 1, 10, 0],

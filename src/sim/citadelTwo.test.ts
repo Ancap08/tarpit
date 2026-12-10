@@ -17,6 +17,8 @@ import { HIGH_GROUND_RANGE, TOWER_DEFS, towerStatsAt } from './towers';
 const beds = KEEP_LEVELS[1];
 const key = ({ col, row }: Cell) => `${col},${row}`;
 const ground = CITADEL_TWO_GROUND;
+/** Open cells from which a Musketeer reaches some point of the yard: all of them, and those on the yard shelf. */
+const REACH_YARD = { all: 27, yardShelf: 14 };
 
 describe('the citadel\'s tier two board', () => {
   it('is level 32\'s board, with one road named west from the west edge to the keep\'s door', () => {
@@ -24,35 +26,39 @@ describe('the citadel\'s tier two board', () => {
     expect(beds.map).toBe('citadel2');
     expect(levelMap(beds)).toBe(CITADEL_TWO);
     expect(resolveMap('citadel2')).toBe(CITADEL_TWO);
-    expect(CITADEL_TWO.path[0]).toEqual({ x: 0, y: 352 });
-    expect(CITADEL_TWO.path.at(-1)).toEqual({ x: 464, y: 64 });
-    expect(pathLength(CITADEL_TWO)).toBe(976);
+    expect(CITADEL_TWO.path[0]).toEqual({ x: 0, y: 448 });
+    expect(CITADEL_TWO.path.at(-1)).toEqual({ x: 288, y: 100 });
+    expect(pathLength(CITADEL_TWO)).toBe(1660);
     expect(roadIds(CITADEL_TWO)).toEqual(['west']);
     // Free placement: no list of build cells; the wall's spots are its only high ground.
     expect(CITADEL_TWO.buildSites).toBeUndefined();
-    expect(CITADEL_TWO.highSites!.map(key)).toEqual(['13,3', '16,3', '19,3', '22,3']);
+    expect(CITADEL_TWO.highSites!.map(key)).toEqual(['7,6', '10,6', '13,6', '16,6']);
   });
 
-  it('puts the gate on the wall at (576, 112), 816 px in, with a 160 px yard behind it', () => {
+  it('puts the gate on the wall at (480, 208), 1,360 px in, with a 300 px yard behind it', () => {
     const { gate } = createGame({ level: beds });
-    expect(beds.gate.yardLength).toBe(160);
-    expect(gate!.distance).toBe(816);
+    expect(beds.gate.yardLength).toBe(300);
+    expect(gate!.distance).toBe(1360);
     expect({ x: gate!.x, y: gate!.y }).toEqual(CITADEL_TWO_GATE);
   });
 });
 
 describe('the ground\'s heights', () => {
-  it('steps from the low ground to the castle\'s plateau', () => {
+  it('steps from the low ground to the castle\'s plateau and the keep\'s ward', () => {
     const at = (x: number, y: number) => groundHeight(ground, x, y);
-    expect(at(100, 470)).toBe(1.25); // the low ground, rising 8 px over 64 toward the bank
-    expect(at(100, 400)).toBe(16); // the bank up to the middle shelf, half way
-    expect(at(100, 300)).toBe(24); // the middle shelf
-    expect(at(100, 240)).toBe(36); // the bank up to the berm, half way
-    expect(at(100, 160)).toBe(48); // the berm at the wall's foot
-    expect(at(100, 60)).toBe(96); // the plateau inside the wall
-    expect(at(832, 300)).toBe(-40); // the ravine's floor
-    expect(at(576, 256)).toBe(36); // the road's ramp onto the berm, half way
-    expect(at(576, 168)).toBe(72); // the stair to the gate, half way
+    expect(at(100, 470)).toBeCloseTo(5 / 3, 10); // the low ground, rising 8 px over 48 toward the bank
+    expect(at(100, 424)).toBe(16); // the bank up to the middle shelf, half way
+    expect(at(100, 380)).toBe(24); // the middle shelf
+    expect(at(100, 328)).toBe(36); // the bank up to the berm, half way
+    expect(at(100, 280)).toBe(48); // the berm at the wall's foot
+    expect(at(100, 150)).toBe(96); // the plateau inside the wall
+    expect(at(288, 60)).toBe(168); // the keep's ward
+    expect(at(896, 300)).toBe(-40); // the ravine's floor
+    expect(at(608, 424)).toBeCloseTo(44 / 3, 10); // the ramp onto the middle shelf, half way
+    expect(at(288, 324)).toBe(36); // the ramp onto the berm, half way
+    expect(at(480, 232)).toBe(72); // the stair to the gate, half way
+    expect(at(288, 132)).toBe(144); // the ward's ramp, half way
+    expect(at(348, 160)).toBe(108); // the yard's run rising to the ramp, half way
     expect(at(100, 600)).toBe(0); // past the board's south edge the low ground is level
   });
 });
@@ -60,24 +66,28 @@ describe('the ground\'s heights', () => {
 describe('where a tower may stand', () => {
   // Each case: the cell, why it is refused (undefined: a tower may stand), and how far its ground rises across it.
   const cases: [string, Cell, string | undefined, number][] = [
-    ['a cell on the berm shelf', { col: 10, row: 5 }, undefined, 0],
-    ['a cell on the berm at the wall\'s foot', { col: 14, row: 4 }, undefined, 0],
-    ['a cell on the middle shelf', { col: 10, row: 8 }, undefined, 0],
-    ['a cell on the low ground\'s gentle slope', { col: 10, row: 13 }, undefined, 3.75],
-    ['a cell on the steep bank below the berm', { col: 10, row: 7 }, 'steep', 22.5],
-    ['a cell on the steep bank below the middle shelf', { col: 10, row: 12 }, 'steep', 15],
-    ['a cell in the ravine', { col: 25, row: 9 }, 'ravine', 0],
-    ['a cell on the ravine\'s west lip', { col: 24, row: 9 }, undefined, 0],
-    ['a cell on the ravine\'s east lip', { col: 27, row: 9 }, undefined, 0],
-    ['a cell 48 px from the road\'s edge', { col: 10, row: 9 }, undefined, 0],
-    ['a cell on the road\'s edge (16 px from its centre)', { col: 10, row: 10 }, 'path', 0],
-    ['a cell beside the ramp onto the berm', { col: 16, row: 8 }, undefined, 0],
-    ['a wall spot beside the gate', { col: 16, row: 3 }, undefined, 0],
-    ['a wall spot further along the wall', { col: 22, row: 3 }, undefined, 0],
-    ['the wall walk between two spots', { col: 15, row: 3 }, 'castle', 0],
-    ['the gate\'s passage', { col: 17, row: 3 }, 'path', 0],
-    ['inside the yard, off its road', { col: 10, row: 1 }, 'castle', 0],
-    ['inside the yard, on its road', { col: 16, row: 1 }, 'path', 0],
+    ['a cell on the berm shelf', { col: 3, row: 9 }, undefined, 0],
+    ['a cell on the berm at the wall\'s foot', { col: 20, row: 7 }, undefined, 0],
+    ['a cell on the middle shelf', { col: 3, row: 12 }, undefined, 0],
+    ['a cell on the low ground\'s gentle slope', { col: 22, row: 14 }, undefined, 5],
+    ['a cell on the steep bank below the berm', { col: 3, row: 10 }, 'steep', 22.5],
+    ['a cell on the steep bank below the middle shelf', { col: 22, row: 13 }, 'steep', 17.5],
+    ['a cell in the ravine', { col: 27, row: 9 }, 'ravine', 0],
+    ['a cell on the ravine\'s west lip', { col: 25, row: 9 }, undefined, 0],
+    ['the ravine at the board\'s east edge', { col: 29, row: 12 }, 'ravine', 0],
+    ['a cell 48 px from the road\'s edge', { col: 3, row: 11 }, undefined, 0],
+    ['a cell on the road\'s edge (16 px from its centre)', { col: 8, row: 9 }, 'path', 9.857142857142861],
+    ['a cell beside the ramp onto the middle shelf', { col: 21, row: 11 }, undefined, 0],
+    ['a wall spot beside the gate', { col: 13, row: 6 }, undefined, 0],
+    ['a wall spot further along the wall', { col: 7, row: 6 }, undefined, 0],
+    ['the wall walk between two spots', { col: 11, row: 6 }, 'castle', 0],
+    ['the gate\'s passage', { col: 15, row: 6 }, 'path', 15],
+    ['the keep\'s ward', { col: 9, row: 1 }, 'castle', 0],
+    ['the plateau west of the yard shelf', { col: 3, row: 3 }, 'castle', 0],
+    ['the yard shelf behind the yard\'s road', { col: 14, row: 1 }, undefined, 0],
+    ['the yard shelf east of the gate', { col: 20, row: 3 }, undefined, 0],
+    ['the castle\'s top right, kept for the gate plate', { col: 20, row: 1 }, 'castle', 0],
+    ['inside the yard, on its road', { col: 8, row: 3 }, 'path', 72],
   ];
   it.each(cases)('%s', (_, cell, block, rise) => {
     expect(terrainBlock(cell, CITADEL_TWO)).toBe(block);
@@ -94,34 +104,37 @@ describe('where a tower may stand', () => {
     expect(groundBlock({ ...gentle, patches: [{ ...gentle.patches[0], from: { x: 1, y: 0 }, to: { x: 31, y: 0 } }] }, { col: 0, row: 5 })).toBe(undefined);
   });
 
-  it('builds on a shelf and on a wall spot, and refuses the bank, the ravine and the yard', () => {
+  it('builds on a shelf, the yard shelf and a wall spot, and refuses the bank, the ravine and the ward', () => {
     const state = createGame({ level: beds });
     state.gold = 10_000;
-    expect(buildTower(state, { col: 10, row: 5 }, 'musketeer').ok).toBe(true);
-    expect(buildTower(state, { col: 16, row: 3 }, 'musketeer').ok).toBe(true);
-    expect(buildTower(state, { col: 10, row: 7 }, 'musketeer')).toEqual({ ok: false, reason: 'not-buildable' });
-    expect(buildTower(state, { col: 25, row: 9 }, 'musketeer')).toEqual({ ok: false, reason: 'not-buildable' });
-    expect(buildTower(state, { col: 10, row: 1 }, 'musketeer')).toEqual({ ok: false, reason: 'not-buildable' });
-    // The wall spot has the high ground's range; the shelf does not.
-    const shelf = state.towers.find(t => key(t.cell) === '10,5')!, spot = state.towers.find(t => key(t.cell) === '16,3')!;
+    expect(buildTower(state, { col: 3, row: 9 }, 'musketeer').ok).toBe(true);
+    expect(buildTower(state, { col: 16, row: 6 }, 'musketeer').ok).toBe(true);
+    expect(buildTower(state, { col: 14, row: 1 }, 'musketeer').ok).toBe(true);
+    expect(buildTower(state, { col: 3, row: 10 }, 'musketeer')).toEqual({ ok: false, reason: 'not-buildable' });
+    expect(buildTower(state, { col: 27, row: 9 }, 'musketeer')).toEqual({ ok: false, reason: 'not-buildable' });
+    expect(buildTower(state, { col: 9, row: 1 }, 'musketeer')).toEqual({ ok: false, reason: 'not-buildable' });
+    // The wall spot has the high ground's range; the shelves (the yard shelf too) do not.
+    const shelf = state.towers.find(t => key(t.cell) === '3,9')!, spot = state.towers.find(t => key(t.cell) === '16,6')!;
+    expect(towerStatsAt(state, state.towers.find(t => key(t.cell) === '14,1')!).range).toBe(110);
     expect(towerStatsAt(state, shelf).range).toBe(110);
     expect(towerStatsAt(state, spot).range).toBe(110 * HIGH_GROUND_RANGE);
   });
 
-  it('opens 210 cells: the four wall spots and 206 on the three shelves', () => {
+  it('opens 145 cells: the four wall spots, 37 on the yard shelf and 104 on the shelves below the wall', () => {
     const open = buildableCells(CITADEL_TWO).flatMap((ok, k) => ok ? [cellFromKey(k)] : []);
-    expect(open.length).toBe(210);
+    expect(open.length).toBe(145);
     const rows = Object.fromEntries([...new Set(open.map(c => c.row))].map(row => [row, open.filter(c => c.row === row).length]));
-    // Rows 7 and 12 are the steep banks; the road takes rows 10 and 11 west of its turn and columns 17 and 18 north of it;
-    // the ravine takes columns 25 and 26 from row 5 down.
-    expect(rows).toEqual({ 3: 4, 4: 28, 5: 26, 6: 26, 8: 26, 9: 26, 10: 9, 11: 9, 13: 28, 14: 28 });
+    // Rows 0 to 4: the yard shelf, x 352 to 480 in rows 0 to 2 and to 832 in rows 3 and 4, less the yard's road
+    // (row 5, behind the wall, is the castle's); row 6: the wall spots; rows 10 and 13 are
+    // the steep banks where the road does not cover them; the ravine takes columns 26 to 29 from row 7 down.
+    expect(rows).toEqual({ 0: 4, 1: 4, 2: 4, 3: 15, 4: 10, 6: 4, 7: 18, 8: 18, 9: 24, 11: 14, 12: 24, 14: 6 });
     for (const spot of CITADEL_TWO_WALL_SPOTS) expect(open).toContainEqual(spot);
   });
 });
 
 describe('reach behind the wall', () => {
   // Every point of the yard road, 1 px apart, from the gate to the keep's door.
-  const yard = Array.from({ length: 161 }, (_, i) => positionAlongPath(CITADEL_TWO, 816 + i));
+  const yard = Array.from({ length: 301 }, (_, i) => positionAlongPath(CITADEL_TWO, 1360 + i));
   const reachers = (state: ReturnType<typeof createGame>, p: { x: number; y: number }) =>
     state.towers.filter(t => {
       const c = cellCenter(t.cell);
@@ -134,10 +147,10 @@ describe('reach behind the wall', () => {
     for (const spot of CITADEL_TWO_WALL_SPOTS) expect(buildTower(walls, spot, 'musketeer').ok).toBe(true);
     const fewest = Math.min(...yard.map(p => reachers(walls, p).length));
     expect(fewest).toBe(2);
-    // Open ground at the wall's foot, outside the wall: each point of the yard is in range of at least one tower there.
+    // The yard shelf inside the wall: each point of the yard is in range of at least one tower there.
     const outside = createGame({ level: beds });
     outside.gold = 10_000;
-    const foot = buildableCells(CITADEL_TWO).flatMap((ok, k) => ok && cellFromKey(k).row === 4 ? [cellFromKey(k)] : []);
+    const foot = buildableCells(CITADEL_TWO).flatMap((ok, k) => ok && cellFromKey(k).row < 5 ? [cellFromKey(k)] : []);
     for (const cell of foot) expect(buildTower(outside, cell, 'musketeer').ok).toBe(true);
     expect(Math.min(...yard.map(p => reachers(outside, p).length))).toBeGreaterThanOrEqual(1);
     // Together, as the scope's test puts it: every point in range of at least two towers.
@@ -147,8 +160,19 @@ describe('reach behind the wall', () => {
     expect(Math.min(...yard.map(p => reachers(both, p).length))).toBeGreaterThanOrEqual(2);
   });
 
+  it('counts the open cells from which a Musketeer reaches some of the yard', () => {
+    const state = createGame({ level: beds });
+    state.gold = 100_000;
+    const open = buildableCells(CITADEL_TWO).flatMap((ok, k) => ok ? [cellFromKey(k)] : []);
+    for (const cell of open) expect(buildTower(state, cell, 'musketeer').ok).toBe(true);
+    const reach = state.towers.filter(t => yard.some(p => reachers(state, p).includes(t))).map(t => t.cell);
+    expect(reach.length).toBe(REACH_YARD.all);
+    expect(reach.filter(c => c.row < 5).length).toBe(REACH_YARD.yardShelf);
+    expect(reach.filter(c => CITADEL_TWO_WALL_SPOTS.some(s => key(s) === key(c))).length).toBe(4);
+  });
+
   it('fails when the wall spots are moved away from the yard', () => {
-    const far = { ...CITADEL_TWO, highSites: [{ col: 4, row: 3 }, { col: 27, row: 3 }] };
+    const far = { ...CITADEL_TWO, highSites: [{ col: 1, row: 6 }, { col: 28, row: 6 }] };
     const state = createGame({ level: beds });
     state.map = far;
     state.gold = 10_000;

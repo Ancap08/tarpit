@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { OPEN_BERM, OPEN_SHELF, openTierTwo, WALL_SPOT } from './citadelTwo';
+import { OPEN_BERM, OPEN_SHELF, OPEN_YARD, openTierTwo, WALL_SPOT } from './citadelTwo';
 
 // Step T1 fix round (2026-12-10): on level 32's board in the 3D look a tower stands on the drawn ground, on a
 // shelf, on the berm and on a wall spot, measured: the lowest point of each figure's meshes against the ground's
 // height under the cell (the relief the ground mesh is built from, tierTwo.ts; src/game/look3d/citadel/tierTwo.test.ts
 // pins the drawn ground to it at every open cell), and its root at that height.
 
-const CELLS = [['shelf', OPEN_SHELF], ['berm', OPEN_BERM], ['wall spot', WALL_SPOT]] as const;
+const CELLS = [['shelf', OPEN_SHELF], ['berm', OPEN_BERM], ['yard shelf', OPEN_YARD], ['wall spot', WALL_SPOT]] as const;
 // The towers the view stands as figures (the others are machines, look3d/machines.ts).
 const TYPES = ['musketeer', 'longbow'] as const;
 

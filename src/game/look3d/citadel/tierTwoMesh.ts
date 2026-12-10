@@ -3,15 +3,15 @@
 // lattice (the rules' heights), coloured by what it is: the road, a shelf a
 // tower may stand on, a bank too steep, the ravine, the castle's plateau.
 // On it the works of tierTwo.ts: the wall, a bastion on each wall spot, the
-// two houses whose windows are the pillow windows and the keep's door. The
+// two houses whose windows are the pillow windows and the keep on its ward. The
 // wall spots are outlined on the bastions' tops, as level 31's cells are.
 import * as THREE from 'three';
-import { CELL, CITADEL_TWO, CITADEL_TWO_GROUND, CITADEL_TWO_WALL_SPOTS, distanceToPath, groundBlock, inPolygon, inRavine } from '../../../sim';
+import { CELL, CITADEL_TWO, CITADEL_TWO_GROUND, CITADEL_TWO_WALL, CITADEL_TWO_WALL_SPOTS, CITADEL_TWO_WARD, distanceToPath, groundBlock, inPolygon, inRavine } from '../../../sim';
 import { BASTION, HOUSE, LATTICE_X, LATTICE_Y, latticeHeight, TIER_TWO_BLOCKS } from './tierTwo';
 
 /** The grey board's colours (linear tones of the Classic drawing's palette). */
 const TONE = {
-  road: 0xb9ae96, roadEdge: 0x93896f, shelf: 0x8ea877, bank: 0x6f7f5c, low: 0x86a56e, ravine: 0x4b4a4f, plateau: 0x767982,
+  road: 0xb9ae96, roadEdge: 0x93896f, shelf: 0x8ea877, bank: 0x6f7f5c, low: 0x86a56e, ravine: 0x4b4a4f, plateau: 0x767982, ward: 0x9a9ca6,
   // The yard's road behind the wall: a light warm sand on the cool slate plateau, so it reads through the haze (T1 fix).
   yard: 0xe3c88e, yardEdge: 0x9c8660,
   stone: 0x9a968e, walk: 0xbdb7ab, roof: 0x8a5a44, window: 0xffd27a,
@@ -20,16 +20,18 @@ const TONE = {
 const colour = new THREE.Color();
 /** The ground's tone at a lattice point. */
 function toneAt(x: number, y: number): number {
-  const road = distanceToPath({ x, y }, CITADEL_TWO), castle = inPolygon(x, y, CITADEL_TWO_GROUND.castle);
-  if (road <= 18) return castle ? TONE.yard : TONE.road;
-  if (road <= 22) return castle ? TONE.yardEdge : TONE.roadEdge;
-  if (castle) return TONE.plateau;
+  // Inside the wall: the yard's road, the keep's ward (a lighter stone, higher ground), the plateau.
+  const road = distanceToPath({ x, y }, CITADEL_TWO), inside = y < CITADEL_TWO_WALL.y1;
+  if (road <= 18) return inside ? TONE.yard : TONE.road;
+  if (road <= 22) return inside ? TONE.yardEdge : TONE.roadEdge;
+  if (inPolygon(x, y, CITADEL_TWO_WARD)) return TONE.ward;
+  if (inPolygon(x, y, CITADEL_TWO_GROUND.castle)) return TONE.plateau;
   if (inRavine(CITADEL_TWO_GROUND, x, y)) return TONE.ravine;
   // A bank: ground whose 32 px around rises more than a tower may stand on (the rules' steepness limit).
   const cell = { col: Math.floor(x / CELL), row: Math.floor(y / CELL) };
-  const steep = x >= 0 && x < 960 && y >= 0 && y < 480 ? groundBlock(CITADEL_TWO_GROUND, cell) === 'steep' : y > 384 && y < 416;
+  const steep = x >= 0 && x < 960 && y >= 0 && y < 480 ? groundBlock(CITADEL_TWO_GROUND, cell) === 'steep' : (y > 416 && y < 432) || (y > 320 && y < 336);
   if (steep) return TONE.bank;
-  return y >= 416 ? TONE.low : TONE.shelf;
+  return y >= 432 ? TONE.low : TONE.shelf;
 }
 
 /** The ground: the lattice of tierTwo.ts, split as drawnHeight() splits it, its tones per point. */
@@ -115,9 +117,9 @@ export function tierTwoWorks(): { root: THREE.Group; solids: THREE.Mesh[] } {
       }
     } else {
       add(box(x0, y0, x1, y1, b.bottom, b.top, stone));
+      // Its door on the south face, at the road's end.
       const door = new THREE.Mesh(new THREE.PlaneGeometry(18, 28), new THREE.MeshLambertMaterial({ color: 0x4a3426 }));
-      door.rotation.y = Math.PI / 2;
-      door.position.set(x1 + 0.4, b.bottom + 14, b.c.y);
+      door.position.set(b.c.x, b.bottom + 14, y1 + 0.4);
       root.add(door);
     }
   }

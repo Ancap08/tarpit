@@ -10,12 +10,13 @@ import { waitForFirstScreen } from './title';
 // board, reached through the campaign with every earlier level won.
 
 export const TIER_TWO_LEVEL = KEEP_LEVELS[1];
-/** An open cell on the berm beside the road, one on the middle shelf, and a wall spot. */
-export const OPEN_BERM = { col: 14, row: 4 };
-export const OPEN_SHELF = { col: 10, row: 9 };
+/** An open cell on the berm at the wall's foot, one on the middle shelf, one on the yard shelf inside the wall, and a wall spot. */
+export const OPEN_BERM = { col: 20, row: 7 };
+export const OPEN_SHELF = { col: 3, row: 12 };
+export const OPEN_YARD = { col: 14, row: 1 };
 export const WALL_SPOT = CITADEL_TWO_WALL_SPOTS[1];
-/** Cells no tower may stand on: the bank between the berm and the shelf, the ravine, the castle. */
-export const REFUSED = [{ col: 10, row: 7 }, { col: 25, row: 9 }, { col: 10, row: 1 }];
+/** Cells no tower may stand on: the bank between the berm and the shelf, the ravine, the keep's ward. */
+export const REFUSED = [{ col: 3, row: 10 }, { col: 27, row: 9 }, { col: 9, row: 1 }];
 
 /** Level 32's card, then the board. `query` picks the look (Classic by default; '' with a stored 3D look). */
 export async function openTierTwo(page: Page, touch = false, query = '&look=classic'): Promise<void> {
@@ -53,11 +54,11 @@ export async function buildOnShapedGround(page: Page, touch = false, look3d = fa
     await mapPress(page, cell.col, cell.row, touch);
     if (touch) await mapPress(page, cell.col, cell.row, touch);
   };
-  for (const cell of [OPEN_BERM, OPEN_SHELF, WALL_SPOT, ...REFUSED]) await build(cell);
+  for (const cell of [OPEN_BERM, OPEN_SHELF, OPEN_YARD, WALL_SPOT, ...REFUSED]) await build(cell);
   if (!touch) await page.keyboard.press('Escape');
   const key = (c: { col: number; row: number }) => `${c.col},${c.row}`;
   const towers = await api(page, t => t.state().towers.map(tower => ({ ...tower.cell })));
-  const wanted = [OPEN_BERM, OPEN_SHELF, WALL_SPOT].map(key);
+  const wanted = [OPEN_BERM, OPEN_SHELF, OPEN_YARD, WALL_SPOT].map(key);
   // Classic by mouse takes exactly these; by touch the assist, and in 3D the first-hit rule, may have put a refused tap on an open cell.
   if (touch || look3d) expect(towers.map(key)).toEqual(expect.arrayContaining(wanted));
   else expect(towers.map(key).sort()).toEqual(wanted.sort());
@@ -116,24 +117,11 @@ export async function coverage(page: Page): Promise<Coverage> {
 }
 
 /**
- * What the controls still cover by footprint, `look widthxheight` (look classic, classic-new or 3d), measured on
- * 2026-12-10 (e2e/look3d-citadel-two-cover.spec.ts). Upright in Classic no corner of the board leaves Repair clear of
- * open cells (gatePlace.ts takes the place covering the fewest); in the 3D look at 844 x 390 the gate plate takes one
- * wall spot. Every layout not listed: none.
+ * What the controls still cover by footprint, `look widthxheight` (look classic, classic-new or 3d). After the reshape
+ * (2026-12-10, e2e/look3d-citadel-two-cover.spec.ts) nothing, in every layout and look: the castle keeps the gate
+ * plate's and Repair's corners and the houses' window buttons off the open cells.
  */
-export const STILL_COVERED: Record<string, { gate: string[]; repair: string[] }> = {
-  'classic 390x844': { gate: ['25,4', '26,4', '27,4', '27,5', '27,6'], repair: ['27,4', '28,4', '29,4', '27,5', '28,5', '29,5', '27,6', '28,6', '29,6'] },
-  'classic 390x656': { gate: ['25,4', '26,4', '27,4', '27,5', '27,6'], repair: ['27,4', '28,4', '29,4', '27,5', '28,5', '29,5', '27,6', '28,6', '29,6'] },
-  'classic-new 390x844': {
-    gate: ['27,8', '28,8', '29,8', '27,9', '28,9', '29,9', '27,10', '28,10', '29,10', '27,11', '28,11', '29,11', '27,13', '28,13', '29,13', '27,14', '28,14', '29,14'],
-    repair: ['26,4', '27,4', '28,4', '29,4', '27,5', '28,5', '29,5', '27,6', '28,6', '29,6', '27,8', '28,8', '29,8'],
-  },
-  'classic-new 390x656': {
-    gate: ['2,13', '3,13', '4,13', '5,13', '2,14', '3,14', '4,14', '5,14'],
-    repair: ['5,9', '6,9', '7,9', '8,9', '5,13', '6,13', '7,13', '8,13', '5,14', '6,14', '7,14', '8,14'],
-  },
-  '3d 844x390': { gate: ['22,3'], repair: [] },
-};
+export const STILL_COVERED: Record<string, { gate: string[]; repair: string[] }> = {};
 
 /**
  * The controls clear the board as the T1 fix round asks: no problem from coverage(), no window button over any
@@ -164,7 +152,7 @@ export async function shakeAPillowWindow(page: Page, touch = false): Promise<voi
   expect(await api(page, t => t.state().enemies.length)).toBeGreaterThan(0);
   await api(page, t => {
     const s = t.state();
-    for (const enemy of s.enemies) enemy.distance = 760;
+    for (const enemy of s.enemies) enemy.distance = 1300;
   });
   const before = await api(page, t => t.state().enemies.filter(e => e.feathered).length);
   await press(page, 'window:0', touch);
@@ -174,7 +162,7 @@ export async function shakeAPillowWindow(page: Page, touch = false): Promise<voi
   // A second press of the spent window does nothing, with fresh walkers on its stretch (step T1 fix round).
   const spent = await api(page, t => {
     const s = t.state();
-    for (const enemy of s.enemies) { enemy.distance = 760; delete enemy.feathered; }
+    for (const enemy of s.enemies) { enemy.distance = 1300; delete enemy.feathered; }
     return { used: s.windows!.map(w => w.used), gold: s.gold };
   });
   expect(spent.used).toEqual([true, false]);

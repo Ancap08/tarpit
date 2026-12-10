@@ -4,8 +4,7 @@ import { openTierTwo, expectControlsClear } from './citadelTwo';
 // Step T1 fix round (2026-12-10): which of level 32's open cells the controls cover, by footprint (a cell counts
 // when its centre or any point 10% in from a corner lies under the control), in every layout and look. No pillow
 // window button and no Repair may cover any part of an open cell; the gate plate covers as few as its corners allow
-// (gatePlace.ts). Upright in Classic no corner of the board leaves Repair clear (tier two's open cells reach every
-// corner), so those layouts are pinned to what remains (citadelTwo.ts STILL_COVERED).
+// (gatePlace.ts). After the reshape none covers any, in every layout (citadelTwo.ts STILL_COVERED is empty).
 
 const SIZES = [[960, 580], [390, 844], [844, 390], [667, 375], [390, 656], [870, 300]] as const;
 const LOOKS = [['classic', '&look=classic'], ['classic-new', '&look=classic&ui=new'], ['3d', '']] as const;
