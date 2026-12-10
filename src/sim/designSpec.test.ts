@@ -11,7 +11,7 @@ import { BOONS } from './boons';
 import { PACK_INTERVAL_TICKS, PACK_SIZE } from './combat';
 import { ENEMY_STATS, isBoss } from './enemies';
 import { FEATHERS } from './feathers';
-import { LAST_STAND_FIRE_RATE, LAST_STAND_TICKS } from './gate';
+import { GATE_MEND_TICKS, LAST_STAND_FIRE_RATE, LAST_STAND_TICKS } from './gate';
 import { createGame, lastSpawnTick } from './game';
 import { buildableCells } from './grid';
 import { LEVELS } from './levels';
@@ -41,7 +41,7 @@ const md = readFileSync(new URL('../../docs/DESIGN.md', import.meta.url), 'utf8'
 it('locks the Siege gate numbers to the spec', () => {
   const gate = createKeep().gate!;
   expect(table('Siege gate', 'Rule').map(([, value]) => Number(value))).toEqual([
-    gate.maxHp, gate.repairHp, gate.repairCost, gate.yardLength, LAST_STAND_TICKS, LAST_STAND_FIRE_RATE, HIGH_GROUND_RANGE,
+    gate.maxHp, gate.repairHp, gate.repairCost, gate.yardLength, LAST_STAND_TICKS, LAST_STAND_FIRE_RATE, HIGH_GROUND_RANGE, GATE_MEND_TICKS,
   ]);
 });
 

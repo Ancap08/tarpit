@@ -1,5 +1,6 @@
 import { KILL_EPSILON } from './combat';
 import { FEATHERS } from './feathers';
+import { stopMending } from './gate';
 import { effectiveSlow, ENEMY_STATS, isBoss } from './enemies';
 import type { GameEvent } from './events';
 import { commonRoadStart, distanceOnRoad, roadProgress } from './roads';
@@ -131,6 +132,8 @@ export function moveEnemies(enemies: Enemy[], events: GameEvent[], blockers?: re
   if (!attacks) return false;
   for (const [blocker, dps] of attacks) {
     blocker.hp -= dps / TICKS_PER_SECOND;
+    // A gate that takes damage stops mending for the rest of the break (gate.ts).
+    if (isGate(blocker) && dps > 0) stopMending(blocker);
     if (blocker.hp <= KILL_EPSILON) {
       blocker.hp = 0;
       if (isGuard(blocker)) {

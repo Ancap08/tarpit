@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { uiBounds } from './devicePixels';
-import { repairStatus, TICKS_PER_SECOND, type GameState, type Rect } from '../../sim';
+import { isMending, repairStatus, TICKS_PER_SECOND, type GameState, type Rect } from '../../sim';
 import type { Layout } from '../layout';
 import { gateSizes, placeGate, type GateAvoid } from './gatePlace';
 import { GATE_TEXT } from '../names';
@@ -96,7 +96,11 @@ export class GateHud {
     const gate = state.gate!;
     const shown = state.phase === 'setup' || state.phase === 'wave';
     const active = shown && gate.lastStandTicksLeft > 0;
-    const text = gate.fallen ? GATE_TEXT.fallen : this.siege && !this.plate ? GATE_TEXT.label : GATE_TEXT.health(gate.hp, gate.maxHp);
+    // While the gate mends itself in a break, its label says so; the bar shows the rise (gate.ts).
+    const mending = isMending(state);
+    const text = gate.fallen ? GATE_TEXT.fallen
+      : this.siege && !this.plate ? mending ? GATE_TEXT.mendingLabel : GATE_TEXT.label
+        : mending ? GATE_TEXT.mending : GATE_TEXT.health(gate.hp, gate.maxHp);
     const { x, y, width, height } = this.bounds;
     const setup = state.phase === 'setup' && !gate.fallen && !paused;
     const top = setup ? Math.min(this.repair.rect.y, y) : y;

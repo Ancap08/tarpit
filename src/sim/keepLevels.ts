@@ -48,10 +48,11 @@ export const KEEP_FIRST_LEVEL = 31;
 
 export const KEEP_LEVELS: readonly KeepLevel[] = [
   // Level 31's numbers are the citadel retune Kyle chose on 2026-12-09 (DECISIONS.md;
-  // before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8/14/10).
+  // before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8/14/10). Its gate mends 0.1 of its
+  // health in each break (2026-12-10, docs/review/gate-mend/); 32 to 35 keep 0 until their tiers.
   {
     ...kit, id: KEEP_FIRST_LEVEL, map: 'citadel', keepRoads: 'east', keepSky: 'dusk', feat: { kind: 'unbroken' },
-    startGold: 290, gate: { maxHp: 4800, repairHp: 1300, repairCost: 45, yardLength: 284 },
+    startGold: 290, gate: { maxHp: 4800, repairHp: 1300, repairCost: 45, yardLength: 284, mendShare: 0.1 },
     waves: [
       w(e('goblin', 42, 0.9)),
       w(e('troll', 4, 5.6), e('harpy', 16, 2.2)),
@@ -63,7 +64,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
   },
   {
     ...kit, hpScale: 1.12, id: 32, keepRoads: 'west', keepSky: 'dusk', feat: { kind: 'noRepairs' },
-    startGold: 240, gate: { maxHp: 4800, repairHp: 1900, repairCost: 66, yardLength: 160 },
+    startGold: 240, gate: { maxHp: 4800, repairHp: 1900, repairCost: 66, yardLength: 160, mendShare: 0 },
     windows: featherBedsWindows,
     waves: [
       w(a('goblin', 28, 1.3)),
@@ -76,7 +77,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
   },
   {
     ...kit, hpScale: 1.08, id: 33, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'unbroken' },
-    startGold: 275, gate: { maxHp: 16900, repairHp: 3700, repairCost: 72, yardLength: 330 },
+    startGold: 275, gate: { maxHp: 16900, repairHp: 3700, repairCost: 72, yardLength: 330, mendShare: 0 },
     windows: twoRoadWindows, wallSiteTax: { kind: 'royalSurvey', sites: [{ col: 13, row: 7 }, { col: 23, row: 13 }] },
     waves: [
       w(e('goblin', 28, 1.6), a('goblin', 24, 1.9, 2)),
@@ -89,7 +90,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
   },
   {
     ...kit, id: 34, keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'noRepairs' },
-    startGold: 285, gate: { maxHp: 21000, repairHp: 4200, repairCost: 80, yardLength: 290 },
+    startGold: 285, gate: { maxHp: 21000, repairHp: 4200, repairCost: 80, yardLength: 290, mendShare: 0 },
     windows: quarteringWindows, wallSiteTax: { kind: 'quartering', site: { col: 22, row: 10 }, price: 80 },
     waves: [
       w(e('goblin', 31, 1.5), a('goblin', 24, 1.9, 2)),
@@ -102,7 +103,7 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
   },
   {
     ...kit, hpScale: 1.25, id: 35, keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
-    startGold: 295, gate: { maxHp: 16900, repairHp: 4300, repairCost: 105, yardLength: 295, ramGateDps: 375 },
+    startGold: 295, gate: { maxHp: 16900, repairHp: 4300, repairCost: 105, yardLength: 295, ramGateDps: 375, mendShare: 0 },
     windows: twoRoadWindows, endingBoss: 'grumblemaw',
     waves: [
       w(e('goblin', 31, 1.5), a('goblin', 26, 1.8, 2)),

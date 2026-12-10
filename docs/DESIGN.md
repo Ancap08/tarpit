@@ -857,8 +857,8 @@ Reloading starts a new run.
 
 ## Siege gate
 
-A level can supply gate maximum HP, the full repair step and price, and
-the length of the yard. The hidden Old Keep exhibition supplies the same
+A level can supply gate maximum HP, the full repair step and price, the
+length of the yard and the share the gate mends by itself in each break. The hidden Old Keep exhibition supplies the same
 data without joining the campaign.
 
 | Rule | Value |
@@ -870,6 +870,7 @@ data without joining the campaign.
 | Last stand duration in wave ticks | 360 |
 | Last stand fire rate multiplier | 2 |
 | High ground maximum range multiplier | 1.1 |
+| Setup ticks to mend a whole break's share | 240 |
 
 The gate stands one yard length before the end of the road. Ground enemies stop on contact and
 stack at the same point. Every attacker contributes its blocker damage per
@@ -898,6 +899,23 @@ Repair is a setup action. A purchase adds one step up to full HP.
 The price is the full step price multiplied by the fraction of the step
 restored, rounded up to whole gold with a minimum of 1. A full or fallen
 gate refuses the action.
+
+The gate mends itself between waves. When a wave clears into setup and
+the gate stands damaged, it gets this break's share: the level's mend
+share times its maximum HP (0 on a level without the rule, and the Old
+Keep exhibition has none). Each setup tick adds the share divided by 240,
+so a whole share takes 4 seconds, capped by what is left of the share and
+by full HP. Mending stops for the rest of the break when the gate is full,
+when it takes damage, or when the share is used. Waiting longer mends no
+more. Starting the next wave ends the break and the unused share is lost;
+an early call has no break, so nothing mends. A fallen gate never mends.
+Repair is unchanged and can be bought before, during or after the
+mending: a partial Repair leaves the share running, and a Repair that
+fills the gate ends it. Mending is not a bought repair, so it keeps Not a
+nail. While the gate mends, the Gate panel reads “Mending” in place of
+“Gate 72%” (the siege plate's label reads “Gate mending” in place of
+“Gate”) and its bar rises. The last of the 240 ticks mends all that is
+left of the share, so the mending ends on that tick for any share.
 
 The first tick that reduces the gate to zero still holds every walker that
 reaches it. From the next tick, the held walkers and those arriving later
@@ -2560,6 +2578,8 @@ keep their previous meaning and the best result wins.
   the gate is at or below 60% HP and the purchase leaves at least 70 gold.
   **Person** buys one before shopping at or below 30% HP when it can pay.
   **Beginner** never repairs. All three follow the setup-only repair rule.
+  On a level where the gate mends, Good and Person first wait in setup
+  until the mending stops, then decide on the repair.
 - With named approaches **Good** and **Person** sample each road at the
   existing 24 px spacing. They weight samples by each road's next-wave
   count divided by the busiest road's count, doubling the value of samples
@@ -3072,7 +3092,8 @@ puts the gate at 1,324.8 px, at (451.6, 103.8), the bridge's gate end. Its
 gold, gate, repair and troll counts are the citadel retune Kyle chose on
 2026-12-09 (before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8 in
 wave 2 and 14 in wave 5; `docs/review/citadel-c1/balance.md`). Level 21 has
-no pillow windows.
+no pillow windows. Its gate mends a share of 0.1 in each break (480 HP over
+4 seconds); levels 22 to 25 have a share of 0 (`docs/review/gate-mend/`).
 
 The citadel board (`src/sim/citadel.ts`), 960 × 480 px, one road named
 east. Road points, in order: (960, 424), (600, 424), (566, 410),

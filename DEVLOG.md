@@ -12060,6 +12060,45 @@ An independent verifier checked c507028
   `vitest run`** and ran a 10-minute search. Run it by path, or keep such
   files outside the include pattern.
 
+## 2026-12-10: the gate mends itself between waves (level 31)
+
+- **The rule changes no test player's result on level 31.** Only wave 2's
+  trolls reach the gate for the Good, Person and Beginner players; Person
+  and Beginner lose the gate inside that wave, and a fallen gate does not
+  mend. Gate HP up to 7,200 did not change that. The share was set so
+  Good still buys its Repair (0.1; 0.2 removes it). Tuning the rule to
+  matter for a struggling player needs a wave change, left to Kyle.
+- **A new level 31 tip was one character over the 61-character limit**
+  (`src/game/keep/names.test.ts`); caught by `npm test` and shortened.
+- **First draft of the early-call test assumed the gate would not be hit**
+  during the long wave 1 with no towers; goblins reached it. The test now
+  checks only that the gate never rises in a wave.
+- **`npm run test:e2e -- <args>` drops the default `@nightly|@keep-cost`
+  filter** (scripts/test-e2e.ts), so the brief's command runs the nightly
+  tests too.
+- **The "no other Playwright run" check missed another checkout's run.**
+  `pgrep -f "playwright test"` does not match a run started as
+  `node .../@playwright/test/cli.js test`, so the first full `test:e2e`
+  overlapped a verifier's full run (load average above 50) and 15 unrelated
+  tests timed out or failed. It was stopped and rerun alone, checking for
+  both command lines.
+
+## 2026-12-10: gate mending, after verification
+
+- **"Mending NN%" was hidden on an upright phone in the new interface.**
+  The builder only looked at 960 x 580 and guessed phones would fit from a
+  string length. The plate fits its label symmetrically around the label's
+  centre, which sits 15 px left of the text area's middle, so the label had
+  about 164 px, not 200; with Inter loaded the fit hides rather than shrinks.
+  The label is now "Mending" (no percentage). Lesson: measure a new label in
+  the fit at every layout, with a browser test per phone size.
+- **A share that does not divide into 240 float steps mended for a 241st
+  tick** (about 1e-11 HP left). The break now counts its ticks and the last
+  one takes the remainder.
+- **My own wait loop matched itself:** `pgrep -f` on a pattern that is
+  also in the waiting shell's command line never reports "free". The wait
+  moved into a script file that greps `ps` for node processes only.
+
 ## 2026-12-09: citadel C6, moving water, glow and spray (level 31)
 
 Builder: Claude Opus 5.5, branch `citadel-c6`. Evidence and the owner's

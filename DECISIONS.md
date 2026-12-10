@@ -3085,3 +3085,102 @@ can change it; "Kyle" means Kyle decided.
   across-level checks are re-set when all five tiers exist. The painted
   Old Keep level 31 can no longer be reached; its checks are skipped.
 
+- **Decided (Kyle), 2026-12-09, after playing the grey level 31 build on
+  his iPhone:**
+  - Upright camera for level 31: "I like C the best unless the back area
+    is also in play. In that case, I like B better." The yard behind the
+    gate is in play (enemies walk 284 px of road there after the gate
+    breaks, and the bastion towers shoot into it), and camera c hides
+    part of it behind the gatehouse. By his rule the camera is b.
+    Coordinator: offered a variant of c that shows the yard; not built
+    unless he asks.
+  - "Yes to merge": pull request 81 (upright timber) merged at de40263.
+  - "Yes to push and open a pr": the level 31 work (`citadel-c1`) is
+    pushed and gets a pull request. Level 31 stays hidden from players.
+- **Observed (Kyle's iPhone, grey level 31 build, 2026-12-09):** with 40
+  enemies and 6 towers, 234k triangles, setting full (auto): median
+  frame 17.0 ms, 95th 25.0 ms, display 16.0 ms. Idle: median 17.0 ms,
+  95th 19.0 ms.
+- **Decided (Kyle), 2026-12-09:** "Go with the tuned C." Level 31's
+  upright camera is camera d (49 degrees above the horizon, 20 degree
+  lens, position (2277, 2075, 397), target (480, 0, 240)). This replaces
+  the earlier reading that his rule gave b. Known: no camera at 50
+  degrees or less shows the whole yard; d shows the last 114 px of the
+  284 px yard road (c showed 25 px, b about 150 px). The gatehouse is
+  not made shorter. The `&cam=` review switch is removed.
+- **Decided (Kyle), 2026-12-09:** "Yes, merge 82." Pull request 82 (level 31
+  on the citadel: rules, retune, grey 3D board, upright camera d) merged
+  at de7d84d. Level 31 stays hidden from players.
+- **Decided (Kyle), 2026-12-09, after citadel picture round five:** "Go
+  with A, make the yard road clearer, then build it." Level 31's art is
+  round five's look with the four houses inside the wall (option A).
+  The yard road behind the gate is drawn as clearly as the road outside.
+  Step C5 (the art in the game) starts. Round five measured level 31 at
+  about 755 KB, inside the size budget; no budget raise is asked for.
+- **Observed (Kyle's iPhone, level 31 with its art, 2026-12-09):**
+  sideways full, 40 enemies and 6 towers, 372k triangles: median 17.0 ms,
+  95th 26.0 ms. Full (auto): 355k, median 16.0, 95th 22.0; auto stepped
+  the grade off once. Upright, 22 enemies: 301k, median 17.0, 95th 19.0.
+- **Decided (Kyle), 2026-12-09:** level 31 gets its own sideways camera
+  for phones: "I agree with C" (36 degrees up, 18 degree lens). Reason:
+  on a short Safari screen (about 870 x 300) the shared camera cut a
+  build cell off the top and squeezed the gate and yard. Desktop and
+  tablets keep the shared camera. The `&lcam=` review switch is removed.
+  Coordinator: the wall still fills much of the left of the screen
+  sideways; offered a bolder view, not asked for.
+- **Decided (Kyle), 2026-12-09:** "Yes, push it and open a PR once the
+  recheck passes." The second recheck of step C5 (b26fea5, Sonnet) found
+  no must-fix and no should-fix; `citadel-c5` is pushed as pull request
+  83. Merging waits for his word.
+- **Decided (Kyle), 2026-12-09:** "Yes, merge 83." Pull request 83 (step C5:
+  level 31's art, its own sideways phone camera) merged at 2c57740. Level 31
+  stays hidden from players.
+- **Decided (Kyle), 2026-12-10, after the step C6 recordings:** the
+  waterfall beside the bridge stays ("Keep it, toned down"). The builder
+  added it, beyond the step's wording, so that water shows from the
+  sideways camera, where the ravine's near lip hides the stream. Its
+  brightness comes down. The quality setting behaves as built: light by
+  hand drops the spray; foam motion and flicker go by automatic stepping.
+- **Said by Kyle, 2026-12-10, after playing level 31 with its art and
+  effects:**
+  - Direction for levels 32 to 35: towers may be placed anywhere along
+    the road, not on a fixed set of cells; and towers should be able to
+    attack behind the wall better than on level 31. Level 31 itself may
+    keep its ten fixed cells.
+  - Idea, not yet scoped: the gate heals by itself from the end of a
+    wave until it is next attacked. Timing open. Coordinator: asked
+    whether it adds to the paid Repair or replaces it.
+  - The look of level 31 with water, glow and spray "is ok for now, the
+    newer update helped."
+- **Observed (Kyle's iPhone, level 31 with water, glow and spray,
+  citadel-c6 at ed4ccb4, 2026-12-10), setting full (auto):** sideways,
+  40 enemies and 5 towers, 327k triangles, grade on: median 19.0 ms,
+  95th 26.0 ms (before the effects: 17.0 and 26.0 at 372k). Upright, 40
+  enemies and 9 towers, 354k, grade stepped off: median 16.0, 95th 22.0.
+  Idle: 16.0 to 17.0 median, 18.0 95th. Coordinator: the effects cost
+  about 2 ms sideways on the phone, more than the Mac's 0.4 ms.
+- **Decided (Kyle), 2026-12-10:** "I think we should add the healing to
+  the paid Repair." The gate mends itself between waves on level 31 and
+  the paid Repair stays (`docs/SCOPE-v5.md`, "The gate mends itself
+  between waves"). Coordinator's choices inside that, told to Kyle: each
+  break mends at most a fixed share, because the break has no clock and
+  an uncapped rule would give a free full gate to anyone who waits; a
+  fallen gate does not mend; levels 32 to 35 get the rule when rebuilt.
+  Correction, told to Kyle: the paid Repair works only in the break
+  between waves, not during a wave as the coordinator had said.
+- **Agreed (Kyle), 2026-12-10:** build levels 32 to 35 in batches (grey
+  roads and rules for all four, then cameras, then art); cut the phone
+  cost of level 31's effects sideways after the verifier reports; make
+  the Repair button's "nothing to repair" state easier to read in the
+  closing step.
+
+## 2026-12-10: Level 31 effects are not the phone's 2 ms; Kyle likes the gate mending (Kyle's iPhone readings)
+
+- Observation, Kyle's iPhone, level 31 sideways, wave 1, build ec624ee with `&perf=1`:
+  effects on 17.0 ms median / 20.0 95th (370k triangles, grade off) and 18.0 / 29.0
+  (320k, grade on); effects off (`&fxoff=all`) 17.0 / 26.0 (416k, grade off) and
+  18.0 / 23.0 (323k, grade on). Medians match, so the water, glow and spray do not
+  cost a measurable frame time on the phone. No further cut is needed.
+- Kyle played the gate mending build (c9f1271) and said he likes it and the level.
+  The 0.1 share stays provisional until the level 31 closing step.
+- Who: readings and verdict by Kyle; reading of the numbers by the coordinator.

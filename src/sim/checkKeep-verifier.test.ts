@@ -13,6 +13,8 @@ import { LEVELS } from './levels';
  * and the Person bot keeps 17 lives, so Act Four's mean drops from 13.80
  * only to 13.20 (W7 needs 12.30). The across-level checks are re-set when
  * all five tiers exist. Before and after: docs/review/citadel-c1/balance.md.
+ * Since 2026-12-10 level 31's gate mends a share of 0.1 in each break; the
+ * misses and every row below are unchanged by it (docs/review/gate-mend/).
  */
 const MISSES = ['W2', 'W3', 'W7', 'W9'];
 
