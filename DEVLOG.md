@@ -11987,3 +11987,43 @@ What went wrong on the way:
 - Under the game's light the art came out about a third darker than in
   round five's Blender stills. Its two materials are drawn 1.3 times
   brighter; nothing else in the scene changed.
+
+## 2026-12-09: citadel C5 fix pass (verifier's findings)
+
+An independent verifier checked c507028
+(`docs/review/citadel-c5/verify-sonnet-c5-2026-12-09.md` on branch
+`citadel-c5-verify`). What had gone wrong:
+
+- **The cell-top sight test could not fail.** It counted points the grey
+  relief hid that the art showed, which is the wrong way round: a box laid
+  over a cell passed. It now counts, per cell, points the art hides that the
+  grey shows (at most 1 of 64: sideways, a merlon takes one corner point of
+  (13,5) while the grey hides a different one), and the art must show at
+  least as many as the grey. A 0.6 x 6 x 0.6 box over cell (12,6) now fails
+  it (29 points lost upright, 30 sideways); boxes over the road and the yard's
+  road fail the road and yard assertions. Each mutation was reverted.
+- **The yard's road was weaker than the road outside** (82% upright on
+  full). Two causes: a pale wash laid on it to offset the wall's shade, which
+  made it grey rather than warm, and the shade itself, cast by tier two's
+  walls and drums. The wash is gone, so the yard's road is painted as the
+  road outside, and copies standing on tier two no longer cast shadows. The
+  yard's road now reads plainer than the road outside (52.0 against 40.4
+  upright on full).
+- **A bright line across the yard at the tier-two cliff's foot.** The
+  painted ground is one texture seen from above, so tier one's turf at the
+  cliff's foot and tier two's lip share texels; tier two's turf was painted
+  pale from its very edge. It now starts 16 px inside the edge.
+- **Saw teeth in reach rings on terrace lips.** A reach disc laid over a lip
+  had triangles with corners above and below it, which stood up in front of
+  the lip's face. A disc now leaves out any triangle rising more than its
+  width (the ramps rise at most 0.65 of it). A unit test laid the Fire Pot's
+  reach at (24,8) and failed without the change (200 standing triangles).
+- **A pale streak in the wall-foot cell marks** (13,5) and (16,2): the snow
+  rim along the ravine's lip was painted over the cells. It is now kept off
+  cells, as the snow already was.
+- **Level 31 darker and hazier than round five** (board mean L* 42.8
+  against 52.9 upright). Citadel-only light now: the sky light 1.35 times
+  stronger, a low fill light from the camera's side, haze starting 1.6 times
+  further off, the art's pieces 1.1 and its ground 1.18 times brighter
+  (`src/game/look3d/citadel/look.ts`). The other boards draw pixel-identical
+  stills to main's.

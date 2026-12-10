@@ -2,44 +2,44 @@
   "upright": {
     "full": {
       "medianMs": 16.700000762939453,
-      "p95Ms": 17.600000381469727,
+      "p95Ms": 17.5,
       "graded": true,
       "quality": "full",
-      "trianglesMedian": 293569,
-      "trianglesMax": 293569,
-      "drawCallsMax": 318,
+      "trianglesMedian": 293024,
+      "trianglesMax": 293024,
+      "drawCallsMax": 314,
       "enemiesMin": 40
     },
     "light": {
       "medianMs": 16.700000762939453,
-      "p95Ms": 17.700000762939453,
+      "p95Ms": 17.399999618530273,
       "graded": false,
       "quality": "light",
-      "trianglesMedian": 280484,
-      "trianglesMax": 290866,
-      "drawCallsMax": 412,
+      "trianglesMedian": 279939,
+      "trianglesMax": 290321,
+      "drawCallsMax": 408,
       "enemiesMin": 40
     }
   },
   "sideways": {
     "full": {
       "medianMs": 16.700000762939453,
-      "p95Ms": 18,
+      "p95Ms": 18.600000381469727,
       "graded": true,
       "quality": "full",
-      "trianglesMedian": 319786,
-      "trianglesMax": 319786,
-      "drawCallsMax": 357,
+      "trianglesMedian": 319241,
+      "trianglesMax": 319241,
+      "drawCallsMax": 353,
       "enemiesMin": 40
     },
     "light": {
-      "medianMs": 16.600000381469727,
-      "p95Ms": 18.399999618530273,
+      "medianMs": 16.700000762939453,
+      "p95Ms": 18.5,
       "graded": false,
       "quality": "light",
-      "trianglesMedian": 302741,
-      "trianglesMax": 313123,
-      "drawCallsMax": 451,
+      "trianglesMedian": 302196,
+      "trianglesMax": 312578,
+      "drawCallsMax": 447,
       "enemiesMin": 40
     }
   }

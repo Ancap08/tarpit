@@ -31,6 +31,7 @@ def points():
             if sx + sy > 812 and abs(R.height_at(sx, sy) - h) < 0.5:
                 turf.append((sx, sy, h))
     # The wall's outer face along the yard (x + y = 588 is its line; the face is 0.4 cell out), half way up.
+    wall = []
     for t in range(80, 420, 10):
         x, y = t, 588 - t
         wall.append((x + 9, y + 9, R.PLATEAU + 32))
