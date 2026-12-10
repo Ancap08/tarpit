@@ -4,7 +4,7 @@ import { ENEMY_STATS } from '../src/sim/enemies';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { distanceOnRoad } from '../src/sim/roads';
 import { LEVEL_STORY } from '../src/game/names';
-import { ACT_THREE_IDS, keepId, oldKeepId } from './campaignOrder';
+import { ACT_THREE_IDS, keepId, NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 import { checkLabel } from './hudButtonLabels';
 import { waitForGame } from './painted';
 import { rectPage } from './phone';
@@ -16,18 +16,20 @@ async function capture(page: Page, name: string) {
   if (review) await page.screenshot({ path: `${review}/390x844-${name}.png`, scale: 'css' });
 }
 
-// The first level still on the Old Keep (35 since step T2) and its sky's plates; the strike is the night storm's.
-const OLD_FIRST = KEEP_LEVELS.find(level => level.id === oldKeepId(1))!;
-const STORM = OLD_FIRST.keepSky === 'night storm';
-const SKY = `sky-${STORM ? 'night' : OLD_FIRST.keepSky}-half.webp`;
+// The level on the Old Keep, if any, and its sky's plates; the strike is the night storm's. Since step T3 there is
+// none: the painted siege gate and the two-road fan have no route (the exhibition, ?keep=1, draws neither).
+const OLD_LEVEL = KEEP_LEVELS.find(level => level.id === OLD_KEEP_LEVEL);
+const STORM = OLD_LEVEL?.keepSky === 'night storm';
+const SKY = `sky-${STORM ? 'night' : OLD_LEVEL?.keepSky}-half.webp`;
 
 test('the painted outer gate follows the blocker through damage, repair and breach', async ({ page }) => {
+  test.skip(!OLD_LEVEL, NO_OLD_KEEP);
   const plates: string[] = [];
   page.on('request', request => {
     const name = new URL(request.url()).pathname.split('/').at(-1)!;
     if (request.url().includes('/assets/keep/') && name.endsWith('.webp')) plates.push(name);
   });
-  await page.goto(`/?test=1&act3=1&keep=${oldKeepId(1)}`);
+  await page.goto(`/?test=1&act3=1&keep=${OLD_KEEP_LEVEL}`);
   await page.waitForFunction(() => !!window.__tarpit?.keep?.());
   expect(plates).toEqual(expect.arrayContaining(['siege-portrait-half.webp', SKY, ...(STORM ? ['strike-half.webp'] : [])]));
   expect(plates.every(name => name.endsWith('-half.webp') && !name.includes('-wide'))).toBe(true);
@@ -67,9 +69,10 @@ test('the painted outer gate follows the blocker through damage, repair and brea
 });
 
 test('a full two-road gate renders an ID-stable fan at its true contact point', async ({ page }) => {
-  const { map, gate } = createGame({ level: KEEP_LEVELS.find(level => level.id === oldKeepId(1))! });
+  test.skip(!OLD_LEVEL, NO_OLD_KEEP);
+  const { map, gate } = createGame({ level: OLD_LEVEL! });
   const sill = { east: distanceOnRoad(map, 'east', gate!)!, west: distanceOnRoad(map, 'west', gate!)! };
-  await page.goto(`/?test=1&act3=1&keep=${oldKeepId(1)}`);
+  await page.goto(`/?test=1&act3=1&keep=${OLD_KEEP_LEVEL}`);
   await page.waitForFunction(() => window.__tarpit?.keep?.());
   const proof = await page.evaluate(sill => {
     const scene = window.__tarpit!.game.scene.getScene('game') as GameScene;
@@ -201,12 +204,15 @@ test('the actual finale groups put the Ram at the gate and the King in the yard'
 });
 
 test('a private win shows the reply, saves nothing and offers another play of the same level', async ({ page }) => {
+  // A private (?keep=) visit to an Old Keep level. Since step T3 none is left: ?keep=32 to 35 open the tier levels,
+  // which save a win like a campaign visit (docs/review/citadel-tiers/t3/README.md, open items).
+  test.skip(!OLD_LEVEL, NO_OLD_KEEP);
   test.setTimeout(120_000);
   await page.addInitScript(() => {
     localStorage.setItem('tarpit.campaign', '{"v":2,"stars":{"1":3}}');
     localStorage.setItem('tarpit.seenTips', '["1"]');
   });
-  const second = oldKeepId(1);
+  const second = OLD_KEEP_LEVEL!;
   await page.goto(`/?test=1&keep=${second}`);
   await waitForGame(page);
   const storage = () => page.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).sort()));
@@ -225,7 +231,9 @@ test('a private win shows the reply, saves nothing and offers another play of th
   });
   expect(await page.evaluate(() => window.__tarpit!.state!().level!.id)).toBe(second);
   expect(await storage()).toEqual(before);
+});
 
+test('neither a number past the Keep range nor an Act Three number opens the Keep', async ({ page }) => {
   // Neither a number past the Keep's old range nor the old numbers themselves, now Act Three's, select it.
   for (const id of [26, ...ACT_THREE_IDS]) {
     await page.goto(`/?test=1&keep=${id}`);

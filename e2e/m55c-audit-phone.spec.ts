@@ -3,9 +3,9 @@ import { press } from './campaign';
 import { collectTexts, measureContrast, type TextRecord } from './m55cAudit';
 import { waitForFirstScreen } from './title';
 import { onScreen } from './campaignScreens';
-import { openTierTwo } from './citadelTwo';
+import { openTierTwo, TIERS } from './citadelTwo';
 import { CAMPAIGN_ACTS, levelAct } from '../src/game/ui/campaignMap';
-import { ACT_THREE_IDS, OLD_KEEP_IDS, keepId, oldKeepId } from './campaignOrder';
+import { ACT_THREE_IDS, keepId, FINALE, NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 
 // Milestone 55c verifier. Everything is enumerated from the live scene at the
 // primary phone size (390 x 656, Safari with its bars, DPR 3, ?ui=new), not
@@ -100,17 +100,17 @@ for (const id of [1, 11, 20]) {
   });
 }
 
-// Levels 31 to 34 are played on the citadel's tiers and the ?keep= link opens them there (steps T1 and T2).
-for (const id of OLD_KEEP_IDS) {
-  test(`Old Keep level ${id}: type, targets and contrast at 390x656`, async ({ page, context }) => {
-    const decoder = context.pages().find(p => p !== page)!;
-    await decoder.goto('about:blank');
-    await page.goto(`/?test=1&ui=new&keep=${id}`);
-    await onScreen(page, 'game');
-    await page.waitForTimeout(1500);
-    await audit(page, decoder, `keep ${id} setup`);
-  });
-}
+// The Old Keep level's siege screen, if any: since step T3 every Keep level is on the citadel's tiers (level 35 is
+// audited on tier five below) and the exhibition (?keep=1) has the older interface, so this skips.
+test('Old Keep level: type, targets and contrast at 390x656', async ({ page, context }) => {
+  test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
+  const decoder = context.pages().find(p => p !== page)!;
+  await decoder.goto('about:blank');
+  await page.goto(`/?test=1&ui=new&keep=${OLD_KEEP_LEVEL}`);
+  await onScreen(page, 'game');
+  await page.waitForTimeout(1500);
+  await audit(page, decoder, `keep ${OLD_KEEP_LEVEL} setup`);
+});
 
 // Level 32 on the citadel's tier two (step T1 fix round): its setup, and a wave with both pillow windows lit.
 // Known and shared with level 31 on the citadel's new interface (measured 2026-12-10, level 31 the same):
@@ -132,17 +132,19 @@ test('level 32 (Feather Beds): type, targets and contrast at 390x656', async ({ 
   await audit(page, decoder, 'level 32 wave', { skipTexts: CITADEL_KNOWN });
 });
 
-test(`Old Keep level ${oldKeepId(1)}: the CONDEMNED sign text is at least 11 CSS px at 390x656`, async ({ page, context }) => {
+// Level 35 on tier five (step T3), with level 32's known citadel contrast exceptions.
+test(`level ${FINALE} (Citadel V): type, targets and contrast at 390x656`, async ({ page, context }) => {
   const decoder = context.pages().find(p => p !== page)!;
   await decoder.goto('about:blank');
-  await page.goto(`/?test=1&ui=new&keep=${oldKeepId(1)}`);
-  await onScreen(page, 'game');
+  await openTierTwo(page, true, '&look=classic&ui=new', TIERS[35]);
   await page.waitForTimeout(1500);
-  await audit(page, decoder, `keep ${oldKeepId(1)} setup`);
+  await audit(page, decoder, `level ${FINALE} setup`, { skipTexts: CITADEL_KNOWN });
 });
 
 test('Old Keep road banners show the approaching groups without tap targets', async ({ page }) => {
-  for (const id of OLD_KEEP_IDS) {
+  // The siege screens' road banners: the citadel's tiers show the ordinary next-wave line instead.
+  test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
+  for (const id of [OLD_KEEP_LEVEL]) {
     await page.goto(`/?test=1&ui=new&keep=${id}`);
     await onScreen(page, 'game');
     const { texts, targets } = await collectTexts(page);

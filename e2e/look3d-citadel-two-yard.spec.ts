@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { deltaE } from '../src/game/look3d/contrast';
 import { pathLength, positionAlongPath, TIER_BOARDS, TIER_HEIGHTS, type TierBoard } from '../src/sim';
+import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { api } from './campaign';
 import { openTierTwo, stillTwo, TIERS, type TierCase } from './citadelTwo';
 
@@ -26,6 +27,8 @@ const YARDS: readonly YardCase[] = [
   yardCase(TIERS[32], [[724, 1004], [1140, 1300]]),
   yardCase(TIERS[33], [[440, 620], [760, 1100]]),
   yardCase(TIERS[34], [[500, 876], [1012, 1100]]),
+  // Step T3: level 35's only level run outside is the middle shelf's (its berm's run is the siege ramp), less the east road's join.
+  yardCase(TIERS[35], [[460, 640], [700, 860]]),
 ];
 
 async function open3d(page: Page, touch: boolean, tier: TierCase): Promise<void> {
@@ -179,8 +182,10 @@ const PIN = { yard: { full: 32, light: 26 }, outside: { full: 22, light: 18 }, s
  */
 const STORM_PIN = { yard: { full: 23, light: 19 }, outside: { full: 23, light: 20 }, stone: { full: 30, light: 24 } } as const;
 const HIDDEN: Record<string, number> = { desktop: 0, upright: 0, sideways: 0, 'small sideways': 0 };
-// Level 33 has level 32's houses and yard: the same 6 upright.
-const UNDER_WINDOW: Record<string, number> = { '32 upright': 6, '33 upright': 6 };
+// Levels 33 and 35 have level 32's houses and yard: the same 6 upright.
+const UNDER_WINDOW: Record<string, number> = { '32 upright': 6, '33 upright': 6, '35 upright': 6 };
+/** True for a level under the night storm's grading (33 and 34); 32 (dusk) and 35 (dawn) have the day's. */
+const storm = (y: YardCase) => KEEP_LEVELS.find((level) => level.id === y.tier.id)!.keepSky === 'night storm';
 /** The yard's depth on the page, CSS px, at least (measured 81 at 844 x 390 and 74 at 667 x 375; 78 on the desktop, 115 upright). */
 const DEEP: Record<string, number> = { sideways: 60, 'small sideways': 60 };
 
@@ -199,13 +204,13 @@ for (const y of YARDS) for (const [name, viewport, touch] of VIEWS) {
         expect(c.samples.yard).toBeGreaterThan(20);
         expect(c.samples.outside).toBeGreaterThan(10);
         expect(c.samples.stone).toBeGreaterThan(20);
-        const pin = y.tier.id === 32 ? PIN : STORM_PIN;
+        const pin = storm(y) ? STORM_PIN : PIN;
         expect(c.stone).toBeGreaterThanOrEqual(pin.stone[setting]);
         expect(c.yard).toBeGreaterThanOrEqual(pin.yard[setting]);
         expect(c.outside).toBeGreaterThanOrEqual(pin.outside[setting]);
         // The yard's road reads at least as plainly as the road outside the wall, as on level 31 (under the storm, on
         // the full setting).
-        if (y.tier.id === 32 || setting === 'full') expect(c.yard).toBeGreaterThanOrEqual(c.outside);
+        if (!storm(y) || setting === 'full') expect(c.yard).toBeGreaterThanOrEqual(c.outside);
       }
       const v = await yardInView(page, y);
       console.log(`YARD view ${y.tier.id} ${name}: ${JSON.stringify(v)}`);

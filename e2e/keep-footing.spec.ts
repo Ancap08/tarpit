@@ -8,6 +8,12 @@ import { KEEP_LEVELS } from '../src/sim/keepLevels';
 // levels 33 and 34 moved to the citadel's tiers).
 const STORM_LEVEL = KEEP_LEVELS.find(level => level.map === 'keep' && level.keepSky === 'night storm')?.id;
 
+// The gate footing (paving, apron, portrait camera listener) is drawn only for an Old Keep level with a sky. Since
+// step T3 every Keep level is on the citadel's tiers and the exhibition (?keep=1) has no sky, so no route draws it:
+// these checks skip until a level returns to the Old Keep (docs/review/citadel-tiers/t3/README.md lists them).
+const onOldKeep = (id: number) => KEEP_LEVELS.some(level => level.id === id && level.map === 'keep');
+const NO_FOOTING = 'no level draws the Old Keep gate footing since citadel step T3';
+
 async function openKeep(page: Page, level: number, still = true, ui = 'new'): Promise<void> {
   await page.goto(`/?${still ? 'test=1&' : ''}ui=${ui}&owner=1&keep=${level}`);
   await page.waitForFunction(() => !!window.__tarpit?.keep?.());
@@ -97,6 +103,7 @@ async function footingPixels(page: Page, route: number[][]) {
 for (const { name, width, height } of views) {
   for (const level of levels) for (const ui of ['new', 'old']) {
     test(`level ${level} ${name}, ${ui} interface: the inbound paving reaches the sill over broken rock`, async ({ page }) => {
+      test.skip(!onOldKeep(level), NO_FOOTING);
       await page.setViewportSize({ width, height });
       await openKeep(page, level, true, ui);
       const { darkest, straight } = await footingPixels(page, approaches[name][level]);
@@ -177,6 +184,7 @@ async function traceFooting(page: Page, wave: boolean): Promise<void> {
 
 for (const level of levels) for (const ui of ['new', 'old']) {
   test(`level ${level} live landscape opening keeps the apron registered (${ui} interface)`, async ({ page }) => {
+    test.skip(!onOldKeep(level), NO_FOOTING);
     await page.setViewportSize({ width: 1280, height: 800 });
     await traceFooting(page, false);
     await openKeep(page, level, false, ui);
@@ -190,6 +198,7 @@ for (const level of levels) for (const ui of ['new', 'old']) {
 
   for (const height of [844, 656]) {
     test(`level ${level} at 390×${height} keeps the apron registered as the battle camera scales (${ui} interface)`, async ({ page }) => {
+      test.skip(!onOldKeep(level), NO_FOOTING);
       await page.setViewportSize({ width: 390, height });
       await traceFooting(page, true);
       await openKeep(page, level, false, ui);
@@ -207,6 +216,7 @@ for (const level of levels) for (const ui of ['new', 'old']) {
 }
 
 test('leaving the portrait keep removes its camera listener', async ({ page }) => {
+  test.skip(!onOldKeep(keepId(5)), NO_FOOTING);
   await page.setViewportSize({ width: 390, height: 844 });
   await openKeep(page, keepId(5));
   const removed = await page.evaluate(async () => {

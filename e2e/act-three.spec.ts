@@ -2,21 +2,24 @@ import { expect, test } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
 import { actThreeFit, actThreeFlow } from './actThree';
 import { press } from './campaign';
-import { oldKeepId } from './campaignOrder';
+import { NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 
 actThreeFit([{ width: 960, height: 580 }], false);
 actThreeFlow(false);
 
 test('a keg at the farthest drawn foot hits the held crowd and matches the aim preview', async ({ page }) => {
-  await page.goto(`/?test=1&act3=1&keep=${oldKeepId(1)}`);
+  // The held crowd's fan at the Old Keep's painted siege gate. No level has it since step T3 (on tier five, in
+  // Classic, the same crowd's farthest foot is 152 px out; the exhibition draws a narrower crowd, under 35 px).
+  test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
+  await page.goto(`/?test=1&act3=1&keep=${OLD_KEEP_LEVEL}`);
   await onScreen(page, 'game');
   const { point, farthest, positions, replay } = await page.evaluate(() => {
     const api = window.__tarpit!;
     const scene = api.game.scene.getScene('game') as GameScene;
     const state = api.state!();
     api.startWave!();
-    state.spawnedPerGroup = state.level!.waves[0].groups.map(group => group.count);
+    state.spawnedPerGroup = (state.level?.waves ?? state.fixedWaves!)[0].groups.map(group => group.count);
     state.enemies = Array.from({ length: 60 }, (_, id) => ({
       id, type: 'troll', road: 'east', hp: 950, distance: state.gate!.distance, slow: 0, slowTicksLeft: 0,
     }));

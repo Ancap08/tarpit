@@ -3,7 +3,7 @@
 // judge that they can be seen, hit and understood, not that they are pretty.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
-import { keepId } from './campaignOrder';
+import { NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 
 const OLD_KEEP_LEVELS = KEEP_LEVELS.filter(level => level.map === 'keep');
 import { platformWideFactor, useTallFontMetrics, useWideFontMetrics } from './campaignFont';
@@ -322,8 +322,10 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
 
   if (clean) {
     for (const height of heights) test(`Repair quotes its price and the breach shows the last stand countdown (${height ?? 'project size'})`, async ({ page }, info) => {
+      // The Old Keep's siege HUD labels (Gate fallen inside the gate button): no level has them since step T3.
+      test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
       if (height) await page.setViewportSize({ width: 390, height });
-      await open(page, keepId(5), 'wide', true);
+      await open(page, OLD_KEEP_LEVEL!, 'wide', true);
       await page.evaluate(() => {
         const api = window.__tarpit!;
         const state = api.state!();

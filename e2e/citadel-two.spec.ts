@@ -23,7 +23,8 @@ test('level 32 on tier two in Classic, by mouse', async ({ page }) => {
 
 // Step T2: levels 33 and 34 the same, on tiers three and four; the next-wave line names both roads, and the
 // Royal Survey and Quartering act on wall spots.
-for (const tier of [TIERS[33], TIERS[34]]) {
+// Step T3: level 35 too, on tier five.
+for (const tier of [TIERS[33], TIERS[34], TIERS[35]]) {
   test(`level ${tier.id} on its tier in Classic, by mouse`, async ({ page }) => {
     const errors = watch(page);
     await openTierTwo(page, false, '&look=classic', tier);

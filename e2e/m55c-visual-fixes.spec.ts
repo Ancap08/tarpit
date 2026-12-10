@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
-import { CITADEL_TWO_WALL_SPOTS, type Cell, type Rect } from '../src/sim';
+import { CITADEL_FIVE_WALL_SPOTS, CITADEL_TWO_WALL_SPOTS, type Cell, type Rect } from '../src/sim';
 import { SIEGE_TEXT } from '../src/game/names';
 import { mapPress, press } from './campaign';
-import { OLD_KEEP_IDS, oldKeepId, keepId } from './campaignOrder';
+import { FINALE, NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 import { waitForTitle } from './title';
-import { openTierTwo } from './citadelTwo';
+import { openTierTwo, TIERS } from './citadelTwo';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 
 // The Old Keep level with the Royal Survey, if any (since step T2 none: level 33 moved to tier three, where
@@ -30,7 +30,9 @@ for (const viewport of viewports) {
 
     for (const keep of [false, true]) {
       test(`reward, pause and result cover the field on ${keep ? 'Old Keep' : 'Meadow'}`, async ({ page }) => {
-        await page.goto('/?test=1&ui=new' + (keep ? `&keep=${oldKeepId(1)}` : ''));
+        // The Old Keep's siege frame: no level has it since step T3 (the exhibition has the older frame).
+        test.skip(keep && OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
+        await page.goto('/?test=1&ui=new' + (keep ? `&keep=${OLD_KEEP_LEVEL}` : ''));
         if (!keep) {
           await waitForTitle(page);
           await press(page, 'title:play', touch);
@@ -83,8 +85,9 @@ for (const viewport of viewports) {
     }
 
     test('boss entrance darkens the full field on Meadow and Old Keep', async ({ page }) => {
-      for (const keep of [false, true]) {
-        await page.goto('/?ui=new&renderer=canvas' + (keep ? `&keep=${keepId(5)}` : ''));
+      // The Old Keep half has no level since step T3 (NO_OLD_KEEP): only Meadow is checked then.
+      for (const keep of OLD_KEEP_LEVEL === undefined ? [false] : [false, true]) {
+        await page.goto('/?ui=new&renderer=canvas' + (keep ? `&keep=${OLD_KEEP_LEVEL}` : ''));
         if (!keep) {
           await waitForTitle(page);
           await press(page, 'title:play', touch);
@@ -149,15 +152,18 @@ for (const viewport of viewports) {
 
     // The Keep link opens the Old Keep levels; levels 31 and 32 are played on the citadel's tiers. Level 32's
     // wall sites are tier two's four wall spots, among cells open almost everywhere (step T1 fix round).
-    const levels: { id: number; open(page: Page): Promise<void>; sites?: readonly Cell[] }[] = [
-      ...OLD_KEEP_IDS.map(id => ({ id, open: async (page: Page) => {
-        await page.goto(`/?test=1&ui=new&keep=${id}`);
+    // The Old Keep level's wall sites, if any (none since step T3), and the tiers' wall spots: level 32's four and
+    // level 35's six (tier five, step T3).
+    const levels: { name: string; open(page: Page): Promise<void>; sites?: readonly Cell[] }[] = [
+      ...(OLD_KEEP_LEVEL === undefined ? [] : [{ name: `level ${OLD_KEEP_LEVEL}`, open: async (page: Page) => {
+        await page.goto(`/?test=1&ui=new&keep=${OLD_KEEP_LEVEL}`);
         await onScreen(page, 'game');
-      } })),
-      { id: 32, open: (page: Page) => openTierTwo(page, touch, '&look=classic&ui=new'), sites: CITADEL_TWO_WALL_SPOTS },
+      } }]),
+      { name: 'level 32', open: (page: Page) => openTierTwo(page, touch, '&look=classic&ui=new'), sites: CITADEL_TWO_WALL_SPOTS },
+      { name: `level ${FINALE}`, open: (page: Page) => openTierTwo(page, touch, '&look=classic&ui=new', TIERS[35]), sites: CITADEL_FIVE_WALL_SPOTS },
     ];
-    for (const { id, open, sites: given } of levels) {
-      test(`level ${id}: tower drawers clear siege controls at every wall site`, async ({ page }) => {
+    for (const { name, open, sites: given } of levels) {
+      test(`${name}: tower drawers clear siege controls at every wall site`, async ({ page }) => {
         await open(page);
         const first = await page.evaluate((given) => {
           const t = window.__tarpit!;
@@ -227,8 +233,8 @@ for (const viewport of viewports) {
           const { panel, mode, watch, windows, quartering, lastStand } = sample;
           // On the citadel's tiers the pillow windows' buttons step aside while a drawer is open, as on level 31
           // (GameScene: no siege drawer off the Old Keep), so the drawer has only the gate pair to clear.
-          const shownWindows = id === 32 ? 0 : windows;
-          if (id === 32) expect(watch.filter(([key]) => key.startsWith('window:')), `${name}: windows hidden under a drawer`).toEqual([]);
+          const shownWindows = given ? 0 : windows;
+          if (given) expect(watch.filter(([key]) => key.startsWith('window:')), `${name}: windows hidden under a drawer`).toEqual([]);
           expect(watch.map(([key]) => key), name).toEqual(expect.arrayContaining([
             'gate', ...(mode === 'last stand' ? [] : ['repair']),
             ...Array.from({ length: shownWindows }, (_, i) => `window:${i}`), ...(quartering ? ['wallSite'] : []),

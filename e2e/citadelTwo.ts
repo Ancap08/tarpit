@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { GameScene } from '../src/game/GameScene';
-import { buildableCells, cellFromKey, CITADEL_FOUR, CITADEL_THREE, CITADEL_TWO, CITADEL_TWO_WALL_SPOTS, type Cell, type MapDef } from '../src/sim';
+import { buildableCells, cellFromKey, CITADEL_FIVE, CITADEL_FOUR, CITADEL_THREE, CITADEL_TWO, CITADEL_TWO_WALL_SPOTS, type Cell, type MapDef } from '../src/sim';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { api, mapPress, press } from './campaign';
 import { through } from './actThreePass';
@@ -10,7 +10,7 @@ import { waitForFirstScreen } from './title';
 
 // Step T1 of the citadel's tiers: level 32 (Feather Beds) on tier two's own
 // board, reached through the campaign with every earlier level won. Step T2:
-// levels 33 and 34 on tiers three and four, by the same helpers (TIERS).
+// levels 33 and 34 on tiers three and four, by the same helpers (TIERS); step T3: level 35 on tier five.
 
 export const TIER_TWO_LEVEL = KEEP_LEVELS[1];
 /** An open cell on the berm at the wall's foot, one on the middle shelf, one on the yard shelf inside the wall, and a wall spot. */
@@ -23,7 +23,7 @@ export const REFUSED = [{ col: 3, row: 10 }, { col: 27, row: 9 }, { col: 9, row:
 
 /** One upper tier's level for the browser tests: its board, the cells they build on, and its pillow window's stretch. */
 export interface TierCase {
-  id: 32 | 33 | 34;
+  id: 32 | 33 | 34 | 35;
   map: MapDef;
   /** Open ground on the berm, the middle shelf and the yard shelf, and a wall spot no tax holds. */
   berm: Cell; shelf: Cell; yard: Cell; spot: Cell;
@@ -35,12 +35,15 @@ export interface TierCase {
   taxed: readonly Cell[];
 }
 
-export const TIERS: Readonly<Record<32 | 33 | 34, TierCase>> = {
+export const TIERS: Readonly<Record<32 | 33 | 34 | 35, TierCase>> = {
   32: { id: 32, map: CITADEL_TWO, berm: OPEN_BERM, shelf: OPEN_SHELF, yard: OPEN_YARD, spot: WALL_SPOT, refused: REFUSED, window: 1300, taxed: [] },
   33: { id: 33, map: CITADEL_THREE, berm: { col: 5, row: 9 }, shelf: { col: 23, row: 12 }, yard: { col: 14, row: 1 }, spot: { col: 13, row: 6 },
     refused: [{ col: 12, row: 10 }, { col: 14, row: 12 }, { col: 9, row: 1 }], window: 1000, taxed: [{ col: 10, row: 6 }, { col: 19, row: 6 }] },
   34: { id: 34, map: CITADEL_FOUR, berm: { col: 8, row: 8 }, shelf: { col: 15, row: 12 }, yard: { col: 25, row: 3 }, spot: { col: 19, row: 6 },
     refused: [{ col: 8, row: 10 }, { col: 2, row: 9 }, { col: 15, row: 1 }], window: 1000, taxed: [{ col: 16, row: 6 }] },
+  // Window 0's stretch is the siege ramp (992 to 1,360 px of the west road).
+  35: { id: 35, map: CITADEL_FIVE, berm: { col: 12, row: 8 }, shelf: { col: 14, row: 12 }, yard: { col: 14, row: 1 }, spot: { col: 13, row: 6 },
+    refused: [{ col: 5, row: 10 }, { col: 28, row: 9 }, { col: 9, row: 1 }], window: 1150, taxed: [] },
 };
 
 /** The level's card, then the board. `query` picks the look (Classic by default; '' with a stored 3D look). */
@@ -50,7 +53,7 @@ export async function openTierTwo(page: Page, touch = false, query = '&look=clas
   await page.evaluate(progress => {
     localStorage.setItem('tarpit.seenBroadsides', '["opening","secondAct","ending"]');
     localStorage.setItem('tarpit.seenSiegeBroadsides', '["thirdAct","fourthAct"]');
-    localStorage.setItem('tarpit.seenSiegeTips', '[31,32,33,34]');
+    localStorage.setItem('tarpit.seenSiegeTips', '[31,32,33,34,35]');
     window.__tarpit!.setCampaignProgress!(progress);
   }, through(tier.id - 1));
   await press(page, 'title:campaign', touch);
@@ -219,7 +222,7 @@ export async function stillTwo(page: Page, name: string, tier: TierCase = TIERS[
   if (!process.env.CITADEL_REVIEW) return;
   const { width, height } = page.viewportSize()!;
   await page.waitForTimeout(300);
-  const where = tier.id === 32 ? 'docs/review/citadel-tiers/t1/' : `docs/review/citadel-tiers/t2/${tier.id}-`;
+  const where = tier.id === 32 ? 'docs/review/citadel-tiers/t1/' : `docs/review/citadel-tiers/${tier.id === 35 ? 't3' : 't2'}/${tier.id}-`;
   await page.screenshot({ path: `${where}${name}-${width}x${height}.png` });
 }
 
