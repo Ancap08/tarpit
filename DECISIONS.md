@@ -3320,3 +3320,13 @@ can change it; "Kyle" means Kyle decided.
   map and siege code are removed in the closing step; level 33's wall spots are
   reworked for the Royal Survey; level 35's preview wording is shortened.
 - Who: Kyle decided; the coordinator wrote the scope.
+
+## 2026-12-11: Standing approval to merge this batch's green pull requests
+
+- Kyle's decision: "Yes, standing OK to merge green PRs for this batch."
+- Scope: pull requests for citadel batch one (levels 32 to 35 in grey) and the
+  finishing batch (cameras, art, effects and sound, close) for levels 31 to 35.
+- Conditions the coordinator keeps: CI green, a different model has checked the
+  work, and the levels stay hidden behind the owner's link.
+- It does not cover the next 30 levels, making any level public, or new
+  dependencies. Those still need Kyle's word.
