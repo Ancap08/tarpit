@@ -3303,3 +3303,45 @@ can change it; "Kyle" means Kyle decided.
   390x844) because it sits between an open wall spot and the gate's passage;
   pinned in a test. Coordinator's choice: fix with the closer upright camera in
   the camera batch, not by overlapping the passage or moving the tax again.
+
+## 2026-12-11: Batch one accepted; the citadel is finished hands-off; 30 more levels to follow
+
+- Kyle played levels 32 to 35 tuned (`citadel-tiers` at afecd2c7): "Yes these
+  levels are fine for now ... let's get these finished up so we can move on to
+  other levels. I want to do 3 more sets of 10 levels". The coordinator read the
+  "yes" as the answer to "whether to push this as a pull request"; merging still
+  needs Kyle's word.
+- Kyle: "Yes, let's finish them now, hands off ... then we can come back to
+  these levels at a later time if needed". Cameras, art, effects, sound and
+  level 31's closing step become one finishing batch, scoped at the end of
+  `docs/SCOPE-v5.md`. Kyle sees it once, at the end. Planning of the next 30
+  levels (three sets of ten) starts in parallel, pictures and options first.
+- Coordinator's choices in that scope, for Kyle to overrule: the unused Old Keep
+  map and siege code are removed in the closing step; level 33's wall spots are
+  reworked for the Royal Survey; level 35's preview wording is shortened.
+- Who: Kyle decided; the coordinator wrote the scope.
+
+## 2026-12-11: Standing approval to merge this batch's green pull requests
+
+- Kyle's decision: "Yes, standing OK to merge green PRs for this batch."
+- Scope: pull requests for citadel batch one (levels 32 to 35 in grey) and the
+  finishing batch (cameras, art, effects and sound, close) for levels 31 to 35.
+- Conditions the coordinator keeps: CI green, a different model has checked the
+  work, and the levels stay hidden behind the owner's link.
+- It does not cover the next 30 levels, making any level public, or new
+  dependencies. Those still need Kyle's word.
+
+## 2026-12-11: Batch one merged with main and checked before its pull request
+
+- Observation: merge 1f313295 brings main (level 31 water, glow and spray) into
+  `citadel-tiers`. Checks on that commit, run by the coordinator: lint,
+  typecheck, build and size check pass; 4,240 unit tests pass; `npm run sim`
+  output identical to before the merge; `npm run test:e2e` exit 0 (2,756
+  passed, 125 skipped); `npm run test:3d` exit 0 (358 passed, 1 skipped).
+- Observation: a different model read the merge and commit afecd2c7. No
+  must-fix. Neither side's changes were lost, level 31 matches main, and
+  levels 32 to 35 build no ambience.
+- For the finishing batch close (F4), from that review: add a price check for
+  level 33's Survey marks; test the tax-mark tap areas at 360x640 and 414x896;
+  make level 34's size exception two-sided so a fix cannot pass silently;
+  check the tap areas are rebuilt on rotation.
