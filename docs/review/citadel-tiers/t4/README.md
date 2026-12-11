@@ -167,6 +167,11 @@ W13, W14, W15 pass. Misses:
 
 `npm run sim` and level 31's `checkKeep` row are identical to before.
 
+Tune A also put a Harpy flight in 35's wave 1, so the upright preview reads
+"Next: East 31 Collector, 4 Harpy · West 30 Collector" on two lines; at
+390 x 664 it fell to 10 CSS px. Two-line siege previews now close up by
+2 px and keep 20 px (`153f9cad`).
+
 ## The conflicts
 
 1. **34: the Good bot holding the gate (W3) against one road losing (W6).**
