@@ -986,10 +986,13 @@ export class BoardView {
     const gate = state.gate;
     if (!gate) return;
     const walkers = [];
+    // The gate's distance along each road, once a frame per road (a horde shares two or three).
+    const gateOn = new Map<string | undefined, number | undefined>();
     for (const enemy of state.enemies) {
       const figure = this.enemies.get(enemy.id);
       if (!figure) continue;
-      walkers.push({ id: enemy.id, distance: between(figure.before, figure.distance, alpha), gateAt: distanceOnRoad(this.map, enemy.road, gate), flying: ENEMY_STATS[enemy.type].flying, figure });
+      if (!gateOn.has(enemy.road)) gateOn.set(enemy.road, distanceOnRoad(this.map, enemy.road, gate));
+      walkers.push({ id: enemy.id, distance: between(figure.before, figure.distance, alpha), gateAt: gateOn.get(enemy.road), flying: ENEMY_STATS[enemy.type].flying, figure });
     }
     const places = this.crowd.places(walkers, gate.hp > 0);
     for (const w of walkers) follow(w.figure.queued, w.distance, w.gateAt, places.get(w.id), dt);
