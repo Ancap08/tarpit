@@ -12304,7 +12304,14 @@ An independent verifier checked c507028
   44 px tax chips are fixed; the one open finding (the upright gate plate on
   33 and 35) is now named by level, height and mode and asserted where it is
   filtered. The chip's first reach measured 41.4 px: the scale manager's
-  `displayScale` lagged the page's fit when the scene was made.
+  `displayScale` lagged the page's fit when the scene was made. The first
+  full 3D run then found the tap area over open cells and the yard road in
+  the 3D look (24 failures): a free row's box in perspective reaches past its
+  cell. The tap area is now cut at other open cells' drawn corners.
+- **Two full e2e runs exited 1 on 3D light and draw-call measures**
+  (`look3d-world`, `look3d-part-a`, a different test each time) with the
+  machine's load average near 10; both specs pass alone, in `test:3d`, and
+  in a third full run.
 - **T4 stopped for a decision.** The tier levels' bot results are not smooth
   in their numbers (one harpy flight in wave 1 moves 35's Good bot from 3
   stars to 1), so a tune that meets the bot table on all four levels costs
