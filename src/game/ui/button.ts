@@ -322,6 +322,31 @@ export class Button {
     return { ...this.r };
   }
 
+  /** How far the button takes taps beyond its drawn box on each side (setReach). */
+  private pad = { top: 0, bottom: 0, left: 0, right: 0 };
+
+  /**
+   * Step T3 recheck: take taps this far beyond the drawn box (a tier's tax chip is drawn a cell across its wall spot
+   * and takes taps over the wall on either side, to a 44 px target).
+   */
+  setReach(pad: { top: number; bottom: number; left: number; right: number }): void {
+    this.pad = { ...pad };
+    this.applyReach();
+  }
+
+  private applyReach(): void {
+    const { width, height } = this.r, pad = this.pad;
+    if (!this.box.input || !(pad.top || pad.bottom || pad.left || pad.right)) return;
+    this.box.input.customHitArea = true;
+    (this.box.input.hitArea as Phaser.Geom.Rectangle).setTo(-pad.left, -pad.top, width + pad.left + pad.right, height + pad.top + pad.bottom);
+  }
+
+  /** The area that takes taps: the drawn box and its reach. */
+  get reach(): Rect {
+    const { x, y, width, height } = this.r, p = this.pad;
+    return { x: x - p.left, y: y - p.top, width: width + p.left + p.right, height: height + p.top + p.bottom };
+  }
+
   get text(): string {
     return this.rightLabel?.text ? `${this.label.text}  ${this.rightLabel.text}` : this.label.text;
   }
@@ -407,6 +432,7 @@ export class Button {
     this.r.width = width;
     this.r.height = height;
     this.box.setSize(width, height);
+    this.applyReach();
     if (this.skin !== 'legacy') {
       this.positionLabels();
       this.refresh();
@@ -569,6 +595,7 @@ export class Button {
       return x >= -1e-7 && y >= -1e-7;
     });
     this.box.setPosition(this.r.x, this.r.y).setSize(this.r.width, this.r.height);
+    this.applyReach();
   }
 
   static fitGroup(fitter: DeviceTextFit, buttons: Button[]): void {

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { quarteringStatus, TICKS_PER_SECOND, type GameState, type Point, type Rect } from '../../sim';
+import { buildableCells, cellKey, quarteringStatus, TICKS_PER_SECOND, type Cell, type GameState, type Point, type Rect } from '../../sim';
 import type { Layout } from '../layout';
 import { SIEGE_TEXT } from '../names';
 import { Button } from './button';
@@ -72,6 +72,55 @@ export class SiegeControls {
       this.paySign.fillStyle(0xd8ad75).fillCircle(-34, 0, 1.5).fillCircle(34, 0, 1.5);
     }
     const sites = tax?.kind === 'royalSurvey' ? tax.sites : tax ? [tax.site] : [];
+    // Step T3 recheck: a tier's chip is drawn a cell across its wall spot. It takes taps across the wall, to a 44 px
+    // target, over the rows on either side where no tower may stand (the wall's faces, the road under it), never
+    // over a cell that takes a tower, and never past the canvas.
+    const open = this.tier ? buildableCells(state.map) : [];
+    // 44 CSS px as the canvas is shown now (the scale manager's displayScale can lag the page's own fit).
+    const shownWidth = () => scene.game.canvas.getBoundingClientRect().width;
+    // The larger of the two: the page's fit may not have been applied yet when the scene is made.
+    const perCss = () => Math.max(scene.scale.displayScale.x, scene.scale.displayScale.y, shownWidth() > 0 ? scene.game.canvas.width / shownWidth() : 0);
+    /**
+     * On one screen axis, the span from the box `r` out over the cells beyond it on either side, nearest first, while no
+     * tower may stand there: across the wall the rows over and under it (checked three cells wide), along it the
+     * wall's own cells. Kept on the canvas.
+     */
+    const freeSpan = (r: Rect, site: Cell, axis: 'x' | 'y'): [number, number] => {
+      const size = axis === 'x' ? r.width : r.height, centre = r[axis] + size / 2;
+      let lo = r[axis], hi = r[axis] + size;
+      // Upright, the board's rows run across the screen's x.
+      const rows = (axis === 'x') === layout.turned;
+      for (const side of [-1, 1]) {
+        for (let k = 1; k <= 4; k++) {
+          const cell = rows ? { col: site.col, row: site.row + side * k } : { col: site.col + side * k, row: site.row };
+          const blocked = rows ? [-1, 0, 1].some((dc) => open[cellKey({ col: site.col + dc, row: cell.row })]) : open[cellKey(cell)];
+          if (blocked) break;
+          const c = layout.cellRect(cell);
+          const a = c[axis], b = a + (axis === 'x' ? c.width : c.height);
+          if (a + b < 2 * centre) lo = Math.min(lo, a);
+          else hi = Math.max(hi, b);
+        }
+      }
+      return [Math.max(0, lo), Math.min(axis === 'x' ? layout.width : layout.height, hi)];
+    };
+    const reachOverWall = (button: Button, site: Cell) => {
+      const r = button.rect;
+      const reachTarget = Math.max(target, Math.ceil(44 * perCss()));
+      const pad = { top: 0, bottom: 0, left: 0, right: 0 };
+      for (const axis of ['x', 'y'] as const) {
+        const size = axis === 'x' ? r.width : r.height, need = reachTarget - size;
+        if (need <= 0) continue;
+        const [lo, hi] = freeSpan(r, site, axis);
+        const room = [r[axis] - lo, hi - (r[axis] + size)].map((v) => Math.max(0, v));
+        // Even where both sides allow it; the rest on the side that has room.
+        let before = Math.min(room[0], need / 2);
+        const after = Math.min(room[1], need - before);
+        before = Math.min(room[0], need - after);
+        if (axis === 'x') [pad.left, pad.right] = [Math.ceil(before), Math.ceil(after)];
+        else [pad.top, pad.bottom] = [Math.ceil(before), Math.ceil(after)];
+      }
+      button.setReach(pad);
+    };
     this.sites = sites.map((site, siteIndex) => {
       const cell = layout.cellCenter(site);
       const siegePortrait = layout.turned && state.level?.keepRoads === 'both';
@@ -114,16 +163,35 @@ export class SiegeControls {
           // Inter keeps its asked size (deviceText.ts), so the narrow chip asks for the device's smallest text.
           fontSize: stacked ? '1px' : `${labelSize}px`, semibold: true, sound: null, ...(stacked ? { labelY: height * .7 } : {}),
         });
+        let anchor = point;
+        if (stacked && tax?.kind === 'quartering') {
+          // Step T3 recheck: upright on the smaller phones a cell is about 15 CSS px, too narrow for the price at the
+          // device's smallest text with 4 px around it. The chip then widens across the wall, over the wall's faces
+          // where no tower stands (never over an open cell), as far as its price needs.
+          const css = perCss();
+          // Digits at 11 px are about 0.66 em wide; 0.8 leaves room for a wider face (the font-metric checks).
+          const needed = Math.ceil(String(tax.price).length * 0.8 * 11 * css + 2 * 4.5 * css);
+          if (needed > width) {
+            const r = button.rect, [lo, hi] = freeSpan(r, site, 'x');
+            const wide = Math.min(needed, hi - lo);
+            const left = Math.max(lo, Math.min(hi - wide, r.x + r.width / 2 - wide / 2));
+            button.setSize(wide, r.height);
+            button.moveTo(left, r.y);
+            anchor = { x: left + wide / 2, y: point.y };
+          }
+        }
         if (stacked) {
           const coin = scene.add.graphics().setVisible(false).setDepth(button.labelObjects[0].depth);
           glyph(coin, 'coin', 0, 0, Math.min(22, width * .7), Number.parseInt(String(button.labelObjects[0].style.color).slice(1, 7), 16));
           this.coinMarks[siteIndex] = coin;
         }
-        this.anchors.push({ button, point });
+        if (chip) reachOverWall(button, site);
+        this.anchors.push({ button, point: anchor });
         return button;
       }
       const x = Math.max(0, Math.min(rect.x, scene.scale.width - rect.width));
       const button = make({ ...rect, x }, pay);
+      if (chip) reachOverWall(button, site);
       // On a tier the old interface's Survey chip carries the new interface's lock (step T2).
       if (chip && tax?.kind === 'royalSurvey') {
         const mark = scene.add.graphics().setVisible(false).setDepth(2);
@@ -229,7 +297,8 @@ export class SiegeControls {
     return Object.fromEntries([
       ...this.windows.map((button, index) => [`window:${index}`, button] as const),
       ...this.sites.map((button, index) => [index ? `wallSite:${index}` : 'wallSite', button] as const),
-    // Shown buttons, also those whose label does not fit and that show their icon alone (step T1).
-    ].filter(([, button]) => button.isShown).map(([key, button]) => [key, button.rect]));
+    // Shown buttons, also those whose label does not fit and that show their icon alone (step T1). A tier chip's
+    // rect is where it takes taps, over the wall beside its drawn box.
+    ].filter(([, button]) => button.isShown).map(([key, button]) => [key, button.reach]));
   }
 }
