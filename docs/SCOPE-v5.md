@@ -2233,3 +2233,32 @@ played with it; per-tier cameras are batch two. No new dependency.
 Evidence for the batch: the checks in `CLAUDE.md`; verification by a
 different model per step; Kyle sees a link at T1 before the other three
 levels are built on its pattern.
+
+## The citadel, tiers one to five, finishing batch: cameras, art, sound and close (Kyle, 2026-12-11)
+
+Kyle, after playing levels 32 to 35 tuned in grey: "Yes, let's finish
+them now, hands off. We've just spent alot of time into a small amount
+of levels so we can come back to it". This folds the two later batches
+(cameras; art and effects) and level 31's closing step into one batch.
+Kyle is shown the result once, at the end, with pictures and a link; he
+does not review the steps in between. The coordinator decides inside
+this scope and records each choice. The levels can be revisited later.
+
+**Steps.**
+
+| Step | Work | Evidence |
+|---|---|---|
+| F1 | Cameras for levels 32 to 35, sideways and upright: the yard behind the gate is readable (Kyle: "you can't really see much past the gate"); a crowd held at the gate shows its size; the gate plate and Repair cover no road end and no open cell; level 34's tax chip reaches 44 px upright; level 35's road join reads upright | Stills per level at 844x390, 667x375, 390x844 and 960x580; the pinned expected failures for the gate plate and the 34 chip are removed and pass; yard, cover and footing tests still pass |
+| F2 | Each tier's own look in 3D, by code and the shared citadel kit, after the five-tier sketch: ground, wall, gate, ramp, keep, sky per level; the roads outside the wall read clearly; a ramp that reads as a slope; Classic keeps a plain readable drawing | Stills before and after per level; `check:size` and `check:assets` pass; the frame-time readout on the phone layout is no worse than level 31's |
+| F3 | Effects and sound: level 31's water, glow and spray where a tier has water or fire; the siege sounds (drum, creak, bell, ram, gate) on levels 31 to 35, reusing the existing cues | A sound test per cue on a tier level; the mute choice kept through the ending; the `?fxoff` switch works on every tier |
+| F4 | Close: level 31's open items (3D tests for gate, repairs and result screens; the low-contrast labels; gate damage spread over waves); level 33's wall spots reworked so the Royal Survey costs a good player something; level 35's last-wave preview wording shortened so the harder wave fits; the unused Old Keep map and siege code removed with their skipped tests, in its own change | `checkKeep` before and after; no test left skipped for a subject that no longer exists; full checks |
+
+**Limits.** Levels 1 to 30 do not change in outcome (`npm run sim`
+identical). No new enemy, tower, tax or special. No downloaded art; art
+by code or Blender scripts only. No new dependency. The 3D build stays
+under 10 MB. Levels 31 to 35 stay hidden behind the owner's link until
+Kyle says otherwise. Each step is verified by a different model; a push
+or a merge still needs Kyle's word.
+
+Evidence for the batch: the checks in `CLAUDE.md`; one page of before
+and after pictures for Kyle at the end, with the link.

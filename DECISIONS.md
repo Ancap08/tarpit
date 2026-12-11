@@ -3303,3 +3303,20 @@ can change it; "Kyle" means Kyle decided.
   390x844) because it sits between an open wall spot and the gate's passage;
   pinned in a test. Coordinator's choice: fix with the closer upright camera in
   the camera batch, not by overlapping the passage or moving the tax again.
+
+## 2026-12-11: Batch one accepted; the citadel is finished hands-off; 30 more levels to follow
+
+- Kyle played levels 32 to 35 tuned (`citadel-tiers` at afecd2c7): "Yes these
+  levels are fine for now ... let's get these finished up so we can move on to
+  other levels. I want to do 3 more sets of 10 levels". The coordinator read the
+  "yes" as the answer to "whether to push this as a pull request"; merging still
+  needs Kyle's word.
+- Kyle: "Yes, let's finish them now, hands off ... then we can come back to
+  these levels at a later time if needed". Cameras, art, effects, sound and
+  level 31's closing step become one finishing batch, scoped at the end of
+  `docs/SCOPE-v5.md`. Kyle sees it once, at the end. Planning of the next 30
+  levels (three sets of ten) starts in parallel, pictures and options first.
+- Coordinator's choices in that scope, for Kyle to overrule: the unused Old Keep
+  map and siege code are removed in the closing step; level 33's wall spots are
+  reworked for the Royal Survey; level 35's preview wording is shortened.
+- Who: Kyle decided; the coordinator wrote the scope.
