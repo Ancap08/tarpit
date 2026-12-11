@@ -217,12 +217,12 @@ export async function shakeAPillowWindow(page: Page, touch = false, tier: TierCa
   expect(again).toEqual({ ...spent, feathered: 0 });
 }
 
-/** Review stills are written only when asked for; a plain run leaves the folder alone. */
+/** Review stills are written only when asked for; a plain run leaves the folder alone. Level 35's go to t4/ since step T4 moved its roads. */
 export async function stillTwo(page: Page, name: string, tier: TierCase = TIERS[32]): Promise<void> {
   if (!process.env.CITADEL_REVIEW) return;
   const { width, height } = page.viewportSize()!;
   await page.waitForTimeout(300);
-  const where = tier.id === 32 ? 'docs/review/citadel-tiers/t1/' : `docs/review/citadel-tiers/${tier.id === 35 ? 't3' : 't2'}/${tier.id}-`;
+  const where = tier.id === 32 ? 'docs/review/citadel-tiers/t1/' : `docs/review/citadel-tiers/${tier.id === 35 ? 't4' : 't2'}/${tier.id}-`;
   await page.screenshot({ path: `${where}${name}-${width}x${height}.png` });
 }
 

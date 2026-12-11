@@ -1,6 +1,12 @@
 # Citadel tiers, step T4: tune of levels 32 to 35
 
-Status, 2026-12-10: tune A is committed (the coordinator's option 1,
+Status, 2026-12-11: last round done (see "Last round" at the end). Level
+35's roads now join near the siege ramp's foot and 35 is retuned; W6 passes
+on 35. Level 33 is unchanged at tune A: its Royal Survey could not be made
+to cost the Good bot without breaking W6 or the reach test. Open: W7
+(12.40 against 12.30), W12 on 33, and W2, W9, W16 as accepted before.
+
+Earlier status, 2026-12-10: tune A is committed (the coordinator's option 1,
 `8286aef3`), then level 34's Quartering moved to the Good bot's first wall
 spot with 34 retuned for it (`6c42d587`). The coordinator accepted as
 misses, each with its numbers below: W7 (since passed again), the W9
@@ -223,3 +229,111 @@ About 250 px needs the join at x 682 or west, which is on the ramp's slope
 
 Recommended: 2 first (smallest change, measures whether halving the shared
 stretch is enough for W6); 1 if it is not. 35 stays at tune A until then.
+
+## Last round (2026-12-11)
+
+### Level 35: join at the ramp's foot (option 2)
+
+- The east road now comes in from the east along the berm:
+  (960, 448) to (840, 448), up to the berm at (840, 256), and joins the west
+  road at (800, 256), which is the shared road's turn above the ramp's foot.
+  The roads share **368 px** to the gate, not 336. The join cannot be at
+  the foot itself (768, 256) unless the west road climbs at x 768, and that
+  shortens the gate distance from 1,360 to 1,296. The ramp, the west road,
+  the gate distance (1,360) and the window stretch are unchanged. Road
+  lengths: west 1,660, east 1,020.
+- The east climbs are at x 840. At x 864 and 856 the upright Repair plate
+  covered the climb (siege-verifier "repair covers an approach"). At x 840
+  the clearance is 16 px.
+- The east ravine is columns 27 to 29 (x 864 up). With column 27 open, the
+  gate plate covered open cells 27,7 to 27,9.
+- Reach test (with its failing control), the yard at four sizes, zero
+  covered cells and footing all pass (`citadelFive.test.ts`,
+  `look3d-citadel-two*`, siege-verifier).
+- Retune: gate 9,500 (was 10,000), Repair 2,400, gold 260, the ram 240 a
+  second at the gate. Wave counts are in `keepLevels.ts`. W11 window on
+  this gate: the ignored ram alone breaks it from 220 to 280 a second; the
+  feathered ram leaves 2,006 / 643 / 0 HP at 220 / 260 / 280. Wave 6's
+  shieldbearers are 34 east and 13 west, not 35 and 12: the wide-metric
+  wave preview wrapped and hid at 960 x 580 and 390 x 656 with 35 + 12, and
+  at 1024 x 768 with 34 + 12. No count with 12 west fits at every size. With
+  34 + 13 the Person bot keeps its gate (327 HP left, 3 stars, 12 lives)
+  instead of winning 2 stars after a breach. Every other bot result and
+  every W status is the same. Spacing, harpy timing, ram and Grumblemaw
+  delays (504 variants) did not bring the breach back with a count that
+  fits.
+- **W6 passes on 35.** East road alone: 2 stars, 15 lives, gate fell. West
+  road alone: 2 stars, 20 lives, gate fell.
+
+### Level 33: Royal Survey (W12)
+
+The Good bot's own wall spots are (10, 6) first, then (13, 6). Of the 15
+Survey pairs that keep 6 wall spots, 12 pass the reach test for the spots
+that stay open. The table shows each pair measured on the best retune
+(gate 9,500 / 2,900, gold 285):
+
+| Survey closes | Good with / without Survey | Person | Reach | W6 on 33 | W12 |
+|---|---|---|---|---|---|
+| (10, 6), (13, 6) | 3/17 / 3/20 | 1/10 | **fails** (yard x 352 to 416 out of reach) | ok | ok |
+| (10, 6), (16, 6) | 3/17 / 3/20 | 1/10 | ok | **miss** (each road alone 3/20) | ok |
+| (10, 6), (19, 6) or (22, 6) | 3/17 / 3/20 | 3/15 | ok | **miss** | ok |
+| any pair without (10, 6) | no cost | | | | **miss** |
+
+No pair passes reach, W6 and W12 together. 33 stays at tune A (Survey
+(10, 6), (19, 6)). W12 on 33 is open. This is a decision for Kyle: accept
+W12 on 33, or change the reach test or the wall spots.
+
+Beginner, wave 1 on 33: one more search weighted for it (on every Survey
+variant) still lost 15 to 19 lives in wave 1 every time. Not softened.
+
+### Committed numbers (last round)
+
+| Level | Bot | Result | Lives | Gate low / end | Gate damage by wave | Repairs |
+|---|---|---|---|---|---|---|
+| 32 | Good | won, 3 stars | 20 | 2,888 / 5,600 | 0, 0, 2513, 758, 0, 0 | 0 |
+| 32 | Person | won, 2 stars | 14 | 927 | 0, 0, 3920, 1313, 416, 0 | 1 |
+| 32 | Beginner | lost in wave 3 | 0 | fell | 0, 5600 | 0 |
+| 33 | Good | won, 3 stars | 20 | 1,965 / 8,000 | 0, 4841, 2973, 0, 5419, 0 | 3 |
+| 33 | Person | won, 2 stars, after a breach | 12 | fell | 0, 3810, 4989, 0, 0, 0 | 0 |
+| 33 | Beginner | lost in wave 2 (19 lives lost in wave 1) | 0 | fell | 8000 | 0 |
+| 34 | Good | won, 2 stars (3 with the feat, paying the tax) | 18 | 500 / 5,000 | 0, 2368, 697, 0, 460, 4499 | 1 |
+| 34 | Person | won, 1 star | 7 | 2,466 | 0, 1929, 1106, 0, 0, 522 | 0 |
+| 34 | Beginner | lost in wave 2 | 0 | fell | 0, 5000 | 0 |
+| 35 | Good | won, 3 stars | 20 | 309 / 9,500 | 0, 9192, 1759, 0, 1661, 7080 | 3 |
+| 35 | Person | won, 3 stars | 12 | 327 | 0, 6304, 338, 0, 1791, 4533 | 0 |
+| 35 | Beginner | lost in wave 2 | 0 | fell | 0, 9500 | 0 |
+
+Feat bots on 35: Good 3 stars, 20 lives (4 repairs); Person 3 stars, 12.
+
+Before (head `fcf57a26`) and now, stars / lives:
+
+| Level | Good | Person | Beginner |
+|---|---|---|---|
+| 32 | 3/20 to 3/20 | 1/10 to 2/14 | wave 2 to wave 3 |
+| 33 | 3/15 to 3/20 | 1/6 to 2/12 | wave 1 to wave 2 |
+| 34 | 2/20 to 2/18 | 2/17 to 1/7 | wave 2 to wave 2 |
+| 35 | 3/19 to 3/20 | 1/10 to 3/12 | wave 2 to wave 2 |
+
+### `checkKeep` (last round)
+
+| Check | Result | Note |
+|---|---|---|
+| W1 | ok | |
+| W2 | miss | 1 of 5 levels (33) benefit from Repair (accepted) |
+| W3 | ok | Good holds on 31 to 35; Person wins after a breach on 31 and 33 (35 no longer: see wave 6 above) |
+| W4 | ok | |
+| W5 | ok | featGood 3 stars on 31, 33, 35 |
+| W6 | ok | 33, 34 and now 35 |
+| W7 | **miss** | Person mean 12.40 against 12.30 (35's Person is 3/12) |
+| W9 | miss | 31 F1 (as before T4); 32 V1; 33 L6; 34 P1, V1; 35 V1, F1, L5, L6, L8 (Good gate low 3.2 %) |
+| W10 | ok | |
+| W11 | ok | feathered ram leaves 1,324 HP; ignored breaks the gate |
+| W12 | **miss on 33** | 34 ok; 33 see above |
+| W13 to W15 | ok | |
+| W16 | miss | Person bot repairs only under 30 % (accepted) |
+
+`npm run sim` and level 31's `checkKeep` row are identical to before.
+
+Stills of the new map: `35-3d-yard-844x390.png`, `35-3d-yard-390x844.png`,
+`35-classic-setup-960x580.png` in this folder (taken with
+`CITADEL_REVIEW=1`; level 35's stills now go to `t4/`).

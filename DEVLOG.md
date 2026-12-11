@@ -12337,3 +12337,31 @@ An independent verifier checked c507028
   the gold on level 31's siege strip (`siege-rules.ts`, 6 cases in the next
   full run): that is what the 2 px were for. The two lines now close up by
   2 px instead and keep 20 px.
+- **Level 35's join, last round (option 2).** As first described, option 2
+  had the east road come from the south to the ramp's foot, across the west
+  road. The east road now comes from the east along the berm and joins at
+  (800, 256): 368 px shared, not 336, because joining at the exact foot
+  would need the west road to climb at x 768 (gate distance 1,296). East
+  climbs at x 864 and 856 put the Repair plate over the approach upright
+  (the x 856 climb landed exactly on the plate's edge); x 840 clears it by
+  16 px. Opening ravine column 27 put the gate plate over open cells 27,7
+  to 27,9, so the ravine starts at x 864. Each of these moved open cells
+  and tipped the Good bot, and the tune was searched again each time.
+- **Wave previews hide on single-count changes.** The wide-metric wave 6
+  line "... East 35 Redcoat ..." wrapped and hid at 960 x 580 and
+  390 x 656 (siege-verifier, 2 cases). 34 fitted there but hid at
+  1024 x 768 (tablet), which the probe had not measured; probes must cover
+  every size the verifier runs. 34 east + 13 west fits at all five, at the
+  cost of the Person bot's breach on 35 (it keeps 327 HP, 3 stars, same
+  lives). A first probe that rebuilt the wave with the harpy
+  groups moved to the end measured a different line and showed no fault:
+  probes must keep the group order.
+- **35's tune is fragile.** W11 broke at ram 260 on an 8,500 gate and
+  featGood fell on a 9,000 gate (W5); the committed 9,500 / 2,400 gate with
+  260 gold keeps W5, W6 and W11 and costs W7 (12.40 against 12.30).
+- **33's Royal Survey cannot cost the Good bot without costing W6 or the
+  reach test.** Of the 15 pairs, only {10, 13} made the Survey cost Good
+  3 stars (3/17 against 3/20) with W6 kept, and it leaves the yard between
+  x 352 and 416 out of musketeer reach. 33 stays at tune A; W12 on 33 is
+  open. Beginner wave 1 on 33 stayed at 15 to 19 lives lost in every
+  variant.

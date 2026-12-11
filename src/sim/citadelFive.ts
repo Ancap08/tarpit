@@ -9,11 +9,11 @@
 // its rules do not change. The two roads meet on the berm at the siege
 // ramp's foot: the west road from the west edge up a ramp at x 320, east
 // along the middle shelf and up a ramp at x 800; the east road from the east
-// edge up two ramps at x 864 and west along the berm. One shared road then
+// edge up two ramps at x 840 and west along the berm. One shared road then
 // runs west up the siege ramp to the gate, 368 px (step T4: they met on the
 // middle shelf at x 576 before, and shared 688 px, so one road's towers held
 // both). The berm west of the gate is all open ground. A ravine at the east
-// end, columns 28 and 29 (26 to 29 before step T4; there the gate plate and
+// end, columns 27 to 29 (26 to 29 before step T4; there the gate plate and
 // Repair stand when the board is upright). Behind the gate the yard, castle,
 // ward, houses and keep are level 32's.
 //
@@ -38,19 +38,22 @@ export const CITADEL_FIVE_PATH: readonly Point[] = ([
 ] as const).map(point);
 
 /**
- * The east road: west along the low ground from the east edge, north up a ramp at x 864 to the middle shelf and a
+ * The east road: west along the low ground from the east edge, north up a ramp at x 840 to the middle shelf and a
  * second to the berm, and west along the berm to the join at (800, 256); 352 px (step T4: 480 px to (576, 352)).
  */
-export const CITADEL_FIVE_EAST: readonly Point[] = ([[960, 448], [864, 448], [864, 256]] as const).map(point);
+export const CITADEL_FIVE_EAST: readonly Point[] = ([[960, 448], [840, 448], [840, 256]] as const).map(point);
 
 export const CITADEL_FIVE_GATE: Point = { x: 480, y: 208 };
 export const CITADEL_FIVE_WALL = { ...TIER_WALL_ROWS, passage: [456, 504] as const } as const;
 
 /**
- * The ravine at the east end, columns 28 and 29: the gate plate's room on an upright phone. Step T4: columns 26 to 29
- * before, as on levels 33 and 34; the east road's ramps at x 864 now stand in columns 26 and 27.
+ * The ravine at the east end, columns 27 to 29: the gate plate's room on an upright phone. Step T4: columns 26 to 29
+ * before, as on levels 33 and 34; the east road's ramps at x 840 now stand in columns 25 and 26, beside the west
+ * road's at x 800 (their slopes meet at the same heights). At x 856 or 864 the upright Repair button covered the east
+ * road's climb and its turn onto the berm (siege-verifier); x 840 keeps it 16 canvas px clear. Column 27 stays ravine:
+ * open, it lay under the upright gate plate.
  */
-export const CITADEL_FIVE_EAST_RAVINE: readonly Point[] = box(896, 224, FAR.x1, 416);
+export const CITADEL_FIVE_EAST_RAVINE: readonly Point[] = box(864, 224, FAR.x1, 416);
 
 /**
  * The siege ramp: earth heaped along the wall's face from the wall's foot (y 224) to y 280, rising from the berm at
@@ -65,7 +68,7 @@ export const CITADEL_FIVE_LANDING: Climb = {
 };
 
 export const CITADEL_FIVE_CLIMBS: readonly Climb[] = [
-  lowRamp(320), lowRamp(864), bermRamp(800), bermRamp(864), CITADEL_FIVE_RAMP, CITADEL_FIVE_LANDING, ...yardClimbs(288),
+  lowRamp(320), lowRamp(840), bermRamp(800), bermRamp(840), CITADEL_FIVE_RAMP, CITADEL_FIVE_LANDING, ...yardClimbs(288),
 ];
 
 /** Six wall spots: three west of the gate over the yard and the open berm, three east over the siege ramp. */

@@ -52,7 +52,7 @@ describe('level 35 on the citadel\'s tier five', () => {
     expect(TIER_BOARDS.citadel5.map).toBe(CITADEL_FIVE);
     expect(roadIds(CITADEL_FIVE)).toEqual(['west', 'east']);
     // Step T4: the east road joins at (800, 256), 368 px before the gate (it joined at (576, 352), 688 px before).
-    expect(roadPath(CITADEL_FIVE, 'east').path.slice(0, 4)).toEqual([{ x: 960, y: 448 }, { x: 864, y: 448 }, { x: 864, y: 256 }, { x: 800, y: 256 }]);
+    expect(roadPath(CITADEL_FIVE, 'east').path.slice(0, 4)).toEqual([{ x: 960, y: 448 }, { x: 840, y: 448 }, { x: 840, y: 256 }, { x: 800, y: 256 }]);
     expect(CITADEL_FIVE.path.at(-1)).toEqual({ x: 288, y: 100 });
     expect([roadLength(CITADEL_FIVE, 'west'), roadLength(CITADEL_FIVE, 'east')]).toEqual([1660, 1020]); // step T4: the east road was 1,468
     expect(CITADEL_FIVE.highSites!.map(key)).toEqual(['7,6', '10,6', '13,6', '17,6', '20,6', '23,6']);
@@ -64,7 +64,7 @@ describe('level 35 on the citadel\'s tier five', () => {
     expect({ x: gate!.x, y: gate!.y }).toEqual(CITADEL_FIVE_GATE);
     expect(finale.gate.yardLength).toBe(300);
     expect(finale.gate.mendShare).toBe(0.1);
-    expect(finale.gate.ramGateDps).toBe(220); // step T4: 400 before, on a 16,900 gate (8,500 now)
+    expect(finale.gate.ramGateDps).toBe(240); // step T4: 400 before, on a 16,900 gate (9,500 now)
     expect(finale.endingBoss).toBe('grumblemaw');
     expect(finale.waves.at(-1)!.groups.filter(g => g.type === 'ram' || g.type === 'grumblemaw').map(g => [g.type, g.road, g.count]))
       .toEqual([['ram', 'west', 1], ['grumblemaw', 'east', 1]]);
@@ -79,9 +79,9 @@ describe('level 35 on the citadel\'s tier five', () => {
     expect(groundHeight(ground, 480, 256)).toBe(96); // the landing before the gate
     expect(groundHeight(ground, 480, 216)).toBe(96); // the gate's passage
     expect(groundHeight(ground, 400, 256)).toBe(48); // the berm west of the landing: open ground
-    expect(groundHeight(ground, 928, 300)).toBe(-40); // the east end's ravine (from x 896, step T4)
-    expect(groundHeight(ground, 864, 256)).toBe(48); // the east road's run along the berm
-    expect(groundHeight(ground, 864, 296)).toBe(48); // the top of its ramp from the middle shelf
+    expect(groundHeight(ground, 928, 300)).toBe(-40); // the east end's ravine (from x 864, step T4)
+    expect(groundHeight(ground, 840, 256)).toBe(48); // the east road's run along the berm
+    expect(groundHeight(ground, 840, 296)).toBe(48); // the top of its ramp from the middle shelf
     expect(groundHeight(ground, 288, 60)).toBe(168); // the keep's ward
   });
 
@@ -100,11 +100,11 @@ describe('level 35 on the citadel\'s tier five', () => {
     expect(cellRise(CITADEL_FIVE.ground!, cell)).toBe(rise);
   });
 
-  it('opens 143 cells: six wall spots, 37 on the yard shelf, 100 below the wall', () => {
+  it('opens 141 cells: six wall spots, 37 on the yard shelf, 98 below the wall', () => {
     const cells = open(CITADEL_FIVE);
-    // Step T4: 132 before; the low ground and the middle shelf's east end are free of the east road now.
-    expect(cells.length).toBe(143);
-    expect(rowsOf(cells)).toEqual({ 0: 4, 1: 4, 2: 4, 3: 15, 4: 10, 6: 6, 7: 14, 8: 14, 9: 24, 11: 9, 12: 24, 14: 15 });
+    // Step T4: 132 before; the low ground and the middle shelf west of the east road are free of it now.
+    expect(cells.length).toBe(141);
+    expect(rowsOf(cells)).toEqual({ 0: 4, 1: 4, 2: 4, 3: 15, 4: 10, 6: 6, 7: 14, 8: 14, 9: 24, 11: 9, 12: 23, 14: 14 });
   });
 });
 
