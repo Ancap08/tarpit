@@ -1,10 +1,18 @@
-# Citadel tiers, step T4: tune of levels 32 to 35 (stopped for a decision)
+# Citadel tiers, step T4: tune of levels 32 to 35
 
-Status, 2026-12-10: **not committed.** A candidate tune was measured; it
-meets the bot table on all four levels but trades off checks that passed
-before (W7, W13, and on 34 and 35 W3 and the W9 margins). The scope says to
-stop and ask when targets conflict, so `src/sim/keepLevels.ts` is unchanged
-on the branch. This page records the measurements and the decision needed.
+Status, 2026-12-10: tune A is committed (the coordinator's option 1). The
+coordinator accepted as misses, each with its numbers below: W7 (the Person
+mean 12.80 against 12.30), the W9 margins on 34 and 35, W3 on 34 (the Good
+bot's gate falls; it wins), and W2 and W16 (the bots' repair thresholds).
+No check's threshold is changed. Levels 34 (Quartering spot) and 35 (where
+the roads join) follow in their own sections.
+
+Level 33's wave 1 was not softened: the Beginner bot builds along one road,
+and any Goblin of the other road that reaches the gate overruns it after 60
+seconds of contact, so the gate falls in wave 1 in every variant tried (ten,
+from 6 to 15 east Goblins, later and slower). The ones that leave the
+Beginner 8 lives or more (10 to 12 lost) drop the Good bot to 1 star or a
+loss.
 
 ## How the numbers were measured
 
@@ -41,7 +49,7 @@ Gate damage is in HP per wave, waves 1 to 6.
 `checkKeep` before: misses W2, W3, W6 (33, 34, 35), W9 (32 L7; 33 P1, V1,
 L1m, F1, L6; 34 L5; 35 V1, L6, L8), W10, W12 (34), W16.
 
-## Candidate tune A (measured, not committed)
+## Tune A (committed)
 
 | Level | What changed |
 |---|---|

@@ -77,71 +77,73 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
       w(e('shieldbearer', 52, 0.85), e('troll', 10, 1.2, 43), ...harpyFlights('east', 10, 5, 5.1)),
     ],
   },
-  // Level 32 on the citadel's tier two (step T1, docs/review/citadel-tiers/t1/): a first-pass tune, full tuning is
-  // step T4. Before (on the Old Keep): 240 gold, gate 4,800, no mending, 9 harpy flights in wave 2, 9 trolls and 8
+  // Level 32 on the citadel's tier two (step T1, docs/review/citadel-tiers/t1/): a first-pass tune. Before (on the Old Keep): 240 gold, gate 4,800, no mending, 9 harpy flights in wave 2, 9 trolls and 8
   // flights in wave 3. Retuned for the reshaped board's 1,660 px road (T1 fix round): enemy health 1.12 to 1.5 and
-  // wave 2's harpy flights 3 to 4.
+  // wave 2's harpy flights 3 to 4. Step T4 (docs/review/citadel-tiers/t4/): health 1.5 to 1.35 (checkLevel's limit),
+  // gold 300 to 285, and the wave counts below.
   {
-    ...kit, hpScale: 1.5, id: 32, map: 'citadel2', keepRoads: 'west', keepSky: 'dusk', feat: { kind: 'noRepairs' },
-    startGold: 300, gate: { maxHp: 5600, repairHp: 1900, repairCost: 66, yardLength: 300, mendShare: 0.1 },
+    ...kit, hpScale: 1.35, id: 32, map: 'citadel2', keepRoads: 'west', keepSky: 'dusk', feat: { kind: 'noRepairs' },
+    startGold: 285, gate: { maxHp: 5600, repairHp: 1900, repairCost: 66, yardLength: 300, mendShare: 0.1 },
     windows: featherBedsWindows,
     waves: [
       w(a('goblin', 28, 1.3)),
-      w(a('shieldbearer', 34, 1.26), ...harpyFlights('west', 4, 7, 4.45)),
-      w(a('troll', 6, 5.8), a('wolf', 16, 2.8, 8), ...harpyFlights('west', 4, 11, 4.8)),
-      w(a('troll', 6, 4.6, 4), a('wolf', 31, 1.51, 4), a('harpy', 34, 0.8, 2)),
-      w(a('shieldbearer', 38, 1.23), a('troll', 10, 4.8, 3), ...harpyFlights('west', 5, 8, 8.8)),
-      w(a('troll', 6, 0.3, 4), a('troll', 14, 1.75, 8), a('shieldbearer', 22, 1.8, 12), ...harpyFlights('west', 9, 7, 5.35)),
+      w(a('shieldbearer', 29, 1.26), ...harpyFlights('west', 4, 7, 4.45)),
+      w(a('troll', 7, 5.8), a('wolf', 16, 2.8, 8), ...harpyFlights('west', 6, 11, 4.8)),
+      w(a('troll', 6, 4.6, 4), a('wolf', 26, 1.51, 4), a('harpy', 44, 0.8, 2)),
+      w(a('shieldbearer', 44, 1.23), a('troll', 9, 4.8, 3), ...harpyFlights('west', 5, 8, 8.8)),
+      w(a('troll', 5, 0.3, 4), a('troll', 12, 1.75, 8), a('shieldbearer', 29, 1.8, 12), ...harpyFlights('west', 9, 7, 5.35)),
     ],
   },
-  // Level 33 on the citadel's tier three (step T2, docs/review/citadel-tiers/t2/): a first-pass tune, full tuning is
-  // step T4. Before (on the Old Keep): health 1.08, gate 16,900, repair 3,700 for 72, a 330 px yard, no mending, the
-  // Survey on (13, 7) and (23, 13), 15 and 14 trolls in wave 5, start gold 275.
+  // Level 33 on the citadel's tier three (step T2, docs/review/citadel-tiers/t2/): a first-pass tune. Before (on the Old Keep): health 1.08, gate 16,900, repair 3,700 for 72, a 330 px yard, no mending, the
+  // Survey on (13, 7) and (23, 13), 15 and 14 trolls in wave 5, start gold 275. Step T4: gate 10,000 to 8,000, repair
+  // 3,000 to 2,400, a lighter east road in wave 1, and the wave counts below.
   {
     ...kit, hpScale: 0.95, id: 33, map: 'citadel3', keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'unbroken' },
-    startGold: 300, gate: { maxHp: 10000, repairHp: 3000, repairCost: 70, yardLength: 300, mendShare: 0.1 },
+    startGold: 300, gate: { maxHp: 8000, repairHp: 2400, repairCost: 70, yardLength: 300, mendShare: 0.1 },
     windows: royalRoadsWindows, wallSiteTax: { kind: 'royalSurvey', sites: [{ col: 10, row: 6 }, { col: 19, row: 6 }] },
     waves: [
-      w(e('goblin', 28, 1.6), a('goblin', 24, 1.9, 2)),
-      w(e('troll', 5, 7), a('shieldbearer', 26, 1.6), ...harpyFlights('west', 8, 7, 5.1)),
-      w(e('shieldbearer', 30, 1.65), a('troll', 8, 6.1), ...harpyFlights('east', 9, 6, 4.5)),
-      w(e('wolf', 30, 1.6), a('wolf', 24, 2.05), ...harpyFlights('west', 11, 1, 4.4)),
-      w(e('troll', 11, 3.4), a('troll', 10, 3.4, 4), ...harpyFlights('east', 6, 9, 7.2)), // T2: 11 and 10 trolls
+      w(e('goblin', 15, 2.2, 8), a('goblin', 20, 1.6), ...harpyFlights('east', 1, 12, 6)),
+      w(e('troll', 5, 7), a('shieldbearer', 30, 1.6), ...harpyFlights('west', 7, 7, 5.1)),
+      w(e('shieldbearer', 26, 1.65), a('troll', 8, 6.1), ...harpyFlights('east', 7, 6, 4.5)),
+      w(e('wolf', 39, 1.6), a('wolf', 24, 2.05), ...harpyFlights('west', 12, 1, 4.4)),
+      w(e('troll', 14, 3.4), a('troll', 9, 3.4, 4), ...harpyFlights('east', 4, 9, 7.2)),
       w(e('shieldbearer', 36, 1.46), a('shieldbearer', 29, 1.84), ...harpyFlights('west', 8, 6, 6.1)),
     ],
   },
   // Level 34 on the citadel's tier four (step T2): a first-pass tune. Before (on the Old Keep): health 1, gate 21,000,
-  // repair 4,200 for 80, a 290 px yard, no mending, Quartering on (22, 10).
+  // repair 4,200 for 80, a 290 px yard, no mending, Quartering on (22, 10). Step T4: gate 5,600 to 5,000, repair 1,900
+  // to 1,700 (enemy health unchanged), and the wave counts below.
   {
     ...kit, hpScale: 1.1, id: 34, map: 'citadel4', keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'noRepairs' },
-    startGold: 285, gate: { maxHp: 5600, repairHp: 1900, repairCost: 66, yardLength: 300, mendShare: 0.1 },
+    startGold: 285, gate: { maxHp: 5000, repairHp: 1700, repairCost: 66, yardLength: 300, mendShare: 0.1 },
     windows: quarteringWindows, wallSiteTax: { kind: 'quartering', site: { col: 16, row: 6 }, price: 80 },
     waves: [
-      w(e('goblin', 31, 1.5), a('goblin', 24, 1.9, 2)),
-      w(a('troll', 6, 7), e('shieldbearer', 33, 1.5), ...harpyFlights('west', 4, 16, 8.3)),
-      w(a('shieldbearer', 35, 1.45), e('troll', 9, 5.9), ...harpyFlights('east', 8, 10, 5.1)),
-      w(a('wolf', 30, 1.6), e('wolf', 24, 2.05), ...harpyFlights('west', 8, 3, 6.1)),
-      w(e('troll', 11, 4), a('troll', 15, 3.9, 9), ...harpyFlights('east', 7, 6, 6.8)),
-      w(a('shieldbearer', 41, 1.55), e('shieldbearer', 32, 1.8), a('troll', 24, 1.75, 9), ...harpyFlights('east', 9, 4, 5.8)),
+      w(e('goblin', 31, 1.5), a('goblin', 17, 1.9, 2), ...harpyFlights('east', 1, 12, 6)),
+      w(a('troll', 4, 7), e('shieldbearer', 33, 1.5), ...harpyFlights('west', 4, 16, 8.3)),
+      w(a('shieldbearer', 25, 1.45), e('troll', 9, 5.9), ...harpyFlights('east', 9, 10, 5.1)),
+      w(a('wolf', 30, 1.6), e('wolf', 28, 2.05), ...harpyFlights('west', 9, 3, 6.1)),
+      w(e('troll', 8, 4), a('troll', 13, 3.9, 9), ...harpyFlights('east', 9, 6, 6.8)),
+      w(a('shieldbearer', 47, 1.55), e('shieldbearer', 27, 1.8), a('troll', 28, 1.75, 9), ...harpyFlights('east', 7, 4, 5.8)),
     ],
   },
-  // Level 35 on the citadel's tier five (step T3, docs/review/citadel-tiers/t3/): a first-pass tune, full tuning is
-  // step T4. Before (on the Old Keep): enemy health 1.25, a 295 px yard, no mending, the ram 375 a second at the
-  // gate (400 keeps checkKeep W11: an ignored ram alone breaks the gate, with 125 HP to spare at 375 on this board).
+  // Level 35 on the citadel's tier five (step T3, docs/review/citadel-tiers/t3/): a first-pass tune. Before (on the Old Keep): enemy health 1.25, a 295 px yard, no mending, the ram 375 a second at the
+  // gate (400 kept checkKeep W11 on T3's 16,900 gate). Step T4: gate 16,900 to 10,000, repair 4,300 to 2,500, gold
+  // 295 to 280, the ram 260 a second (W11: the ignored ram alone breaks the gate from 240 to 300; tarred and
+  // feathered it leaves 1,143 HP at 260), and the wave counts below.
   {
     ...kit, hpScale: 1.1, id: 35, map: 'citadel5', keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
-    startGold: 295, gate: { maxHp: 16900, repairHp: 4300, repairCost: 105, yardLength: 300, ramGateDps: 400, mendShare: 0.1 },
+    startGold: 280, gate: { maxHp: 10000, repairHp: 2500, repairCost: 105, yardLength: 300, ramGateDps: 260, mendShare: 0.1 },
     windows: siegeRampWindows, endingBoss: 'grumblemaw',
     waves: [
-      w(e('goblin', 31, 1.5), a('goblin', 26, 1.8, 2)),
-      w(e('troll', 7, 6.4), a('shieldbearer', 34, 1.51), a('harpy', 28, 1.08, 4)),
-      w(e('shieldbearer', 32, 1.58), a('troll', 9, 5.8), ...harpyFlights('east', 7, 6, 7.3)),
-      w(e('wolf', 30, 1.6), a('wolf', 25, 2.05), ...harpyFlights('west', 8, 4, 6.1)),
-      w(e('troll', 10, 4.8), a('troll', 10, 4.8, 3), ...harpyFlights('east', 6, 10, 8)),
+      w(e('goblin', 31, 1.5), a('goblin', 30, 1.8, 2), ...harpyFlights('east', 1, 12, 6)),
+      w(e('troll', 7, 6.4), a('shieldbearer', 39, 1.51), a('harpy', 36, 1.08, 4)),
+      w(e('shieldbearer', 32, 1.58), a('troll', 10, 5.8), ...harpyFlights('east', 8, 6, 7.3)),
+      w(e('wolf', 30, 1.6), a('wolf', 25, 2.05), ...harpyFlights('west', 7, 4, 6.1)),
+      w(e('troll', 10, 4.8), a('troll', 13, 4.8, 3), ...harpyFlights('east', 7, 10, 8)),
       w(
         a('ram', 1, 0, 12),
-        e('shieldbearer', 28, 1.8),
-        a('shieldbearer', 22, 2.35),
+        e('shieldbearer', 24, 1.8),
+        a('shieldbearer', 19, 2.35),
         ...harpyFlights('east', 13, 6, 4.55),
         e('grumblemaw', 1, 0, 24),
       ),

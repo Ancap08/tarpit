@@ -63,7 +63,7 @@ describe('level 35 on the citadel\'s tier five', () => {
     expect({ x: gate!.x, y: gate!.y }).toEqual(CITADEL_FIVE_GATE);
     expect(finale.gate.yardLength).toBe(300);
     expect(finale.gate.mendShare).toBe(0.1);
-    expect(finale.gate.ramGateDps).toBe(400);
+    expect(finale.gate.ramGateDps).toBe(260); // step T4: 400 before, on a 16,900 gate
     expect(finale.endingBoss).toBe('grumblemaw');
     expect(finale.waves.at(-1)!.groups.filter(g => g.type === 'ram' || g.type === 'grumblemaw').map(g => [g.type, g.road, g.count]))
       .toEqual([['ram', 'west', 1], ['grumblemaw', 'east', 1]]);

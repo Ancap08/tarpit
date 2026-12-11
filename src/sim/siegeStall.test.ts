@@ -21,7 +21,7 @@ describe('siege stragglers', () => {
     const { state, goblin } = lastGoblin();
     const gate = state.gate!;
     for (let n = 1; n < MAX_SIEGE_CONTACT_TICKS; n++) tick(state);
-    expect(gate.hp).toBeCloseTo(16_900 - 359.9);
+    expect(gate.hp).toBeCloseTo(gate.maxHp - 359.9);
     expect(gate.fallen).toBe(false);
     tick(state);
     expect(gate.fallen).toBe(true);
@@ -41,7 +41,7 @@ describe('siege stragglers', () => {
       for (let n = 0; n < MAX_SIEGE_CONTACT_TICKS / 3; n++) tick(state);
       expect(state.blockers).toHaveLength(cast < 2 ? 1 : 0);
     }
-    expect(gate.hp).toBe(16_900);
+    expect(gate.hp).toBe(gate.maxHp);
     for (let n = 0; n < 12; n++) tick(state);
     expect(gate.fallen).toBe(true);
   });

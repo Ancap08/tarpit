@@ -30,8 +30,12 @@ import { LEVELS } from './levels';
  * gate mending 0.1, the ram 400 a second at the gate): W3 misses again, as before T2 (the Person bot no longer wins
  * level 35 after a breach: on tier five it takes less gate damage than the Good bot, low 11,865 of 16,900); W6 also
  * misses on 35. Rows 31 to 34 are unchanged.
+ * Step T4 (docs/review/citadel-tiers/t4/): 32 to 35 tuned (tune A, the coordinator's option 1). W10 passes; W6 passes
+ * on 33 and 34 and misses on 35; W7 misses (the Person's mean 12.80 against 12.30), and the coordinator accepted it,
+ * W3 on 34 (the Good bot's gate falls; it wins), the W9 margins on 34 and 35, and W2 and W16 (the bots' repair
+ * thresholds) as misses. Row 31 is unchanged.
  */
-const MISSES = ['W2', 'W3', 'W6', 'W9', 'W10', 'W12', 'W16'];
+const MISSES = ['W2', 'W3', 'W6', 'W7', 'W9', 'W12', 'W16'];
 
 describe('Act Three targets (W17)', () => {
   it('matches the measured misses and pins the bot scores on all five levels', () => {
@@ -49,12 +53,14 @@ describe('Act Three targets (W17)', () => {
       [31, 3, 20, 2397, 2, 17, 0],
       // On the Old Keep this row was [32, 2, 13, 437, 2, 17, 0]; on tier two's first shape [32, 3, 20, 1382, 1, 9, 0];
       // reshaped (T1 fix round) with those numbers [32, 3, 20, 5567, 3, 16, 0].
-      [32, 3, 20, 3688, 1, 10, 0],
-      // On the Old Keep these rows were [33, 2, 20, 0, 2, 14, 0] and [34, 2, 19, 4539, 1, 8, 0] (step T2).
-      [33, 3, 15, 2405, 1, 6, 0],
-      [34, 2, 20, 1999, 2, 17, 0],
-      // On the Old Keep this row was [35, 3, 20, 1406, 1, 10, 0] (step T3).
-      [35, 3, 19, 6250, 1, 10, 0],
+      // Before step T4 [32, 3, 20, 3688, 1, 10, 0].
+      [32, 3, 20, 2888, 2, 14, 0],
+      // On the Old Keep these rows were [33, 2, 20, 0, 2, 14, 0] and [34, 2, 19, 4539, 1, 8, 0] (step T2); before
+      // step T4 [33, 3, 15, 2405, 1, 6, 0] and [34, 2, 20, 1999, 2, 17, 0].
+      [33, 3, 20, 1965, 2, 12, 0],
+      [34, 2, 14, 0, 1, 10, 0],
+      // On the Old Keep this row was [35, 3, 20, 1406, 1, 10, 0] (step T3); before step T4 [35, 3, 19, 6250, 1, 10, 0].
+      [35, 3, 20, 831, 1, 11, 0],
     ]);
     expect(report.ok).toBe(MISSES.length === 0);
   }, 240_000);
