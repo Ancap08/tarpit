@@ -3269,3 +3269,31 @@ can change it; "Kyle" means Kyle decided.
   must matter (checks W6 and W12), gate damage across at least three waves,
   level 34 harder for the average player, level 33 kinder to the beginner.
   Nothing on `citadel-tiers` is pushed.
+
+## 2026-12-11: Step T4 (tune of levels 32 to 35) verified
+
+- `citadel-tiers` at fc11296c, checked by a different model
+  (`citadel-tiers-t4-verify`): bot table and balance checks reproduced; no
+  checker or bot code changed; `npm run sim` and level 31's row identical; full
+  e2e exit 0 (2,701 passed, keep-cost 2 of 2); full 3D run 348 passed. No
+  must-fix.
+- Coordinator's choices during the tune: tune A committed; level 34's tax moved
+  to the best wall spot (19,6) so paying is a real choice; level 35's east road
+  joins nearer the gate (shared stretch 368 px, was 688) so one road no longer
+  wins alone; plain links to levels 32 to 35 save nothing publicly.
+- Accepted misses of the balance checks, by the coordinator: W2 and W16 (bot
+  repair thresholds), W7 (average-player mean 12.40 against 12.30), the W9
+  margins. Open: W12 on level 33 (the Royal Survey costs a good player nothing;
+  no pair of closed spots passes reach, W6 and W12 together) and the beginner
+  losing nearly all lives in wave 1 of level 33. Recommendation to Kyle: rework
+  level 33's wall spots.
+- Known weak points: level 35 is too kind to the average-player bot (3 stars),
+  because the harder last wave's preview did not fit on screen; shorter preview
+  wording is the cleaner fix. Tax chips in the 3D look were under 44 px at some
+  sizes and one hid its price; sent back as a small fix. The upright 3D join on
+  level 35 is hard to read: camera batch.
+- Flaky-test list gains `e2e/look3d-part-a.spec.ts:251` ("night is the same
+  board under a darker light"): compares one-frame triangle counts of two pages;
+  failed in three of the builder's full runs under load, passed 10 of 10 for the
+  verifier. Not caused by this branch.
+- Kyle (2026-12-11): "Start tuning once the recheck passes."
