@@ -12317,3 +12317,14 @@ An independent verifier checked c507028
   stars to 1), so a tune that meets the bot table on all four levels costs
   W7, W13 or the W9 margins elsewhere; partial tunes break the cross-level
   checks. Measurements and the conflicts: `docs/review/citadel-tiers/t4/`.
+- **Level 34's Quartering sat on a spot no bot took** ((16, 6)), so its
+  price changed no score (W12). It moved to (19, 6), the Good bot's first
+  spot. That spot is beside the gate, and its 2.6-cell chip then covered the
+  gate and the passage road (25 siege-verifier failures). Centring it
+  between the passage and the next open spot on the wall's centre line
+  still covered (16, 6) upright in 3D: the cells' corners slant along the
+  wall, by 17 px at 390 x 844. The room is now measured at both wall-row
+  edges.
+- **Level 35's join could not move to about 250 px** with the siege ramp
+  kept: the ramp's foot is 336 px from the gate. Options are in the T4
+  README; 35 stays at tune A.

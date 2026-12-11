@@ -1,11 +1,13 @@
 # Citadel tiers, step T4: tune of levels 32 to 35
 
-Status, 2026-12-10: tune A is committed (the coordinator's option 1). The
-coordinator accepted as misses, each with its numbers below: W7 (the Person
-mean 12.80 against 12.30), the W9 margins on 34 and 35, W3 on 34 (the Good
-bot's gate falls; it wins), and W2 and W16 (the bots' repair thresholds).
-No check's threshold is changed. Levels 34 (Quartering spot) and 35 (where
-the roads join) follow in their own sections.
+Status, 2026-12-10: tune A is committed (the coordinator's option 1,
+`8286aef3`), then level 34's Quartering moved to the Good bot's first wall
+spot with 34 retuned for it (`6c42d587`). The coordinator accepted as
+misses, each with its numbers below: W7 (since passed again), the W9
+margins on 34 and 35, W3 on 34 (since passed again), and W2 and W16 (the
+bots' repair thresholds). No check's threshold is changed. Level 35's join
+was not moved: it cannot reach about 250 px with the siege ramp kept (the
+options are at the end).
 
 Level 33's wave 1 was not softened: the Beginner bot builds along one road,
 and any Goblin of the other road that reaches the gate overruns it after 60
@@ -49,7 +51,7 @@ Gate damage is in HP per wave, waves 1 to 6.
 `checkKeep` before: misses W2, W3, W6 (33, 34, 35), W9 (32 L7; 33 P1, V1,
 L1m, F1, L6; 34 L5; 35 V1, L6, L8), W10, W12 (34), W16.
 
-## Tune A (committed)
+## Tune A (committed in `8286aef3`)
 
 | Level | What changed |
 |---|---|
@@ -97,6 +99,74 @@ Partial commits do not work: keeping only 32 and 33 (34 and 35 as before)
 measured W3 pass, W10 pass, but W7 miss (14.00) and W13 miss (the Person
 bot then takes the No-nails feat on both 32 and 34).
 
+## Level 34: Quartering on the Good bot's first spot (committed in `6c42d587`)
+
+The tax was on (16, 6), which no bot built on, so paying it changed no
+score (W12). With all five wall spots free the Good bot builds (19, 6)
+first, so the tax moved there. Five wall spots and the reach test are
+unchanged. Unpaid, the Good bot settles for (22, 6), late, needs a Repair
+and loses the feat star (2 stars, gate low 500); paying 80 for the spot it
+keeps the feat (3 stars, no Repair). That is the choice W12 asks for.
+
+Retune, only as far as the move needed: gold 285 to 300; wave 1 loses its
+harpy flight; wave 2 flights 4 to 5; wave 3 shieldbearers 25 to 29, trolls
+9 to 8, flights 9 to 8; wave 4 wolves 30+28 to 26+24, flights 9 to 8; wave 6
+east shieldbearers 27 to 23, trolls 28 to 24. Gate 5,000 / 1,700 as tune A.
+
+The spot is next to the gate, and its tap chip (1.3 cells each way along the
+wall) covered the gate and its passage road. A chip beside the gate now
+moves along the wall away from the passage and fits between the passage and
+the next open spot, measured at the projected corners of both wall-row
+edges (in the upright 3D view the cells slant along the wall). Upright in
+3D at 390 x 844 it is 33 x 54 px. Siege-verifier and level 34 cover specs
+pass at every size.
+
+## Committed numbers (head `6c42d587`)
+
+Gate is the HP at the end of the run (the Good bot's low for `checkKeep` is
+in its row: 32 2,888, 33 1,965, 34 500, 35 831).
+
+| Level | Bot | Result | Lives | Gate at end | Gate damage by wave | Repairs |
+|---|---|---|---|---|---|---|
+| 32 | Good | won, 3 stars | 20 | 2,888 / 5,600 | 0, 0, 2513, 758, 0, 0 | 0 |
+| 32 | Person | won, 2 stars (3 with the feat) | 14 | 927 | 0, 0, 3920, 1313, 416, 0 | 1 |
+| 32 | Beginner | lost in wave 3 | 0 | fell | 0, 5600 | 0 |
+| 33 | Good | won, 3 stars | 20 | 1,965 / 8,000 | 0, 4841, 2973, 0, 5419, 0 | 3 |
+| 33 | Person | won, 2 stars, after a breach | 12 | fell | 0, 3810, 4989, 0, 0, 0 | 0 |
+| 33 | Beginner | lost in wave 2 (19 lives lost in wave 1) | 0 | fell | 8000 | 0 |
+| 34 | Good | won, 2 stars (3 with the feat, paying the tax) | 18 | 500 / 5,000 | 0, 2368, 697, 0, 460, 4499 | 1 |
+| 34 | Person | won, 1 star | 7 | 2,466 | 0, 1929, 1106, 0, 0, 522 | 0 |
+| 34 | Beginner | lost in wave 2 | 0 | fell | 0, 5000 | 0 |
+| 35 | Good | won, 3 stars | 20 | 831 / 10,000 | 0, 9169, 3275, 0, 2129, 0 | 3 |
+| 35 | Person | won, 1 star, after a breach | 11 | fell | 0, 10000 | 0 |
+| 35 | Beginner | lost in wave 2 | 0 | fell | 0, 10000 | 0 |
+
+Before and after, stars / lives (head `fcf57a26` against `6c42d587`):
+
+| Level | Good | Person | Beginner |
+|---|---|---|---|
+| 32 | 3/20 to 3/20 | 1/10 to 2/14 | wave 2 to wave 3 |
+| 33 | 3/15 to 3/20 | 1/6 to 2/12 | wave 1 to wave 2 |
+| 34 | 2/20 to 2/18 | 2/17 to 1/7 | wave 2 to wave 2 |
+| 35 | 3/19 to 3/20 | 1/10 to 1/11 | wave 2 to wave 2 |
+
+`checkKeep` at `6c42d587`: W1, W3, W4, W5, W7 (13.80 to 12.20), W10, W11,
+W13, W14, W15 pass. Misses:
+
+- W2: 1 of 5 levels (33) benefit from Repair (accepted).
+- W6 on 35 only: west road alone 3 stars, 20 lives, gate low 3,773 (33 and
+  34 pass; on 34 the east road alone wins 2/15 with the gate fallen, the west
+  road alone loses).
+- W9: 32 V1 (a Longbow alone 3/20); 33 L6; 34 P1 (Person 7 lives, siege
+  levels need 8), V1 (a Longbow alone 3/12); 35 V1 (a Musketeer or Longbow
+  alone 2/17), L1m, F1, L5, L6 (Good drops to 1/8 with 10 more gold).
+  Accepted as margins on 34 and 35.
+- W12 on 33 only: the Survey changes no score with tune A's waves (with and
+  without it 3/20). 34 passes. Not in the accepted list: open.
+- W16: the Person bot repairs only under 30 % (accepted).
+
+`npm run sim` and level 31's `checkKeep` row are identical to before.
+
 ## The conflicts
 
 1. **34: the Good bot holding the gate (W3) against one road losing (W6).**
@@ -119,3 +189,32 @@ is 0 for every bot, before and with tune A), so a bigger roll-back changes
 no bot result either way. Feathering the ram becomes a real choice only if
 the ram reaches the gate in play, which needs a tougher or escorted ram,
 not a longer roll-back. No rule change is proposed.
+
+## Level 35: the join (not moved; options)
+
+The roads share 688 px before the gate: the east road joins at (576, 352),
+then the shared road climbs the berm at x 800, runs west to the siege ramp's
+foot at x 768, up the ramp (x 768 to 528, berm 48 to plateau 96) and over
+the landing to the gate at (480, 208). From the ramp's foot to the gate is
+288 + 48 = 336 px, so with this ramp no join can share less than 336 px.
+About 250 px needs the join at x 682 or west, which is on the ramp's slope
+(height about 65 there, against the berm's 48).
+
+1. **Shorter, steeper ramp.** The ramp's foot moves to x 664 or west (136 px
+   long, about 1 in 2.8, against 240 px now). The west road comes up the
+   middle shelf to x 680 and onto the berm; the east road crosses the low
+   ground to x 800, climbs to the berm and runs west to join at (680, 256).
+   Shared about 248 px. The gate distance falls from 1,360 to about 1,120,
+   so the tests pinning 1,360 / 1,660 / 1,468 and the window stretch "992 to
+   1,360 px" change, the stills are retaken, and 35 is retuned. Whether W6
+   then passes is unknown until built. Footing on a 1 in 2.8 slope is not
+   yet checked.
+2. **Join at the ramp's foot.** The east road arrives from the south at
+   (768, 256); ramp unchanged. Shared 336 px (half of now). Smaller map
+   change; W6 unknown.
+3. **Join on the ramp's slope with a side ramp.** The ramp is unchanged; the
+   east road climbs a short side ramp onto the slope. It meets the slope with
+   a 17 to 25 px height step, which needs footing work. Shared about 250 px.
+
+Recommended: 2 first (smallest change, measures whether halving the shared
+stretch is enough for W6); 1 if it is not. 35 stays at tune A until then.
