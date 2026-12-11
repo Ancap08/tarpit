@@ -1,0 +1,284 @@
+{
+ "before upright": {
+  "fall": {
+   "pixels": 27845,
+   "mean": 51.2,
+   "p95": 100.0,
+   "p99": 100.0,
+   "peak": 100.0
+  },
+  "fall body": {
+   "pixels": 11594,
+   "mean": 69.0,
+   "p95": 100.0,
+   "p99": 100.0,
+   "peak": 100.0
+  },
+  "stream": {
+   "pixels": 19859,
+   "L*": 46.1,
+   "C*": 22.5,
+   "hue": -119.0
+  },
+  "stone under it": {
+   "pixels": 19859,
+   "L*": 34.3,
+   "C*": 9.4,
+   "hue": -96.0
+  },
+  "foam": {
+   "pixels": 7792,
+   "mean": 72.6,
+   "p95": 93.3,
+   "p99": 98.8,
+   "peak": 100.0
+  },
+  "near-white share %": 0.386,
+  "near-white px in fall": 3410,
+  "road cream": {
+   "pixels": 103495,
+   "mean": 86.6,
+   "top tenth mean": 95.7
+  },
+  "snow": {
+   "pixels": 7119,
+   "mean": 90.6,
+   "top tenth mean": 100.0
+  }
+ },
+ "before sideways": {
+  "fall": {
+   "pixels": 38488,
+   "mean": 51.3,
+   "p95": 100.0,
+   "p99": 100.0,
+   "peak": 100.0
+  },
+  "fall body": {
+   "pixels": 17073,
+   "mean": 70.9,
+   "p95": 100.0,
+   "p99": 100.0,
+   "peak": 100.0
+  },
+  "stream": {
+   "pixels": 995,
+   "L*": 67.6,
+   "C*": 13.5,
+   "hue": -143.0
+  },
+  "stone under it": {
+   "pixels": 995,
+   "L*": 58.0,
+   "C*": 7.6,
+   "hue": -142.0
+  },
+  "foam": {
+   "pixels": 2389,
+   "mean": 80.2,
+   "p95": 95.3,
+   "p99": 99.7,
+   "peak": 100.0
+  },
+  "near-white share %": 1.262,
+  "near-white px in fall": 5111,
+  "road cream": {
+   "pixels": 87568,
+   "mean": 85.3,
+   "top tenth mean": 95.3
+  },
+  "snow": {
+   "pixels": 16411,
+   "mean": 95.9,
+   "top tenth mean": 100.0
+  }
+ },
+ "before desktop": {
+  "fall": {
+   "pixels": 16282,
+   "mean": 52.1,
+   "p95": 100.0,
+   "p99": 100.0,
+   "peak": 100.0
+  },
+  "fall body": {
+   "pixels": 6341,
+   "mean": 72.2,
+   "p95": 100.0,
+   "p99": 100.0,
+   "peak": 100.0
+  },
+  "stream": {
+   "pixels": 6417,
+   "L*": 48.6,
+   "C*": 20.3,
+   "hue": -122.0
+  },
+  "stone under it": {
+   "pixels": 6417,
+   "L*": 36.5,
+   "C*": 8.6,
+   "hue": -99.0
+  },
+  "foam": {
+   "pixels": 2477,
+   "mean": 72.3,
+   "p95": 92.6,
+   "p99": 97.0,
+   "peak": 100.0
+  },
+  "near-white share %": 0.616,
+  "near-white px in fall": 2032,
+  "road cream": {
+   "pixels": 29859,
+   "mean": 85.3,
+   "top tenth mean": 95.5
+  },
+  "snow": {
+   "pixels": 11563,
+   "mean": 96.0,
+   "top tenth mean": 100.0
+  }
+ },
+ "after upright": {
+  "fall": {
+   "pixels": 5080,
+   "mean": 62.1,
+   "p95": 75.0,
+   "p99": 79.1,
+   "peak": 84.5
+  },
+  "fall body": {
+   "pixels": 4178,
+   "mean": 63.2,
+   "p95": 75.2,
+   "p99": 79.2,
+   "peak": 84.5
+  },
+  "stream": {
+   "pixels": 19100,
+   "L*": 35.5,
+   "C*": 16.8,
+   "hue": -120.0
+  },
+  "stone under it": {
+   "pixels": 19100,
+   "L*": 27.8,
+   "C*": 10.7,
+   "hue": -94.0
+  },
+  "foam": {
+   "pixels": 7059,
+   "mean": 61.7,
+   "p95": 79.0,
+   "p99": 79.7,
+   "peak": 99.1
+  },
+  "near-white share %": 0.127,
+  "near-white px in fall": 0,
+  "road cream": {
+   "pixels": 103723,
+   "mean": 86.5,
+   "top tenth mean": 95.6
+  },
+  "snow": {
+   "pixels": 7365,
+   "mean": 90.3,
+   "top tenth mean": 100.0
+  }
+ },
+ "after sideways": {
+  "fall": {
+   "pixels": 9545,
+   "mean": 59.8,
+   "p95": 73.7,
+   "p99": 77.0,
+   "peak": 81.5
+  },
+  "fall body": {
+   "pixels": 8528,
+   "mean": 61.4,
+   "p95": 73.8,
+   "p99": 77.0,
+   "peak": 81.5
+  },
+  "stream": {
+   "pixels": 848,
+   "L*": 55.3,
+   "C*": 12.4,
+   "hue": -133.0
+  },
+  "stone under it": {
+   "pixels": 848,
+   "L*": 45.3,
+   "C*": 10.3,
+   "hue": -131.0
+  },
+  "foam": {
+   "pixels": 2298,
+   "mean": 68.0,
+   "p95": 79.7,
+   "p99": 80.7,
+   "peak": 99.8
+  },
+  "near-white share %": 0.873,
+  "near-white px in fall": 0,
+  "road cream": {
+   "pixels": 88012,
+   "mean": 85.3,
+   "top tenth mean": 95.3
+  },
+  "snow": {
+   "pixels": 16371,
+   "mean": 96.0,
+   "top tenth mean": 100.0
+  }
+ },
+ "after desktop": {
+  "fall": {
+   "pixels": 3477,
+   "mean": 61.0,
+   "p95": 73.2,
+   "p99": 76.9,
+   "peak": 81.0
+  },
+  "fall body": {
+   "pixels": 2902,
+   "mean": 62.3,
+   "p95": 73.4,
+   "p99": 77.1,
+   "peak": 79.9
+  },
+  "stream": {
+   "pixels": 6078,
+   "L*": 37.3,
+   "C*": 15.1,
+   "hue": -122.0
+  },
+  "stone under it": {
+   "pixels": 6078,
+   "L*": 27.6,
+   "C*": 10.1,
+   "hue": -95.0
+  },
+  "foam": {
+   "pixels": 2207,
+   "mean": 61.6,
+   "p95": 78.3,
+   "p99": 79.4,
+   "peak": 99.3
+  },
+  "near-white share %": 0.417,
+  "near-white px in fall": 0,
+  "road cream": {
+   "pixels": 30181,
+   "mean": 85.3,
+   "top tenth mean": 95.4
+  },
+  "snow": {
+   "pixels": 11538,
+   "mean": 96.0,
+   "top tenth mean": 100.0
+  }
+ }
+}

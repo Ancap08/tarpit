@@ -30,6 +30,8 @@ for (const board of ['riverbend', 'switchback', 'pass'] as const) {
     expect(kits).toEqual([board]);
     // Riverbend has water (and the Pass its tarn), Switchback has none.
     expect(opened.view.water === null).toBe(board === 'switchback');
+    // Citadel step C6's water, glow and spray are level 31's alone.
+    expect(opened.view.ambience).toBeNull();
 
     for (const cell of cells.slice(0, 3)) await placeLongbow(page, cell);
     const built = await page.evaluate(() => window.__tarpit!.state!().towers.map((tower) => tower.cell));

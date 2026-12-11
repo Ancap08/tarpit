@@ -1,0 +1,20 @@
+{
+  "full": {
+    "quality": "full",
+    "enemies": 40,
+    "towers": 6,
+    "medianMs": 12.8,
+    "p95Ms": 14.7,
+    "triangles": 295420,
+    "drawCalls": 327
+  },
+  "light": {
+    "quality": "light",
+    "enemies": 40,
+    "towers": 6,
+    "medianMs": 13.2,
+    "p95Ms": 14.7,
+    "triangles": 281483,
+    "drawCalls": 293
+  }
+}
