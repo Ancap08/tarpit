@@ -3330,3 +3330,18 @@ can change it; "Kyle" means Kyle decided.
   work, and the levels stay hidden behind the owner's link.
 - It does not cover the next 30 levels, making any level public, or new
   dependencies. Those still need Kyle's word.
+
+## 2026-12-11: Batch one merged with main and checked before its pull request
+
+- Observation: merge 1f313295 brings main (level 31 water, glow and spray) into
+  `citadel-tiers`. Checks on that commit, run by the coordinator: lint,
+  typecheck, build and size check pass; 4,240 unit tests pass; `npm run sim`
+  output identical to before the merge; `npm run test:e2e` exit 0 (2,756
+  passed, 125 skipped); `npm run test:3d` exit 0 (358 passed, 1 skipped).
+- Observation: a different model read the merge and commit afecd2c7. No
+  must-fix. Neither side's changes were lost, level 31 matches main, and
+  levels 32 to 35 build no ambience.
+- For the finishing batch close (F4), from that review: add a price check for
+  level 33's Survey marks; test the tax-mark tap areas at 360x640 and 414x896;
+  make level 34's size exception two-sided so a fix cannot pass silently;
+  check the tap areas are rebuilt on rotation.
