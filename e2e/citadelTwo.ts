@@ -39,8 +39,8 @@ export const TIERS: Readonly<Record<32 | 33 | 34 | 35, TierCase>> = {
   32: { id: 32, map: CITADEL_TWO, berm: OPEN_BERM, shelf: OPEN_SHELF, yard: OPEN_YARD, spot: WALL_SPOT, refused: REFUSED, window: 1300, taxed: [] },
   33: { id: 33, map: CITADEL_THREE, berm: { col: 5, row: 9 }, shelf: { col: 23, row: 12 }, yard: { col: 14, row: 1 }, spot: { col: 13, row: 6 },
     refused: [{ col: 12, row: 10 }, { col: 14, row: 12 }, { col: 9, row: 1 }], window: 1000, taxed: [{ col: 10, row: 6 }, { col: 19, row: 6 }] },
-  34: { id: 34, map: CITADEL_FOUR, berm: { col: 8, row: 8 }, shelf: { col: 15, row: 12 }, yard: { col: 25, row: 3 }, spot: { col: 19, row: 6 },
-    refused: [{ col: 8, row: 10 }, { col: 2, row: 9 }, { col: 15, row: 1 }], window: 1000, taxed: [{ col: 16, row: 6 }] },
+  34: { id: 34, map: CITADEL_FOUR, berm: { col: 8, row: 8 }, shelf: { col: 15, row: 12 }, yard: { col: 25, row: 3 }, spot: { col: 16, row: 6 },
+    refused: [{ col: 8, row: 10 }, { col: 2, row: 9 }, { col: 15, row: 1 }], window: 1000, taxed: [{ col: 19, row: 6 }] },
   // Window 0's stretch is the siege ramp (992 to 1,360 px of the west road).
   35: { id: 35, map: CITADEL_FIVE, berm: { col: 12, row: 8 }, shelf: { col: 14, row: 12 }, yard: { col: 14, row: 1 }, spot: { col: 13, row: 6 },
     refused: [{ col: 5, row: 10 }, { col: 28, row: 9 }, { col: 9, row: 1 }], window: 1150, taxed: [] },

@@ -112,18 +112,20 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
   },
   // Level 34 on the citadel's tier four (step T2): a first-pass tune. Before (on the Old Keep): health 1, gate 21,000,
   // repair 4,200 for 80, a 290 px yard, no mending, Quartering on (22, 10). Step T4: gate 5,600 to 5,000, repair 1,900
-  // to 1,700 (enemy health unchanged), and the wave counts below.
+  // to 1,700 (enemy health unchanged), and the wave counts below. Quartering moves from (16, 6) to (19, 6), the wall
+  // spot the Good bot builds first when all are free (checkKeep W12: unpaid, the Good bot needs a Repair and loses
+  // the feat star; with the spot it keeps 3 stars), with 300 gold and lighter waves 3, 4 and 6.
   {
     ...kit, hpScale: 1.1, id: 34, map: 'citadel4', keepRoads: 'both', keepSky: 'night storm', feat: { kind: 'noRepairs' },
-    startGold: 285, gate: { maxHp: 5000, repairHp: 1700, repairCost: 66, yardLength: 300, mendShare: 0.1 },
-    windows: quarteringWindows, wallSiteTax: { kind: 'quartering', site: { col: 16, row: 6 }, price: 80 },
+    startGold: 300, gate: { maxHp: 5000, repairHp: 1700, repairCost: 66, yardLength: 300, mendShare: 0.1 },
+    windows: quarteringWindows, wallSiteTax: { kind: 'quartering', site: { col: 19, row: 6 }, price: 80 },
     waves: [
-      w(e('goblin', 31, 1.5), a('goblin', 17, 1.9, 2), ...harpyFlights('east', 1, 12, 6)),
-      w(a('troll', 4, 7), e('shieldbearer', 33, 1.5), ...harpyFlights('west', 4, 16, 8.3)),
-      w(a('shieldbearer', 25, 1.45), e('troll', 9, 5.9), ...harpyFlights('east', 9, 10, 5.1)),
-      w(a('wolf', 30, 1.6), e('wolf', 28, 2.05), ...harpyFlights('west', 9, 3, 6.1)),
+      w(e('goblin', 31, 1.5), a('goblin', 17, 1.9, 2)),
+      w(a('troll', 4, 7), e('shieldbearer', 33, 1.5), ...harpyFlights('west', 5, 16, 8.3)),
+      w(a('shieldbearer', 29, 1.45), e('troll', 8, 5.9), ...harpyFlights('east', 8, 10, 5.1)),
+      w(a('wolf', 26, 1.6), e('wolf', 24, 2.05), ...harpyFlights('west', 8, 3, 6.1)),
       w(e('troll', 8, 4), a('troll', 13, 3.9, 9), ...harpyFlights('east', 9, 6, 6.8)),
-      w(a('shieldbearer', 47, 1.55), e('shieldbearer', 27, 1.8), a('troll', 28, 1.75, 9), ...harpyFlights('east', 7, 4, 5.8)),
+      w(a('shieldbearer', 47, 1.55), e('shieldbearer', 23, 1.8), a('troll', 24, 1.75, 9), ...harpyFlights('east', 7, 4, 5.8)),
     ],
   },
   // Level 35 on the citadel's tier five (step T3, docs/review/citadel-tiers/t3/): a first-pass tune. Before (on the Old Keep): enemy health 1.25, a 295 px yard, no mending, the ram 375 a second at the

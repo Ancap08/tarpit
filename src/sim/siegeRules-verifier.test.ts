@@ -91,8 +91,9 @@ describe('pillow windows and the feather barrel on one crowd (Feather Beds)', ()
 });
 
 describe('the Quartering pay-off and the Royal Survey on the real levels', () => {
-  // Level 34's Quartering holds a wall spot over the yard on tier four (step T2); on the Old Keep it was (22, 10).
-  const site = { col: 16, row: 6 };
+  // Level 34's Quartering holds a wall spot over the yard on tier four: (16, 6) at step T2, (19, 6) since step T4;
+  // on the Old Keep it was (22, 10).
+  const site = { col: 19, row: 6 };
 
   it('Quartering takes exactly its price: one gold short is refused, the price itself is accepted', () => {
     const state = createGame({ level: quartering });

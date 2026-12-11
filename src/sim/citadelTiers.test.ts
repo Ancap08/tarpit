@@ -136,7 +136,7 @@ describe('level 34 on the citadel\'s tier four', () => {
     ['the castle over the yard shelf', { col: 18, row: 1 }, 'castle', 0],
     ['the castle\'s top right', { col: 22, row: 1 }, 'castle', 0],
     ['the castle east of the yard shelf', { col: 26, row: 3 }, 'castle', 0],
-    ['the wall spot Quartering holds', { col: 16, row: 6 }, undefined, 0],
+    ['the wall spot Quartering holds', { col: 19, row: 6 }, undefined, 0],
   ];
   it.each(cases)('%s', (_, cell, block, rise) => {
     expect(terrainBlock(cell, CITADEL_FOUR)).toBe(block);
@@ -151,7 +151,7 @@ describe('level 34 on the citadel\'s tier four', () => {
 
   it('has Quartering hold a wall spot over the yard until it is paid', () => {
     const state = createGame({ level: quartering });
-    const site = { col: 16, row: 6 };
+    const site = { col: 19, row: 6 }; // step T4: the spot the Good bot builds first when all are free (16, 6 before)
     expect(CITADEL_FOUR_WALL_SPOTS).toContainEqual(site);
     expect(isBuildable(state, site)).toBe(false);
     state.gold = 1000;

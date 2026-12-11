@@ -34,8 +34,11 @@ import { LEVELS } from './levels';
  * on 33 and 34 and misses on 35; W7 misses (the Person's mean 12.80 against 12.30), and the coordinator accepted it,
  * W3 on 34 (the Good bot's gate falls; it wins), the W9 margins on 34 and 35, and W2 and W16 (the bots' repair
  * thresholds) as misses. Row 31 is unchanged.
+ * Step T4, level 34's Quartering on (19, 6), the wall spot the Good bot builds first (it was on 16, 6, which no bot
+ * took): W12 passes on 34 (unpaid, the Good bot needs a Repair and loses the feat star), and with 34 retuned for it
+ * W3 and W7 pass again (the Person's mean 12.20). W12 misses on 33 (the Survey changes no score with tune A's waves).
  */
-const MISSES = ['W2', 'W3', 'W6', 'W7', 'W9', 'W12', 'W16'];
+const MISSES = ['W2', 'W6', 'W9', 'W12', 'W16'];
 
 describe('Act Three targets (W17)', () => {
   it('matches the measured misses and pins the bot scores on all five levels', () => {
@@ -56,9 +59,9 @@ describe('Act Three targets (W17)', () => {
       // Before step T4 [32, 3, 20, 3688, 1, 10, 0].
       [32, 3, 20, 2888, 2, 14, 0],
       // On the Old Keep these rows were [33, 2, 20, 0, 2, 14, 0] and [34, 2, 19, 4539, 1, 8, 0] (step T2); before
-      // step T4 [33, 3, 15, 2405, 1, 6, 0] and [34, 2, 20, 1999, 2, 17, 0].
+      // step T4 [33, 3, 15, 2405, 1, 6, 0] and [34, 2, 20, 1999, 2, 17, 0]; tune A [34, 2, 14, 0, 1, 10, 0].
       [33, 3, 20, 1965, 2, 12, 0],
-      [34, 2, 14, 0, 1, 10, 0],
+      [34, 2, 18, 500, 1, 7, 0],
       // On the Old Keep this row was [35, 3, 20, 1406, 1, 10, 0] (step T3); before step T4 [35, 3, 19, 6250, 1, 10, 0].
       [35, 3, 20, 831, 1, 11, 0],
     ]);

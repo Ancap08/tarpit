@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { buildableCells, CELL, cellFromKey, cellKey, quarteringStatus, TICKS_PER_SECOND, type Cell, type GameState, type Point, type Rect } from '../../sim';
+import { buildableCells, CELL, cellFromKey, cellKey, GRID_COLS, quarteringStatus, TICKS_PER_SECOND, type Cell, type GameState, type Point, type Rect } from '../../sim';
 import type { Layout } from '../layout';
 import { SIEGE_TEXT } from '../names';
 import { Button } from './button';
@@ -166,7 +166,35 @@ export class SiegeControls {
       // In the 3D look (landscape) the yard shelf's nearest row shows just over the wall-walk and the wall's face
       // under it, so the chip hangs a little down the face.
       const drop = chip && 'camera' in layout && !layout.turned ? Math.round(short * 0.35) : 0;
-      const point = chip ? { x: foot.x + foot.width / 2, y: foot.y + foot.height / 2 + drop } : { x: cell.x + offset.x, y: cell.y + offset.y };
+      // Step T4: a chip runs 1.3 cells each way along the wall; beside the gate (level 34's Quartering on 19, 6) it moves
+      // along the wall away from the gate's passage, so that it covers neither the gate nor the road through it.
+      // It then sits between the passage (24 px each side of the gate, 4 px clear) and the next open wall spot that
+      // way, measured on the page at both of the wall row's edges (in perspective a cell's corners slant along the
+      // wall), 4 px clear of each and centred in the room; the chip is no longer than the room.
+      let point = chip ? { x: foot.x + foot.width / 2, y: foot.y + foot.height / 2 + drop } : { x: cell.x + offset.x, y: cell.y + offset.y };
+      const gate = state.gate, centreX = (site.col + 0.5) * CELL, rowY = (site.row + 0.5) * CELL;
+      if (chip && gate && Math.abs(gate.y - rowY) < 2 * CELL && Math.abs(centreX - gate.x) < 1.3 * CELL + 28) {
+        const away = Math.sign(centreX - gate.x) || -1;
+        let col = site.col + away;
+        while (col >= 0 && col < GRID_COLS && !open[cellKey({ col, row: site.row })]) col += away;
+        const nearX = gate.x + away * 28, farX = away < 0 ? (col + 1) * CELL : col * CELL;
+        const alongOf = (x: number) => [site.row * CELL, (site.row + 1) * CELL].map((y) => {
+          const q = layout.toScreen({ x, y });
+          return layout.turned ? q.y : q.x;
+        });
+        const near = alongOf(nearX), far = alongOf(farX);
+        const up = Math.min(...far) < Math.min(...near);
+        const [lo, hi] = up ? [Math.max(...far) + 4, Math.min(...near) - 4] : [Math.max(...near) + 4, Math.min(...far) - 4];
+        const room = Math.max(0, Math.floor(hi - lo)), mid = (lo + hi) / 2;
+        const line = layout.toScreen({ x: (nearX + farX) / 2, y: rowY });
+        if (layout.turned) {
+          chip.height = Math.min(chip.height, room);
+          point = { x: line.x, y: mid };
+        } else {
+          chip.width = Math.min(chip.width, room);
+          point = { x: mid, y: line.y + drop };
+        }
+      }
       const rect = chip ? center(point, chip.width, chip.height) : center(point, framed ? tax?.kind === 'quartering' ? 100 : 112 : 136,
         framed && !layout.turned ? Math.max(54, 44 * scene.scale.displayScale.y) : 80);
       if (clean) {
