@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { buildableCells, cellKey, quarteringStatus, TICKS_PER_SECOND, type Cell, type GameState, type Point, type Rect } from '../../sim';
+import { buildableCells, CELL, cellFromKey, cellKey, quarteringStatus, TICKS_PER_SECOND, type Cell, type GameState, type Point, type Rect } from '../../sim';
 import type { Layout } from '../layout';
 import { SIEGE_TEXT } from '../names';
 import { Button } from './button';
@@ -119,6 +119,30 @@ export class SiegeControls {
         if (axis === 'x') [pad.left, pad.right] = [Math.ceil(before), Math.ceil(after)];
         else [pad.top, pad.bottom] = [Math.ceil(before), Math.ceil(after)];
       }
+      // Where the board is drawn in perspective (the 3D look) a free row's box can reach over an open cell beyond it:
+      // the tap area is cut back until it touches no other open cell's box.
+      const near = open.flatMap((ok, key) => {
+        // The taxed spot is an open cell itself: the chip stands on it.
+        if (!ok || key === cellKey(site)) return [];
+        const cell = cellFromKey(key);
+        if (Math.abs(cell.col - site.col) > 5 || Math.abs(cell.row - site.row) > 5) return [];
+        // The cell's corners as drawn: in perspective a cell is not the square cellRect gives around its centre.
+        const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([dx, dy]) => layout.toScreen({ x: (cell.col + dx) * CELL, y: (cell.row + dy) * CELL }));
+        const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
+        const box = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+        return [box];
+      });
+      // Each side's strip beyond the drawn chip (the chip's own box is not the tap area's doing); the strips over and
+      // under it take the corners. A cell counts as reached when the strip goes more than a tenth of the cell into it,
+      // the footprint rule the cover checks use (e2e/citadelTwo.ts): a box edge's rounding is not a cell.
+      const over = (a0: number, a1: number, b0: number, b1: number, cell: number) => Math.min(a1, b1) - Math.max(a0, b0) > cell / 10;
+      const hits = (x0: number, x1: number, y0: number, y1: number) =>
+        near.filter((c) => over(c.x, c.x + c.width, x0, x1, c.width) && over(c.y, c.y + c.height, y0, y1, c.height));
+      const [x0, x1, y0, y1] = [r.x, r.x + r.width, r.y, r.y + r.height];
+      for (const c of hits(x0 - pad.left, x1 + pad.right, y0 - pad.top, y0)) pad.top = Math.max(0, Math.min(pad.top, Math.floor(y0 - (c.y + c.height))));
+      for (const c of hits(x0 - pad.left, x1 + pad.right, y1, y1 + pad.bottom)) pad.bottom = Math.max(0, Math.min(pad.bottom, Math.floor(c.y - y1)));
+      for (const c of hits(x0 - pad.left, x0, y0 - pad.top, y1 + pad.bottom)) pad.left = Math.max(0, Math.min(pad.left, Math.floor(x0 - (c.x + c.width))));
+      for (const c of hits(x1, x1 + pad.right, y0 - pad.top, y1 + pad.bottom)) pad.right = Math.max(0, Math.min(pad.right, Math.floor(c.x - x1)));
       button.setReach(pad);
     };
     this.sites = sites.map((site, siteIndex) => {

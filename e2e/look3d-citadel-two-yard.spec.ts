@@ -115,8 +115,12 @@ async function yardInView(page: Page, y: YardCase) {
   const away = await hidden(page, pts.map((p, i) => ({ x: p.x, y: p.y, h: hs[i] + 1 })));
   const out = await page.evaluate(({ pts, hs }) => {
     const t = window.__tarpit!;
-    const scene = t.game.scene.getScene('game') as unknown as { boardLayout: { camera: { project(p: { x: number; y: number }, h: number): { x: number; y: number } } } };
-    const rects = Object.entries(t.uiRects() as Record<string, { x: number; y: number; width: number; height: number }>);
+    type Box = { x: number; y: number; width: number; height: number };
+    const scene = t.game.scene.getScene('game') as unknown as { boardLayout: { camera: { project(p: { x: number; y: number }, h: number): { x: number; y: number } } }; siegeControls?: { sites: { rect: Box }[] } };
+    // A tier's tax chip takes taps over the wall beside it (siegeControls.ts); what hides the road is its drawn box.
+    const sites = scene.siegeControls?.sites ?? [];
+    const rects = Object.entries(t.uiRects() as Record<string, Box>).map(([key, r]): [string, Box] =>
+      key === 'wallSite' ? [key, sites[0]?.rect ?? r] : key.startsWith('wallSite:') ? [key, sites[Number(key.slice(9))]?.rect ?? r] : [key, r]);
     const problems: string[] = [];
     pts.forEach((p, i) => {
       for (const [what, h] of [['road', hs[i]], ['head', hs[i] + 40]] as const) {
