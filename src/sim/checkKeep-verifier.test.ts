@@ -37,8 +37,11 @@ import { LEVELS } from './levels';
  * Step T4, level 34's Quartering on (19, 6), the wall spot the Good bot builds first (it was on 16, 6, which no bot
  * took): W12 passes on 34 (unpaid, the Good bot needs a Repair and loses the feat star), and with 34 retuned for it
  * W3 and W7 pass again (the Person's mean 12.20). W12 misses on 33 (the Survey changes no score with tune A's waves).
+ * Step T4, last round: level 35's roads join at the siege ramp's foot (368 px before the gate, 688 before), 35 is
+ * retuned and its ram does 220 a second on its 8,500 gate: W6 passes on 35. W12 still misses on 33 (moving the Survey
+ * there costs W6 or the reach test: docs/review/citadel-tiers/t4/).
  */
-const MISSES = ['W2', 'W6', 'W9', 'W12', 'W16'];
+const MISSES = ['W2', 'W9', 'W12', 'W16'];
 
 describe('Act Three targets (W17)', () => {
   it('matches the measured misses and pins the bot scores on all five levels', () => {
@@ -63,7 +66,7 @@ describe('Act Three targets (W17)', () => {
       [33, 3, 20, 1965, 2, 12, 0],
       [34, 2, 18, 500, 1, 7, 0],
       // On the Old Keep this row was [35, 3, 20, 1406, 1, 10, 0] (step T3); before step T4 [35, 3, 19, 6250, 1, 10, 0].
-      [35, 3, 20, 831, 1, 11, 0],
+      [35, 3, 20, 52, 1, 9, 0], // tune A [35, 3, 20, 831, 1, 11, 0]
     ]);
     expect(report.ok).toBe(MISSES.length === 0);
   }, 240_000);

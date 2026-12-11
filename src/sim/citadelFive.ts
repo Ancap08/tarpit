@@ -6,14 +6,16 @@
 // gate: the berm's run is a siege ramp of earth heaped against the wall's
 // face, rising from the berm (48) at x 768 to the plateau's height (96) at
 // x 528, with a level landing before the gate (480, 208). The ram climbs it;
-// its rules do not change. The two roads meet on the middle shelf: the west
-// road from the west edge up a ramp at x 320, the east road from the east
-// edge up a ramp at x 576; one shared road then runs east along the middle
-// shelf, up a ramp at x 800 to the berm and west up the siege ramp to the
-// gate. The berm west of the gate is all open ground. A ravine at the east
-// end as on levels 32 to 34 (there the gate plate and Repair stand when the
-// board is upright). Behind the gate the yard, castle, ward, houses and keep
-// are level 32's.
+// its rules do not change. The two roads meet on the berm at the siege
+// ramp's foot: the west road from the west edge up a ramp at x 320, east
+// along the middle shelf and up a ramp at x 800; the east road from the east
+// edge up two ramps at x 864 and west along the berm. One shared road then
+// runs west up the siege ramp to the gate, 368 px (step T4: they met on the
+// middle shelf at x 576 before, and shared 688 px, so one road's towers held
+// both). The berm west of the gate is all open ground. A ravine at the east
+// end, columns 28 and 29 (26 to 29 before step T4; there the gate plate and
+// Repair stand when the board is upright). Behind the gate the yard, castle,
+// ward, houses and keep are level 32's.
 //
 // In sim px (x east, y south), a 960 x 480 board of 32 px cells.
 import {
@@ -27,7 +29,7 @@ export const CITADEL_FIVE_ROADS = { west: 'west', east: 'east' } as const;
 
 /**
  * The west road (the main one): east along the low ground from the west edge, north up a ramp at x 320, east along
- * the middle shelf (the east road joins at (576, 352)), north up a ramp at x 800 to the berm, west up the siege ramp
+ * the middle shelf, north up a ramp at x 800 to the berm (the east road joins at (800, 256)), west up the siege ramp
  * and over its landing to (480, 256), north through the gate (480, 208); then level 32's yard to the keep's door
  * (288, 100). Length 1,660 px; the gate stands 1,360 px in.
  */
@@ -35,14 +37,20 @@ export const CITADEL_FIVE_PATH: readonly Point[] = ([
   [0, 448], [320, 448], [320, 352], [576, 352], [800, 352], [800, 256], [480, 256], [480, 208], [480, 160], [288, 160], [288, 100],
 ] as const).map(point);
 
-/** The east road: west along the low ground from the east edge and north up a ramp at x 576 to the join; 480 px. */
-export const CITADEL_FIVE_EAST: readonly Point[] = ([[960, 448], [576, 448]] as const).map(point);
+/**
+ * The east road: west along the low ground from the east edge, north up a ramp at x 864 to the middle shelf and a
+ * second to the berm, and west along the berm to the join at (800, 256); 352 px (step T4: 480 px to (576, 352)).
+ */
+export const CITADEL_FIVE_EAST: readonly Point[] = ([[960, 448], [864, 448], [864, 256]] as const).map(point);
 
 export const CITADEL_FIVE_GATE: Point = { x: 480, y: 208 };
 export const CITADEL_FIVE_WALL = { ...TIER_WALL_ROWS, passage: [456, 504] as const } as const;
 
-/** The ravine at the east end, columns 26 to 29, as on levels 33 and 34: the gate plate's room on an upright phone. */
-export const CITADEL_FIVE_EAST_RAVINE: readonly Point[] = box(832, 224, FAR.x1, 416);
+/**
+ * The ravine at the east end, columns 28 and 29: the gate plate's room on an upright phone. Step T4: columns 26 to 29
+ * before, as on levels 33 and 34; the east road's ramps at x 864 now stand in columns 26 and 27.
+ */
+export const CITADEL_FIVE_EAST_RAVINE: readonly Point[] = box(896, 224, FAR.x1, 416);
 
 /**
  * The siege ramp: earth heaped along the wall's face from the wall's foot (y 224) to y 280, rising from the berm at
@@ -57,7 +65,7 @@ export const CITADEL_FIVE_LANDING: Climb = {
 };
 
 export const CITADEL_FIVE_CLIMBS: readonly Climb[] = [
-  lowRamp(320), lowRamp(576), bermRamp(800), CITADEL_FIVE_RAMP, CITADEL_FIVE_LANDING, ...yardClimbs(288),
+  lowRamp(320), lowRamp(864), bermRamp(800), bermRamp(864), CITADEL_FIVE_RAMP, CITADEL_FIVE_LANDING, ...yardClimbs(288),
 ];
 
 /** Six wall spots: three west of the gate over the yard and the open berm, three east over the siege ramp. */
@@ -71,7 +79,7 @@ export const CITADEL_FIVE: MapDef = {
   height: 480,
   path: CITADEL_FIVE_PATH,
   mainRoad: CITADEL_FIVE_ROADS.west,
-  otherRoads: [{ id: CITADEL_FIVE_ROADS.east, approach: CITADEL_FIVE_EAST, joinIndex: 3 }],
+  otherRoads: [{ id: CITADEL_FIVE_ROADS.east, approach: CITADEL_FIVE_EAST, joinIndex: 5 }],
   highSites: CITADEL_FIVE_WALL_SPOTS,
   ground: tierGround(CITADEL_TWO_CASTLE, CITADEL_TWO_WARD, [CITADEL_FIVE_EAST_RAVINE], CITADEL_FIVE_CLIMBS),
 };

@@ -129,23 +129,24 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
     ],
   },
   // Level 35 on the citadel's tier five (step T3, docs/review/citadel-tiers/t3/): a first-pass tune. Before (on the Old Keep): enemy health 1.25, a 295 px yard, no mending, the ram 375 a second at the
-  // gate (400 kept checkKeep W11 on T3's 16,900 gate). Step T4: gate 16,900 to 10,000, repair 4,300 to 2,500, gold
-  // 295 to 280, the ram 260 a second (W11: the ignored ram alone breaks the gate from 240 to 300; tarred and
-  // feathered it leaves 1,143 HP at 260), and the wave counts below.
+  // gate (400 kept checkKeep W11 on T3's 16,900 gate). Step T4: the roads join at the siege ramp's foot (citadelFive.ts),
+  // gate 16,900 to 8,500, repair 4,300 to 2,100, gold 295 to 270, the ram 220 a second (W11: the ignored ram alone
+  // breaks the gate from 200 to 250; tarred and feathered it leaves 1,006 HP at 220 and none at 250), no harpies in
+  // wave 1, and the wave counts below.
   {
     ...kit, hpScale: 1.1, id: 35, map: 'citadel5', keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
-    startGold: 280, gate: { maxHp: 10000, repairHp: 2500, repairCost: 105, yardLength: 300, ramGateDps: 260, mendShare: 0.1 },
+    startGold: 270, gate: { maxHp: 8500, repairHp: 2100, repairCost: 105, yardLength: 300, ramGateDps: 220, mendShare: 0.1 },
     windows: siegeRampWindows, endingBoss: 'grumblemaw',
     waves: [
-      w(e('goblin', 31, 1.5), a('goblin', 30, 1.8, 2), ...harpyFlights('east', 1, 12, 6)),
-      w(e('troll', 7, 6.4), a('shieldbearer', 39, 1.51), a('harpy', 36, 1.08, 4)),
-      w(e('shieldbearer', 32, 1.58), a('troll', 10, 5.8), ...harpyFlights('east', 8, 6, 7.3)),
-      w(e('wolf', 30, 1.6), a('wolf', 25, 2.05), ...harpyFlights('west', 7, 4, 6.1)),
-      w(e('troll', 10, 4.8), a('troll', 13, 4.8, 3), ...harpyFlights('east', 7, 10, 8)),
+      w(e('goblin', 43, 1.5), a('goblin', 42, 1.8, 2)),
+      w(e('troll', 7, 6.4), a('shieldbearer', 41, 1.51), a('harpy', 32, 1.08, 4)),
+      w(e('shieldbearer', 26, 1.58), a('troll', 11, 5.8), ...harpyFlights('east', 9, 6, 7.3)),
+      w(e('wolf', 38, 1.6), a('wolf', 29, 2.05), ...harpyFlights('west', 6, 4, 6.1)),
+      w(e('troll', 8, 4.8), a('troll', 9, 4.8, 3), ...harpyFlights('east', 7, 10, 8)),
       w(
         a('ram', 1, 0, 12),
-        e('shieldbearer', 24, 1.8),
-        a('shieldbearer', 19, 2.35),
+        e('shieldbearer', 33, 1.8),
+        a('shieldbearer', 13, 2.35),
         ...harpyFlights('east', 13, 6, 4.55),
         e('grumblemaw', 1, 0, 24),
       ),
