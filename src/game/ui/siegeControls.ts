@@ -6,6 +6,11 @@ import { Button } from './button';
 import { DEVICE_TEXT_GUTTER_CSS, DEVICE_TEXT_MIN_CSS } from './deviceText';
 import { CLEAN, glyph, rounded, skinFor } from './newTheme';
 
+/** A Classic tier chip's price at its usual size, upright (two lines) and across (one line). */
+const CHIP_FONT_PX = { upright: 17, wide: 14 } as const;
+/** The smallest a chip's price is drawn, in CSS px (the field checks' floor, e2e/actThree.ts). */
+const CHIP_TEXT_FLOOR_CSS = 9;
+
 interface WindowBadge {
   plate: Phaser.GameObjects.Graphics;
   mode?: 'lit' | 'spent' | 'empty';
@@ -25,6 +30,10 @@ export class SiegeControls {
   private readonly coinMarks: (Phaser.GameObjects.Graphics | undefined)[] = [];
   /** Where each stacked chip's coin stands, as a share of the chip's height. */
   private readonly coinAt: number[] = [];
+  /** Game units per CSS px as the canvas is shown now (set in the constructor). */
+  private readonly perCss: () => number;
+  /** A Classic tier chip's label text and the size it was last fitted at (fitChipLabel). */
+  private readonly chipFit: { text: string; size: number }[] = [];
   private readonly anchors: { button: Button; point: Point; leader?: { site: Point; line: Phaser.GameObjects.Graphics } }[] = [];
   private projection?: number;
   private emptyWindow?: { index: number; until: number };
@@ -83,7 +92,7 @@ export class SiegeControls {
     const shownWidth = () => scene.game.canvas.getBoundingClientRect().width;
     // The larger of the two: the page's fit may not have been applied yet when the scene is made. Game units, not the
     // canvas's own pixels: the 3D look draws a smaller canvas than the game (540 px for 772 units at 390 x 664).
-    const perCss = () => Math.max(scene.scale.displayScale.x, scene.scale.displayScale.y, shownWidth() > 0 ? scene.scale.width / shownWidth() : 0);
+    const perCss = this.perCss = () => Math.max(scene.scale.displayScale.x, scene.scale.displayScale.y, shownWidth() > 0 ? scene.scale.width / shownWidth() : 0);
     /**
      * On one screen axis, the span from the box `r` out over the cells beyond it on either side, nearest first, while no
      * tower may stand there: across the wall the rows over and under it (checked three cells wide), along it the
@@ -284,6 +293,23 @@ export class SiegeControls {
       }
       const x = Math.max(0, Math.min(rect.x, scene.scale.width - rect.width));
       const button = make({ ...rect, x }, pay);
+      if (chip && tax?.kind === 'quartering') {
+        // Citadel T4 CI fix: upright the Classic chip is a cell wide (35 units at 390 x 664) and "Pay / 80" at 17 px
+        // was 32 units, 1.5 units from the chip's edge: Linux's wider glyphs put it over the edge. The chip widens
+        // across the wall, over the wall's faces where no tower stands (as the new interface's chip does), until the
+        // price has its gutter each side; fitChipLabel then shrinks whatever still does not fit.
+        button.setFontSize(`${CHIP_FONT_PX[this.turned ? 'upright' : 'wide']}px`);
+        button.set(this.turned ? SIEGE_TEXT.pay(tax.price).replace(' ', '\n') : SIEGE_TEXT.pay(tax.price), true);
+        const needed = Math.ceil(button.labelObjects[0].width + 2 * DEVICE_TEXT_GUTTER_CSS * perCss());
+        const r = button.rect;
+        if (needed > r.width) {
+          const [lo, hi] = freeSpan(r, site, 'x');
+          const wide = Math.min(needed, hi - lo);
+          const left = Math.max(lo, Math.min(hi - wide, r.x + r.width / 2 - wide / 2));
+          button.setSize(wide, r.height);
+          button.moveTo(left, r.y);
+        }
+      }
       if (chip) reachOverWall(button, site);
       // On a tier the old interface's Survey chip carries the new interface's lock (step T2).
       if (chip && tax?.kind === 'royalSurvey') {
@@ -363,9 +389,7 @@ export class SiegeControls {
     for (const [index, site] of this.sites.entries()) {
       site.setShown(shown && !!tax);
       site.set(text, quarteringStatus(state).ok);
-      if (this.tier && !this.clean) {
-        site.setFontSize(this.turned ? '17px' : '14px');
-      }
+      if (this.tier && !this.clean) this.fitChipLabel(index, site, text);
       else if (this.framed && !this.clean) site.setFontSize('18px');
       const coin = this.coinMarks[index];
       if (coin) {
@@ -384,6 +408,24 @@ export class SiegeControls {
       this.paySign.setPosition(x + width / 2, y + height / 2).setVisible(true);
     } else this.paySign?.setVisible(false);
     for (const { leader } of this.anchors) leader?.line.setVisible(shown && !!tax);
+  }
+
+  /**
+   * Citadel T4 CI fix: a Classic tier chip's label at its usual size (17 px upright, 14 px across), smaller where that
+   * does not fit inside the chip with the device gutter round it, never under 9 CSS px. Fitted again when the text changes.
+   */
+  private fitChipLabel(index: number, button: Button, text: string): void {
+    const preferred = CHIP_FONT_PX[this.turned ? 'upright' : 'wide'];
+    if (this.chipFit[index]?.text === text) return;
+    const label = button.labelObjects[0], css = this.perCss();
+    const floor = Math.ceil(100 * CHIP_TEXT_FLOOR_CSS * css) / 100, gutter = DEVICE_TEXT_GUTTER_CSS * css;
+    const { width, height } = button.rect;
+    let size: number = preferred;
+    for (; ; size = Math.max(floor, size - 0.5)) {
+      button.setFontSize(`${size}px`);
+      if (!text || size <= floor || (label.width + 2 * gutter <= width && label.height <= height)) break;
+    }
+    this.chipFit[index] = { text, size };
   }
 
   rects(): Record<string, Rect> {
