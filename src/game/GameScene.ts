@@ -644,6 +644,8 @@ export class GameScene extends Phaser.Scene {
   private keepAssets?: GameStartData['keepAssets'];
   private keepLoading = false;
   private campaignKeep = false;
+  /** Opened by a plain ?keep= link to a tier level: nothing is saved (TitleScene GameStartData.privateLink). */
+  private privateLink = false;
   private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
   private readonly modernInterface = newInterface();
   /**
@@ -676,6 +678,7 @@ export class GameScene extends Phaser.Scene {
     this.look3d = data?.look3d;
     this.perfHorde3d = false;
     this.campaignKeep = data?.campaignKeep ?? false;
+    this.privateLink = data?.privateLink ?? false;
     this.keepAssets = data?.keepAssets;
     this.paintedFallback = data?.paintedFallback ?? false;
   }
@@ -723,7 +726,7 @@ export class GameScene extends Phaser.Scene {
     if (this.restartPending) return;
     this.restartPending = true;
     const data: GameStartData = {
-      difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, look3d: this.look3d,
+      difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, privateLink: this.privateLink, look3d: this.look3d,
       paintedFallback: this.paintedFallback,
       keepAssets: this.keepAssets?.id === this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id ? this.keepAssets : undefined,
     };
@@ -1868,7 +1871,7 @@ export class GameScene extends Phaser.Scene {
     this.leaving = true;
     this.restartPending = false;
     this.resume = null;
-    const data: GameStartData = { difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, keepAssets: this.keepAssets, paintedFallback: this.paintedFallback, look3d: this.look3d };
+    const data: GameStartData = { difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, privateLink: this.privateLink, keepAssets: this.keepAssets, paintedFallback: this.paintedFallback, look3d: this.look3d };
     this.scene.restart(data);
   }
 
@@ -1882,7 +1885,8 @@ export class GameScene extends Phaser.Scene {
     // The finale's ending follows the Keep levels wherever they are played: since step T3 level 35 is on the
     // citadel's tier five, which has no Keep module.
     const screen = this.campaignKeep || (this.state.level?.id ?? 0) >= KEEP_FIRST_LEVEL ? 'siegeEnding' : 'ending';
-    if (!this.campaignResult()?.complete || broadsideStore(screen).has(screen)) return false;
+    // A plain test link saves nothing, so it does not open the campaign's ending either.
+    if (this.privateLink || !this.campaignResult()?.complete || broadsideStore(screen).has(screen)) return false;
     this.leaveForTitle({ screen, replayLevel });
     return true;
   }
@@ -1975,7 +1979,7 @@ export class GameScene extends Phaser.Scene {
    */
   private recordScore(): void {
     // Milestone 60: the 3D look's review scenario is not a campaign level; nothing about it is stored. Milestone 65: a game in the 3D look is.
-    if ((this.keepModule && !this.campaignKeep) || this.look3d?.scenario) return;
+    if ((this.keepModule && !this.campaignKeep) || this.privateLink || this.look3d?.scenario) return;
     const cleared = wavesCleared(this.state);
     if (cleared <= this.recordedCleared) return;
     this.recordedCleared = cleared;

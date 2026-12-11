@@ -168,6 +168,11 @@ export interface TitleUiState {
 /** Data GameScene is started with. */
 export interface GameStartData {
   campaignKeep?: boolean;
+  /**
+   * Step T3 recheck: a level opened by its plain ?keep= link (no owner=1). The hidden levels' links are for testing,
+   * so such a game saves nothing to the campaign (the Old Keep's private link saved nothing either).
+   */
+  privateLink?: boolean;
   level?: LevelDef;
   difficulty: Difficulty;
   /** The map (milestone 27); Meadow when left out. A campaign level may name the Mountain Pass or the citadel. */
@@ -316,7 +321,7 @@ export class TitleScene extends Phaser.Scene {
       this.enterTier = undefined;
       // The title is skipped, so its first render does not take the new interface's loading card away.
       if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
-      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
+      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level, privateLink: !ownerMode });
       return;
     }
     if (this.enterKeep) {

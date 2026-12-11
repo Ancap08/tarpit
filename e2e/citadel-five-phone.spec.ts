@@ -79,6 +79,26 @@ test('?owner=1&keep=35 opens the finale on tier five; a win saves to the owner\'
   expect(saved).toEqual({ ...PUBLIC, ownerStars: { 35: 3 } });
 });
 
+for (const id of [32, 33, 34, 35]) {
+  test(`plain ?keep=${id} (no owner=1): a win saves nothing`, async ({ page }) => {
+    await page.addInitScript(() => { if (!localStorage.getItem('tarpit.campaign')) localStorage.setItem('tarpit.campaign', '{"v":2,"stars":{}}'); });
+    await openTier(page, `keep=${id}`);
+    await page.evaluate(() => {
+      const t = window.__tarpit!, s = t.state!();
+      s.wave = s.level!.waves.length - 1;
+      t.startWave!();
+      s.spawnedPerGroup = s.level!.waves[s.wave - 1].groups.map(group => group.count);
+      s.enemies = [];
+      t.step!(2);
+    });
+    await onScreen(page, 'result');
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: id, stars: 3 });
+    await page.evaluate(() => window.__tarpit!.step!(1));
+    expect(await page.evaluate(() => [localStorage.getItem('tarpit.campaign'), localStorage.getItem('tarpit.ownerMode')]))
+      .toEqual(['{"v":2,"stars":{}}', null]);
+  });
+}
+
 // The four sizes the Keep's screens are checked at (actThree.ts actThreeFit).
 const SIZES = [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 1024, height: 768 }, { width: 960, height: 580 }];
 
