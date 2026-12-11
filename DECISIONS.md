@@ -3297,3 +3297,9 @@ can change it; "Kyle" means Kyle decided.
   failed in three of the builder's full runs under load, passed 10 of 10 for the
   verifier. Not caused by this branch.
 - Kyle (2026-12-11): "Start tuning once the recheck passes."
+- Follow-up (`citadel-tiers` at afecd2c7): 3D tax chips on level 33 now have a
+  44 px tap area at every covered size and level 34's price shows everywhere.
+  Level 34's chip upright in 3D stays short (31 px tall at 390x664, 42 px at
+  390x844) because it sits between an open wall spot and the gate's passage;
+  pinned in a test. Coordinator's choice: fix with the closer upright camera in
+  the camera batch, not by overlapping the passage or moving the tax again.
