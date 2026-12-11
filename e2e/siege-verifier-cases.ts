@@ -12,17 +12,17 @@ import { GATE_TEXT } from '../src/game/names';
 // Every level the ?keep= link opens: 32 to 35 on the citadel's tiers since step T3 (and any level still on the Old
 // Keep). Level 31 is played on the citadel, which has no ?keep= link (e2e/citadel.spec.ts).
 const SIEGE_LEVELS = casesOf('siege verifier levels', KEEP_LEVELS.filter(level => level.map !== 'citadel'));
-/** The cells a tower may still be built on: the Old Keep's named sites, or a tier's open cells. */
-/**
- * What the ported cases found on the tiers (step T3 fix round), left for a decision and checked on their own by the
- * expected failures at the end of this file, so each one turns red here once it is fixed:
- * - a tier's tax chip lies on its wall spot, a cell across, under 44 px by touch (wider covers the open cells beside the wall),
- *   and on the smaller phones its price has under 4 px of room or is hidden;
- * - the new interface's last-wave preview on 34 and 35 does not fit the floating layout's middle strip and is hidden;
- * - upright in the new interface, the gate plate at the board's bottom left covers the second road's last stretch on 33
- *   and 35 (no corner of the board is clear of both roads there: gatePlace.ts).
- */
 const onTier = (level: (typeof KEEP_LEVELS)[number]) => level.map !== 'keep';
+/**
+ * The one open finding on the tiers (step T3 fix round, left for the camera batch): upright in the new interface the
+ * gate plate at the board's bottom left covers the second road's last stretch on levels 33 and 35, at each phone
+ * height the cases use and in every font mode (no corner of the board is clear of both roads: gatePlace.ts). Those
+ * cases assert that the finding is still there, and the expected failures at the end of this file check it alone.
+ */
+const GATE_OVER_ROAD = { levels: [33, 35], heights: [656, 664, 844] } as const;
+const gateOverRoad = (id: number, height: number | undefined, clean: boolean) => clean && height !== undefined &&
+  (GATE_OVER_ROAD.levels as readonly number[]).includes(id) && (GATE_OVER_ROAD.heights as readonly number[]).includes(height);
+/** The cells a tower may still be built on: the Old Keep's named sites, or a tier's open cells. */
 const openSites = (level: (typeof KEEP_LEVELS)[number]) => {
   const map = createGame({ level }).map;
   return map.buildSites ?? buildableCells(map).flatMap((open, key) => open ? [cellFromKey(key)] : []);
@@ -107,8 +107,7 @@ async function siegeClearances(page: Page) {
       measure(`window:${i}`, button.labelObjects[0], { ...rect, y: plate.y, height: rect.y + rect.height - plate.y });
     }
     const pay = controls?.['sites'][0];
-    // A tier's chip (a cell across) is the open finding at the top of this file: its price is checked there.
-    if (pay && api.state!().wallSiteTax?.kind === 'quartering' && !api.state!().map.ground) measure('wallSite', pay.labelObjects[0], pay.rect);
+    if (pay && api.state!().wallSiteTax?.kind === 'quartering') measure('wallSite', pay.labelObjects[0], pay.rect);
     return items;
   });
 }
@@ -140,14 +139,17 @@ async function checkCleanSetup(page: Page, wave: number, checkCopy: boolean) {
     for (const [key, rect] of rects) {
       if (key !== 'gate' && key !== 'repair' && !key.startsWith('road:') &&
           !(key === 'wallSite' && state.wallSiteTax?.kind === 'quartering')) continue;
-      if (contains(gate, rect, 12)) problems.push(`${key} covers the gate`);
       for (const [other, r] of rects) if (key !== other && overlaps(rect, r)) problems.push(`${key} overlaps ${other}`);
+      // What is drawn must not hide the gate or a road. A tier's tax chip takes taps over the wall beside it, where
+      // nothing is built (siegeControls.ts): its drawn box is checked here, its tap area above.
+      const drawn = key === 'wallSite' && state.map.ground ? scene['siegeControls']!['sites'][0].rect : rect;
+      if (contains(gate, drawn, 12)) problems.push(`${key} covers the gate`);
       for (const path of polylines) for (let i = 1; i < path.length; i++) {
         const a = path[i - 1], b = path[i];
         const parts = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6);
         for (let j = 0; j <= parts; j++) {
           const p = { x: a.x + (b.x - a.x) * j / parts, y: a.y + (b.y - a.y) * j / parts };
-          if (contains(p, rect, 10)) {
+          if (contains(p, drawn, 10)) {
             problems.push(`${key} covers an approach`);
             break;
           }
@@ -188,7 +190,7 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
         expect(r.x + r.width, key).toBeLessThanOrEqual(canvas.width);
         expect(r.y + r.height, key).toBeLessThanOrEqual(canvas.height);
         const size = await rectPageSize(page, key);
-        if (touch && !(onTier(level) && key.startsWith('wallSite'))) expect(Math.min(size.width, size.height), `${key} touch size`).toBeGreaterThanOrEqual(44);
+        if (touch) expect(Math.min(size.width, size.height), `${key} touch size`).toBeGreaterThanOrEqual(44);
         for (const [other, o] of Object.entries(all)) {
           if (other === key) continue;
           expect(r.x < o.x + o.width && r.x + r.width > o.x && r.y < o.y + o.height && r.y + r.height > o.y, `${key} overlaps ${other}`).toBe(false);
@@ -243,9 +245,12 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
         expect(banners).toEqual(roads.map(road => `road:${road}`).sort());
         const clearances: Awaited<ReturnType<typeof siegeClearances>> = [];
         for (let wave = 0; wave < level.waves.length; wave++) {
-          const issues = (await checkCleanSetup(page, wave, checkCopy))
-            .filter(issue => !(onTier(level) && wave === level.waves.length - 1 && issue.startsWith('wave-preview hides')))
-            .filter(issue => !(onTier(level) && height !== undefined && issue === 'gate covers an approach'));
+          let issues = await checkCleanSetup(page, wave, checkCopy);
+          if (gateOverRoad(level.id, height, clean)) {
+            // The open finding named at the top of this file, and nothing else.
+            if (wave === 0) expect(issues, 'open finding: the upright gate plate covers the second road').toContain('gate covers an approach');
+            issues = issues.filter(issue => issue !== 'gate covers an approach');
+          }
           expect(issues, `level ${level.id}, wave ${wave + 1}`).toEqual([]);
           if (mode === 'wide') clearances.push(...await siegeClearances(page));
         }
@@ -346,38 +351,62 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
     });
   }
 
-  // The open findings named at the top of this file: expected to fail until they are decided and fixed.
+  // Step T3 recheck: a tier's tax chip takes taps on its wall spot and over the wall beside it, never over an open cell.
   if (touch) for (const height of clean ? heights : [undefined]) for (const level of SIEGE_LEVELS.filter(level => onTier(level) && level.wallSiteTax)) {
-    test(`level ${level.id}: the tax chip is at least 44 px by touch${height ? ` at ${height}px` : ''} (open finding)`, async ({ page }) => {
-      test.fail(true, 'A tier\'s tax chip is a cell across its wall spot (siegeControls.ts): under 44 px by touch.');
+    test(`level ${level.id}: a tap on the taxed wall spot acts, a tap on the open cell beside the wall does not${height ? ` at ${height}px` : ''}`, async ({ page }) => {
       if (height) await page.setViewportSize({ width: 390, height });
       await open(page, level.id, 'normal', clean);
-      for (const key of Object.keys(await rects(page)).filter(key => key.startsWith('wallSite'))) {
-        const size = await rectPageSize(page, key);
-        expect(Math.min(size.width, size.height), `${key} touch size`).toBeGreaterThanOrEqual(44);
+      const tax = level.wallSiteTax!;
+      const sites = tax.kind === 'royalSurvey' ? tax.sites : [tax.site];
+      const free = openSites(level).map(c => `${c.col},${c.row}`);
+      await page.evaluate(() => { window.__tarpit!.state!().gold = 500; window.__tarpit!.step!(0); });
+      for (const site of sites) {
+        // The nearest open cell across the wall, over or under the spot.
+        const beside = [1, -1, 2, -2, 3, -3].map(d => ({ col: site.col, row: site.row + d })).find(c => free.includes(`${c.col},${c.row}`))!;
+        expect(beside, 'an open cell across the wall').toBeDefined();
+        const at = await cellPage(page, beside);
+        await page.touchscreen.tap(at.x, at.y);
+        expect(await page.evaluate(() => window.__tarpit!.state!().gold), 'the open cell takes no tax').toBe(500);
+        expect(await page.evaluate(() => Object.keys(window.__tarpit!.uiRects())), 'the chip is still there').toContain(sites.length > 1 && site !== sites[0] ? `wallSite:${sites.indexOf(site)}` : 'wallSite');
+        await page.keyboard.press('Escape');
+      }
+      const spot = await cellPage(page, sites[0]);
+      await page.touchscreen.tap(spot.x, spot.y);
+      if (tax.kind === 'quartering') {
+        expect(await page.evaluate(() => window.__tarpit!.state!().gold), 'a tap on the spot pays').toBe(500 - tax.price);
+        expect(await page.evaluate(({ col, row }) => window.__tarpit!.buildAt!(col, row, 'musketeer').ok, sites[0])).toBe(true);
+      } else {
+        // The Survey's chip refuses: the spot stays closed and nothing is spent.
+        expect(await page.evaluate(({ col, row }) => [window.__tarpit!.buildAt!(col, row, 'musketeer').ok, window.__tarpit!.state!().gold], sites[0])).toEqual([false, 500]);
       }
     });
   }
-  if (clean && touch && heights.includes(844)) for (const id of [33, 35]) {
-    test(`level ${id}: upright, the gate plate keeps clear of both roads (open finding)`, async ({ page }) => {
+
+  // The open finding named at the top of this file: expected to fail until the camera batch fixes it.
+  if (clean && touch) for (const height of heights) for (const id of GATE_OVER_ROAD.levels) {
+    if (!gateOverRoad(id, height, clean)) continue;
+    test(`level ${id}: upright at ${height}px, the gate plate keeps clear of both roads (open finding)`, async ({ page }) => {
       test.fail(true, 'The plate at the bottom left covers the second road\'s last stretch; no corner is clear of both roads.');
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize({ width: 390, height: height! });
       await open(page, id, 'normal', clean);
       expect(await checkCleanSetup(page, 0, true)).not.toContain('gate covers an approach');
     });
   }
-  if (clean && heights.length === 1 && heights[0] === undefined) {
-    test('level 35: the last wave\'s preview is shown in the new interface (open finding)', async ({ page }) => {
-      test.fail(true, 'Five groups wrap to three lines, taller than the floating layout\'s middle strip, so the line is hidden.');
-      await open(page, 35, 'normal', clean);
-      const shown = await page.evaluate(() => {
-        const api = window.__tarpit!;
-        api.state!().wave = 5;
-        api.step!(0);
-        const scene = api.game.scene.getScene('game') as GameScene;
-        return scene.children.list.some(o => o.name === 'wave-preview' && (o as Phaser.GameObjects.Text).visible);
-      });
-      expect(shown).toBe(true);
+  // Step T3 recheck: the last wave's line (level 35's names the ram and the King) is shown on every tier level.
+  for (const level of SIEGE_LEVELS.filter(onTier)) {
+    test(`level ${level.id}: the last wave's preview is shown${clean ? ' in the new interface' : ''} at ${heights.join(', ').replace('undefined', 'project size')}`, async ({ page }) => {
+      for (const height of heights) {
+        if (height) await page.setViewportSize({ width: 390, height });
+        await open(page, level.id, 'normal', clean);
+        const shown = await page.evaluate(() => {
+          const api = window.__tarpit!;
+          api.state!().wave = api.state!().level!.waves.length - 1;
+          api.step!(0);
+          const scene = api.game.scene.getScene('game') as GameScene;
+          return scene.children.list.some(o => o.name === 'wave-preview' && (o as Phaser.GameObjects.Text).visible && !!(o as Phaser.GameObjects.Text).text);
+        });
+        expect(shown, `${height ?? 'project size'}`).toBe(true);
+      }
     });
   }
 
