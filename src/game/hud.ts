@@ -891,6 +891,12 @@ export class Hud {
           const descent = Math.ceil(6 * size / 20);
           this.next.setStyle({ fontSize: size, metrics: { ascent, descent, fontSize: ascent + descent } });
           if (this.next.height <= availableHeight && this.next.width <= width) break;
+          // Step T4: a siege level's preview sits 2 px lower; two lines (level 35's wave 1 names a road's Harpies)
+          // take the ordinary place, so they keep 20 px.
+          if (previewY !== m.preview.y && this.next.height <= PORTRAIT_STRIP_H - 2 - m.preview.y && this.next.width <= width) {
+            this.next.setY(m.preview.y);
+            break;
+          }
         }
       } else {
         if (siege) {

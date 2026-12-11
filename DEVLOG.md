@@ -12328,3 +12328,9 @@ An independent verifier checked c507028
 - **Level 35's join could not move to about 250 px** with the siege ramp
   kept: the ramp's foot is 336 px from the gate. Options are in the T4
   README; 35 stays at tune A.
+- **Tune A shrank level 35's preview to 10 CSS px at 390 x 664.** Wave 1's
+  new Harpy flight made the line "Next: East 31 Collector, 4 Harpy · West 30
+  Collector" wrap to two lines; two 20 px lines need 46 px and a siege
+  level's preview sits 2 px lower, with 44. Caught by the full e2e run
+  (`citadel-five-phone.spec.ts`, 1 of 2,824), not by the 35 subsets run
+  during the tune. Two lines now take the ordinary place and keep 20 px.
