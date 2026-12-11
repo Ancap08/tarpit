@@ -881,7 +881,7 @@ export class Hud {
       } else if (this.layout === TAXED_PORTRAIT) {
         this.next.setText(preview).setColor(aimText === null ? TEXT.hudDim : TEXT.aimBanner);
       } else if (m.portrait) {
-        this.next.setWordWrapWidth(width, true).setText(preview).setColor(aimText === null ? TEXT.hudDim : TEXT.aimBanner);
+        this.next.setWordWrapWidth(width, true).setLineSpacing(0).setText(preview).setColor(aimText === null ? TEXT.hudDim : TEXT.aimBanner);
         const availableHeight = PORTRAIT_STRIP_H - 2 - previewY;
         for (const size of [20, 19, 18, 16, 14]) {
           // At 20 px the actual Caslon glyphs in previews and aim hints occupy
@@ -891,11 +891,14 @@ export class Hud {
           const descent = Math.ceil(6 * size / 20);
           this.next.setStyle({ fontSize: size, metrics: { ascent, descent, fontSize: ascent + descent } });
           if (this.next.height <= availableHeight && this.next.width <= width) break;
-          // Step T4: a siege level's preview sits 2 px lower; two lines (level 35's wave 1 names a road's Harpies)
-          // take the ordinary place, so they keep 20 px.
-          if (previewY !== m.preview.y && this.next.height <= PORTRAIT_STRIP_H - 2 - m.preview.y && this.next.width <= width) {
-            this.next.setY(m.preview.y);
-            break;
+          // Step T4: a siege level's preview sits 2 px lower, clear of the gold; two lines (level 35's wave 1 names a
+          // road's Harpies) then close up by those 2 px (a 21 px pitch: the glyphs use 6 below and about 14 above), so
+          // they keep 20 px.
+          const lost = previewY - m.preview.y;
+          if (lost > 0 && this.next.width <= width) {
+            this.next.setLineSpacing(-lost);
+            if (this.next.height <= availableHeight) break;
+            this.next.setLineSpacing(0);
           }
         }
       } else {

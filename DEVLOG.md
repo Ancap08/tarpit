@@ -12333,4 +12333,7 @@ An independent verifier checked c507028
   Collector" wrap to two lines; two 20 px lines need 46 px and a siege
   level's preview sits 2 px lower, with 44. Caught by the full e2e run
   (`citadel-five-phone.spec.ts`, 1 of 2,824), not by the 35 subsets run
-  during the tune. Two lines now take the ordinary place and keep 20 px.
+  during the tune. Moving the two lines to the ordinary place put them over
+  the gold on level 31's siege strip (`siege-rules.ts`, 6 cases in the next
+  full run): that is what the 2 px were for. The two lines now close up by
+  2 px instead and keep 20 px.
