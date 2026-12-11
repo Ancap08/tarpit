@@ -299,3 +299,45 @@ export async function expectTaxPriceShown(page: Page, tier: TierCase): Promise<v
   expect(chips[0].text.replace(/\s+/g, ' '), 'the chip shows the price').toContain(String(level.wallSiteTax.price));
   expect(chips[0].font, 'the price in CSS px').toBeGreaterThanOrEqual(9);
 }
+
+/**
+ * Step T4 fix round: where each tax chip takes taps, measured on the page. Every chip's tap area is at least 44 CSS px
+ * both ways (`short` names the one open finding, with the least it may measure), and it holds no open cell's centre,
+ * no point of the gate's passage through the wall (a tap there aims a Special at the road) and no other control.
+ */
+export async function expectTaxChipReach(page: Page, tier: TierCase, short?: { height: number }): Promise<{ width: number; height: number }[]> {
+  const level = KEEP_LEVELS.find(level => level.id === tier.id)!;
+  const tax = level.wallSiteTax!;
+  const sites = tax.kind === 'royalSurvey' ? tax.sites : [tax.site];
+  const open = buildableCells(tier.map).flatMap((ok, key) => ok ? [cellFromKey(key)] : [])
+    .filter(c => !sites.some(s => s.col === c.col && s.row === c.row));
+  const found = await page.evaluate(({ count, open }) => {
+    const t = window.__tarpit!;
+    const scene = t.game.scene.getScene('game') as GameScene;
+    const rects = t.uiRects();
+    const layout = scene.boardLayout, state = t.state!(), CELL = 32;
+    const inside = (r: { x: number; y: number; width: number; height: number }, p: { x: number; y: number }) =>
+      p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height;
+    return Array.from({ length: count }, (_, i) => {
+      const key = i ? `wallSite:${i}` : 'wallSite', r = rects[key];
+      const a = t.canvasToPage(r.x, r.y), b = t.canvasToPage(r.x + r.width, r.y + r.height);
+      const cells = open.filter(c => inside(r, layout.toScreen({ x: (c.col + .5) * CELL, y: (c.row + .5) * CELL }))).map(c => `${c.col},${c.row}`);
+      const gate = state.gate!, passage: string[] = [];
+      for (let dx = -24; dx <= 24; dx += 8) for (const dy of [4, 16, 28]) {
+        const p = layout.toScreen({ x: gate.x + dx, y: Math.floor(gate.y / CELL) * CELL + dy });
+        if (inside(r, p)) passage.push(`${dx},${dy}`);
+      }
+      const others = Object.entries(rects).filter(([k, o]) => k !== key &&
+        r.x < o.x + o.width && r.x + r.width > o.x && r.y < o.y + o.height && r.y + r.height > o.y).map(([k]) => k);
+      return { key, width: b.x - a.x, height: b.y - a.y, cells, passage, others };
+    });
+  }, { count: sites.length, open });
+  for (const chip of found) {
+    expect(chip.width, `${chip.key} tap width`).toBeGreaterThanOrEqual(44);
+    expect(chip.height, `${chip.key} tap height`).toBeGreaterThanOrEqual(short ? short.height : 44);
+    expect(chip.cells, `${chip.key} over open cells`).toEqual([]);
+    expect(chip.passage, `${chip.key} over the gate's passage`).toEqual([]);
+    expect(chip.others, `${chip.key} over other controls`).toEqual([]);
+  }
+  return found.map(({ width, height }) => ({ width, height }));
+}

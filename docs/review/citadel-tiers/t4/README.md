@@ -337,3 +337,26 @@ Before (head `fcf57a26`) and now, stars / lives:
 Stills of the new map: `35-3d-yard-844x390.png`, `35-3d-yard-390x844.png`,
 `35-classic-setup-960x580.png` in this folder (taken with
 `CITADEL_REVIEW=1`; level 35's stills now go to `t4/`).
+
+## Fix round: tax chips in the 3D look (2026-12-11)
+
+Tap area on the page, width x height in CSS px, before and after (3D look):
+
+| Level, chip | 390 x 664 | 390 x 844 | 844 x 390 |
+|---|---|---|---|
+| 33, first | 45.0 x 40.9 to 45.0 x 44.5 | 44.3 x 46.9 (same) | 60.5 x 44.8 (same) |
+| 33, second | 45.0 x 41.9 to 45.0 x 44.5 | 44.3 x 50.1 (same) | 60.5 x 39.8 to 60.5 x 44.2 |
+| 34 | 44.5 x 37.9 to **44.5 x 31.3** | 44.3 x 45.0 to **44.3 x 42.4** | 60.5 x 44.2 (same) |
+
+Level 34's "80" shows at every size now (it was hidden at 390 x 656 and
+664). Classic is unchanged: every chip is 44 px or more both ways.
+
+**Open: level 34 upright.** The chip stands on the wall between the open spot
+(16, 6) and the gate's passage. Upright in 3D the wall runs down the screen,
+and the room between the spot's drawn box and the passage is 62 to 66 game
+units along it: 31.3 CSS px at 390 x 664 and 42.4 at 390 x 844 (88 and 69 units
+would be 44 px). Before this round the tap area reached 13 units into the
+passage, where a tap aims a Special at the road; it now stops at it. 44 px
+tall needs one of: letting the tap area over the passage, over the edge of
+(16, 6), a different spot for the Quartering, or a closer upright camera
+(the camera batch). The new 3D test pins 34's height at these values.

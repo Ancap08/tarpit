@@ -12365,3 +12365,17 @@ An independent verifier checked c507028
   x 352 and 416 out of musketeer reach. 33 stays at tune A; W12 on 33 is
   open. Beginner wave 1 on 33 stayed at 15 to 19 lives lost in every
   variant.
+- **The tier tax chips fell short of 44 px in the 3D look, and 34's price
+  hid again** (T4 verification: 40.9 / 41.9 px on 33 at 390 x 664, 39.8 on
+  33's second chip at 844 x 390, 37.9 on 34 at 390 x 664 with the coin and
+  no "80"). Three causes. The cut at open cells dropped the shortfall
+  instead of giving it to the other side, which had room. The chip measured
+  CSS px from the canvas's own pixels, and the 3D canvas is smaller than the
+  game (540 px for 772 units), so it read 1.38 units a px for 1.98. The
+  stacked price stood at 0.7 of a 54-unit chip, with no room under its line
+  for 11 px text. The tap test covered only Classic, where none of this
+  shows. The 3D look now has its own tap-area and price test at 390 x 664,
+  390 x 844 and 844 x 390. The chip on 34 had also taken taps 13 units into
+  the gate's passage; the passage now blocks it outright, and upright the
+  chip's room along the wall between (16, 6) and the passage is 31.3 CSS px
+  at 390 x 664 and 42.4 at 390 x 844: open, for the coordinator.

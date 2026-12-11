@@ -3,6 +3,7 @@ import { buildableCells, CELL, cellFromKey, cellKey, GRID_COLS, quarteringStatus
 import type { Layout } from '../layout';
 import { SIEGE_TEXT } from '../names';
 import { Button } from './button';
+import { DEVICE_TEXT_GUTTER_CSS, DEVICE_TEXT_MIN_CSS } from './deviceText';
 import { CLEAN, glyph, rounded, skinFor } from './newTheme';
 
 interface WindowBadge {
@@ -22,6 +23,8 @@ export class SiegeControls {
   private readonly badges: WindowBadge[] = [];
   private readonly surveyMarks: Phaser.GameObjects.Graphics[] = [];
   private readonly coinMarks: (Phaser.GameObjects.Graphics | undefined)[] = [];
+  /** Where each stacked chip's coin stands, as a share of the chip's height. */
+  private readonly coinAt: number[] = [];
   private readonly anchors: { button: Button; point: Point; leader?: { site: Point; line: Phaser.GameObjects.Graphics } }[] = [];
   private projection?: number;
   private emptyWindow?: { index: number; until: number };
@@ -78,8 +81,9 @@ export class SiegeControls {
     const open = this.tier ? buildableCells(state.map) : [];
     // 44 CSS px as the canvas is shown now (the scale manager's displayScale can lag the page's own fit).
     const shownWidth = () => scene.game.canvas.getBoundingClientRect().width;
-    // The larger of the two: the page's fit may not have been applied yet when the scene is made.
-    const perCss = () => Math.max(scene.scale.displayScale.x, scene.scale.displayScale.y, shownWidth() > 0 ? scene.game.canvas.width / shownWidth() : 0);
+    // The larger of the two: the page's fit may not have been applied yet when the scene is made. Game units, not the
+    // canvas's own pixels: the 3D look draws a smaller canvas than the game (540 px for 772 units at 390 x 664).
+    const perCss = () => Math.max(scene.scale.displayScale.x, scene.scale.displayScale.y, shownWidth() > 0 ? scene.scale.width / shownWidth() : 0);
     /**
      * On one screen axis, the span from the box `r` out over the cells beyond it on either side, nearest first, while no
      * tower may stand there: across the wall the rows over and under it (checked three cells wide), along it the
@@ -121,7 +125,7 @@ export class SiegeControls {
       }
       // Where the board is drawn in perspective (the 3D look) a free row's box can reach over an open cell beyond it:
       // the tap area is cut back until it touches no other open cell's box.
-      const near = open.flatMap((ok, key) => {
+      const near = open.flatMap((ok, key): (Rect & { strict?: boolean })[] => {
         // The taxed spot is an open cell itself: the chip stands on it.
         if (!ok || key === cellKey(site)) return [];
         const cell = cellFromKey(key);
@@ -132,17 +136,44 @@ export class SiegeControls {
         const box = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
         return [box];
       });
+      // Step T4 fix round: the gate's passage through the wall (28 units each side of the gate) takes no tax taps
+      // either: a tap there aims a Special at the road. Not even a tenth of it.
+      const gate = state.gate;
+      if (gate && Math.abs(gate.y - (site.row + 0.5) * CELL) < 2 * CELL && Math.abs(gate.x - (site.col + 0.5) * CELL) < 5 * CELL) {
+        const corners = [[-28, 0], [28, 0], [-28, CELL], [28, CELL]].map(([dx, dy]) => layout.toScreen({ x: gate.x + dx, y: site.row * CELL + dy }));
+        const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
+        near.push({ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys), strict: true });
+      }
       // Each side's strip beyond the drawn chip (the chip's own box is not the tap area's doing); the strips over and
       // under it take the corners. A cell counts as reached when the strip goes more than a tenth of the cell into it,
       // the footprint rule the cover checks use (e2e/citadelTwo.ts): a box edge's rounding is not a cell.
-      const over = (a0: number, a1: number, b0: number, b1: number, cell: number) => Math.min(a1, b1) - Math.max(a0, b0) > cell / 10;
-      const hits = (x0: number, x1: number, y0: number, y1: number) =>
-        near.filter((c) => over(c.x, c.x + c.width, x0, x1, c.width) && over(c.y, c.y + c.height, y0, y1, c.height));
+      const over = (a0: number, a1: number, b0: number, b1: number, cell: number) => Math.min(a1, b1) - Math.max(a0, b0) > cell;
+      const hits = (x0: number, x1: number, y0: number, y1: number, strict = false) =>
+        near.filter((c) => over(c.x, c.x + c.width, x0, x1, strict || c.strict ? 0 : c.width / 10) && over(c.y, c.y + c.height, y0, y1, strict || c.strict ? 0 : c.height / 10));
       const [x0, x1, y0, y1] = [r.x, r.x + r.width, r.y, r.y + r.height];
       for (const c of hits(x0 - pad.left, x1 + pad.right, y0 - pad.top, y0)) pad.top = Math.max(0, Math.min(pad.top, Math.floor(y0 - (c.y + c.height))));
       for (const c of hits(x0 - pad.left, x1 + pad.right, y1, y1 + pad.bottom)) pad.bottom = Math.max(0, Math.min(pad.bottom, Math.floor(c.y - y1)));
       for (const c of hits(x0 - pad.left, x0, y0 - pad.top, y1 + pad.bottom)) pad.left = Math.max(0, Math.min(pad.left, Math.floor(x0 - (c.x + c.width))));
       for (const c of hits(x1, x1 + pad.right, y0 - pad.top, y1 + pad.bottom)) pad.right = Math.max(0, Math.min(pad.right, Math.floor(c.x - x1)));
+      // Step T4 fix round: a side cut short leaves the rest of the 44 px to the other side, as far as it is clear of
+      // every cell's drawn box and the passage, and on the canvas. In perspective the room is the drawn cells', not the grid's
+      // (freeSpan's), so this is where the 3D look gets its height.
+      const grow = (side: keyof typeof pad, short: () => number) => {
+        while (short() > 0) {
+          const p = { ...pad, [side]: pad[side] + 1 };
+          const [a0, a1, b0, b1] = [x0 - p.left, x1 + p.right, y0 - p.top, y1 + p.bottom];
+          if (a0 < 0 || b0 < 0 || a1 > layout.width || b1 > layout.height) return;
+          // Growing, the tap area stays off every cell's drawn box (the cut above allows a tenth of one).
+          const strip = side === 'top' ? hits(a0, a1, b0, y0, true) : side === 'bottom' ? hits(a0, a1, y1, b1, true)
+            : side === 'left' ? hits(a0, x0, b0, b1, true) : hits(x1, a1, b0, b1, true);
+          if (strip.length) return;
+          pad[side]++;
+        }
+      };
+      const shortY = () => reachTarget - (r.height + pad.top + pad.bottom);
+      const shortX = () => reachTarget - (r.width + pad.left + pad.right);
+      grow('bottom', shortY); grow('top', shortY);
+      grow('right', shortX); grow('left', shortX);
       button.setReach(pad);
     };
     this.sites = sites.map((site, siteIndex) => {
@@ -233,9 +264,19 @@ export class SiegeControls {
           }
         }
         if (stacked) {
-          const coin = scene.add.graphics().setVisible(false).setDepth(button.labelObjects[0].depth);
-          glyph(coin, 'coin', 0, 0, Math.min(22, width * .7), Number.parseInt(String(button.labelObjects[0].style.color).slice(1, 7), 16));
+          // Step T4 fix round: the price sits as low as its line at the device's smallest text allows (in the 3D look
+          // upright at 390 x 664 the chip is 54 units for 27 CSS px, and at 0.7 of it the price had no room under its
+          // line), and the coin fits in what is left over it.
+          const label = button.labelObjects[0], css = perCss(), h = button.rect.height;
+          const half = 0.65 * DEVICE_TEXT_MIN_CSS * css, gutter = DEVICE_TEXT_GUTTER_CSS * css;
+          const labelY = Math.min(h * .7, h - gutter - half);
+          button.setLabelCenter(labelY);
+          const top = labelY - half;
+          const size = Math.min(22, button.rect.width * .7, top - gutter);
+          const coin = scene.add.graphics().setVisible(false).setDepth(label.depth);
+          glyph(coin, 'coin', 0, 0, size, Number.parseInt(String(label.style.color).slice(1, 7), 16));
           this.coinMarks[siteIndex] = coin;
+          this.coinAt[siteIndex] = Math.min(.3, (gutter + top) / 2 / h);
         }
         if (chip) reachOverWall(button, site);
         this.anchors.push({ button, point: anchor });
@@ -329,7 +370,7 @@ export class SiegeControls {
       const coin = this.coinMarks[index];
       if (coin) {
         const { x, y, width, height } = site.rect;
-        coin.setVisible(site.isShown).setPosition(x + width / 2, y + height * .3);
+        coin.setVisible(site.isShown).setPosition(x + width / 2, y + height * (this.coinAt[index] ?? .3));
         coin.setAlpha(quarteringStatus(state).ok ? 1 : .45);
       }
       const mark = this.surveyMarks[index];

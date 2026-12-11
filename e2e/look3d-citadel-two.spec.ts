@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../src/game/look3d/camera';
 import { api } from './campaign';
 import { watch } from './actThreePass';
-import { buildOnShapedGround, expectControlsClear, expectTaxPriceShown, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS, type TierCase } from './citadelTwo';
+import { buildOnShapedGround, expectControlsClear, expectTaxChipReach, expectTaxPriceShown, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS, type TierCase } from './citadelTwo';
 
 // Step T1 of the citadel's tiers: level 32 played in grey in the 3D look, through the shared board cameras,
 // on the desktop (mouse), on a phone upright and on its side (touch, and Safari's short page). Each builds
@@ -70,3 +70,21 @@ for (const tier of Object.values(TIERS)) test.describe(`level ${tier.id} in grey
     });
   });
 });
+
+// Step T4 fix round: the tax chips in the 3D look take taps over at least 44 x 44 CSS px, on no open cell, the gate's
+// passage or another control, and the Quartering's price shows, on a phone upright (664 and 844 tall) and on its side.
+// Open finding, for the coordinator: level 34 upright. Its chip stands between the open spot (16, 6) and the gate's
+// passage, and in the upright 3D view the room along the wall between them is 62 to 66 units (31.3 CSS px at 390 x 664,
+// 42.4 at 390 x 844). The tap areas are pinned at what they measure, so they cannot shrink unseen.
+const REACH_SHORT: Record<string, { height: number }> = { '34 390x664': { height: 31 }, '34 390x844': { height: 42 } };
+for (const tier of [TIERS[33], TIERS[34]]) for (const viewport of [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test.describe(`level ${tier.id}'s tax chips in the 3D look at ${viewport.width} x ${viewport.height}`, () => {
+    test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+    test('take taps over 44 px, clear of open cells, the passage and the controls, and show the price', async ({ page }) => {
+      await openTierTwo3d(page, true, tier);
+      await expectTaxPriceShown(page, tier);
+      const sizes = await expectTaxChipReach(page, tier, REACH_SHORT[`${tier.id} ${viewport.width}x${viewport.height}`]);
+      console.log(`TAX REACH ${tier.id} ${viewport.width}x${viewport.height}: ${sizes.map(s => `${s.width.toFixed(1)} x ${s.height.toFixed(1)}`).join(', ')}`);
+    });
+  });
+}
