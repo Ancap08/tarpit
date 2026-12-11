@@ -1,0 +1,113 @@
+# Citadel tiers, step T4: tune of levels 32 to 35 (stopped for a decision)
+
+Status, 2026-12-10: **not committed.** A candidate tune was measured; it
+meets the bot table on all four levels but trades off checks that passed
+before (W7, W13, and on 34 and 35 W3 and the W9 margins). The scope says to
+stop and ask when targets conflict, so `src/sim/keepLevels.ts` is unchanged
+on the branch. This page records the measurements and the decision needed.
+
+## How the numbers were measured
+
+- `npm run sim:keep` (`checkKeep`) before and after each candidate.
+- A local harness ran the same bots (`runBot`, the run limit of
+  `checkKeep`) and added the gate damage per wave: the sum of the gate's HP
+  drops while each wave runs (mending and Repair are in the breaks).
+- Candidates came from a seeded random search over gate HP, Repair HP,
+  start gold, enemy health (32 only, which must come down to 1.35 for
+  `checkLevel`'s L7) and per-group counts and harpy flights, scored against
+  the targets below, then checked with `checkKeep` itself.
+- `npm run sim` was identical and level 31's `checkKeep` row was identical
+  for every candidate measured.
+
+## Before (head `fcf57a26`)
+
+Gate damage is in HP per wave, waves 1 to 6.
+
+| Level | Bot | Result | Lives | Gate low | Gate damage by wave |
+|---|---|---|---|---|---|
+| 32 | Good | won, 3 stars | 20 | 3,688 / 5,600 | 0, 0, 1347, 1124, 215, 635 |
+| 32 | Person | won, 1 star | 10 | 948 | 0, 0, 2521, 1381, 1377, 1051 |
+| 32 | Beginner | lost in wave 2 | 0 | fell | 0, 5600 |
+| 33 | Good | won, 3 stars | 15 | 2,405 / 10,000 | 0, 5039, 6556, 0, 4736, 0 |
+| 33 | Person | won, 1 star | 6 | 3,011 | 0, 3075, 3664, 0, 3249, 0 |
+| 33 | Beginner | **lost in wave 1** | 0 | fell | 10000 |
+| 34 | Good | won, 2 stars (3 with the feat) | 20 | 1,999 / 5,600 | 0, 3601, 539, 0, 2244, 2872 |
+| 34 | Person | **won, 2 stars** | **17** | 741 | 0, 2970, 2448, 0, 2047, 0 |
+| 34 | Beginner | lost in wave 2 | 0 | fell | 0, 5600 |
+| 35 | Good | won, 3 stars | 19 | 6,250 / 16,900 | 0, 10649, 5221, 0, 633, 0 |
+| 35 | Person | won, 1 star | 10 | 11,865 | 0, 5035, 920, 0, 0, 0 |
+| 35 | Beginner | lost in wave 2 | 0 | fell | 0, 16900 |
+
+`checkKeep` before: misses W2, W3, W6 (33, 34, 35), W9 (32 L7; 33 P1, V1,
+L1m, F1, L6; 34 L5; 35 V1, L6, L8), W10, W12 (34), W16.
+
+## Candidate tune A (measured, not committed)
+
+| Level | What changed |
+|---|---|
+| 32 | Enemy health 1.5 to 1.35 (L7's limit), gold 300 to 285; wave 2 shieldbearers 34 to 29; wave 3 trolls 6 to 7 and harpy flights 4 to 6; wave 4 wolves 31 to 26 and harpies 34 to 44; wave 5 shieldbearers 38 to 44, trolls 10 to 9; wave 6 trolls 6+14 to 5+12, shieldbearers 22 to 29. Gate unchanged (5,600). |
+| 33 | Gate 10,000 to 8,000, Repair 3,000 to 2,400; wave 1 east goblins 28 to 15 (from 8 s), west 24 to 20, one harpy flight; wave 2 flights 8 to 7 and shieldbearers 26 to 30; wave 3 shieldbearers 30 to 26, flights 9 to 7; wave 4 east wolves 30 to 39, flights 11 to 12; wave 5 trolls 11+10 to 14+9, flights 6 to 4. |
+| 34 | Gate 5,600 to 5,000, Repair 1,900 to 1,700 (enemy health unchanged at 1.1); wave 1 west goblins 24 to 17, one harpy flight; wave 2 trolls 6 to 4; wave 3 shieldbearers 35 to 25, flights 8 to 9; wave 4 east wolves 24 to 28, flights 8 to 9; wave 5 trolls 11+15 to 8+13, flights 7 to 9; wave 6 shieldbearers 41+32 to 47+27, trolls 24 to 28, flights 9 to 7. |
+| 35 | Gate 16,900 to 10,000, Repair 4,300 to 2,500, gold 295 to 280, the ram 400 to 260 a second at the gate; wave 1 west goblins 26 to 30, one harpy flight; wave 2 shieldbearers 34 to 39, harpies 28 to 36; wave 3 trolls 9 to 10, flights 7 to 8; wave 4 flights 8 to 7; wave 5 west trolls 10 to 13, flights 6 to 7; wave 6 shieldbearers 28+22 to 24+19. |
+
+The ram at 260 keeps W11 in the middle of its window on the 10,000 gate:
+alone at the gate, the ignored ram breaks it at 240 to 300 a second and the
+tarred and feathered ram leaves 1,824 / 1,143 / 462 HP at 240 / 260 / 280;
+at 300 and over the feathered ram also breaks it.
+
+| Level | Bot | Result | Lives | Gate low | Gate damage by wave |
+|---|---|---|---|---|---|
+| 32 | Good | won, 3 stars | 20 | 2,888 / 5,600 | 0, 0, 2513, 758, 0, 0 |
+| 32 | Person | won, 2 stars | 14 | 927 | 0, 0, 3920, 1313, 416, 0 |
+| 32 | Beginner | lost in wave 3 | 0 | fell | 0, 5600 |
+| 33 | Good | won, 3 stars | 20 | 1,965 / 8,000 | 0, 4841, 2973, 0, 5419, 0 |
+| 33 | Person | won, 2 stars, after a breach | 12 | fell | 0, 3810, 4989, 0, 0, 0 |
+| 33 | Beginner | lost in wave 2 (19 lives lost in wave 1) | 0 | fell | 8000 |
+| 34 | Good | won, 2 stars (3 with the feat, 14 lives) | 14 | fell | 0, 3435, 1761, 0, 1718, 3484 |
+| 34 | Person | won, 1 star | 10 | 1,678 / 5,000 | 0, 2700, 1122, 0, 0, 875 |
+| 34 | Beginner | lost in wave 2 | 0 | fell | 0, 5000 |
+| 35 | Good | won, 3 stars | 20 | 831 / 10,000 | 0, 9169, 3275, 0, 2129, 0 |
+| 35 | Person | won, 1 star, after a breach | 11 | fell | 0, 10000 |
+| 35 | Beginner | lost in wave 2 | 0 | fell | 0, 10000 |
+
+`checkKeep` with tune A: W1, W4, W5, W10, W11, W13 to W15 pass; misses W2,
+W3, W6 (35), W7, W9, W12, W16.
+
+| Check | Before | Tune A | Why |
+|---|---|---|---|
+| W2 | miss (0 of 5) | miss (1 of 5: 33) | The Good bot repairs at 60 % with 70 gold spare; only on 33 does going without Repair cost it the gate. On 32 and 34 its gate either holds without Repair or Repair costs the feat star, which W2 counts against it. |
+| W3 | miss | miss | Person now wins after a breach on 33 and 35 (with 31), but the Good bot's gate falls on 34. |
+| W6 | miss on 33, 34, 35 | **pass on 33 and 34**, miss on 35 | 35: the roads share 688 px before the gate and the approaches are 480 and 672 px, so one road's cells still cover the shared stretch. It needs the roads to join nearer the gate (a map change). |
+| W7 | pass (13.80 to 12.00) | **miss** (12.80) | The Person mean over 31 to 35 must fall to 12.30; 31 is fixed at 17, so 32 to 35 must average 11.1 lives. |
+| W9 | 32 L7; 33 P1 V1 L1m F1 L6; 34 L5; 35 V1 L6 L8 | 32 V1; 33 L6; 34 L1m L5 L6; 35 V1 L1m F1 L5 L6 | 32 and 33 improve; 34 and 35 become fragile: with 10 more gold the Good bot drops to 1 star on 35 and with 15 % less to 0 on 34. L5 on 34 and 35: the Person loses 2 lives to wave 1's new harpy flight. V1: a single Longbow (32) or Musketeer (35) still wins 2 to 3 stars. |
+| W10 | miss | **pass** | Without windows the Good bot repairs and loses the feat star on 32. |
+| W12 | miss on 34 | miss on 33 and 34 | The Good bot never pays the Quartering: even when the spot (16, 6) is free it does not build there, so its price changes no score. 33's Survey stopped mattering with the new waves. |
+| W13 | pass | pass | |
+| W16 | miss | miss | The Person bot repairs only under 30 %; on 32 it repairs once and loses the feat star for no lives; on 34 it does not repair. |
+
+Partial commits do not work: keeping only 32 and 33 (34 and 35 as before)
+measured W3 pass, W10 pass, but W7 miss (14.00) and W13 miss (the Person
+bot then takes the No-nails feat on both 32 and 34).
+
+## The conflicts
+
+1. **34: the Good bot holding the gate (W3) against one road losing (W6).**
+   Among the best-scoring 34 candidates of three searches (750 draws), every one that kept Good's gate standing also let Good
+   win from the east road alone; every one where the east road alone lost
+   had Good's gate fall.
+2. **34 and 35: Person 1 star with lives clearly lost against the W9
+   margins (L1m, L6, F1).** Candidates with the Person at 8 to 11 lives
+   flip the Good bot by a star or more for ±10 gold or ±5 % health; the
+   bot results are not smooth in these numbers (one harpy flight more or
+   less in wave 1 moves 35's Good from 3 stars and 20 lives to 1 star and 9).
+3. **W7 against rising difficulty from a 2-star 32.** With 31 fixed at 17,
+   a 2-star 32 (12+ lives) leaves 33 to 35 at about 10.6 lives on average,
+   which is the 1-star band, so 33 cannot also be 2 stars.
+
+## Ram roll-back
+
+The bots never meet the ram at the gate in a full run (wave 6 gate damage
+is 0 for every bot, before and with tune A), so a bigger roll-back changes
+no bot result either way. Feathering the ram becomes a real choice only if
+the ram reaches the gate in play, which needs a tougher or escorted ram,
+not a longer roll-back. No rule change is proposed.

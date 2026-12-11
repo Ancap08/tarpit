@@ -12290,3 +12290,23 @@ An independent verifier checked c507028
   It now falls outward over the road.
 - **A crowd of 152 px was a wrong figure** taken from a wrong road distance;
   the held crowd stacks within 32 px in Classic and 4 px in 3D.
+
+## 2026-12-10: citadel tiers, T3 recheck and step T4
+
+- **A plain `?keep=32..35` link wrote public stars.** On main it saved
+  nothing; the tier start did not carry that it came from a link without
+  `owner=1`. It now starts with `privateLink`, which skips the save and the
+  ending; a test wins each level through the rules and finds public
+  progress empty.
+- **The ported verifier cases hid findings behind blanket filters**
+  ("wave-preview hides" on every last wave, "gate covers an approach" at
+  every phone height) with far fewer expected failures. The preview and the
+  44 px tax chips are fixed; the one open finding (the upright gate plate on
+  33 and 35) is now named by level, height and mode and asserted where it is
+  filtered. The chip's first reach measured 41.4 px: the scale manager's
+  `displayScale` lagged the page's fit when the scene was made.
+- **T4 stopped for a decision.** The tier levels' bot results are not smooth
+  in their numbers (one harpy flight in wave 1 moves 35's Good bot from 3
+  stars to 1), so a tune that meets the bot table on all four levels costs
+  W7, W13 or the W9 margins elsewhere; partial tunes break the cross-level
+  checks. Measurements and the conflicts: `docs/review/citadel-tiers/t4/`.
