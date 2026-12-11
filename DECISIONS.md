@@ -3253,3 +3253,19 @@ can change it; "Kyle" means Kyle decided.
   level 25), a tune by the builder so an unopposed ram breaks the gate; open to
   change in step T4.
 - Who: Kyle decided the three items; the coordinator ordered the fix round.
+
+## 2026-12-10: Level 35 fix round rechecked; step T4 (tune) started
+
+- `citadel-tiers` at f8dbdcf7, rechecked by a different model: `npm run test:e2e`
+  exits 0 (2,671 passed, keep-cost stage 2 of 2), full 3D run 348 passed; the
+  new tests fail under mutation; level 35 has 128 tests (50 before the round).
+- Coordinator's choices: a plain `?keep=32..35` link must save nothing to public
+  progress (it wrote public stars; on main it saved nothing; the levels are
+  hidden); blanket test filters are narrowed to the exact open findings; the
+  hidden last-wave preview on level 35 is fixed now; tax chips keep their drawn
+  size and get a 44 px touch area over the wall only; the upright gate plate
+  over the second road on 33 and 35 goes to the camera batch.
+- Step T4 started with Kyle's "good, not great" as the aim: each level's rule
+  must matter (checks W6 and W12), gate damage across at least three waves,
+  level 34 harder for the average player, level 33 kinder to the beginner.
+  Nothing on `citadel-tiers` is pushed.
