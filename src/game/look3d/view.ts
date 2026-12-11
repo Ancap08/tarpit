@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   ENEMY_STATS,
-  CELL, cellKey, isTarred, isTierBoard, positionAlongPath, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
+  CELL, cellKey, distanceOnRoad, isTarred, isTierBoard, positionAlongPath, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
   type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TierMapId, type TowerType,
 } from '../../sim';
 import type { Look3dAssets } from './assets';
@@ -42,6 +42,7 @@ import { Town } from './town';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { enemyTint, NO_TINT, type Tint } from './tint';
 import { between, Trails, type TrailSpot } from './trails';
+import { Crowd, follow, type Queued } from './crowd';
 import { Water } from './water';
 import { slabMesh } from './slabs';
 import { buildCells, cellsBehind, stand, type Shape } from './boards/sight';
@@ -215,6 +216,8 @@ interface EnemyFigure extends Clips {
   fresh: boolean;
   /** Where its health bar hangs, in canvas px. */
   bar: Point;
+  /** Step F1: its place in the crowd at the gate, as drawn (crowd.ts); zero lag and turn when it is not in one. */
+  queued: Queued;
   /** Its own copies of the model's materials, so it alone flashes, darkens and glows (tint.ts). */
   skins: THREE.MeshStandardMaterial[];
 }
@@ -381,6 +384,8 @@ export class BoardView {
   private frames = 0;
   private time = 0;
   private dt = 0;
+  /** Step F1: the crowd at the gate (crowd.ts). */
+  private readonly crowd = new Crowd();
   private lastFit = '';
   private gone = false;
   // Scratch, so the hot paths make nothing.
@@ -948,7 +953,7 @@ export class BoardView {
       figure = {
         skins,
         ...clipsFor(root, this.assets.models[kind.model]!), id, type, kind, root, road, distance, before: distance,
-        x: 0, y: 0, yaw: 0, hitAt: NEVER, diedAt: NEVER, seen: -1, fresh: true, bar: { x: 0, y: 0 },
+        x: 0, y: 0, yaw: 0, hitAt: NEVER, diedAt: NEVER, seen: -1, fresh: true, bar: { x: 0, y: 0 }, queued: { lag: 0, k: 0, side: 0 },
       };
     }
     this.walked.add(type);
@@ -958,20 +963,36 @@ export class BoardView {
     figure.distance = figure.before = distance;
     figure.hitAt = figure.diedAt = NEVER;
     figure.fresh = true;
+    figure.queued.lag = figure.queued.k = 0;
     this.place(figure, 0);
     this.enemies.set(id, figure);
     return figure;
   }
 
-  /** Where an enemy stands `alpha` of a tick past its last tick; returns the distance along its road. */
+  /** Where an enemy stands `alpha` of a tick past its last tick; returns the distance along its road it is drawn at. */
   private place(figure: EnemyFigure, alpha: number): number {
     // Between ticks it is drawn between where it was a tick ago and where it is now: one tick behind the sim, and never past it.
-    const distance = between(figure.before, figure.distance, alpha);
+    // In a crowd at the gate (step F1, crowd.ts) it is drawn at its place in the queue, short of where the sim has it.
+    const q = figure.queued, distance = between(figure.before, figure.distance, alpha) - q.lag;
     const spot = this.trails.at(figure.road, distance, this.spot);
-    const side = lane(figure.id, figure.kind.spread);
+    const side = lane(figure.id, figure.kind.spread) * (1 - q.k) + q.side * q.k;
     figure.x = spot.x - Math.sin(spot.angle) * side;
     figure.y = spot.y + Math.cos(spot.angle) * side;
     return distance;
+  }
+
+  /** Step F1: each walker's place in the crowd at a standing gate this frame (crowd.ts), moved on by `dt` ticks. */
+  private queueAtGate(state: GameState, alpha: number, dt: number): void {
+    const gate = state.gate;
+    if (!gate) return;
+    const walkers = [];
+    for (const enemy of state.enemies) {
+      const figure = this.enemies.get(enemy.id);
+      if (!figure) continue;
+      walkers.push({ id: enemy.id, distance: between(figure.before, figure.distance, alpha), gateAt: distanceOnRoad(this.map, enemy.road, gate), flying: ENEMY_STATS[enemy.type].flying, figure });
+    }
+    const places = this.crowd.places(walkers, gate.hp > 0);
+    for (const w of walkers) follow(w.figure.queued, w.distance, w.gateAt, places.get(w.id), dt);
   }
 
   private retire(figure: EnemyFigure): void {
@@ -1031,6 +1052,10 @@ export class BoardView {
   private strike(id: number, toX: number, toY: number, ground: boolean, out: THREE.Vector3): THREE.Vector3 {
     const target = this.enemies.get(id);
     const struck = target?.kind;
+    // Step F1: a walker drawn at its place in the crowd at the gate is struck there.
+    if (target && struck && (target.queued.lag > 0 || target.queued.k > 0)) {
+      return out.set(target.x, this.lift(target.x, target.y) + (ground ? 1 : struck.altitude + struck.chest * struck.scale), target.y);
+    }
     const spot = this.trails.nearest(target?.road, toX, toY, this.spot);
     const side = struck ? lane(id, struck.spread) : 0;
     const x = toX - Math.sin(spot.angle) * side, y = toY + Math.cos(spot.angle) * side;
@@ -1195,6 +1220,7 @@ export class BoardView {
     this.citadelGate?.pose(state.gate, performance.now());
 
     // Enemies: walk by distance covered, so a slowed enemy's legs slow with it.
+    this.queueAtGate(state, alpha, dt);
     for (const enemy of state.enemies) {
       let figure = this.enemies.get(enemy.id);
       if (!figure) {

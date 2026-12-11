@@ -1,5 +1,5 @@
 // Step T1 of the citadel's tiers: level 32's ground in the 3D look and its
-// taps under the shared cameras. The drawn ground is the rules' ground laid
+// taps under its cameras (since step F1 the tiers' own, tierCameras.ts). The drawn ground is the rules' ground laid
 // on a lattice; every cell the rules let a tower stand on taps back to
 // itself from its centre and from 3 px inside each corner, in every view the
 // level is played through; the road and the castle tap to no buildable cell;
@@ -11,7 +11,8 @@ import {
   isBuildableTerrain, pathLength, positionAlongPath, type Cell, type Point,
 } from '../../../sim';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingLandscape, type Layout } from '../../layout';
-import { BOARD_CAMERA, Layout3d, PORTRAIT_CAMERA, type CameraSpec } from '../camera';
+import { Layout3d, type CameraSpec } from '../camera';
+import { TIER_LANDSCAPE, TIER_UPRIGHT } from './tierCameras';
 import { KEEP_LEVELS } from '../../../sim/keepLevels';
 import { cameraOf, viewOf } from './board';
 
@@ -96,14 +97,14 @@ describe('tier two\'s drawn ground', () => {
 });
 
 describe('the cameras of tier two', () => {
-  it('are the shared board cameras in every layout', () => {
+  it('are the tiers\' own cameras in every layout (step F1), each picture fitted to the layout', () => {
     for (const [, base] of VIEWS) {
       const spec: CameraSpec = viewOf('citadel2', base, null).spec;
-      expect(spec).toBe(base.kind === 'landscape' ? BOARD_CAMERA : PORTRAIT_CAMERA);
-      // Only on a phone on its side (the floating layout) is the picture fitted to the canvas.
-      expect(!!viewOf('citadel2', base, null).view).toBe(!!base.frame);
+      expect(spec).toBe(base.kind === 'landscape' ? TIER_LANDSCAPE : TIER_UPRIGHT);
+      expect(viewOf('citadel2', base, null).view).toBeDefined();
     }
-    expect(cameraOf('citadel2', false, null)).toBe(PORTRAIT_CAMERA);
+    expect(cameraOf('citadel2', false, null)).toBe(TIER_UPRIGHT);
+    expect(cameraOf('citadel2', true, 'b')).toBe(TIER_LANDSCAPE);
   });
 });
 

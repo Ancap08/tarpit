@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BOARD_CAMERA, PORTRAIT_CAMERA } from '../src/game/look3d/camera';
+import type { CameraSpec } from '../src/game/look3d/camera';
+import { TIER_LANDSCAPE, TIER_UPRIGHT } from '../src/game/look3d/citadel/tierCameras';
 import { api } from './campaign';
 import { watch } from './actThreePass';
 import { buildOnShapedGround, expectControlsClear, expectTaxChipReach, expectTaxPriceShown, expectWallSpotTax, expectWhichRoadShown, openTierTwo, shakeAPillowWindow, stillTwo, TIERS, type TierCase } from './citadelTwo';
 
 // Step T1 of the citadel's tiers: level 32 played in grey in the 3D look, through the shared board cameras,
-// on the desktop (mouse), on a phone upright and on its side (touch, and Safari's short page). Each builds
+// on the desktop (mouse), on a phone upright and on its side (touch, and Safari's short page); from step F1 through the
+// tiers' own cameras (look3d/citadel/tierCameras.ts). Each builds
 // by click or tap on open ground and on a wall spot where the picture shows them, is refused on the bank,
 // the ravine and the castle, keeps the pillow windows, the gate plate and Repair off every open cell, and
 // feathers a walker with a pillow window. With CITADEL_REVIEW=1 it writes the stills to
@@ -26,12 +28,13 @@ const cameraPlace = (page: Page) => page.evaluate(() => {
   const { position, target, fov } = scene.boardLayout.camera.spec;
   return JSON.parse(JSON.stringify({ position, target, fov })) as Record<string, unknown>;
 });
-const placeOf = (spec: typeof BOARD_CAMERA) => ({ position: spec.position, target: spec.target, fov: spec.fov });
+const placeOf = (spec: CameraSpec) => ({ position: spec.position, target: spec.target, fov: spec.fov });
 
 async function play(page: Page, touch: boolean, landscape: boolean, tier: TierCase = TIERS[32]): Promise<void> {
   const errors = watch(page);
   await openTierTwo3d(page, touch, tier);
-  expect(await cameraPlace(page)).toEqual(placeOf(landscape ? BOARD_CAMERA : PORTRAIT_CAMERA));
+  // Step F1: the tiers' own cameras (tierCameras.ts).
+  expect(await cameraPlace(page)).toEqual(placeOf(landscape ? TIER_LANDSCAPE : TIER_UPRIGHT));
   await expectControlsClear(page, '3d', tier);
   await expectWhichRoadShown(page, tier);
   await expectTaxPriceShown(page, tier);
@@ -74,9 +77,11 @@ for (const tier of Object.values(TIERS)) test.describe(`level ${tier.id} in grey
 // Step T4 fix round: the tax chips in the 3D look take taps over at least 44 x 44 CSS px, on no open cell, the gate's
 // passage or another control, and the Quartering's price shows, on a phone upright (664 and 844 tall) and on its side.
 // Open finding, for the coordinator: level 34 upright. Its chip stands between the open spot (16, 6) and the gate's
-// passage, and in the upright 3D view the room along the wall between them is 62 to 66 units (31.3 CSS px at 390 x 664,
-// 42.4 at 390 x 844). The tap areas are pinned at what they measure, so they cannot shrink unseen.
-const REACH_SHORT: Record<string, { height: number }> = { '34 390x664': { height: 31 }, '34 390x844': { height: 42 } };
+// passage, 100 px of wall. Step F1's upright camera (tierCameras.ts) draws that wall 44.3 CSS px long at 390 x 844, so
+// there it takes the plain 44; at 390 x 664 the portrait canvas is shown at half size and the same wall is 34.9 CSS px
+// (31.3 before step F1): no camera that keeps the whole board in the map box gives it 44 there. Pinned at what it
+// measures, so it cannot shrink unseen.
+const REACH_SHORT: Record<string, { height: number }> = { '34 390x664': { height: 34 } };
 for (const tier of [TIERS[33], TIERS[34]]) for (const viewport of [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test.describe(`level ${tier.id}'s tax chips in the 3D look at ${viewport.width} x ${viewport.height}`, () => {
     test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });

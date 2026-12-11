@@ -1,8 +1,8 @@
 // Step T2 of the citadel's tiers: levels 33 and 34 in the 3D look, by the
 // tests level 32 has (tierTwo.test.ts) on each board: the drawn ground is the
 // rules' ground; every open cell and wall spot taps back to itself under the
-// shared cameras; every road and the yard are in sight; the pillow windows'
-// buttons cover no open cell.
+// tiers' cameras (step F1: their own, tierCameras.ts; level 35 added); every
+// road and the yard are in sight; the pillow windows' buttons cover no open cell.
 import { describe, expect, it } from 'vitest';
 import {
   buildableCells, CELL, cellFromKey, groundHeight, isBuildableTerrain, pathLength, positionAlongPath, roadIds, roadPath,
@@ -10,7 +10,8 @@ import {
 } from '../../../sim';
 import { KEEP_LEVELS } from '../../../sim/keepLevels';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingLandscape, type Layout } from '../../layout';
-import { BOARD_CAMERA, Layout3d, PORTRAIT_CAMERA } from '../camera';
+import { Layout3d } from '../camera';
+import { TIER_LANDSCAPE, TIER_UPRIGHT } from './tierCameras';
 import { LATTICE_X, LATTICE_Y } from './tierRelief';
 import { viewOf } from './board';
 import { tierView } from './tiers';
@@ -20,12 +21,13 @@ const same = (a: Cell | null, b: Cell) => !!a && a.col === b.col && a.row === b.
 const VIEWS: [string, Layout][] = [
   ['desktop (960 x 676)', CLEAN_LANDSCAPE],
   ['phone upright (390 x 844)', cleanPortrait({ width: 390, height: 844 }, false)],
+  ['phone upright, short (390 x 664)', cleanPortrait({ width: 390, height: 664 }, false)],
   ['phone sideways (844 x 390)', floatingLandscape({ width: 844, height: 390 })],
   ['phone sideways, Safari with its tab bar (870 x 300)', floatingLandscape({ width: 870, height: 300 })],
   ['small phone sideways (667 x 375)', floatingLandscape({ width: 667, height: 375 })],
 ];
 
-for (const [id, mapId] of [[33, 'citadel3'], [34, 'citadel4']] as const) {
+for (const [id, mapId] of [[33, 'citadel3'], [34, 'citadel4'], [35, 'citadel5']] as const) {
   const tier = tierView(mapId), board = TIER_BOARDS[mapId], map = board.map, ground = map.ground!;
   const OPEN = buildableCells(map).flatMap((ok, k) => ok ? [cellFromKey(k)] : []);
   const isSpot = (c: Cell) => board.wallSpots.some(s => same(c, s));
@@ -88,8 +90,10 @@ for (const [id, mapId] of [[33, 'citadel3'], [34, 'citadel4']] as const) {
     describe(`level ${id}, ${name}`, () => {
       const layout = layoutOf(base);
 
-      it('is seen through the shared board camera', () => {
-        expect(viewOf(mapId, base, null).spec).toBe(base.kind === 'landscape' ? BOARD_CAMERA : PORTRAIT_CAMERA);
+      it('is seen through the tiers\' own camera (step F1), its picture fitted to the layout', () => {
+        const { spec, view } = viewOf(mapId, base, null);
+        expect(spec).toBe(base.kind === 'landscape' ? TIER_LANDSCAPE : TIER_UPRIGHT);
+        expect(view).toBeDefined();
       });
 
       it('taps every open cell and wall spot back to itself, from its centre and 3 px inside each corner', () => {
@@ -107,7 +111,12 @@ for (const [id, mapId] of [[33, 'citadel3'], [34, 'citadel4']] as const) {
           }
         }
         expect(misses).toEqual([]);
-        expect(hidden.length, hidden.join(' ')).toBeLessThanOrEqual(1);
+        // Step F1 adds level 35. Upright its siege ramp's landing (48 px over the berm, beside the gate) stands in front
+        // of the east corners of cell (13, 7) and one of (13, 8), as it did under the shared portrait camera; their
+        // centres and other corners tap back to themselves. Every other tier and view: one hidden corner at most.
+        const allowed = id === 35 && base.kind === 'portrait' ? ['13,7 +(29,3)', '13,7 +(29,29)', '13,8 +(29,3)'] : [];
+        const rest = hidden.filter((h) => !allowed.includes(h));
+        expect(rest.length, rest.join(' ')).toBeLessThanOrEqual(allowed.length ? 0 : 1);
       });
 
       it('keeps every open cell on the canvas', () => {

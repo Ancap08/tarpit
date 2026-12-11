@@ -571,7 +571,10 @@ export class GameScene extends Phaser.Scene {
     });
     // The main road's mouth and the keep's door. Step T2: the east road's mouth on tiers three and four is not kept
     // clear; upright, the pair stands at the board's east end, by that mouth (the west's is under the windows).
-    return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, controls: windows, road: map.path, fewest: !map.buildSites };
+    // Step F1: the other road, to where it joins, is kept clear with the main road where a place allows it; the
+    // tiers' upright camera leaves such a place in the 3D look (look3d/citadel/tierCameras.ts).
+    const otherRoads = (map.otherRoads ?? []).map((r) => [...r.approach, map.path[r.joinIndex]]);
+    return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, controls: windows, road: map.path, otherRoads, fewest: !map.buildSites };
   }
 
   /** Where the 3D look stands a guard: down the road's crown, the file stretched along the road (look3d/guardFile.ts). */
