@@ -1072,7 +1072,16 @@ export class Hud {
         Math.floor(head.y + head.height - y - textInset(this.next) - 2 * line));
       if (this.next.lineSpacing !== spacing) this.next.setLineSpacing(spacing);
     }
-    const fits = this.previewFit.fit(m.portrait ? 24 : 14, [textSlot(this.next, area, true)]);
+    // Step T3 recheck: a long line (level 35's last wave names five groups on two roads) takes the header's free
+    // room up to the mute button rather than going unseen. A line that fits keeps its usual width; the choice is
+    // kept for the text, so the fit is not redone every frame.
+    const wide = !m.portrait && m.mute.x - 12 > area.x + area.width ? { ...area, width: m.mute.x - 12 - area.x } : undefined;
+    const widened = !!wide && this.previewWide === this.next.text;
+    let fits = this.previewFit.fit(m.portrait ? 24 : 14, [textSlot(this.next, widened ? wide : area, true)]);
+    if (!fits && wide && !widened) {
+      this.previewWide = this.next.text;
+      fits = this.previewFit.fit(14, [textSlot(this.next, wide, true)]);
+    }
     this.next.setVisible(fits);
 
   }
@@ -1129,6 +1138,9 @@ export class Hud {
     uiBounds(g, plate);
     parchment(g, plate, 5);
   }
+
+  /** The preview text that needed the header's wider room (fitCleanPreview). */
+  private previewWide?: string;
 
   private cleanPreview(state: GameState): string {
     const cached = this.previewMemo;
