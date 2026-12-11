@@ -4,14 +4,19 @@ import type { GameScene } from '../src/game/GameScene';
 import { enemyArt, towerArt } from '../src/game/skin/frames';
 import { levelAct } from '../src/game/ui/campaignMap';
 import { serializeProgress } from '../src/sim';
+import { KEEP_LEVELS } from '../src/sim/keepLevels';
 import { api, press } from './campaign';
-import { CAMPAIGN_IDS, KEEP_IDS, keepId, wonThrough } from './campaignOrder';
+import { CAMPAIGN_IDS, KEEP_IDS, keepId, wonThrough, FINALE, NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 import { onScreen } from './campaignScreens';
 import { paintedBar, settle } from './painted';
 import { waitForFirstScreen } from './title';
 
 type Look = 'painted' | 'classic' | 'showpiece';
 type Restart = 'loss' | 'win' | 'pause';
+
+// Since citadel step T3 every Keep level is on the citadel's tiers: the checks run on the finale, level 35, on tier five.
+const PAINTED_FIRST = FINALE;
+const onOldKeep = (id: number) => KEEP_LEVELS.find(level => level.id === id)?.map === 'keep';
 
 async function open(page: Page, touch: boolean, look: Look, link = '', actThree = true, endingSeen = true) {
   // Every level of the campaign is won, written as the game writes it.
@@ -22,7 +27,7 @@ async function open(page: Page, touch: boolean, look: Look, link = '', actThree 
       endingSeen ? ['thirdAct', 'fourthAct', 'siegeEnding'] : ['thirdAct', 'fourthAct']));
   }, { save: serializeProgress(wonThrough(CAMPAIGN_IDS.length, () => 3 as const)), endingSeen });
   await page.goto(`/?test=1&look=${look}${actThree ? '&act3=1' : ''}${link}`);
-  if (link) await readyGame(page, keepId(2));
+  if (link) await readyGame(page, PAINTED_FIRST);
   else {
     await waitForFirstScreen(page, { showStory: true });
     await press(page, 'title:campaign', touch);
@@ -46,7 +51,8 @@ async function enter(page: Page, touch: boolean, level: number) {
   }
   await press(page, key, touch);
   await onScreen(page, 'levelCard');
-  if (KEEP_IDS.includes(level)) expect(await api(page, t => t.game.textures.exists('siege:thumbnails'))).toBe(true);
+  // Only an Old Keep card draws the Keep thumbnails; a tier's card draws its own board (steps T1 to T3).
+  if (KEEP_IDS.includes(level)) expect(await api(page, t => t.game.textures.exists('siege:thumbnails'))).toBe(onOldKeep(level));
   await press(page, 'title:play', touch);
   await readyGame(page, level);
   expect(await api(page, t => t.game.textures.exists('siege:thumbnails'))).toBe(false);
@@ -102,16 +108,23 @@ async function combat(page: Page) {
     const scene = t.game.scene.getScene('game') as GameScene;
     const s = t.state!();
     s.gold = 100_000;
-    const roster = s.level!.allowedTowers;
-    const sites = s.map.buildSites ?? Array.from({ length: 10 }, (_, i) => ({ col: i + 2, row: 5 }));
+    // The Old Keep's exhibition (?keep=1) has no level: it offers every tower and plays its fixed waves.
+    const roster = s.level?.allowedTowers ?? ['musketeer', 'cannon', 'tarpit', 'longbow', 'mortar', 'firepot'] as const;
+    const waves = s.level?.waves ?? s.fixedWaves ?? [];
+    // A board with a gate but no build-site list (the citadel's tiers): try the cells nearest the gate first.
+    const gate = s.gate;
+    const sites = s.map.buildSites ?? (gate
+      ? Array.from({ length: 30 * 15 }, (_, i) => ({ col: i % 30, row: Math.floor(i / 30) }))
+        .sort((a, b) => Math.hypot(a.col * 32 + 16 - gate.x, a.row * 32 + 16 - gate.y) - Math.hypot(b.col * 32 + 16 - gate.x, b.row * 32 + 16 - gate.y))
+      : Array.from({ length: 10 }, (_, i) => ({ col: i + 2, row: 5 })));
     for (const type of roster) {
       if (!sites.some(site => scene.build(site, type).ok)) throw new Error(`No build site for ${type}`);
     }
     if (!t.startWave!().ok) throw new Error('Could not start wave');
     // Exercise every enemy sheet in the level and put the first target in
     // tower range, so the real sim produces a visible projectile.
-    const enemies = [...new Set(s.level!.waves.flatMap(wave => wave.groups.map(group => group.type)))];
-    if (s.level!.endingBoss === 'grumblemaw' && !enemies.includes('wolf')) enemies.push('wolf');
+    const enemies = [...new Set(waves.flatMap(wave => wave.groups.map(group => group.type)))];
+    if (s.level?.endingBoss === 'grumblemaw' && !enemies.includes('wolf')) enemies.push('wolf');
     for (const [id, type] of enemies.entries()) {
       s.enemies.push({ id, type, hp: 950, slow: 0, slowTicksLeft: 0,
         distance: (s.gate ? s.gate.distance - 30 : 240) - id * 24 });
@@ -185,10 +198,13 @@ async function field(page: Page, actThree = true, look: Look = 'painted') {
     levelId: t.state().level?.id,
   }));
   const rentOverdue = levelId === keepId(1);
-  expect(painted).toBe(keep || look !== 'classic');
-  expect(showpiece).toBe(!keep && look === 'showpiece');
-  expect(keys.some(key => key.startsWith('showpiece:pasture:'))).toBe(!keep && look === 'showpiece');
-  expect(keys.includes('siege:actors')).toBe(keep && actThree && actors);
+  // A level on the citadel's tiers plays in plain Classic whatever the look (steps T1 to T3): no painted or
+  // Showpiece art, and the restart and revisit checks below compare its Classic frames and bytes.
+  const tier = !keep && levelId !== undefined && KEEP_IDS.includes(levelId);
+  expect(painted).toBe(keep || (!tier && look !== 'classic'));
+  expect(showpiece).toBe(!keep && !tier && look === 'showpiece');
+  expect(keys.some(key => key.startsWith('showpiece:pasture:'))).toBe(!keep && !tier && look === 'showpiece');
+  if (!tier) expect(keys.includes('siege:actors')).toBe(keep && actThree && actors);
   if (keep) {
     expect(keys).toEqual(expect.arrayContaining(rentOverdue
       ? ['keep:rent-gate', 'keep:siege-blockade'] : ['keep:mist', 'keep:glow', 'keep:plinth']));
@@ -242,12 +258,9 @@ test.beforeEach(({ page, context }) => {
 
 test.afterEach(({ page }) => expect(browserErrors.get(page)).toEqual([]));
 
-// Level 31 is played on the citadel (Classic only), so the painted checks start at
-// the Keep's second level.
-const PAINTED_FIRST = keepId(2);
 
 for (const route of ['loss', 'win', 'pause'] as const) {
-  test(`painted siege: restart from ${route} preserves the setup and combat frames`, async ({ page, hasTouch }) => {
+  test(`level 35 under Painted (Classic on tier five): restart from ${route} preserves the setup and combat frames`, async ({ page, hasTouch }) => {
     await open(page, hasTouch, 'painted');
     await enter(page, hasTouch, PAINTED_FIRST);
     const fresh = await field(page);
@@ -257,11 +270,11 @@ for (const route of ['loss', 'win', 'pause'] as const) {
 }
 
 for (const look of ['classic', 'showpiece'] as const) {
-  test(`${look} switch: siege replay keeps the keep's combat art`, async ({ page, hasTouch }) => {
+  test(`${look} switch: level 35 replay keeps tier five's Classic art`, async ({ page, hasTouch }) => {
     await open(page, hasTouch, look);
-    await enter(page, hasTouch, keepId(3));
+    await enter(page, hasTouch, FINALE);
     const fresh = await field(page, true, look);
-    await restart(page, hasTouch, keepId(3), 'pause');
+    await restart(page, hasTouch, FINALE, 'pause');
     expect(await field(page, true, look)).toEqual(fresh);
   });
 }
@@ -278,9 +291,16 @@ for (const actThree of [true, false]) {
 test('map revisits and five restarts keep the right sky and a stable decoded footprint', async ({ page, hasTouch, context }, info) => {
   test.setTimeout(90_000);
   const fresh = new Map<number, Awaited<ReturnType<typeof field>>>();
-  for (const level of [1, keepId(3), keepId(5)]) {
+  // Levels 31 to 35 are played on the citadel and its tiers since step T3; no level is on the Old Keep.
+  for (const level of [1, keepId(5)]) {
     const reference = await context.newPage();
     await open(reference, hasTouch, 'painted');
+    // Classic keeps the decor and ram textures it draws for the rest of the session. Level 35 is played in Classic
+    // since step T3, so level 1's reference is taken after a visit to it, as level 1 is revisited below.
+    if (level === 1) {
+      await enter(reference, hasTouch, FINALE);
+      await leave(reference, hasTouch);
+    }
     await enter(reference, hasTouch, level);
     fresh.set(level, await field(reference));
     await reference.close();
@@ -295,7 +315,7 @@ test('map revisits and five restarts keep the right sky and a stable decoded foo
     expect(await field(page)).toEqual(dusk);
   }
   await leave(page, hasTouch);
-  for (const level of [PAINTED_FIRST, keepId(3), keepId(5), 1, PAINTED_FIRST]) {
+  for (const level of [PAINTED_FIRST, keepId(5), 1, PAINTED_FIRST]) {
     await enter(page, hasTouch, level);
     const revisit = await field(page);
     expect(revisit, `revisited level ${level}`).toEqual(fresh.get(level));
@@ -313,8 +333,10 @@ test('map revisits and five restarts keep the right sky and a stable decoded foo
 
 test('the Lifted Keep finale fits the phone art budget with the siege interface and magnifier', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Measures retained art at 390 × 844, DPR 3.');
-  await page.goto(`/?test=1&keep=${keepId(5)}&act3=1&ui=new`);
-  await readyGame(page, keepId(5));
+  // The Old Keep finale's siege art: no level has it since step T3 (the exhibition has no siege interface).
+  test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
+  await page.goto(`/?test=1&keep=${OLD_KEEP_LEVEL}&act3=1&ui=new`);
+  await readyGame(page, OLD_KEEP_LEVEL!);
   const setup = await decodedBytes(page);
   await combat(page);
   await checkTextures(page);
@@ -340,10 +362,14 @@ test('the Lifted Keep finale fits the phone art budget with the siege interface 
 
 test('Showpiece pasture is released on siege entry and comes back on the ordinary level', async ({ page, hasTouch }) => {
   await open(page, hasTouch, 'showpiece');
+  // Level 35 is played in Classic since step T3, which keeps the decor and ram textures it draws for the session:
+  // visit it once before the meadow's reference so both meadow visits follow one.
+  await enter(page, hasTouch, FINALE);
+  await leave(page, hasTouch);
   await enter(page, hasTouch, 1);
   const meadow = await field(page, true, 'showpiece');
   await leave(page, hasTouch);
-  await enter(page, hasTouch, keepId(3));
+  await enter(page, hasTouch, FINALE);
   await field(page, true, 'showpiece');
   await leave(page, hasTouch);
   await enter(page, hasTouch, 1);

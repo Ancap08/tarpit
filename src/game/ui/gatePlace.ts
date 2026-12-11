@@ -45,6 +45,10 @@ export interface GateAvoid {
   others?: readonly Rect[];
   /** The road's centre line: kept clear too where a corner allows it, so the plate hides no walker. */
   road?: readonly Point[];
+  /** When no corner is clear, take the one covering the fewest cells (tier two) instead of the usual place. */
+  fewest?: boolean;
+  /** Other buttons on the board (tier two's pillow windows): kept clear, and never covered where a corner allows. */
+  controls?: readonly Rect[];
 }
 
 /** How the layout puts the board on the canvas: enough of Layout for placing the plate. */
@@ -109,7 +113,7 @@ export function gateObstacles(layout: GateLayout, avoid: GateAvoid, road = false
       for (let k = 0; k <= n; k++) around({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, 18);
     }
   }
-  return out.concat(avoid.others ?? []);
+  return out.concat(avoid.others ?? [], avoid.controls ?? []);
 }
 
 export function placeGate(layout: GateLayout, s: GateSizes, avoid?: GateAvoid): GatePlacement {
@@ -131,6 +135,19 @@ export function placeGate(layout: GateLayout, s: GateSizes, avoid?: GateAvoid): 
       const room = gateRoom(p);
       if (!avoiding.some((b) => overlaps(room, b, MARGIN))) return { ...p, corner: i };
     }
+  }
+  // Step T1 of the citadel's tiers: where towers may stand almost anywhere (tier two), no corner may be clear.
+  // Then the place whose plate covers the fewest cells, with Repair over none, never over a road's end or another
+  // control, where such a place exists.
+  if (avoid.fewest) {
+    const never = gateObstacles(layout, { ends: avoid.ends, cells: [], controls: avoid.controls });
+    const cells = avoid.cells.map((c) => layout.cellRect(c));
+    const rest = gateObstacles(layout, { ...avoid, ends: [], controls: [] });
+    const count = (r: Rect, boxes: readonly Rect[]) => boxes.filter((b) => overlaps(r, b, MARGIN)).length;
+    const cost = (p: GatePlacement) => 1000 * count(gateRoom(p), never) + 1000 * count(p.repair, cells) + count(p.plate, rest);
+    let best = -1;
+    places.forEach((p, i) => { if (best < 0 || cost(p) < cost(places[best])) best = i; });
+    return { ...places[best], corner: best };
   }
   return { ...usual, corner: -1 };
 }

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { isSiegeLevel, type LevelDef } from '../../sim';
+import { isCitadelBoard, isSiegeLevel, type LevelDef } from '../../sim';
 import { drawKeepThumbnail } from '../draw/keepThumbnail';
 import { drawMapThumbnail } from '../draw/map';
 import {
@@ -38,7 +38,7 @@ function mapPrint(scene: Phaser.Scene, level: LevelDef, rect: Rect, caption: Pha
   const map = cardBoard(level);
   drawMapThumbnail(fallback, map, rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 4);
   // The Mountain Pass and the citadel have no painted plate; the ink thumbnail stands in.
-  if (level.map === 'pass' || level.map === 'citadel') return [frame, fallback, caption];
+  if (level.map === 'pass' || isCitadelBoard(level.map)) return [frame, fallback, caption];
   const controller = new AbortController();
   const key = `clean-card-map:${level.map}`;
   const plate = scene.add.image(rect.x + 4, rect.y + 4, '__DEFAULT').setOrigin(0).setVisible(false);

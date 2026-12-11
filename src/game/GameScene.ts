@@ -153,6 +153,8 @@ import {
   isBuildable,
   buildableCells,
   cellFromKey,
+  isCitadelBoard,
+  isTierBoard,
   moveTower,
   sellTower,
   setTargeting,
@@ -549,14 +551,27 @@ export class GameScene extends Phaser.Scene {
    * space it is drawn in, up to 75 px over its ground, is kept clear too.
    */
   private citadelGateAvoid(): GateAvoid {
-    const map = this.state.map, cells = map.buildSites ?? [];
+    // Level 31's ten cells; on tier two (step T1) every cell a tower may stand on, the wall spots among them.
+    const map = this.state.map, cells = map.buildSites ?? buildableCells(map).flatMap((open, key) => open ? [cellFromKey(key)] : []);
     const layout = this.look3d ? this.layout as Layout3d : undefined;
     const columns = layout ? cells.map((cell) => {
       const foot = layout.cellRect(cell), centre = { x: cell.col * CELL + CELL / 2, y: cell.row * CELL + CELL / 2 };
       const top = layout.camera.project(centre, layout.heightAt(centre) + 75);
       return { x: foot.x - foot.width * 0.2, y: top.y, width: foot.width * 1.4, height: foot.y + foot.height - top.y };
     }) : [];
-    return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, road: map.path };
+    // Tier two's pillow windows (step T1): their buttons stand at the houses; the pair keeps clear of them
+    // (siegeControls.ts sizes them up to 154 x 96 turned, 116 x 80 otherwise).
+    // Kept on the canvas as the buttons are (siegeControls.ts), so a house near the board's edge is avoided where its button is.
+    const windows = (this.state.windows ?? []).map((w) => {
+      const p = this.layout.toScreen(w.position), width = this.layout.turned ? 154 : 116, height = this.layout.turned ? 96 : 80;
+      return {
+        x: Math.max(0, Math.min(this.layout.width - width, p.x - width / 2)),
+        y: Math.max(0, Math.min(this.layout.height - height, p.y - height / 2)), width, height,
+      };
+    });
+    // The main road's mouth and the keep's door. Step T2: the east road's mouth on tiers three and four is not kept
+    // clear; upright, the pair stands at the board's east end, by that mouth (the west's is under the windows).
+    return { ends: [map.path[0], map.path.at(-1)!], cells, others: columns, controls: windows, road: map.path, fewest: !map.buildSites };
   }
 
   /** Where the 3D look stands a guard: down the road's crown, the file stretched along the road (look3d/guardFile.ts). */
@@ -629,8 +644,15 @@ export class GameScene extends Phaser.Scene {
   private keepAssets?: GameStartData['keepAssets'];
   private keepLoading = false;
   private campaignKeep = false;
+  /** Opened by a plain ?keep= link to a tier level: nothing is saved (TitleScene GameStartData.privateLink). */
+  private privateLink = false;
   private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
   private readonly modernInterface = newInterface();
+  /**
+   * The new interface's tower drawer keeps clear of the gate plate, Repair and the siege buttons: on the Old Keep,
+   * and on the citadel's tier two (step T1 fix round), whose wall spots stand by the gate.
+   */
+  private get drawerClearsGate(): boolean { return this.clean && (this.siegeScreens || isTierBoard(this.state.map.id)); }
   private get siegeScreens(): boolean { return (this.actFour || this.modernInterface) && this.campaignLevel?.map === 'keep'; }
   private siegeActors?: SiegeActors;
   private siegeGate?: SiegeGateEffects;
@@ -656,6 +678,7 @@ export class GameScene extends Phaser.Scene {
     this.look3d = data?.look3d;
     this.perfHorde3d = false;
     this.campaignKeep = data?.campaignKeep ?? false;
+    this.privateLink = data?.privateLink ?? false;
     this.keepAssets = data?.keepAssets;
     this.paintedFallback = data?.paintedFallback ?? false;
   }
@@ -703,7 +726,7 @@ export class GameScene extends Phaser.Scene {
     if (this.restartPending) return;
     this.restartPending = true;
     const data: GameStartData = {
-      difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, look3d: this.look3d,
+      difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, privateLink: this.privateLink, look3d: this.look3d,
       paintedFallback: this.paintedFallback,
       keepAssets: this.keepAssets?.id === this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id ? this.keepAssets : undefined,
     };
@@ -877,6 +900,9 @@ export class GameScene extends Phaser.Scene {
     this.overlay = world();
     this.dynamic = world();
     this.enemySprites = new EnemySprites(this, isTestMode(), this.layout, this.painted, this.clock, this.siegeScreens, rentOverdue);
+    if ((this.state.level?.waves ?? this.state.fixedWaves ?? []).some(wave => wave.groups.some(group => group.type === 'ram'))) {
+      this.enemySprites.prepareRam();
+    }
     this.shotFx = world();
     this.towerBadges = clean ? uiObject(world()) : undefined;
     if (this.towerBadges) uiBounds(this.towerBadges, this.layout.map);
@@ -946,7 +972,9 @@ export class GameScene extends Phaser.Scene {
       onSpecial: () => this.onSpecialButton(),
       onSpecialPick: (type) => this.selectSpecial(type),
     }, this.layout, towerIcon, this.pauseOnResult, this.siegeScreens, this.state.map.path[0],
-      this.state.map.id === 'citadel' ? this.citadelGateAvoid() : undefined);
+      isCitadelBoard(this.state.map.id) ? this.citadelGateAvoid() : undefined);
+    // The Old Keep's signs at the road mouths. On an upper tier with two roads (step T2) the HUD's next-wave line
+    // names each road's groups (hud.ts previewText); the signs are not shown there, as they would cover open cells.
     this.roadBanners = this.siegeScreens ? new RoadBanners(this, this.layout, this.state) : undefined;
     const actorsStart = this.children.length;
     this.siegeActors = this.siegeScreens && (this.state.windows || this.state.wallSiteTax)
@@ -1843,7 +1871,7 @@ export class GameScene extends Phaser.Scene {
     this.leaving = true;
     this.restartPending = false;
     this.resume = null;
-    const data: GameStartData = { difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, keepAssets: this.keepAssets, paintedFallback: this.paintedFallback, look3d: this.look3d };
+    const data: GameStartData = { difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, privateLink: this.privateLink, keepAssets: this.keepAssets, paintedFallback: this.paintedFallback, look3d: this.look3d };
     this.scene.restart(data);
   }
 
@@ -1854,8 +1882,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openEnding(replayLevel: boolean): boolean {
-    const screen = this.campaignKeep ? 'siegeEnding' : 'ending';
-    if (!this.campaignResult()?.complete || broadsideStore(screen).has(screen)) return false;
+    // The finale's ending follows the Keep levels wherever they are played: since step T3 level 35 is on the
+    // citadel's tier five, which has no Keep module.
+    const screen = this.campaignKeep || (this.state.level?.id ?? 0) >= KEEP_FIRST_LEVEL ? 'siegeEnding' : 'ending';
+    // A plain test link saves nothing, so it does not open the campaign's ending either.
+    if (this.privateLink || !this.campaignResult()?.complete || broadsideStore(screen).has(screen)) return false;
     this.leaveForTitle({ screen, replayLevel });
     return true;
   }
@@ -1948,7 +1979,7 @@ export class GameScene extends Phaser.Scene {
    */
   private recordScore(): void {
     // Milestone 60: the 3D look's review scenario is not a campaign level; nothing about it is stored. Milestone 65: a game in the 3D look is.
-    if ((this.keepModule && !this.campaignKeep) || this.look3d?.scenario) return;
+    if ((this.keepModule && !this.campaignKeep) || this.privateLink || this.look3d?.scenario) return;
     const cleared = wavesCleared(this.state);
     if (cleared <= this.recordedCleared) return;
     this.recordedCleared = cleared;
@@ -2258,7 +2289,8 @@ export class GameScene extends Phaser.Scene {
     this.ground.clear();
     // The 3D look draws the citadel's gate itself (look3d/citadel/gate.ts).
     if (isSiegeLevel(this.state) && !this.look3d) {
-      if (!this.keep?.outerGate) drawSiegeRoads(this.ground, this.state);
+      // The citadel's tiers draw every road on their own ground (step T2: levels 33 and 34 have two).
+      if (!this.keep?.outerGate && !isTierBoard(this.state.map.id)) drawSiegeRoads(this.ground, this.state);
       drawGateMarker(this.ground, this.state.gate, this.layout, this.keep?.outerGate);
       if (this.siegeGate && this.keep?.outerGate) {
         this.siegeGate.update(this.state, this.keep.outerGate, this.clock.nowMs, project ?? (p => p),
@@ -2330,13 +2362,13 @@ export class GameScene extends Phaser.Scene {
     }, this.autoTick ? this.clock.nowMs : undefined);
     this.moments.draw(this.animationTime);
     const hasSiegeDrawer = this.clean && this.siegeScreens;
-    const { gate, repair } = hasSiegeDrawer ? this.hud.siegeRects() : {};
+    const { gate, repair } = this.drawerClearsGate ? this.hud.siegeRects() : {};
     const modal = this.paused || !!this.state.pendingBoon || this.aiming !== null || this.specialMenuOpen;
     const covered = modal || this.panel.cell !== null;
     this.siegeActors?.update(this.state, this.clock.nowMs, project ?? (p => p),
       this.state.phase === 'setup' || this.state.phase === 'wave', this.layout.turned ? gate : undefined);
     this.siegeControls?.update(this.state, hasSiegeDrawer ? modal : covered, this.siegeView?.verticalScale, this.siegeView?.displayed);
-    if (hasSiegeDrawer && this.panel.cell !== null) {
+    if (this.drawerClearsGate && this.panel.cell !== null) {
       const siege = this.siegeControls?.rects() ?? {};
       const quartering = this.state.wallSiteTax?.kind === 'quartering' ? siege.wallSite : undefined;
       const reserved = Object.entries(siege)
@@ -2565,7 +2597,7 @@ export class GameScene extends Phaser.Scene {
     if (this.pick !== null && !canPick(this.state, this.pick)) this.pick = null;
     // Aiming and the popup end once no special can be used (charge spent, wave over).
     if (!specialReady(this.state) || (this.aiming !== null && !availableSpecials(this.state).includes(this.aiming))) this.cancelSpecial();
-    if (!this.clean || !this.siegeScreens) this.panel.update(this.state);
+    if (!this.drawerClearsGate) this.panel.update(this.state);
     // A drag whose source went away (gold spent elsewhere, the tower sold or
     // locked by a test hook) ends without acting.
     const d = this.press;

@@ -6,6 +6,7 @@ import type { Difficulty } from './difficulty';
 import type { GameEvent } from './events';
 import type { SpecialType } from './specials';
 import type { Cell } from './grid';
+import type { ShapedGround } from './shapedGround';
 
 export interface Point {
   x: number;
@@ -49,6 +50,12 @@ export interface MapDef {
    * building; shots, ranges, specials and flyers ignore it. Optional.
    */
   water?: readonly Rect[];
+  /**
+   * Shaped ground (the citadel's upper tiers, shapedGround.ts): towers stand
+   * anywhere off the road that is not in the castle, a ravine or too steep;
+   * on the castle only on a named wall spot (highSites). Optional.
+   */
+  ground?: ShapedGround;
 }
 
 export type EnemyType = 'goblin' | 'wolf' | 'troll' | 'harpy' | 'shieldbearer' | 'boss' | 'grumblemaw' | 'ram';

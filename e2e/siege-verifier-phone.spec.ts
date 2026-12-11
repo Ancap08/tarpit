@@ -1,7 +1,7 @@
 import { siegeVerifierCases } from './siege-verifier-cases';
 import { expect, test } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
-import { keepId } from './campaignOrder';
+import { NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 import { tap } from './phone';
 
 siegeVerifierCases(true, [664, 844]);
@@ -9,7 +9,9 @@ test.describe('new interface', () => siegeVerifierCases(true, [656, 664, 844], t
 
 test('windows receive the tap on the moving and settled Keep view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 656 });
-  await page.goto(`/?ui=new&keep=${keepId(3)}&perf=1&renderer=canvas`);
+  // The Old Keep's moving siege view: no level has it since step T3 (the exhibition's view does not move).
+  test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
+  await page.goto(`/?ui=new&keep=${OLD_KEEP_LEVEL}&perf=1&renderer=canvas`);
   await page.waitForFunction(() => window.__tarpit?.keep?.() && document.querySelector<HTMLElement>('#keep-status')?.hidden);
   await tap(page, 'startWave');
   const seed = (index: number) => page.evaluate(index => {

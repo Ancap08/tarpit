@@ -12099,6 +12099,287 @@ An independent verifier checked c507028
   also in the waiting shell's command line never reports "free". The wait
   moved into a script file that greps `ps` for node processes only.
 
+## 2026-12-10: citadel tiers, step T1 (level 32 on tier two, in grey)
+
+- **Touch and the 3D mouse never refuse a tap outright.** The first browser
+  test expected a tap on the bank or the ravine to build nothing; the
+  levels 1 to 30 assist helped it to the nearest open cell instead (in 3D by
+  mouse too, because the click is read on the ground plane under the
+  ravine's floor). The rules still refuse the cell itself; the test now
+  checks that.
+- **Free placement leaves the gate plate no clear corner.** Level 31's plate
+  avoids its ten cells; with 206 open cells no corner is clear upright in
+  Classic or sideways at 844 x 390 in 3D. The plate now takes the corner
+  covering the fewest cells, and never a road end or a window button.
+- **The pillow windows' buttons first sat half off the page upright** and,
+  once moved, over row 4 in 3D upright. A unit test now checks every view
+  and the houses moved to where all views keep the buttons whole and off
+  open cells.
+- **The shared sideways frame lost the wall spots off a short page**
+  (870 x 300). The castle stands 96 to 120 px above the flat boards' far
+  row. The same camera is now placed by level 31's fit rule there.
+- **A lattice point on a step's line took the low side's height,** so the
+  bank's slope reached into open cells and the tap test failed at their
+  edges. Such points now take the open shelf's height.
+- **58 browser tests used level 32 as "an Old Keep level".** Moving it off
+  the Old Keep broke `?keep=32` links in seven specs; the first full e2e run
+  found them. They now use the first level still on the Old Keep.
+
+## 2026-12-10: citadel tiers, step T1 fix round
+
+- **The yard road could not be seen in 3D.** Its tone (0xb9ae96) was nearly
+  the plateau's (0xa9a49a), and haze flattened both: 9.6 colour difference.
+  No test measured it; level 31's contrast check had not been carried over.
+  The yard is now light sand on a slate plateau (48 to 51), pinned in every
+  view, and a control run with the old tones fails the pin.
+- **The covered-cell check counted cell centres only.** The checker found
+  Repair over cell corners in every Classic landscape view and window
+  buttons over row 4 upright. It now counts any part of a cell. The houses
+  moved to the castle's west end, and the gate fallback keeps Repair off
+  cells before it counts the plate's.
+- **Restoring an old test found a new fault.** The tower drawer covered the
+  gate plate at the wall spots by the gate: only the Old Keep's drawer
+  avoided the gate pair. It now does on tier two too.
+- **A wrong claim in the first entry.** The 3D mouse is not helped to an open
+  cell; a click takes the first open cell its ray meets. The helper's comment
+  said otherwise and is corrected.
+- **The walkers in the review still stood on the low road** although the
+  sim had them in the yard: the view draws a tick behind, so the still now
+  steps twice.
+
+## 2026-12-10: citadel tiers, step T1 reshape (level 32's board)
+
+- **The yard was a map problem.** Behind a wall near the top of the board, the
+  yard's leg was 13 to 16 px tall on a phone on its side; no camera inside the
+  rules could make it larger. Measuring the camera first showed which aims
+  could hold together; the owner chose a raised keep's ward.
+- **The first ward height fell short.** At 48 px over the plateau the yard
+  measured 53 px deep at 667x375 against an aim of 60; the ward went to 72 px,
+  with the yard's run rising first so no walker climbs faster than 1 px a px.
+- **The house search used the wrong geometry at first.** It assumed the
+  window buttons' landscape size, no clamping to the canvas, the house at
+  ground height and the wrong 3D layouts, so places it found failed in the
+  browser. A probe in the browser gave the real rectangles. The gate pair's
+  own avoid rectangles had the same unclamped fault (fixed in `GameScene`).
+- **The camera fit missed the road's end.** It sampled the road every 16 px,
+  so the head of a walker at the keep's door (the highest point) fell off the
+  top of the page at 844x390. The fit now includes the road's end.
+- **Upright in 3D** no castle place keeps both window buttons off the yard and
+  the open cells; window 1's button covers the yard's last 16 px there,
+  pinned and reported.
+
+## 2026-12-10: citadel tiers, step T1 recheck (cece8b5)
+
+- **The yard contrast check could not see the original defect.** Its side
+  samples, 36 px off the road, landed on the yard shelf's turf, so a yard
+  road in the plateau's own tone still passed in all four views. It now also
+  compares the road with the plateau and the ward beside it; with that
+  mutation all four views fail (1.8 to 8.4 against a pin of 30).
+- **`uiRects()` changed on the Old Keep (deliberate).** Listing an icon-only
+  siege button adds `window:0`, `window:1` (and `wallSite` on level 34) at
+  870x300 on levels 33 to 35; the pixels are identical. The Old Keep specs
+  that read `uiRects()` there pass unchanged.
+- **A spent window's rule had no sim test.** The e2e second press passes even
+  without the sim guard, because the button blocks the press. A unit test in
+  `siegeRules-verifier.test.ts` now fires a spent window with fresh walkers
+  on its stretch and expects `spent-window` and an unchanged state.
+
+## 2026-12-10: citadel tiers, step T2 (levels 33 and 34 in grey)
+
+- **The first boards left the gate plate nowhere to go.** Level 33's east
+  road looped to x 864 and level 34's yard shelf reached the top right, so
+  upright (and on 34 also in landscape) every corner the gate pair tries
+  covered open cells (up to 15). Level 32 keeps its east end clear with a
+  ravine; both new boards now have one there, 33's east road loops at x 576
+  and 800, and 34's shelf is a band under the castle (x 544 to 832, y 96 to
+  160, a hole in the castle's ring). Open cells: 111 to 93 and 128 to 97.
+- **The tax's buttons kept the Old Keep's sizes** (up to 142 x 96) and
+  covered the open cells beside the wall spots. On the tiers they are chips
+  on their spots, along the wall; in the 3D look they hang a little down the
+  wall's face, as the yard shelf's nearest row shows just over the walk.
+- **The road signs were never measured in the new interface.** `uiRects()`
+  leaves `RoadBanners` out when the skin is clean, so the coverage check could
+  not see them. On the tiers the signs are not shown; the next-wave line,
+  which names each road's groups, is the which-road notice there, and a spec
+  checks it is on the page.
+- **`?keep=33` kept the loading card.** The direct tier link skips the
+  title's first render, which is what removes the new interface's card; it
+  is now removed when the title hands over.
+- **Start gold has a ceiling of 300** (`GATE_LIMITS`): a first try at 305
+  on level 33 failed `checkKeep` with L7.
+- **Level 34's Person bot stays ahead of the Good bot.** More enemy health
+  (1.14 to 1.25) breaks the Good bot's gate before the Person bot drops below
+  2 stars, which loses W3; the first pass keeps 1.1 and leaves it to T4.
+- **The night storm greys the yard.** Levels 33 and 34 keep their night
+  storm grading, under which the yard's road matches the outside road's
+  contrast only on the full setting (24.9 to 24.8; on the light one 20.2 to
+  21.7). The yard spec pins those levels separately; the stone check still
+  fails when the yard is drawn in the plateau's tone (10.9 and 12.1 against
+  30).
+- **The east road's mouth is not kept clear of the gate pair.** Upright, the
+  pair stands at the board's east end, next to the east road's mouth; only
+  the main road's ends are kept clear, as before.
+
+- **Moving the Old Keep specs on to 35 broke what was only 33's.** The night
+  storm's lamps and lightning, the Royal Survey's signs, the Quartering
+  payment and the night sky plates were 33's and 34's; those checks now skip
+  or follow 35's own sky. One check fails on 35 at the branch head too: a
+  restart without the Act Three switch decodes 4,320 bytes more; it is marked
+  `test.fixme` for T3.
+- **"Pay 80" did not fit a one-cell chip upright** (390x664), and at 14 px it
+  fell below the 9 CSS px floor; it now breaks onto two lines at 17 px.
+- **Classic traced the Old Keep's unpainted branch over the tier boards**,
+  a dark line across 34's shelves; the trace is now for the Old Keep only.
+- **Level 34's Quartering chip showed a coin and no price in 3D** on
+  667x375, 870x300 and upright (found by the T2 verifier). The tier chip
+  asked for "Pay 80" beside the coin; Inter keeps its asked size, so the
+  label did not fit and the button hid it. The new interface's tier chip now
+  shows the price alone beside the coin, and upright, where the chip is a
+  cell wide, the coin is drawn over the price at the device's smallest text.
+  The tier specs read the chip's visible text in every layout.
+
+## 2026-12-10: citadel tiers, step T3 (level 35 in grey)
+
+- **The ram trial built its Fire Pot on a fixed cell** (22, 10), which is
+  road on tier five. `checkKeep`'s ram trial now takes the open cell nearest
+  the gate.
+- **W11 failed at the Old Keep's ram speed.** On tier five an ignored ram at
+  375 a second left the gate 125 HP; 400 breaks it, as W11 asks.
+- **The first wall spots sat under the window button upright** (4, 6); the
+  spots moved east to (7, 6) and on.
+- **The 3D ram check first fed the ram back from the flat landing**, where
+  rolling back changes no height. It now stops the ram on the slope.
+- **Moving the Old Keep specs on to 35 found four product faults** that only
+  showed once the finale left the Old Keep: the finale's ending was chosen
+  only for an Old Keep visit, so it never showed; Play again after the ending
+  started 35 on the Old Keep; Painted and Showpiece art stayed decoded through
+  a tier fight (8.8 MB on a revisit); Classic's ram texture was drawn the
+  first time a ram appeared, which was T2's 4,320-byte restart drift. All four
+  are fixed.
+- **The exhibition (`?keep=1`) is not the Old Keep's siege.** A first triage
+  moved the Old Keep checks there; they failed or passed without testing
+  anything, because it has no siege screens, camera, banners, sounds, siege
+  gate art or footing. Those checks now skip with a stated reason when no
+  level is on the Old Keep, and the T3 README lists them as uncovered.
+- **The revisit checks met Classic's session textures:** Classic keeps the
+  decor and ram textures it draws, so a meadow visit after a Classic one
+  decodes more. The references are now taken after a tier visit.
+- **The full e2e run found two more leftovers.** The painted roster spec
+  still listed levels 33 and 34 (missed in T2) and now 35; it leaves out every
+  tier level. The 3D field walk and contrast specs read every 3D enemy kind,
+  which now includes the ram; the ram is checked on its ramp instead.
+
+## 2026-12-10: citadel tiers, step T3 fix round
+
+- **`npm run test:e2e` exited 1 and the T3 report missed it.** The full run
+  was given spec paths, which makes the runner skip its `@keep-cost` stage,
+  and that stage waited for the Old Keep's build sites. The full run is now
+  `npm run test:e2e` with no arguments; the stage has a tier-five case.
+- **Empty loops dropped 56 level-35 tests with no skip.** Loops over "the
+  levels on map `keep`" generated nothing once 35 moved, and the T3 README
+  said the cases were unchanged. They run on 32 to 35 now, and
+  `e2e/casesOf.ts` registers a failing test when a generator has no cases.
+- **The ported cases found three faults on the tiers** that no test had
+  reached since T1/T2: tax chips under 44 px by touch, the new interface's
+  last-wave preview hidden at 960x580 and 1024x768 on 35, and the upright
+  gate plate over the second road on 33 and 35. They are expected failures
+  ("open finding") until a decision; a first try at keeping both roads clear
+  in the gate's placement found no clear corner and was reverted.
+- **A tier gate looked the same fallen and whole in 3D**: the camera looks
+  over the wall, and a leaf lying in the yard sat where the standing one had.
+  It now falls outward over the road.
+- **A crowd of 152 px was a wrong figure** taken from a wrong road distance;
+  the held crowd stacks within 32 px in Classic and 4 px in 3D.
+
+## 2026-12-10: citadel tiers, T3 recheck and step T4
+
+- **A plain `?keep=32..35` link wrote public stars.** On main it saved
+  nothing; the tier start did not carry that it came from a link without
+  `owner=1`. It now starts with `privateLink`, which skips the save and the
+  ending; a test wins each level through the rules and finds public
+  progress empty.
+- **The ported verifier cases hid findings behind blanket filters**
+  ("wave-preview hides" on every last wave, "gate covers an approach" at
+  every phone height) with far fewer expected failures. The preview and the
+  44 px tax chips are fixed; the one open finding (the upright gate plate on
+  33 and 35) is now named by level, height and mode and asserted where it is
+  filtered. The chip's first reach measured 41.4 px: the scale manager's
+  `displayScale` lagged the page's fit when the scene was made. The first
+  full 3D run then found the tap area over open cells and the yard road in
+  the 3D look (24 failures): a free row's box in perspective reaches past its
+  cell. The tap area is now cut at other open cells' drawn corners.
+- **Two full e2e runs exited 1 on 3D light and draw-call measures**
+  (`look3d-world`, `look3d-part-a`, a different test each time) with the
+  machine's load average near 10; both specs pass alone, in `test:3d`, and
+  in a third full run.
+- **T4 stopped for a decision.** The tier levels' bot results are not smooth
+  in their numbers (one harpy flight in wave 1 moves 35's Good bot from 3
+  stars to 1), so a tune that meets the bot table on all four levels costs
+  W7, W13 or the W9 margins elsewhere; partial tunes break the cross-level
+  checks. Measurements and the conflicts: `docs/review/citadel-tiers/t4/`.
+- **Level 34's Quartering sat on a spot no bot took** ((16, 6)), so its
+  price changed no score (W12). It moved to (19, 6), the Good bot's first
+  spot. That spot is beside the gate, and its 2.6-cell chip then covered the
+  gate and the passage road (25 siege-verifier failures). Centring it
+  between the passage and the next open spot on the wall's centre line
+  still covered (16, 6) upright in 3D: the cells' corners slant along the
+  wall, by 17 px at 390 x 844. The room is now measured at both wall-row
+  edges.
+- **Level 35's join could not move to about 250 px** with the siege ramp
+  kept: the ramp's foot is 336 px from the gate. Options are in the T4
+  README; 35 stays at tune A.
+- **Tune A shrank level 35's preview to 10 CSS px at 390 x 664.** Wave 1's
+  new Harpy flight made the line "Next: East 31 Collector, 4 Harpy · West 30
+  Collector" wrap to two lines; two 20 px lines need 46 px and a siege
+  level's preview sits 2 px lower, with 44. Caught by the full e2e run
+  (`citadel-five-phone.spec.ts`, 1 of 2,824), not by the 35 subsets run
+  during the tune. Moving the two lines to the ordinary place put them over
+  the gold on level 31's siege strip (`siege-rules.ts`, 6 cases in the next
+  full run): that is what the 2 px were for. The two lines now close up by
+  2 px instead and keep 20 px.
+- **Level 35's join, last round (option 2).** As first described, option 2
+  had the east road come from the south to the ramp's foot, across the west
+  road. The east road now comes from the east along the berm and joins at
+  (800, 256): 368 px shared, not 336, because joining at the exact foot
+  would need the west road to climb at x 768 (gate distance 1,296). East
+  climbs at x 864 and 856 put the Repair plate over the approach upright
+  (the x 856 climb landed exactly on the plate's edge); x 840 clears it by
+  16 px. Opening ravine column 27 put the gate plate over open cells 27,7
+  to 27,9, so the ravine starts at x 864. Each of these moved open cells
+  and tipped the Good bot, and the tune was searched again each time.
+- **Wave previews hide on single-count changes.** The wide-metric wave 6
+  line "... East 35 Redcoat ..." wrapped and hid at 960 x 580 and
+  390 x 656 (siege-verifier, 2 cases). 34 fitted there but hid at
+  1024 x 768 (tablet), which the probe had not measured; probes must cover
+  every size the verifier runs. 34 east + 13 west fits at all five, at the
+  cost of the Person bot's breach on 35 (it keeps 327 HP, 3 stars, same
+  lives). A first probe that rebuilt the wave with the harpy
+  groups moved to the end measured a different line and showed no fault:
+  probes must keep the group order.
+- **35's tune is fragile.** W11 broke at ram 260 on an 8,500 gate and
+  featGood fell on a 9,000 gate (W5); the committed 9,500 / 2,400 gate with
+  260 gold keeps W5, W6 and W11 and costs W7 (12.40 against 12.30).
+- **33's Royal Survey cannot cost the Good bot without costing W6 or the
+  reach test.** Of the 15 pairs, only {10, 13} made the Survey cost Good
+  3 stars (3/17 against 3/20) with W6 kept, and it leaves the yard between
+  x 352 and 416 out of musketeer reach. 33 stays at tune A; W12 on 33 is
+  open. Beginner wave 1 on 33 stayed at 15 to 19 lives lost in every
+  variant.
+- **The tier tax chips fell short of 44 px in the 3D look, and 34's price
+  hid again** (T4 verification: 40.9 / 41.9 px on 33 at 390 x 664, 39.8 on
+  33's second chip at 844 x 390, 37.9 on 34 at 390 x 664 with the coin and
+  no "80"). Three causes. The cut at open cells dropped the shortfall
+  instead of giving it to the other side, which had room. The chip measured
+  CSS px from the canvas's own pixels, and the 3D canvas is smaller than the
+  game (540 px for 772 units), so it read 1.38 units a px for 1.98. The
+  stacked price stood at 0.7 of a 54-unit chip, with no room under its line
+  for 11 px text. The tap test covered only Classic, where none of this
+  shows. The 3D look now has its own tap-area and price test at 390 x 664,
+  390 x 844 and 844 x 390. The chip on 34 had also taken taps 13 units into
+  the gate's passage; the passage now blocks it outright, and upright the
+  chip's room along the wall between (16, 6) and the passage is 31.3 CSS px
+  at 390 x 664 and 42.4 at 390 x 844: open, for the coordinator.
+
 ## 2026-12-09: citadel C6, moving water, glow and spray (level 31)
 
 Builder: Claude Opus 5.5, branch `citadel-c6`. Evidence and the owner's
@@ -12156,3 +12437,24 @@ now stopped by their own PID only.
   patches were trimmed from squares to twelve-sided fans anyway (-22 % blended
   fragments, unchanged to the eye), and `?fxoff=` was added so the phone can
   read each group's cost directly. Where the 2 ms went is not proven.
+
+## 2026-12-11: citadel tiers, level 34's Classic price on Linux (PR 86 CI)
+
+- CI's phone shard failed "Act Three and Old Keep screens fit 390x664 / 390x844,
+  wide" at level 34: "Pay / 80" was outside its `wallSite` box. Upright, the
+  Classic chip on (19, 6) is a cell wide (35 units, 19.5 CSS px at 390x664) and
+  takes no taps to its left (open ground there), so its box's left edge is the
+  chip's. At 17 px the label measured 32 units on macOS and 34 with the test's
+  1.06 widening: 0.5 units (0.3 CSS px) to spare each side. Linux's wider glyphs
+  used that up. Measured locally: at 1.12 times the width the label is 0.5 units
+  over the edge, at 1.2 times 2 units.
+- Fix (`src/game/ui/siegeControls.ts`): the Classic tier chip measures its price
+  when it is made and widens across the wall, over the wall's faces where no
+  tower stands (the new interface's T3 rule), until the price has the 2 CSS px
+  device gutter each side; if it still does not fit, the price shrinks, never
+  under 9 CSS px. Only level 34 upright changes: its chip is about 5 units wider
+  and the price keeps 4 units each side up to 2.5 times the width. Landscape
+  (16 units each side) and the 3D look's chip are unchanged.
+- Test (`e2e/citadel-two-phone.spec.ts`): the price stays in the drawn chip with
+  2 CSS px each side at this platform's wide factor, 1.25 and 1.6 times, at
+  390x664 and 390x844. Without the fix all six fail on macOS (0 to -5.7 CSS px).

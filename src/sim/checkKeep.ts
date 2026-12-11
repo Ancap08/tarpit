@@ -6,7 +6,7 @@ import { checkLevel } from './checkLevel';
 import { canTarget, enemyPosition } from './combat';
 import { createGame, startWave, tick } from './game';
 import { repairGate } from './gate';
-import { cellCenter, cellKey, isBuildableTerrain } from './grid';
+import { buildableCells, cellCenter, cellFromKey, cellKey, isBuildableTerrain } from './grid';
 import { KEEP_LEVELS } from './keepLevels';
 import { TWO_STAR_LIVES, type LevelDef } from './levelTypes';
 import { LEVELS } from './levels';
@@ -45,17 +45,22 @@ const worse = (control: Score, full: Score, lives = 1) =>
   control.terminal && full.terminal && (control.stars < full.stars || full.lives - control.lives >= lives);
 
 function singleRoadControl(level: LevelDef, defended: Road): Score {
-  const map = resolveMap('keep');
+  // The level's own board (the Old Keep, or a citadel tier from step T2): each road's own stretch up to where they join.
+  const map = resolveMap(level.map, level.keepRoads);
   const branch = map.otherRoads![0];
-  const east = { ...map, path: map.path.slice(0, branch.joinIndex + 1) };
-  const west = { ...map, path: [...branch.approach, map.path[branch.joinIndex]] };
+  const stretches: Record<string, MapDef> = {
+    [map.mainRoad!]: { ...map, path: map.path.slice(0, branch.joinIndex + 1) },
+    [branch.id]: { ...map, path: [...branch.approach, map.path[branch.joinIndex]] },
+  };
   function approach(point: Point): Road {
     const gap = (road: MapDef) => {
       const nearest = projectOntoTrail(road, point);
       return Math.hypot(point.x - nearest.x, point.y - nearest.y);
     };
-    return gap(east) <= gap(west) ? 'east' : 'west';
+    return gap(stretches.east) <= gap(stretches.west) ? 'east' : 'west';
   }
+  // On free placement (no list of build cells) the open cells stand in for the list; wall spots stay open to both.
+  const sites = (state: GameState) => state.map.buildSites ?? buildableCells(state.map).flatMap((open, key) => open ? [cellFromKey(key)] : []);
   return score(level, {
     ...botGood,
     special(state, lastZone) {
@@ -64,7 +69,7 @@ function singleRoadControl(level: LevelDef, defended: Road): Score {
     },
     window: defended === 'west' ? botGood.window : undefined,
   }, state => {
-    state.map = { ...state.map, buildSites: state.map.buildSites!.filter(cell => approach(cellCenter(cell)) === defended) };
+    state.map = { ...state.map, buildSites: sites(state).filter(cell => approach(cellCenter(cell)) === defended) };
   });
 }
 
@@ -74,7 +79,14 @@ export function ramTrial(level: LevelDef, reply: boolean) {
   if (!ramGroup) return { fell: false, feathered: false, ended: false, hp: 0 };
   const state = createGame({ level: { ...level, waves: [{ groups: [ramGroup] }] } });
   const gate = state.gate!;
-  buildTower(state, { col: 22, row: 10 }, 'firepot');
+  // The Fire Pot on the open cell nearest the gate: (22, 10) on the Old Keep; on tier five (step T3) (13, 8), on the
+  // berm beside the siege ramp's landing.
+  let pot: { col: number; row: number } | undefined, best = Infinity;
+  buildableCells(state.map).forEach((ok, key) => {
+    const cell = cellFromKey(key), c = cellCenter(cell), d = Math.hypot(c.x - gate.x, c.y - gate.y);
+    if (ok && !state.map.highSites?.some(site => cellKey(site) === key) && d < best) [pot, best] = [cell, d];
+  });
+  if (pot) buildTower(state, pot, 'firepot');
   startWave(state);
   let feathered = false;
   while (state.phase === 'wave' && state.tick < RUN_LIMIT) {
@@ -102,10 +114,10 @@ export function repairedFeatForfeited(level: LevelDef): boolean {
 
 const introductions = [
   [31, 'citadel', 'east', 'dusk', false, undefined, 'unbroken'],
-  [32, 'keep', 'west', 'dusk', true, undefined, 'noRepairs'],
-  [33, 'keep', 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
-  [34, 'keep', 'both', 'night storm', true, 'quartering', 'noRepairs'],
-  [35, 'keep', 'both', 'dawn', true, undefined, 'unbroken'],
+  [32, 'citadel2', 'west', 'dusk', true, undefined, 'noRepairs'],
+  [33, 'citadel3', 'both', 'night storm', true, 'royalSurvey', 'unbroken'],
+  [34, 'citadel4', 'both', 'night storm', true, 'quartering', 'noRepairs'],
+  [35, 'citadel5', 'both', 'dawn', true, undefined, 'unbroken'],
 ] as const;
 
 export function introductionMatches(level: LevelDef, index: number): boolean {

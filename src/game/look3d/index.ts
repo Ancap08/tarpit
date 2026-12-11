@@ -1,7 +1,7 @@
 // The 3D look's chunk. The main bundle imports this file only with
 // import(): for ?look=3d's review scenario, and (milestone 65) for a game in
 // the 3D look, the title's choice or the default.
-import { isMapId, levelMap, type Cell, type DrawnMapId, type FieldMapId, type KeepSky, type LevelDef, type MapDef } from '../../sim';
+import { isCitadelBoard, isMapId, isTierBoard, levelMap, type Cell, type DrawnMapId, type FieldMapId, type KeepSky, type LevelDef, type MapDef } from '../../sim';
 import type { Layout } from '../layout';
 import { loadAssets, type Look3dAssets } from './assets';
 import { Layout3d } from './camera';
@@ -16,6 +16,7 @@ import { BOARDS } from './tables';
 import { BoardView } from './view';
 import { boardOf, viewOf } from './citadel/board';
 import { CITADEL_RELIEF } from './citadel/relief';
+import { tierView } from './citadel/tiers';
 import { parseWorld } from './world';
 
 export type { BoardView, CastState, UiMarks, ViewState } from './view';
@@ -70,9 +71,9 @@ export async function loadLook3d(night = false, asked: string | null = null, cam
   return build(night ? { ...level, keepSky: 'night storm' } : level, id, modelsFor(level), camera, true);
 }
 
-/** True when the look has a board for `map` (not the Old Keep, milestone 65; the citadel from its step C3, in grey). */
+/** True when the look has a board for `map` (not the Old Keep, milestone 65; the citadel from its step C3, in grey; tier two from step T1). */
 export function hasBoard(map: string): map is DrawnMapId {
-  return map === 'citadel' || ((isMapId(map) || map === 'pass') && !!BOARDS[map as FieldMapId]);
+  return isCitadelBoard(map) || ((isMapId(map) || map === 'pass') && !!BOARDS[map as FieldMapId]);
 }
 
 /**
@@ -84,21 +85,21 @@ export async function loadLook3dGame(level: LevelDef | undefined, map: DrawnMapI
   const id = level && level.map !== 'keep' ? level.map : map;
   if (!hasBoard(id)) throw new Error(`The 3D look has no board for ${id}`);
   const camera = new URLSearchParams(location.search).get('camera');
-  // The citadel is played only as level 31, never in free play.
+  // The citadel's tiers are played only as their levels, never in free play.
   if (level) return build(level, id, modelsFor(level), camera, false);
-  if (id === 'citadel') throw new Error('The citadel has no free play');
+  if (isCitadelBoard(id)) throw new Error('The citadel has no free play');
   const models = [...new Set([...modelsFor(castLevel(id)), ...modelsFor(paradeLevel(id))])].sort();
   return build({ ...spikeLevel(id), map: id }, id, models, camera, false);
 }
 
 async function build(level: LevelDef, id: DrawnMapId, models: ReturnType<typeof modelsFor>, camera: string | null, scenario: boolean): Promise<Look3d> {
   const board = boardOf(id)!;
-  // Citadel step C3: its ground at several heights; upright, its own camera (cameraOf).
-  const relief = id === 'citadel' ? CITADEL_RELIEF : undefined;
+  // Citadel step C3: its ground at several heights; upright, its own camera (cameraOf). Tier two from step T1.
+  const relief = id === 'citadel' ? CITADEL_RELIEF : isTierBoard(id) ? tierView(id).relief : undefined;
   // Milestone 63's review switches (?was=, ?grade= and ?bleed=): read once, stored nowhere.
   const world = parseWorld(location.search);
   // Only the board's kit and what this level can show is fetched; the display's own frame interval is measured meanwhile, before anything is drawn.
-  const [assets, displayMs]: [Look3dAssets, number] = await Promise.all([loadAssets(models, board.kit), measureDisplay()]);
+  const [assets, displayMs]: [Look3dAssets, number] = await Promise.all([loadAssets(models, board.kit, !isTierBoard(id)), measureDisplay()]);
   // The setting chosen for this visit (by measured speed, or pinned from the ?perf=1 readout). Never stored.
   const chosen: { quality: Quality; pinned: boolean } = { quality: 'full', pinned: false };
   // Milestone 70: the board's raised ground, if it has any, on the map this level is played on.

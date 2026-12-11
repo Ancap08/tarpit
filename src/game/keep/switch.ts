@@ -1,4 +1,5 @@
-import { KEEP_LEVELS } from '../../sim/keepLevels';
+import { isTierBoard, type TierMapId } from '../../sim/map';
+import { KEEP_LEVELS, type KeepLevel } from '../../sim/keepLevels';
 
 /**
  * The original exhibition is still used by the Keep art and rule checks. Only
@@ -9,6 +10,16 @@ export function keepSelection(search: string) {
   const id = new URLSearchParams(search).get('keep');
   const level = KEEP_LEVELS.find(level => level.map === 'keep' && String(level.id) === id);
   return id === '1' || level ? { level } : undefined;
+}
+
+/**
+ * Steps T1 and T2 of the citadel's tiers: ?keep= with the number of a level on an upper tier (32 to 34) opens that
+ * level on its own board, in the look the visit plays in (3D, or Classic), as the campaign's card does. It is not the
+ * Old Keep's exhibition (keepSelection gives nothing for it).
+ */
+export function tierSelection(search: string) {
+  const id = new URLSearchParams(search).get('keep');
+  return KEEP_LEVELS.find((level): level is KeepLevel & { map: TierMapId } => isTierBoard(level.map) && String(level.id) === id);
 }
 
 /** Campaign access is independent of the direct links used to test the keep. */

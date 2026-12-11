@@ -6,7 +6,9 @@ import { openLook3d, SPIKE_CELLS } from './look3d';
 // (or flying) and falling, in a game played under the sim's own rules. No
 // pixel baselines: each check reads the sim's and the view's own state.
 
-const KINDS = Object.keys(ENEMY_KINDS).sort();
+// The ram (step T3) is a siege machine that rolls only on the citadel's tier five, in grey; it does not fall and
+// is checked on its ramp by e2e/look3d-citadel-five-ram.spec.ts.
+const KINDS = Object.keys(ENEMY_KINDS).filter(kind => kind !== 'ram').sort();
 // Strong towers by the road, so every kind is brought down (the bosses come in waves 3 and 4).
 const CAST = ['cannon', 'mortar', 'longbow', 'musketeer', 'longbow', 'musketeer'] as const;
 

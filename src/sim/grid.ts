@@ -3,6 +3,7 @@
 // shots are measured from the cell centre.
 
 import { roadIds, roadPath } from './roads';
+import { groundBlock, type GroundBlock } from './shapedGround';
 import type { GameState, MapDef, Point, Rect } from './types';
 
 export const GRID_COLS = 30;
@@ -97,9 +98,13 @@ export function distanceToPath(point: Point, map: MapDef): number {
  * Why a cell cannot hold a tower whatever stands on it (milestone 27), in
  * check order: 'outside' the grid (or not an integer cell), on the 'path'
  * strip (centre closer than MIN_PATH_CLEARANCE), on a 'landmark', or in
- * 'water'. Undefined for buildable terrain.
+ * 'water'. On shaped ground (MapDef.ground, the citadel's upper tiers) a
+ * named wall spot (highSites) takes a tower once clear of the road; any other
+ * cell is then also refused in the 'castle', in a 'ravine' or as too 'steep'
+ * (shapedGround.ts), before the landmark and water checks. Undefined for
+ * buildable terrain.
  */
-export type TerrainBlock = 'outside' | 'path' | 'landmark' | 'water';
+export type TerrainBlock = 'outside' | 'path' | 'landmark' | 'water' | GroundBlock;
 
 interface MapMasks {
   /** Per cellKey: why the cell is blocked, or undefined when buildable. */
@@ -125,8 +130,13 @@ function masks(map: MapDef): MapMasks {
     for (let row = 0; row < GRID_ROWS; row++) {
       for (let col = 0; col < GRID_COLS; col++) {
         const cell = { col, row };
+        // On shaped ground a named wall spot stands on the castle: only the road refuses it.
+        const wallSpot = !!map.ground && !!map.highSites?.some(site => sameCell(site, cell));
+        const shaped = map.ground && !wallSpot ? groundBlock(map.ground, cell) : undefined;
         let block: TerrainBlock | undefined;
         if (distanceToPath(cellCenter(cell), map) < MIN_PATH_CLEARANCE) block = 'path';
+        else if (wallSpot) block = undefined;
+        else if (shaped) block = shaped;
         else if (map.buildSites && !map.buildSites.some(site => sameCell(site, cell))) block = 'landmark';
         else if ((map.landmarks ?? []).some((r) => cellOverlaps(cell, r))) block = 'landmark';
         else if ((map.water ?? []).some((r) => cellOverlaps(cell, r))) block = 'water';

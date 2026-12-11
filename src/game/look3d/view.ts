@@ -12,8 +12,8 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   ENEMY_STATS,
-  CELL, cellKey, isTarred, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
-  type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TowerType,
+  CELL, cellKey, isTarred, isTierBoard, positionAlongPath, MAP_HEIGHT, MAP_WIDTH, TOWER_DEFS, towerStatsAt,
+  type Cell, type EnemyType, type GameEvent, type GameState, type MapDef, type Point, type TierMapId, type TowerType,
 } from '../../sim';
 import type { Look3dAssets } from './assets';
 import { bleedScene, type Layout3d } from './camera';
@@ -54,6 +54,8 @@ import { citadelArt } from './citadel/art';
 import { CITADEL_LOOK } from './citadel/look';
 import { paintCitadelGround } from './citadel/paint';
 import { hit as reliefHit } from './citadel/relief';
+import { tierView } from './citadel/tiers';
+import { tierTwoGround, tierTwoWorks, wallSpotOutlines } from './citadel/tierTwoMesh';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
 const BLEND_TICKS = 3;
@@ -530,7 +532,8 @@ export class BoardView {
   private ground(): void {
     // Citadel step C5: tier one's art (citadel/art.ts) on its painted ground, the bridge's road and the cells' outlines.
     if (this.layout.relief) {
-      this.citadel();
+      if (isTierBoard(this.map.id)) this.tierTwo(this.map.id);
+      else this.citadel();
       return;
     }
     const board = BOARDS[this.map.id];
@@ -598,6 +601,13 @@ export class BoardView {
       groupsOff(typeof location === 'undefined' ? '' : location.search));
     this.water = this.ambience.water;
     this.scene.add(this.ambience.root);
+  }
+
+  /** The citadel's upper tiers (steps T1 and T2) in grey: the tier's ground, works and wall spots (citadel/tierTwoMesh.ts). */
+  private tierTwo(id: TierMapId): void {
+    const tier = tierView(id), works = tierTwoWorks(tier);
+    this.scene.add(tierTwoGround(tier), works.root, wallSpotOutlines(tier));
+    this.citadelSolids = works.solids;
   }
 
   /** The board's scenery, each kit piece as one instanced mesh. */
@@ -1175,7 +1185,11 @@ export class BoardView {
     this.town.pose(state, t, this.calm.matches);
     if (this.layout.relief && state.gate && !this.citadelGate) {
       // Made at the first pose, where the rules' gate stands.
-      this.citadelGate = new CitadelGate(state.gate);
+      // On a tier the leaf falls toward the road it is attacked from (gate.ts): a point a cell before it on the main road.
+      const before = positionAlongPath(this.map, Math.max(0, state.gate.distance - CELL));
+      this.citadelGate = isTierBoard(this.map.id)
+        ? new CitadelGate(state.gate, tierView(this.map.id).gate, { x: before.x - state.gate.x, y: before.y - state.gate.y })
+        : new CitadelGate(state.gate);
       this.scene.add(this.citadelGate.root);
     }
     this.citadelGate?.pose(state.gate, performance.now());
@@ -1704,7 +1718,9 @@ export class BoardView {
       ray.set(eye, dir);
       ray.far = far - 1;
       art.push(ray.intersectObjects(solids, false).length > 0);
-      const hit = reliefHit({ x: eye.x, y: eye.y, z: eye.z }, { x: dir.x, y: dir.y, z: dir.z });
+      // Tier two (step T1) answers with its own relief; level 31 with relief.ts.
+      const o = { x: eye.x, y: eye.y, z: eye.z }, d = { x: dir.x, y: dir.y, z: dir.z };
+      const hit = isTierBoard(this.map.id) ? tierView(this.map.id).hit(o, d) : reliefHit(o, d);
       grey.push(!!hit && hit.t < far - 2);
     }
     return { art, grey };

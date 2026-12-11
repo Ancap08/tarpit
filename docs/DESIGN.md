@@ -3056,8 +3056,8 @@ Hounds, 0.87× for Redcoats and 0.79× for Toll Trolls. Harpies use 0.91×.
 Built towers stand on pale stone bases with mint rims above the road
 crowd. Their nominal body height is 66 canvas px. All aim previews and
 casts use the rule positions.
-The presentation of levels 22 to 25 uses the preceding siege art and
-formation.
+The presentation of levels 23 to 25 uses the preceding siege art and
+formation (level 22 too until citadel step T1 moved it to tier two).
 
 A usable bedroom window glows and carries a feather. A successful tap
 tips a pot, shakes a pillow from 370 ms and closes the shutters at
@@ -3081,7 +3081,7 @@ or west road. The night storm and dawn prints show both approaches.
 | Level | Name | Roads | Sky | Gold | HP scale | Gate HP | Yard px | Repair HP | Gold per full repair | Third star | Wall-site rule |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
 | 21 | Rent Overdue | east | dusk | 290 | 1 | 4800 | 284 | 1300 | 45 | Unbroken | — |
-| 22 | Feather Beds | west | dusk | 240 | 1.12 | 4800 | 160 | 1900 | 66 | Not a nail | — |
+| 22 | Feather Beds | west | dusk | 300 | 1.5 | 5600 | 300 | 1900 | 66 | Not a nail | — |
 | 23 | Both Roads | both | night storm | 275 | 1.08 | 16900 | 330 | 3700 | 72 | Unbroken | Royal Survey at (13, 7) and (23, 13) |
 | 24 | Quartering | both | night storm | 285 | 1 | 21000 | 290 | 4200 | 80 | Not a nail | Quartering, 80 gold at (22, 10) |
 | 25 | The Final Notice | both | dawn | 295 | 1.25 | 16900 | 295 | 4300 | 105 | Unbroken | — |
@@ -3093,7 +3093,86 @@ gold, gate, repair and troll counts are the citadel retune Kyle chose on
 2026-12-09 (before: 295 gold, gate 9,580, repair 2,600 for 90, trolls 8 in
 wave 2 and 14 in wave 5; `docs/review/citadel-c1/balance.md`). Level 21 has
 no pillow windows. Its gate mends a share of 0.1 in each break (480 HP over
-4 seconds); levels 22 to 25 have a share of 0 (`docs/review/gate-mend/`).
+4 seconds); levels 23 to 25 have a share of 0 (`docs/review/gate-mend/`).
+
+Level 22 (now level 32) is played on the citadel's tier two, in grey, not the
+Old Keep (step T1, reshaped in its fix round, `docs/review/citadel-tiers/t1/`).
+Its gate mends a share of 0.1 in each break. Its first-pass tune (full tuning
+is step T4): 300 gold (was 240), gate 5,600 (was 4,800), enemy health ×1.5
+(was 1.12), 4 harpy flights in wave 2 (was 9), 6 trolls and 4 flights in wave
+3 (was 9 and 8). Its pillow windows stand on two houses on the plateau west of
+the keep's ward: (28, 118) over road 1,200 to 1,360 px (the berm's run and the
+stair to the gate) and (180, 30) over road 1,380 to 1,660 px (the yard). In the
+3D look the yard's road is light sand so it reads behind the wall.
+
+The tier two board (`src/sim/citadelTwo.ts`, id `citadel2`), 960 × 480 px,
+one road named west: (0, 448), (608, 448), (608, 352), (288, 352), (288, 256),
+(480, 256), (480, 208) the gate, (480, 160), (288, 160), (288, 100) the keep's
+door; 1,660 px long, the gate 1,360 px in, a 300 px yard. The ground has
+heights (`MapDef.ground`, `src/sim/shapedGround.ts`): low ground rising from
+0 to 8 toward the north (y 432 to 480), a bank to the middle shelf (24, y 336
+to 416), a bank to the berm (48, y 224 to 320), the castle's wall (y 192 to
+224) and plateau (96), the keep's ward (168, x 264 to 352, y < 104), a ravine
+(−40, x 832 to 960 from y 224), ramps (about 5 to 24, 24 to 48) and a stair (48 to
+96) on the road outside, and in the yard a rise (96 to 120) and the ward's
+ramp (120 to 168). Free placement: a cell outside the castle takes a tower
+when its centre is at least 36 px from the road, it is not in the ravine, and
+of 9 samples (3 × 3 at 1, 16 and 31 px into the cell) the highest is at most
+8 px above the lowest. The castle is the wall, row 5, the plateau west of x
+352, rows 0 to 2 east of x 480 and rows 3 and 4 east of x 832; the rest of the
+plateau, the yard shelf, is open ground. On the wall only the four wall spots
+take towers, high ground (×1.1 range): (7, 6), (10, 6), (13, 6), (16, 6).
+That gives 145 open cells: the 4 spots, 37 on the yard shelf and 104 below
+the wall.
+
+Levels 33 and 34 are played on the citadel's tiers three and four, in grey
+(step T2, `docs/review/citadel-tiers/t2/`), on tier two's pattern
+(`src/sim/citadelTier.ts`: the same bands, heights, wall, gate stair, yard
+climbs and free placement). Each gate mends a share of 0.1. First-pass tunes
+(full tuning is step T4): level 33, enemy health ×0.95 (was 1.08), 300 gold
+(was 275), gate 10,000 with Repair 3,000 for 70 (was 16,900, 3,700 for 72), a
+300 px yard (was 330), 11 and 10 trolls in wave 5 (was 15 and 14); level 34,
+health ×1.1 (was 1), 285 gold, gate 5,600 with Repair 1,900 for 66 (was 21,000,
+4,200 for 80), a 300 px yard (was 290). Their pillow windows stand on tier
+two's houses.
+
+Tier three (`src/sim/citadelThree.ts`, id `citadel3`, "Citadel III"): two
+roads, west (the main one): (0, 448), (320, 448), (320, 352), (96, 352), (96,
+256), (480, 256), (480, 208) the gate, then tier two's yard to (288, 100); and
+east: (960, 448), (576, 448), (576, 352), (800, 352), (800, 256), joining at
+(480, 256). Both are 1,468 px long, the gate 1,168 px in. Ravines (−40): x 416
+to 544 from y 320 down the middle, and x 832 to 960, y 224 to 416. Six wall
+spots: (7, 6), (10, 6), (13, 6), (16, 6), (19, 6), (22, 6); the Royal Survey
+closes (10, 6) and (19, 6). 93 open cells: 6 spots, 37 on the yard shelf, 50
+below the wall.
+
+Tier four (`src/sim/citadelFour.ts`, id `citadel4`, "Citadel IV"): two roads
+that meet head on at (384, 448): west (the main one): (0, 448), (384, 448),
+(384, 352), (800, 352), (800, 256), (672, 256), (672, 208) the gate, (672,
+160), (480, 160), (480, 100) the keep's door, 1,468 px, the gate 1,168 px in;
+east: (960, 448) to the join, 1,660 px in all. The keep's ward is x 456 to 544;
+the castle is everything north of the wall's foot but the yard shelf (x 544 to
+832, y 96 to 160). Ravines: x 0 to 128 and x 832 to 960, both y 224 to 416. Five
+wall spots: (13, 6), (16, 6), (19, 6), (22, 6), (25, 6); Quartering holds
+(16, 6) until paid (80). 97 open cells: 5 spots, 13 on the yard shelf, 79
+below the wall.
+
+Level 35 is played on the citadel's tier five, in grey (step T3,
+`docs/review/citadel-tiers/t3/`), on tier two's pattern. Tier five
+(`src/sim/citadelFive.ts`, id `citadel5`, "Citadel V") adds a siege ramp up to
+the gate that the ram climbs; the ram's rules do not change. Two roads: west
+(the main one): (0, 448), (320, 448), (320, 352), (576, 352), (800, 352),
+(800, 256), the ramp west to (528, 256), the landing to (480, 256), (480, 208)
+the gate, then tier two's yard to (288, 100), 1,660 px, the gate 1,360 px in;
+east: (960, 448), (576, 448), joining at (576, 352), 1,468 px. The ramp is x
+528 to 776, y 224 to 280, rising from 48 to 96 westward; the landing x 456 to
+528 at 96. Ravine x 832 to 960, y 224 to 416. Six wall spots: (7, 6), (10, 6),
+(13, 6), (17, 6), (20, 6), (23, 6); no tax. 132 open cells: 6 spots, 37 on the
+yard shelf, 89 below the wall. First-pass tune (full tuning is step T4): enemy
+health ×1.1 (was 1.25), 295 gold, gate 16,900 with Repair 4,300 for 105, a
+300 px yard (was 295), mend share 0.1, the ram 400 a second at the gate (was
+375). Its pillow windows stand on tier two's houses (west road 992 to 1,360
+and 1,380 to 1,660). No level is played on the Old Keep after T3.
 
 The citadel board (`src/sim/citadel.ts`), 960 × 480 px, one road named
 east. Road points, in order: (960, 424), (600, 424), (566, 410),
@@ -3117,7 +3196,8 @@ trail px. Levels 23 and 25 have west windows at the same screen positions
 covering 170–420 and 320–510 trail px. Level 24 covers 443–472 and
 510–605 trail px. The Ram keeps 360 base HP, 30 px/s,
 12 bounty, one life on exit and 4 damage/s against other blockers. It
-deals 375 damage/s to the level 25 gate.
+deals 400 damage/s to level 35's gate on tier five (step T3; 375 on the Old
+Keep, where the level was numbered 25).
 
 Spawn groups are given as road, enemy, count, interval and delay. Both
 timings are in seconds. E is east and W is west. A Harpy flight contains
@@ -3134,8 +3214,8 @@ groups of the same enemy type on the same road.
 | 21 | 5 | E Troll, 8, 3.5, 0 · E Collector, 20, 2.4, 7 · E Harpy flights ×6, first 8, every 7 |
 | 21 | 6 | E Redcoat, 52, 0.85, 0 · E Troll, 10, 1.2, 43 · E Harpy flights ×10, first 5, every 5.1 |
 | 22 | 1 | W Collector, 28, 1.3, 0 |
-| 22 | 2 | W Redcoat, 34, 1.26, 0 · W Harpy flights ×9, first 7, every 4.45 |
-| 22 | 3 | W Troll, 9, 5.8, 0 · W Hound, 16, 2.8, 8 · W Harpy flights ×8, first 11, every 4.8 |
+| 22 | 2 | W Redcoat, 34, 1.26, 0 · W Harpy flights ×4, first 7, every 4.45 |
+| 22 | 3 | W Troll, 6, 5.8, 0 · W Hound, 16, 2.8, 8 · W Harpy flights ×4, first 11, every 4.8 |
 | 22 | 4 | W Troll, 6, 4.6, 4 · W Hound, 31, 1.51, 4 · W Harpy, 34, 0.8, 2 |
 | 22 | 5 | W Redcoat, 38, 1.23, 0 · W Troll, 10, 4.8, 3 · W Harpy flights ×5, first 8, every 8.8 |
 | 22 | 6 | W Troll, 6, 0.3, 4 · W Troll, 14, 1.75, 8 · W Redcoat, 22, 1.8, 12 · W Harpy flights ×9, first 7, every 5.35 |

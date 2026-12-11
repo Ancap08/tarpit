@@ -3184,3 +3184,164 @@ can change it; "Kyle" means Kyle decided.
 - Kyle played the gate mending build (c9f1271) and said he likes it and the level.
   The 0.1 share stays provisional until the level 31 closing step.
 - Who: readings and verdict by Kyle; reading of the numbers by the coordinator.
+
+## 2026-12-10: Pull requests 84 and 85 opened; batch one of tiers two to five scoped and started
+
+- Kyle: "Yes, sounds good I agree. Push both, write the scope and get it started
+  unless you need me for bigger decisions." Pushed `citadel-c6` as pull request 84
+  and `gate-mend` as pull request 85. Merging each still needs Kyle's word.
+- Scope written: "The citadel, tiers two to five, batch one" in `docs/SCOPE-v5.md`.
+- Coordinator's choices inside Kyle's direction, for him to overrule: free placement
+  on the ground outside the wall, but the wall-walk keeps named spots, so that the
+  Royal Survey and Quartering keep their rules; gate damage spread over several
+  waves on these levels; level 32 is built first and shown to Kyle before 33 to 35
+  follow its pattern.
+
+## 2026-12-10: Pull requests 84 and 85 merged
+
+- Kyle: "Yes, merge 84 and 85". Merged 84 as 6b75f08 and 85 as 4e9a542; the site
+  deployed from 4e9a542. Level 31 stays hidden behind the owner's link.
+- After main was merged into `gate-mend`, shard 1 of 5 failed once on
+  `e2e/campaignActs.ts:102` ("the two roads, first visit, feat awards and the last
+  writ": "Outside 480x1194: playAgain"), marked flaky by its own retry; the rerun
+  passed. Added to the flaky-test list; not investigated.
+
+## 2026-12-10: Level 32 shape accepted as the pattern for levels 33 to 35
+
+- Kyle played grey level 32 (`citadel-tiers` at e3fc69b): "Yes, use this shape for
+  33–35, Citadel II is fine". The level 32 shape (wall across the board, gate in
+  the wall, raised ward behind it, switchback approach, free placement below the
+  wall, named wall spots) is the pattern for levels 33 to 35. The board name
+  "Citadel II" stays; levels 33 to 35 follow it as "Citadel III" to "Citadel V".
+- Coordinator's choices on the way, recorded for Kyle to overrule: the ward is
+  raised 72 px so the yard road shows on a short phone; the wall sits at about
+  28% of the board height; icon-only buttons count as covered areas.
+- Step T2 (levels 33 and 34 in grey) started. Nothing on `citadel-tiers` is pushed.
+- Who: Kyle decided the pattern and the name; the coordinator the rest.
+
+## 2026-12-10: Step T2 (levels 33 and 34 in grey) verified; step T3 started
+
+- `citadel-tiers` at e2a4c2a: level 33 "Citadel III" (two roads, ravine between,
+  Royal Survey closes two wall spots) and level 34 "Citadel IV" (roads meet along
+  the bottom, one shared climb, Quartering holds one wall spot until 80 is paid).
+  Independent check by a different model (`citadel-tiers-t2-verify`, f0d1518b):
+  no must-fix; tune numbers, reach test and rule checks reproduced.
+- Open, coordinator's choices: level 34's average-player bot wins too easily
+  (2 stars, 17 lives); enemy health stays 1.1 and the fix waits for step T4,
+  because tougher enemies break the good-player bot first. The 3D upright
+  Quartering chip showed no price; fixed before T3. A level 35 restart test was
+  parked (`test.fixme`); T3 must restore it. Nothing tests storm lamps or
+  lightning on 33 and 34; T3 reports whether the tier boards draw them.
+- Step T3 (level 35 in grey) started on Kyle's "use this shape for 33–35".
+  Nothing on `citadel-tiers` is pushed.
+
+## 2026-12-10: Level 35 in grey checked; Kyle played levels 32 to 35
+
+- `citadel-tiers` at 60a84ae0: level 35 "Citadel V" (ramp along the wall foot,
+  ram rolls back when feathered). Independent check (`citadel-tiers-t3-verify`,
+  2e9aa5f4): rules confirmed; one must-fix (the `@keep-cost` stage fails, so
+  `npm run test:e2e` exits 1) and lost coverage (56 level 35 tests vanished with
+  the Old Keep; Repair press, keg on a held crowd, direct links and result
+  screens untested on the tiers; fallen gate looks whole in 3D). Sent back to
+  the builder as a fix round before step T4.
+- Kyle played all four: "The levels are good, not great. But that's ok since we
+  are still building". He agreed to: siege sounds return with the art batch;
+  crowd readability at the gate goes to the camera batch; the ramp is judged
+  after the changes. His observation: "you can't really see much past the gate".
+  The camera batch must make the yard behind the gate readable.
+- Coordinator's note: the ram's gate damage on level 35 is 400 a second (375 on
+  level 25), a tune by the builder so an unopposed ram breaks the gate; open to
+  change in step T4.
+- Who: Kyle decided the three items; the coordinator ordered the fix round.
+
+## 2026-12-10: Level 35 fix round rechecked; step T4 (tune) started
+
+- `citadel-tiers` at f8dbdcf7, rechecked by a different model: `npm run test:e2e`
+  exits 0 (2,671 passed, keep-cost stage 2 of 2), full 3D run 348 passed; the
+  new tests fail under mutation; level 35 has 128 tests (50 before the round).
+- Coordinator's choices: a plain `?keep=32..35` link must save nothing to public
+  progress (it wrote public stars; on main it saved nothing; the levels are
+  hidden); blanket test filters are narrowed to the exact open findings; the
+  hidden last-wave preview on level 35 is fixed now; tax chips keep their drawn
+  size and get a 44 px touch area over the wall only; the upright gate plate
+  over the second road on 33 and 35 goes to the camera batch.
+- Step T4 started with Kyle's "good, not great" as the aim: each level's rule
+  must matter (checks W6 and W12), gate damage across at least three waves,
+  level 34 harder for the average player, level 33 kinder to the beginner.
+  Nothing on `citadel-tiers` is pushed.
+
+## 2026-12-11: Step T4 (tune of levels 32 to 35) verified
+
+- `citadel-tiers` at fc11296c, checked by a different model
+  (`citadel-tiers-t4-verify`): bot table and balance checks reproduced; no
+  checker or bot code changed; `npm run sim` and level 31's row identical; full
+  e2e exit 0 (2,701 passed, keep-cost 2 of 2); full 3D run 348 passed. No
+  must-fix.
+- Coordinator's choices during the tune: tune A committed; level 34's tax moved
+  to the best wall spot (19,6) so paying is a real choice; level 35's east road
+  joins nearer the gate (shared stretch 368 px, was 688) so one road no longer
+  wins alone; plain links to levels 32 to 35 save nothing publicly.
+- Accepted misses of the balance checks, by the coordinator: W2 and W16 (bot
+  repair thresholds), W7 (average-player mean 12.40 against 12.30), the W9
+  margins. Open: W12 on level 33 (the Royal Survey costs a good player nothing;
+  no pair of closed spots passes reach, W6 and W12 together) and the beginner
+  losing nearly all lives in wave 1 of level 33. Recommendation to Kyle: rework
+  level 33's wall spots.
+- Known weak points: level 35 is too kind to the average-player bot (3 stars),
+  because the harder last wave's preview did not fit on screen; shorter preview
+  wording is the cleaner fix. Tax chips in the 3D look were under 44 px at some
+  sizes and one hid its price; sent back as a small fix. The upright 3D join on
+  level 35 is hard to read: camera batch.
+- Flaky-test list gains `e2e/look3d-part-a.spec.ts:251` ("night is the same
+  board under a darker light"): compares one-frame triangle counts of two pages;
+  failed in three of the builder's full runs under load, passed 10 of 10 for the
+  verifier. Not caused by this branch.
+- Kyle (2026-12-11): "Start tuning once the recheck passes."
+- Follow-up (`citadel-tiers` at afecd2c7): 3D tax chips on level 33 now have a
+  44 px tap area at every covered size and level 34's price shows everywhere.
+  Level 34's chip upright in 3D stays short (31 px tall at 390x664, 42 px at
+  390x844) because it sits between an open wall spot and the gate's passage;
+  pinned in a test. Coordinator's choice: fix with the closer upright camera in
+  the camera batch, not by overlapping the passage or moving the tax again.
+
+## 2026-12-11: Batch one accepted; the citadel is finished hands-off; 30 more levels to follow
+
+- Kyle played levels 32 to 35 tuned (`citadel-tiers` at afecd2c7): "Yes these
+  levels are fine for now ... let's get these finished up so we can move on to
+  other levels. I want to do 3 more sets of 10 levels". The coordinator read the
+  "yes" as the answer to "whether to push this as a pull request"; merging still
+  needs Kyle's word.
+- Kyle: "Yes, let's finish them now, hands off ... then we can come back to
+  these levels at a later time if needed". Cameras, art, effects, sound and
+  level 31's closing step become one finishing batch, scoped at the end of
+  `docs/SCOPE-v5.md`. Kyle sees it once, at the end. Planning of the next 30
+  levels (three sets of ten) starts in parallel, pictures and options first.
+- Coordinator's choices in that scope, for Kyle to overrule: the unused Old Keep
+  map and siege code are removed in the closing step; level 33's wall spots are
+  reworked for the Royal Survey; level 35's preview wording is shortened.
+- Who: Kyle decided; the coordinator wrote the scope.
+
+## 2026-12-11: Standing approval to merge this batch's green pull requests
+
+- Kyle's decision: "Yes, standing OK to merge green PRs for this batch."
+- Scope: pull requests for citadel batch one (levels 32 to 35 in grey) and the
+  finishing batch (cameras, art, effects and sound, close) for levels 31 to 35.
+- Conditions the coordinator keeps: CI green, a different model has checked the
+  work, and the levels stay hidden behind the owner's link.
+- It does not cover the next 30 levels, making any level public, or new
+  dependencies. Those still need Kyle's word.
+
+## 2026-12-11: Batch one merged with main and checked before its pull request
+
+- Observation: merge 1f313295 brings main (level 31 water, glow and spray) into
+  `citadel-tiers`. Checks on that commit, run by the coordinator: lint,
+  typecheck, build and size check pass; 4,240 unit tests pass; `npm run sim`
+  output identical to before the merge; `npm run test:e2e` exit 0 (2,756
+  passed, 125 skipped); `npm run test:3d` exit 0 (358 passed, 1 skipped).
+- Observation: a different model read the merge and commit afecd2c7. No
+  must-fix. Neither side's changes were lost, level 31 matches main, and
+  levels 32 to 35 build no ambience.
+- For the finishing batch close (F4), from that review: add a price check for
+  level 33's Survey marks; test the tax-mark tap areas at 360x640 and 414x896;
+  make level 34's size exception two-sided so a fix cannot pass silently;
+  check the tap areas are rebuilt on rotation.

@@ -1,5 +1,10 @@
 import keepSite from './keepSite.json' with { type: 'json' };
 import { CITADEL } from './citadel';
+import { CITADEL_FIVE, CITADEL_FIVE_TIER } from './citadelFive';
+import { CITADEL_FOUR, CITADEL_FOUR_TIER } from './citadelFour';
+import { CITADEL_THREE, CITADEL_THREE_TIER } from './citadelThree';
+import type { TierBoard } from './citadelTier';
+import { CITADEL_TWO, CITADEL_TWO_TIER } from './citadelTwo';
 import type { Cell } from './grid';
 import type { MapDef, Point, Rect, TrailPoint } from './types';
 import type { KeepRoads } from './levelTypes';
@@ -23,12 +28,28 @@ export function cottageFor(exit: Point): Rect {
 export type MapId = 'meadow' | 'switchback' | 'riverbend';
 /** The boards played as an open field: the Free play maps and the campaign's Mountain Pass. */
 export type FieldMapId = MapId | 'pass';
-/** Boards the game draws itself (the Classic drawing): the open fields and the citadel. */
-export type DrawnMapId = FieldMapId | 'citadel';
+/** The citadel's upper tiers (citadelTier.ts): level 32's board (tier two), 33's and 34's (step T2), 35's (step T3). */
+export type TierMapId = 'citadel2' | 'citadel3' | 'citadel4' | 'citadel5';
+export const TIER_BOARDS: Readonly<Record<TierMapId, TierBoard>> = {
+  citadel2: CITADEL_TWO_TIER, citadel3: CITADEL_THREE_TIER, citadel4: CITADEL_FOUR_TIER, citadel5: CITADEL_FIVE_TIER,
+};
+/** True for an upper tier's board (shaped ground, free placement). */
+export function isTierBoard(id: string | undefined): id is TierMapId {
+  return id === 'citadel2' || id === 'citadel3' || id === 'citadel4' || id === 'citadel5';
+}
+/** The citadel's tiers built so far: level 31's board (tier one) and the upper tiers'. */
+export type CitadelMapId = 'citadel' | TierMapId;
+export const CITADEL_BOARDS: readonly CitadelMapId[] = ['citadel', 'citadel2', 'citadel3', 'citadel4', 'citadel5'];
+/** True for a board on the citadel (any tier). */
+export function isCitadelBoard(id: string | undefined): id is CitadelMapId {
+  return (CITADEL_BOARDS as readonly (string | undefined)[]).includes(id);
+}
+/** Boards the game draws itself (the Classic drawing): the open fields and the citadel's tiers. */
+export type DrawnMapId = FieldMapId | CitadelMapId;
 /** Boards a campaign level can name: the Free play maps, the Mountain Pass, the Old Keep and the citadel. */
 export type LevelMapId = DrawnMapId | 'keep';
 /** The boards with a gate: a level on one is a siege level (levelTypes.ts `isSiegeLevel`). */
-export const SIEGE_BOARDS: readonly LevelMapId[] = ['keep', 'citadel'];
+export const SIEGE_BOARDS: readonly LevelMapId[] = ['keep', ...CITADEL_BOARDS];
 
 const { otherRoads, ...keepGround } = keepSite;
 const keepMap: MapDef = { id: 'keep', width: MAP_WIDTH, height: MAP_HEIGHT, ...keepSite };
@@ -197,6 +218,10 @@ export function resolveMap(map: LevelMapId | MapDef | undefined, keepRoads?: Kee
   if (map === 'keep') return keepRoads === 'east' ? eastKeep : keepRoads === 'west' ? westKeep : keepMap;
   if (map === 'pass') return PASS;
   if (map === 'citadel') return CITADEL;
+  if (map === 'citadel2') return CITADEL_TWO;
+  if (map === 'citadel3') return CITADEL_THREE;
+  if (map === 'citadel4') return CITADEL_FOUR;
+  if (map === 'citadel5') return CITADEL_FIVE;
   return typeof map === 'string' ? MAPS[map] : map;
 }
 

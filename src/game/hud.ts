@@ -881,7 +881,7 @@ export class Hud {
       } else if (this.layout === TAXED_PORTRAIT) {
         this.next.setText(preview).setColor(aimText === null ? TEXT.hudDim : TEXT.aimBanner);
       } else if (m.portrait) {
-        this.next.setWordWrapWidth(width, true).setText(preview).setColor(aimText === null ? TEXT.hudDim : TEXT.aimBanner);
+        this.next.setWordWrapWidth(width, true).setLineSpacing(0).setText(preview).setColor(aimText === null ? TEXT.hudDim : TEXT.aimBanner);
         const availableHeight = PORTRAIT_STRIP_H - 2 - previewY;
         for (const size of [20, 19, 18, 16, 14]) {
           // At 20 px the actual Caslon glyphs in previews and aim hints occupy
@@ -891,6 +891,15 @@ export class Hud {
           const descent = Math.ceil(6 * size / 20);
           this.next.setStyle({ fontSize: size, metrics: { ascent, descent, fontSize: ascent + descent } });
           if (this.next.height <= availableHeight && this.next.width <= width) break;
+          // Step T4: a siege level's preview sits 2 px lower, clear of the gold; two lines (level 35's wave 1 names a
+          // road's Harpies) then close up by those 2 px (a 21 px pitch: the glyphs use 6 below and about 14 above), so
+          // they keep 20 px.
+          const lost = previewY - m.preview.y;
+          if (lost > 0 && this.next.width <= width) {
+            this.next.setLineSpacing(-lost);
+            if (this.next.height <= availableHeight) break;
+            this.next.setLineSpacing(0);
+          }
         }
       } else {
         if (siege) {
@@ -1072,7 +1081,16 @@ export class Hud {
         Math.floor(head.y + head.height - y - textInset(this.next) - 2 * line));
       if (this.next.lineSpacing !== spacing) this.next.setLineSpacing(spacing);
     }
-    const fits = this.previewFit.fit(m.portrait ? 24 : 14, [textSlot(this.next, area, true)]);
+    // Step T3 recheck: a long line (level 35's last wave names five groups on two roads) takes the header's free
+    // room up to the mute button rather than going unseen. A line that fits keeps its usual width; the choice is
+    // kept for the text, so the fit is not redone every frame.
+    const wide = !m.portrait && m.mute.x - 12 > area.x + area.width ? { ...area, width: m.mute.x - 12 - area.x } : undefined;
+    const widened = !!wide && this.previewWide === this.next.text;
+    let fits = this.previewFit.fit(m.portrait ? 24 : 14, [textSlot(this.next, widened ? wide : area, true)]);
+    if (!fits && wide && !widened) {
+      this.previewWide = this.next.text;
+      fits = this.previewFit.fit(14, [textSlot(this.next, wide, true)]);
+    }
     this.next.setVisible(fits);
 
   }
@@ -1129,6 +1147,9 @@ export class Hud {
     uiBounds(g, plate);
     parchment(g, plate, 5);
   }
+
+  /** The preview text that needed the header's wider room (fitCleanPreview). */
+  private previewWide?: string;
 
   private cleanPreview(state: GameState): string {
     const cached = this.previewMemo;

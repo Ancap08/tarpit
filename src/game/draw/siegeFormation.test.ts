@@ -3,8 +3,12 @@ import { areaSpecialTargets, createGame, distanceOnRoad, enemyPosition, specialR
 import { KEEP_LEVELS } from '../../sim/keepLevels';
 import { siegeStance } from './siegeFormation';
 
+// The Old Keep with both roads. Since step T3 no level is played there (31 to 35 are on the citadel's tiers), so the
+// board is built directly: level 35's waves and gate on the Old Keep's map.
+const OLD_KEEP_BOTH = { ...KEEP_LEVELS[4], map: 'keep', keepRoads: 'both', windows: undefined } as const;
+
 describe('siege formation', () => {
-  const state = createGame({ level: KEEP_LEVELS[2] });
+  const state = createGame({ level: OLD_KEEP_BOTH });
   const enemy = (id: number, road = 'east', offset = 0): Enemy => ({
     id, road, distance: distanceOnRoad(state.map, road, state.gate!)! + offset,
     type: 'goblin', hp: 23, slow: 0, slowTicksLeft: 0,
@@ -26,7 +30,7 @@ describe('siege formation', () => {
   });
 
   it.each(['keg', 'tarBarrel', 'fireArrows'] as const)('%s marks the true stack as a hit when aimed at its farthest foot', type => {
-    const siege = createGame({ level: KEEP_LEVELS[2] });
+    const siege = createGame({ level: OLD_KEEP_BOTH });
     expect(startWave(siege).ok).toBe(true);
     siege.enemies = Array.from({ length: 60 }, (_, id) => ({
       ...enemy(id, id % 2 ? 'east' : 'west'), type: 'troll', hp: 950,

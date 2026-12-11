@@ -31,8 +31,9 @@ function inWave(level: (typeof KEEP_LEVELS)[number], enemies: Enemy[]): GameStat
 }
 
 describe('pillow windows and the feather barrel on one crowd (Feather Beds)', () => {
+  // On tier two (citadelTwo.ts) the first window's stretch is the berm's run and the stair, 1,200 to 1,360 px along the west road.
   it('a window then a barrel feathers each enemy once and keeps the run it was given', () => {
-    const state = inWave(beds, [walker(1, 'west', 580), walker(2, 'west', 600)]);
+    const state = inWave(beds, [walker(1, 'west', 1280), walker(2, 'west', 1300)]);
     expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 2 });
     for (const enemy of state.enemies) enemy.runTicksLeft = 40;
     const { x, y } = enemyPosition(state.enemies[0], state.map);
@@ -42,25 +43,40 @@ describe('pillow windows and the feather barrel on one crowd (Feather Beds)', ()
   });
 
   it('a barrel leaves the window lit until an eligible enemy arrives', () => {
-    const state = inWave(beds, [walker(1, 'west', 580), walker(2, 'west', 600)]);
+    const state = inWave(beds, [walker(1, 'west', 1280), walker(2, 'west', 1300)]);
     const { x, y } = enemyPosition(state.enemies[0], state.map);
     expect(useSpecial(state, 'tarBarrel', { x, y })).toMatchObject({ ok: true, hits: 2 });
     expect(windowTargets(state, 0)).toEqual([]);
     const afterBarrel = structuredClone(state);
     expect(shakeWindow(state, 0)).toEqual({ ok: false, reason: 'empty-window' });
     expect(state).toEqual(afterBarrel);
-    state.enemies.push(walker(3, 'west', 590));
+    state.enemies.push(walker(3, 'west', 1290));
     expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 1 });
     expect(shakeWindow(state, 0)).toEqual({ ok: false, reason: 'spent-window' });
   });
 
   it('feathers a flyer on its stretch exactly as a barrel does, and never the King', () => {
-    const state = inWave(beds, [walker(1, 'west', 590, 'harpy'), walker(2, 'west', 590, 'grumblemaw'), walker(3, 'west', 590, 'boss')]);
+    const state = inWave(beds, [walker(1, 'west', 1290, 'harpy'), walker(2, 'west', 1290, 'grumblemaw'), walker(3, 'west', 1290, 'boss')]);
     expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 1 });
     expect(state.enemies.map(enemy => enemy.feathered === true)).toEqual([true, false, false]);
-    const barrel = inWave(beds, [walker(1, 'west', 590, 'harpy')]);
+    const barrel = inWave(beds, [walker(1, 'west', 1290, 'harpy')]);
     expect(useSpecial(barrel, 'tarBarrel', enemyPosition(barrel.enemies[0], barrel.map))).toMatchObject({ ok: true });
     expect(barrel.enemies[0].feathered).toBe(true);
+  });
+
+  it('a spent window cannot fire again, even with fresh walkers on its stretch', () => {
+    // The button blocks a second press in the browser; this pins the rule itself (T1 recheck).
+    const state = inWave(beds, [walker(1, 'west', 1280)]);
+    expect(shakeWindow(state, 0)).toEqual({ ok: true, hits: 1 });
+    state.enemies.push(walker(2, 'west', 1290), walker(3, 'west', 1300));
+    expect(windowTargets(state, 0).length).toBe(0);
+    const before = structuredClone(state);
+    expect(shakeWindow(state, 0)).toEqual({ ok: false, reason: 'spent-window' });
+    expect(state).toEqual(before);
+    expect(state.enemies.filter(enemy => enemy.feathered).map(enemy => enemy.id)).toEqual([1]);
+    // The other window is still lit and takes them.
+    state.enemies.forEach(enemy => { enemy.distance += 200; });
+    expect(shakeWindow(state, 1)).toEqual({ ok: true, hits: 2 });
   });
 
   it('does nothing in setup, between waves, or for enemies not yet on the road', () => {
@@ -75,7 +91,9 @@ describe('pillow windows and the feather barrel on one crowd (Feather Beds)', ()
 });
 
 describe('the Quartering pay-off and the Royal Survey on the real levels', () => {
-  const site = { col: 22, row: 10 };
+  // Level 34's Quartering holds a wall spot over the yard on tier four: (16, 6) at step T2, (19, 6) since step T4;
+  // on the Old Keep it was (22, 10).
+  const site = { col: 19, row: 6 };
 
   it('Quartering takes exactly its price: one gold short is refused, the price itself is accepted', () => {
     const state = createGame({ level: quartering });
@@ -151,7 +169,8 @@ describe('the ram, the King and the other rules', () => {
   it('a ram is not a boss, and a window feathers it while the King is skipped', () => {
     expect(isBoss({ type: 'ram' })).toBe(false);
     expect(isBoss({ type: 'grumblemaw' })).toBe(true);
-    const state = inWave(KEEP_LEVELS[4], [walker(1, 'west', 200, 'ram'), walker(2, 'west', 200, 'grumblemaw')]);
+    // On the siege ramp, in level 35's first window (992 to 1360 px of the west road, step T3).
+    const state = inWave(KEEP_LEVELS[4], [walker(1, 'west', 1100, 'ram'), walker(2, 'west', 1100, 'grumblemaw')]);
     expect(windowTargets(state, 0).map(enemy => enemy.id)).toEqual([1]);
   });
 

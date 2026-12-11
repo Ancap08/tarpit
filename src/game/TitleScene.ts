@@ -50,7 +50,7 @@ import type { ButtonOptions } from './ui/button';
 // score.
 
 import Phaser from 'phaser';
-import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, MAP_IDS, MAPS, type Difficulty, type DrawnMapId, type MapId, type LevelDef } from '../sim';
+import { DEFAULT_DIFFICULTY, DEFAULT_MAP, DIFFICULTIES, isCitadelBoard, MAP_IDS, MAPS, type Difficulty, type DrawnMapId, type MapId, type LevelDef } from '../sim';
 import { loadEnemySheets } from './anim/enemySprites';
 import { drawMapThumbnail } from './draw/map';
 import { loadKeepThumbnails } from './draw/keepThumbnail';
@@ -74,7 +74,7 @@ import { MuteButton } from './ui/muteButton';
 import { LOOKS, LookStore, paintedDensity, type Look } from './skin/look';
 import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import { duringKeepLoad } from './keep/status';
-import { actThreeEnabled, keepSelection } from './keep/switch';
+import { actThreeEnabled, keepSelection, tierSelection } from './keep/switch';
 import { look3dChosen, look3dRequested, playsIn3d } from './look3d/switch';
 import { prefetch3dAfterTitle } from '../sw/prefetch3d';
 import { ownerMode } from './ownerMode';
@@ -168,6 +168,11 @@ export interface TitleUiState {
 /** Data GameScene is started with. */
 export interface GameStartData {
   campaignKeep?: boolean;
+  /**
+   * Step T3 recheck: a level opened by its plain ?keep= link (no owner=1). The hidden levels' links are for testing,
+   * so such a game saves nothing to the campaign (the Old Keep's private link saved nothing either).
+   */
+  privateLink?: boolean;
   level?: LevelDef;
   difficulty: Difficulty;
   /** The map (milestone 27); Meadow when left out. A campaign level may name the Mountain Pass or the citadel. */
@@ -220,6 +225,8 @@ export class TitleScene extends Phaser.Scene {
   private starting = false;
   private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
   private enterKeep = keepSelection(window.location.search);
+  /** Steps T1 and T2 of the citadel's tiers: ?keep=32 to ?keep=34 open the level on its own board. */
+  private enterTier = tierSelection(window.location.search);
   /** Milestone 60: ?look=3d opens the spike's scenario once; the title after it is the usual one. */
   private enterLook3d = look3dRequested(window.location.search);
   /** True from the first render after create(); see "Ready" above. */
@@ -309,6 +316,14 @@ export class TitleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(COLORS.titleBg);
     this.restartPending = false;
     this.starting = this.progress !== null;
+    if (this.enterTier) {
+      const level = this.enterTier;
+      this.enterTier = undefined;
+      // The title is skipped, so its first render does not take the new interface's loading card away.
+      if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
+      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level, privateLink: !ownerMode });
+      return;
+    }
     if (this.enterKeep) {
       const { level } = this.enterKeep;
       this.enterKeep = undefined;
@@ -385,7 +400,10 @@ export class TitleScene extends Phaser.Scene {
           const level = campaignLevels(false).at(-1)!;
           if (level.map !== 'keep') this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
         } else if (which === 'siegeEnding' && this.replayLevel) {
-          this.playKeep(campaignLevels(true).at(-1)!);
+          // As the card starts it: since step T3 the finale is played on the citadel's tier five, not the Old Keep.
+          const level = campaignLevels(true).at(-1)!;
+          if (level.map === 'keep') this.playKeep(level);
+          else this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level });
         } else if (opensAct && this.card) {
           this.visit('levelCard', this.card.id);
         } else this.visit('levelMap', undefined, opensAct, this.focusId);
@@ -840,9 +858,12 @@ export class TitleScene extends Phaser.Scene {
       void this.start3d(data);
       return;
     }
-    // The Mountain Pass and the citadel have no painted board: they play in Classic whatever look is chosen.
-    const paintedMap = look === 'painted' && data.map !== 'pass' && data.map !== 'citadel' ? data.map ?? DEFAULT_MAP : undefined;
+    // The Mountain Pass and the citadel's tiers have no painted board: they play in Classic whatever look is chosen.
+    const paintedMap = look === 'painted' && data.map !== 'pass' && !isCitadelBoard(data.map) ? data.map ?? DEFAULT_MAP : undefined;
     if (!paintedMap) {
+      // A siege on the citadel releases the painted fields, as the Old Keep's siege did (since step T3 the finale is
+      // on tier five): the Painted and Showpiece art would otherwise stay decoded through the Classic fight.
+      if (isCitadelBoard(data.map)) releasePaintedTextures(this.textures);
       if (newInterface()) void this.startClassic(data);
       else this.scene.start('game', data);
       return;

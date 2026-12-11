@@ -447,17 +447,25 @@ export class EnemySprites {
       return this.scene.add.sprite(0, 0, sharp ? sharp.key : SIEGE_MACHINE_KEY, sharp ? 0 : 'ram0')
         .setOrigin(.5, RAM_ORIGIN_Y).setDisplaySize(RAM_SIZE.width, RAM_SIZE.height);
     }
+    return this.scene.add.sprite(0, 0, this.prepareRam());
+  }
+
+  /**
+   * The plain ram's texture, drawn once and kept for the session. GameScene asks for it at the start of a level
+   * with a ram (citadel step T3), so the first ram adds nothing to memory mid-fight and a restart decodes the
+   * same bytes as the first visit.
+   */
+  prepareRam(): string {
     const key = 'siege-ram';
-    if (!this.scene.textures.exists(key)) {
-      const drawing = this.scene.add.graphics();
-      drawing.fillStyle(0x302419).fillRoundedRect(0, 3, 39, 16, 5)
-        .fillCircle(10, 21, 5).fillCircle(29, 21, 5);
-      drawing.fillStyle(0xe2bc78).fillRoundedRect(2, 5, 35, 12, 4);
-      drawing.fillStyle(0xa83d2e).fillCircle(22, 11, 4);
-      drawing.generateTexture(key, 40, 27);
-      drawing.destroy();
-    }
-    return this.scene.add.sprite(0, 0, key);
+    if (this.siege || this.scene.textures.exists(key)) return key;
+    const drawing = this.scene.add.graphics();
+    drawing.fillStyle(0x302419).fillRoundedRect(0, 3, 39, 16, 5)
+      .fillCircle(10, 21, 5).fillCircle(29, 21, 5);
+    drawing.fillStyle(0xe2bc78).fillRoundedRect(2, 5, 35, 12, 4);
+    drawing.fillStyle(0xa83d2e).fillCircle(22, 11, 4);
+    drawing.generateTexture(key, 40, 27);
+    drawing.destroy();
+    return key;
   }
 
   private create(enemy: Enemy, map: MapDef): View {

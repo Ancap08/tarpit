@@ -5,6 +5,7 @@
 // interface and layout A. This file is the only part of the look in the
 // main bundle; everything else loads in its own chunk.
 import type { StorageLike } from '../highScore';
+import { tierSelection } from '../keep/switch';
 import { LookStore } from '../skin/look';
 
 /** True when the page was opened with ?look=3d (the review scenario, as before). */
@@ -14,10 +15,11 @@ export function look3dRequested(search: string): boolean {
 
 /**
  * Milestone 65: true when this visit plays in 3D by the stored choice or by
- * the default, not by the address. A direct Old Keep link (?keep=) is not.
+ * the default, not by the address. A direct Old Keep link (?keep=) is not; a ?keep= link to a level on an upper
+ * tier of the citadel (steps T1 and T2) plays in the look chosen, as the campaign does.
  */
 export function look3dChosen(search: string, storage: () => StorageLike | undefined | null): boolean {
-  if (new URLSearchParams(search).has('keep')) return false;
+  if (new URLSearchParams(search).has('keep') && !tierSelection(search)) return false;
   const store = new LookStore(storage, search);
   return !store.fromAddress && store.get() === '3d';
 }

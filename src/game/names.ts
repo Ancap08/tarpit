@@ -91,6 +91,10 @@ export const KEEP_TEXT = {
 export const MAP_NAMES: Readonly<Record<LevelMapId, string>> = {
   keep: OLD_KEEP_NAME,
   citadel: 'Citadel',
+  citadel2: 'Citadel II',
+  citadel3: 'Citadel III',
+  citadel4: 'Citadel IV',
+  citadel5: 'Citadel V',
   pass: 'Mountain Pass',
   meadow: 'Meadow',
   switchback: 'Switchback',
