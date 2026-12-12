@@ -7,8 +7,8 @@ import { audio, onScene, rectCentre } from './sound';
 import { waitForGame } from './painted';
 
 // Citadel step T3 fix round, tier five (level 35) with the mouse: the keg Special on a crowd held at the gate, and
-// the ordinary sounds of a battle there. Level 35 has no siege sounds (drum, creak, bell, ram): those are the Old
-// Keep's, not yet on the tiers.
+// the ordinary sounds of a battle there. Since the finishing batch's step F3 the siege sounds (drum, creak, bell,
+// ram) play on the tiers too (e2e/citadel-sound.spec.ts).
 
 test('level 35: a keg on the crowd held at the gate hits every walker in it', async ({ page }) => {
   await page.goto('/?test=1&act3=1&keep=35&look=classic');
@@ -67,8 +67,8 @@ test('level 35: the wave horn and a shot sound (real mode)', async ({ page }) =>
     return scene.build(spot, 'musketeer').ok && scene.startWave().ok;
   }, spot)).toBe(true);
   // A walker before the musketeer's wall spot, while the wave's own walkers come in. There is no ordinary sound for a
-  // blow on the gate: the rules raise no event for it (movement.ts), and the gate's sounds are the Old Keep's siege
-  // sounds (audio/siegeAudio.ts), not on the tiers.
+  // blow on the gate: the rules raise no event for it (movement.ts); the gate's sounds are the siege sounds
+  // (audio/siegeAudio.ts), on the tiers since step F3.
   await page.evaluate(() => {
     const scene = window.__tarpit!.game.scene.getScene('game') as GameScene;
     const state = scene.state, road = state.map.mainRoad ?? 'east';
@@ -83,5 +83,6 @@ test('level 35: the wave horn and a shot sound (real mode)', async ({ page }) =>
   expect(requested['shot.musketeer']).toBeGreaterThan(0);
   expect(played['shot.musketeer'], 'a shot played').toBeGreaterThan(0);
   expect(requested.hit, 'its hit').toBeGreaterThan(0);
-  expect(Object.keys(requested).filter(name => name.startsWith('siege.')), 'no siege sounds on the tiers yet').toEqual([]);
+  // Step F3: the siege drum beats in the wave, as on the Old Keep (it was silent on the tiers before).
+  expect(requested['siege.drum'], 'the siege drum').toBeGreaterThan(0);
 });

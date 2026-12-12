@@ -12485,3 +12485,102 @@ over the second road stay expected failures: the fix here is the 3D look's.
 - Test (`e2e/citadel-two-phone.spec.ts`): the price stays in the drawn chip with
   2 CSS px each side at this platform's wide factor, 1.25 and 1.6 times, at
   390x664 and 390x844. Without the fix all six fail on macOS (0 to -5.7 CSS px).
+
+## 2026-12-11: citadel finishing batch, step F2 (the tiers' art)
+
+- Levels 32 to 35 in the 3D look were grey. Each now has its own look by code
+  and the shared citadel kit (`assets/art-3d/citadel-kit.glb`), after the
+  five-tier sketch: level 32 a green lower ward at dusk, with a stream and fall
+  down its east ravine; level 33 storm-wet terraces at night, its stream down the
+  middle ravine, pale roads; level 34 a snowfield at night with dark trodden
+  roads and snow pines; level 35 the summit siege at dawn, tan earth, a planked
+  timber siege ramp with posts and a rail.
+- New: `src/game/look3d/citadel/tierLook.ts` (each tier's palette, light, what
+  moves and where), `tierPaint.ts` (the painted ground: turf in patches, snow,
+  banks, rock, ravines, the castle's paving and lawn, roads in four bands with a
+  dark kerb, treads on the stairs, the siege ramp's planks and cleats, level 35's
+  strip between its two roads), `tierArt.ts` (the kit's wall, bastions, braziers,
+  houses, keep drums and banner, yard props, margin pines and crags, distant
+  peaks; the keep with ashlar walls, a dark roof and lit slits; low stone piers
+  at the gate; level 35's ramp rail). `view.ts` paints and dresses the tier and
+  lays the tier's light over its sky. `tierTwoMesh.ts`'s ground takes the
+  painted texture; its grey works (`tierTwoWorks`) are no longer drawn.
+- The owner's four notes: the roads outside the wall measure 43 to 57 CIE76
+  against the ground beside them in drawn pixels upright (25.6 before on every
+  tier); the siege ramp is planked across with dark gaps, cleats and a rail on
+  its open side; level 35's east road is drawn in a greyer earth than the west
+  road with a dark verge and a turf strip where they run side by side (no path
+  changed); the yard has paving with joints, a lawn, a dark kerb round the yard
+  shelf, and the keep a dark roof against the ward.
+- The Classic drawing's roads were checked in the stills (tan on green with an
+  outline, clear) and left alone.
+- Tests: `tierLook.test.ts` (palettes differ; each road's earth at least 2.2:1
+  WCAG from the turf, 1.6:1 from its light patches; the yard road from paving
+  and lawn; level 35's two roads 12 CIE76 apart); `e2e/look3d-citadel-finish.spec.ts`
+  (each road's drawn median CIE76 against the ground beside it at least 30
+  upright, every tier and road; this spec run on cd5fb45c measured 25.6 and
+  failed); the F1 follow-ups: `tierCameras.test.ts` asserts the 65 degree
+  upright and 54 degree sideways cameras and pins level 35's upright gate plate
+  clear of each road separately; the browser spec checks the drawn gate plate
+  and Repair against every 6 px of both roads (a mutation that put the plate in
+  its usual corner fails it on 24 points of the west road).
+- Stills: `docs/review/citadel-finish/f2/` (before from cd5fb45c, after, and one
+  sheet per size).
+
+What went wrong: the first palettes failed the yard spec's rule that the yard's
+road reads at least as plainly as the road outside: the stronger outside roads
+raised the bar, and on the dusk and dawn tiers the yard's sand clipped to white
+under the warm key light, which lowered its contrast. A darker paving, a
+deeper lawn and a less bright sand fixed it; a brighter crown made it worse.
+The first gate piers rose 30 px over the walk and hid the yard's road 72 to 80
+px past the gate from the south on levels 33 and 34 (the yard spec's hidden
+check caught it); they now rise 12. `npm run sim` is unchanged.
+
+## 2026-12-11: citadel finishing batch, step F3 (water, fire and siege sounds on the tiers)
+
+- Level 31's water, glow and spray on the upper tiers (`tierAmbience.ts`, from
+  `ambience.ts`'s pictures, flame shader and coverage count, now exported; level
+  31's own code path is unchanged). Levels 32 and 33 have a stream down their
+  ravine with foam on both banks, a fall from a culvert or the berm's bank, and
+  spray at its foot; every tier has flames in its four braziers on the walk and
+  their glow on the walk and the wall's face. Levels 34 and 35 have no water.
+  The light setting sheds the spray, the speed gauge's steps the foam's motion
+  and the flicker, and `?fxoff=` leaves groups out, on every tier as on 31.
+- Siege sounds on every citadel tier, levels 31 to 35 (`GameScene.ts`, where
+  `SiegeAudio` is made): the drum in a wave, the creak as the gate is worn a
+  stage, the bell when it falls, the ram's roll and knock, the hammer of a
+  repair, the pillow window's thump; the same cues and recipes as the Old Keep.
+  Level 35 had none since the Old Keep's board went; level 31 gains them all.
+- Tests: `e2e/citadel-sound.spec.ts` (each cue heard on its event on a tier
+  level and asked for but not heard with the mute on; the drum on each of 31 to
+  35; the mute held through a lost level's result and back to the map; all 11
+  fail with the hook reverted). `e2e/siege-sound.spec.ts`'s ending test still
+  holds the mute through level 35's ending. `e2e/citadel-five.spec.ts` now
+  expects the siege drum on level 35 where it pinned its absence.
+  `e2e/look3d-citadel-finish.spec.ts` (water and fire present or absent per tier,
+  the spray shed on light, nothing drawn under `?fxoff=all`) and
+  `tierLook.test.ts` (each stream runs down its own board's ravine; braziers
+  clear of the passage and the wall spots).
+- Frame time, busy wave on the phone layout upright (median / p95 ms, full then
+  light), with the frame-rate cap off: level 31 4.9 / 10.2 and 2.9 / 3.3; levels
+  32 to 35 3.7 to 4.0 / 10.7 to 11.2 and 2.1 to 2.4 / 2.5 to 2.9. Capped, the
+  medians are 11.1 to 12.5 for every level, 31 included, run to run.
+- After stills and the three sheets: `docs/review/citadel-finish/f2/`, from this
+  commit's build.
+
+What went wrong: the first `?fxoff=all` test expected the flame count to drop
+to 0, but level 31's state() reports what was built, not what is drawn; the
+test now reads the drawn coverage, as level 31's does. The first repair cue
+test started a wave, and Repair is only offered between waves. The tiers first
+drew 140 margin pines (up to 518 thousand triangles); 90 keep the margins
+dressed and bring the medians under level 31's.
+
+## 2026-12-11: citadel finishing batch, F2 follow-up (level 35's fallen gate)
+
+- The full browser run failed "level 35: the 3D gate shows whole, damaged and
+  fallen apart": with the gate fallen the passage's darkest channel read 74,
+  under the test's 90 (it tells the open passage from dark timber). The yard's
+  sand on levels 32 and 35 had been darkened to keep it from clipping under the
+  warm light, and its blue was 90 to 94. The sand now carries more blue
+  (`#D0A66C`, `#CEA270`); the tier gate spec and the yard spec pass (20 of 20),
+  and the stills of 32 and 35 and the sheets are retaken.

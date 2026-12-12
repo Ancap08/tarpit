@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { CELL, distanceToPath, groundBlock, inPolygon, inRavine, TIER_BANDS } from '../../../sim';
 import { HOUSE, LATTICE_X, LATTICE_Y, type TierRelief } from './tierRelief';
 import { TIER_TWO } from './tierTwo';
+import { CITADEL_LOOK } from './look';
+import { TIER_GROUND_RECT } from './tierPaint';
 
 /** The grey board's colours (linear tones of the Classic drawing's palette). */
 const TONE = {
@@ -39,16 +41,22 @@ function toneAt(tier: TierRelief, x: number, y: number): number {
   return y >= B.lowFoot ? TONE.low : TONE.shelf;
 }
 
-/** The ground: the tier's lattice (tierRelief.ts), split as drawnHeight() splits it, its tones per point. */
-export function tierTwoGround(tier: TierRelief = TIER_TWO): THREE.Mesh {
+/**
+ * The ground: the tier's lattice (tierRelief.ts), split as drawnHeight() splits it. Step F2: with `painted` (the
+ * tier's ground picture, tierPaint.ts) laid straight down onto it, as level 31's turf takes its picture; without, the
+ * grey tones of steps T1 to T3 per point.
+ */
+export function tierTwoGround(tier: TierRelief = TIER_TWO, painted?: THREE.Texture): THREE.Mesh {
   const nx = LATTICE_X.length, ny = LATTICE_Y.length;
-  const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3);
+  const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2);
+  const R = TIER_GROUND_RECT;
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i, x = LATTICE_X[i], y = LATTICE_Y[j];
       pos.set([x, tier.latticeHeight(i, j), y], k * 3);
       colour.setHex(toneAt(tier, x, y));
       col.set([colour.r, colour.g, colour.b], k * 3);
+      uv.set([(x - R.x) / R.width, 1 - (y - R.y) / R.height], k * 2);
     }
   }
   const index: number[] = [];
@@ -61,10 +69,14 @@ export function tierTwoGround(tier: TierRelief = TIER_TWO): THREE.Mesh {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (painted) geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  else geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const material = painted ? new THREE.MeshLambertMaterial({ map: painted }) : new THREE.MeshLambertMaterial({ vertexColors: true });
+  // The painted ground is drawn a little brighter, as level 31's is (look.ts groundLift).
+  if (painted) material.color.setScalar(CITADEL_LOOK.groundLift);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.name = 'tier-two-ground';
   return mesh;

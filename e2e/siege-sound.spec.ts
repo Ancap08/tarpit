@@ -17,8 +17,9 @@ async function waitForKeep(page: Page) {
   undefined, { timeout: 40_000 });
 }
 
-// The siege sound set plays on the Old Keep's siege screens only. Since step T3 no level is on the Old Keep (the
-// citadel's tiers, 31 to 35, have no siege sounds and the exhibition has no siege screens): these checks skip.
+// The siege sound set on the Old Keep's siege screens. Since step T3 no level is on the Old Keep (the exhibition has
+// no siege screens): these checks skip. The citadel's tiers, 31 to 35, have the same cues since the finishing batch's
+// step F3, tested in citadel-sound.spec.ts.
 async function openKeep(page: Page, options: string) {
   test.skip(OLD_KEEP_LEVEL === undefined, NO_OLD_KEEP);
   await page.goto(`/?keep=${OLD_KEEP_LEVEL}&renderer=canvas${options}`);

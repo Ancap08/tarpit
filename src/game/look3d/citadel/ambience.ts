@@ -103,14 +103,14 @@ const ALONG = { x: R2, y: -R2 };
 /** Where the fall meets the stream. */
 export const FALL_FOOT = { x: FALL.lip.x + FACE.x * FALL.out, y: FALL.lip.y + FACE.y * FALL.out };
 /** Sim px of fall covered by one copy of its picture, and how fast it falls, px a tick (about a fall's height a second). */
-const FALL_REACH = 96;
-const FALL_SPEED = 2.4;
+export const FALL_REACH = 96;
+export const FALL_SPEED = 2.4;
 
 /**
  * The fall's picture: pale streaks over the stream's blue-green, tiling down v. Kept under the road's cream and
  * the snow (the owner's review of step C6: it was a white bar that pulled the eye from the road).
  */
-function fallPicture(): HTMLCanvasElement {
+export function fallPicture(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 128;
@@ -186,7 +186,7 @@ function fallGeometry(): THREE.BufferGeometry {
 }
 
 /** Foam's picture: broken white flecks, thick at u = 0 (the rock), thinning to nothing at u = 1; tiles along v. */
-function foamPicture(): HTMLCanvasElement {
+export function foamPicture(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 256;
@@ -215,7 +215,7 @@ function foamPicture(): HTMLCanvasElement {
 const FOAM_BANK = 14;
 const FOAM_PIER = 9;
 /** Sim px of stream covered by one copy of the foam picture. */
-const FOAM_REACH = 150;
+export const FOAM_REACH = 150;
 
 /**
  * The foam's mesh: a band out from each bank, and a ring round each pier with its wake trailing downstream.
@@ -295,7 +295,7 @@ function foamGeometry(): THREE.BufferGeometry {
 }
 
 /** A soft round card (spray) or a warm patch's falloff, white at its middle to nothing at its edge. */
-function softDisc(stops: readonly [number, number][]): THREE.CanvasTexture {
+export function softDisc(stops: readonly [number, number][]): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const pen = canvas.getContext('2d')!;
@@ -311,7 +311,7 @@ function softDisc(stops: readonly [number, number][]): THREE.CanvasTexture {
  * of it), in place of a square, so the GPU does not shade the square's empty corners (a fifth of it), nor the
  * faint rim past `reach`. `size` across the full picture; u, v as a square card of that size would have them.
  */
-function discCard(size: number, reach = 1): THREE.BufferGeometry {
+export function discCard(size: number, reach = 1): THREE.BufferGeometry {
   const sides = 12, out = (reach * 0.5) / Math.cos(Math.PI / sides);
   const positions = [0, 0, 0], uvs = [0.5, 0.5], index: number[] = [];
   for (let k = 0; k < sides; k++) {
@@ -329,8 +329,8 @@ function discCard(size: number, reach = 1): THREE.BufferGeometry {
 }
 
 /** Spray: cards to a source, and ticks for one to rise and go. */
-const PUFFS = 9;
-const PUFF_LIFE = 150;
+export const PUFFS = 9;
+export const PUFF_LIFE = 150;
 
 /** The coal disc's colour in the art (scripts/art/citadel/citadel_scene.py brazier(): #2B2522), as the file stores it. */
 const COAL = [6, 5, 4];
@@ -393,10 +393,10 @@ export function flamesOf(kit: Model, layout: Model): Flame[] {
 }
 
 /** A flame's size, px: across its foot and tall. */
-const FLAME = { radius: 4.6, height: 14 };
+export const FLAME = { radius: 4.6, height: 14 };
 
 /** A flame's shape: a six-sided teardrop, pale gold at its foot to orange at its tip, unit height. */
-function flameGeometry(): THREE.BufferGeometry {
+export function flameGeometry(): THREE.BufferGeometry {
   const positions: number[] = [], colours: number[] = [], index: number[] = [];
   const ring = (y: number, r: number, c: readonly number[]) => {
     const first = positions.length / 3;
@@ -428,13 +428,13 @@ function flameGeometry(): THREE.BufferGeometry {
 }
 
 /** The flicker as a shader sees it: the time in ticks, and how much the flames move (0: still). */
-interface Flicker { uTicks: { value: number }; uFlicker: { value: number } }
+export interface Flicker { uTicks: { value: number }; uFlicker: { value: number } }
 
 /**
  * Teach a material to flicker each copy by its own phase (the aPhase attribute): a flame stretches and leans,
  * a patch brightens and dims with its flame. With uFlicker at 0 both hold still.
  */
-function flickers(material: THREE.Material, uniforms: Flicker, flame: boolean, key: string): void {
+export function flickers(material: THREE.Material, uniforms: Flicker, flame: boolean, key: string): void {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -459,7 +459,7 @@ function flickers(material: THREE.Material, uniforms: Flicker, flame: boolean, k
 }
 
 /** Warm patches: the patch's colour at its middle (added to what is under it), and its size against its flame's. */
-const GLOW = { colour: new THREE.Color(1, 0.5, 0.16).multiplyScalar(0.55), walk: 30, face: 26, cresset: 22 };
+export const GLOW = { colour: new THREE.Color(1, 0.5, 0.16).multiplyScalar(0.55), walk: 30, face: 26, cresset: 22 };
 
 /** The effects as groups, one mesh each: what `?fxoff=` names (a test switch, see CitadelAmbience) and coverage() counts. */
 export const GROUPS = ['stream', 'fall', 'foam', 'spray', 'flames', 'patches'] as const;
@@ -491,6 +491,78 @@ export interface AmbienceState {
   shed: Shed[];
   /** Groups left out for this visit (`?fxoff=`, test support). */
   off: Group[];
+}
+
+/**
+ * What each group costs the GPU in a frame, as a phone pays it: every fragment it shades that passes the depth
+ * test against the rest of the picture, overlaps counted each time (see-through layers stacked on one pixel
+ * are paid once each). Drawn off screen, each group with a counting material, at the canvas's own size.
+ * Test support: a frame on this Mac tells nothing about a phone's fill rate; this count does. `group` gives each
+ * group's mesh (level 31's, CitadelAmbience; a tier's, tierAmbience.ts).
+ */
+export function groupCoverage(group: (g: Group) => THREE.Mesh, renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Record<Group, Coverage> & { screen: number; rest: Coverage } {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.FloatType, depthBuffer: true });
+  const shown = GROUPS.map((g) => group(g).visible);
+  const keep = { target: renderer.getRenderTarget(), autoClear: renderer.autoClear, background: scene.background,
+    clear: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+  const out = { screen: size.x * size.y } as Record<Group, Coverage> & { screen: number; rest: Coverage };
+  try {
+    // The rest of the picture first, for its depth.
+    for (const g of GROUPS) group(g).visible = false;
+    scene.background = null;
+    renderer.setRenderTarget(target);
+    renderer.autoClear = true;
+    renderer.render(scene, camera);
+    renderer.autoClear = false;
+    const read = new Float32Array(size.x * size.y * 4);
+    const tally = (blended: boolean): Coverage => {
+      renderer.readRenderTargetPixels(target, 0, 0, size.x, size.y, read);
+      let fragments = 0, pixels = 0, deepest = 0;
+      for (let i = 0; i < read.length; i += 4) {
+        const n = read[i];
+        if (n > 0.5) { fragments += n; pixels++; deepest = Math.max(deepest, n); }
+      }
+      return { fragments: Math.round(fragments), pixels, deepest: Math.round(deepest), blended };
+    };
+    // For scale: everything else in the picture over that same depth (each opaque pixel about once, plus what
+    // the board's other see-through things stack on it).
+    const rest = new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    renderer.setClearColor(0x000000, 0);
+    renderer.clearColor();
+    scene.overrideMaterial = rest;
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    rest.dispose();
+    out.rest = tally(true);
+    GROUPS.forEach((g, k) => {
+      const mesh = group(g), material = mesh.material as THREE.Material;
+      const count = new THREE.MeshBasicMaterial({
+        color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: material.depthTest,
+        side: material.side, polygonOffset: material.polygonOffset, polygonOffsetFactor: material.polygonOffsetFactor,
+        polygonOffsetUnits: material.polygonOffsetUnits, toneMapped: false,
+      });
+      renderer.setClearColor(0x000000, 0);
+      renderer.clearColor();
+      mesh.material = count;
+      mesh.visible = shown[k];
+      // The mesh alone, over the depth already drawn (its parents' transforms still apply).
+      if (mesh.visible) renderer.render(mesh, camera);
+      mesh.material = material;
+      mesh.visible = false;
+      count.dispose();
+      out[g] = tally(material.transparent);
+    });
+  } finally {
+    scene.overrideMaterial = null;
+    GROUPS.forEach((g, k) => { group(g).visible = shown[k]; });
+    renderer.setRenderTarget(keep.target);
+    renderer.autoClear = keep.autoClear;
+    renderer.setClearColor(keep.clear, keep.alpha);
+    scene.background = keep.background;
+    target.dispose();
+  }
+  return out;
 }
 
 export class CitadelAmbience {
@@ -626,68 +698,7 @@ export class CitadelAmbience {
    * Test support: a frame on this Mac tells nothing about a phone's fill rate; this count does.
    */
   coverage(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Record<Group, Coverage> & { screen: number; rest: Coverage } {
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.FloatType, depthBuffer: true });
-    const shown = GROUPS.map((g) => this.group(g).visible);
-    const keep = { target: renderer.getRenderTarget(), autoClear: renderer.autoClear, background: scene.background,
-      clear: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
-    const out = { screen: size.x * size.y } as Record<Group, Coverage> & { screen: number; rest: Coverage };
-    try {
-      // The rest of the picture first, for its depth.
-      for (const g of GROUPS) this.group(g).visible = false;
-      scene.background = null;
-      renderer.setRenderTarget(target);
-      renderer.autoClear = true;
-      renderer.render(scene, camera);
-      renderer.autoClear = false;
-      const read = new Float32Array(size.x * size.y * 4);
-      const tally = (blended: boolean): Coverage => {
-        renderer.readRenderTargetPixels(target, 0, 0, size.x, size.y, read);
-        let fragments = 0, pixels = 0, deepest = 0;
-        for (let i = 0; i < read.length; i += 4) {
-          const n = read[i];
-          if (n > 0.5) { fragments += n; pixels++; deepest = Math.max(deepest, n); }
-        }
-        return { fragments: Math.round(fragments), pixels, deepest: Math.round(deepest), blended };
-      };
-      // For scale: everything else in the picture over that same depth (each opaque pixel about once, plus what
-      // the board's other see-through things stack on it).
-      const rest = new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-      renderer.setClearColor(0x000000, 0);
-      renderer.clearColor();
-      scene.overrideMaterial = rest;
-      renderer.render(scene, camera);
-      scene.overrideMaterial = null;
-      rest.dispose();
-      out.rest = tally(true);
-      GROUPS.forEach((g, k) => {
-        const mesh = this.group(g), material = mesh.material as THREE.Material;
-        const count = new THREE.MeshBasicMaterial({
-          color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: material.depthTest,
-          side: material.side, polygonOffset: material.polygonOffset, polygonOffsetFactor: material.polygonOffsetFactor,
-          polygonOffsetUnits: material.polygonOffsetUnits, toneMapped: false,
-        });
-        renderer.setClearColor(0x000000, 0);
-        renderer.clearColor();
-        mesh.material = count;
-        mesh.visible = shown[k];
-        // The mesh alone, over the depth already drawn (its parents' transforms still apply).
-        if (mesh.visible) renderer.render(mesh, camera);
-        mesh.material = material;
-        mesh.visible = false;
-        count.dispose();
-        out[g] = tally(material.transparent);
-      });
-    } finally {
-      scene.overrideMaterial = null;
-      GROUPS.forEach((g, k) => { this.group(g).visible = shown[k]; });
-      renderer.setRenderTarget(keep.target);
-      renderer.autoClear = keep.autoClear;
-      renderer.setClearColor(keep.clear, keep.alpha);
-      scene.background = keep.background;
-      target.dispose();
-    }
-    return out;
+    return groupCoverage((g) => this.group(g), renderer, scene, camera);
   }
 
   /** What the setting sheds (shedOf()). */
