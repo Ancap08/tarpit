@@ -79,17 +79,50 @@ for (const tier of Object.values(TIERS)) test.describe(`level ${tier.id} in grey
 // Open finding, for the coordinator: level 34 upright. Its chip stands between the open spot (16, 6) and the gate's
 // passage, 100 px of wall. Step F1's upright camera (tierCameras.ts) draws that wall 44.3 CSS px long at 390 x 844, so
 // there it takes the plain 44; at 390 x 664 the portrait canvas is shown at half size and the same wall is 34.9 CSS px
-// (31.3 before step F1): no camera that keeps the whole board in the map box gives it 44 there. Pinned at what it
-// measures, so it cannot shrink unseen.
-const REACH_SHORT: Record<string, { height: number }> = { '34 390x664': { height: 34 } };
-for (const tier of [TIERS[33], TIERS[34]]) for (const viewport of [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+// (31.3 before step F1), and at 360 x 640 33.6 (F4): no camera that keeps the whole board in the map box gives it 44
+// on those short phones. Pinned at what it
+// measures, so it cannot shrink unseen; and under a ceiling (F4), so that a change that gives it more room fails here
+// until the pin is updated or removed.
+const REACH_SHORT: Record<string, { height: number; below: number }> = {
+  '34 390x664': { height: 34, below: 36 }, '34 360x640': { height: 33, below: 35 },
+};
+const TAX_VIEWPORTS = [
+  { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 844, height: 390 },
+  // F4: the smallest and a large upright phone too.
+  { width: 360, height: 640 }, { width: 414, height: 896 },
+];
+const taxClaim = (id: number) => id === 33 ? 'show no price on the Survey\'s marks' : 'show the price';
+for (const tier of [TIERS[33], TIERS[34]]) for (const viewport of TAX_VIEWPORTS) {
   test.describe(`level ${tier.id}'s tax chips in the 3D look at ${viewport.width} x ${viewport.height}`, () => {
     test.use({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
-    test('take taps over 44 px, clear of open cells, the passage and the controls, and show the price', async ({ page }) => {
+    test(`take taps over 44 px, clear of open cells, the passage and the controls, and ${taxClaim(tier.id)}`, async ({ page }) => {
       await openTierTwo3d(page, true, tier);
       await expectTaxPriceShown(page, tier);
       const sizes = await expectTaxChipReach(page, tier, REACH_SHORT[`${tier.id} ${viewport.width}x${viewport.height}`]);
       console.log(`TAX REACH ${tier.id} ${viewport.width}x${viewport.height}: ${sizes.map(s => `${s.width.toFixed(1)} x ${s.height.toFixed(1)}`).join(', ')}`);
+    });
+  });
+}
+
+// F4: the tap areas follow a turn of the phone. Opened upright, turned on its side and back, the chips are measured
+// again each time against the new picture (a stale tap area would hold open cells or fall under 44 px).
+for (const tier of [TIERS[33], TIERS[34]]) {
+  test.describe(`level ${tier.id}'s tax chips in the 3D look after the phone turns`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+    test('are rebuilt for each new size', async ({ page }) => {
+      await openTierTwo3d(page, true, tier);
+      const upright = await expectTaxChipReach(page, tier);
+      for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(viewport);
+        await page.waitForFunction(({ width, height }) => {
+          const t = window.__tarpit!;
+          t.step!(0);
+          return (t.layout() === 'portrait') === (height > width);
+        }, viewport, { timeout: 30_000 });
+        await page.waitForTimeout(300);
+        const sizes = await expectTaxChipReach(page, tier);
+        if (viewport.width > viewport.height) expect(sizes, 'the chips changed with the picture').not.toEqual(upright);
+      }
     });
   });
 }
