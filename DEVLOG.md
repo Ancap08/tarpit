@@ -12464,6 +12464,7 @@ tests; the upright height is now a measured balance (63 to 67 degrees) noted
 in the code. Level 34's Quartering chip reaches 44 px upright at 390 x 844 but
 only 34.9 px at 390 x 664 (pinned). The six Classic cases of the gate plate
 over the second road stay expected failures: the fix here is the 3D look's.
+
 ## 2026-12-11: citadel tiers, level 34's Classic price on Linux (PR 86 CI)
 
 - CI's phone shard failed "Act Three and Old Keep screens fit 390x664 / 390x844,
