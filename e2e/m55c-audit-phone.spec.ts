@@ -144,6 +144,8 @@ test(`level ${FINALE} (Citadel V): type, targets and contrast at 390x656`, async
 // F4: level 31 in the 3D look, where its open items were measured: the setup with a full gate's unused Repair and its
 // warning, and with the gold short of the Repair's price.
 test('level 31 in the 3D look: type, targets and contrast at 390x656, Repair unused and unaffordable', async ({ page, context }) => {
+  // Two full audits of the 3D look: CI's software renderer needs more than the default 30 s for the screenshots.
+  test.setTimeout(180_000);
   const decoder = context.pages().find(p => p !== page)!;
   await decoder.goto('about:blank');
   await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
