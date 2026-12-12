@@ -19,7 +19,7 @@ export const WOOD = {
   banner: 0xa9322a, bannerLit: 0xb23730, bannerDown: 0x86221b, bannerOff: 0x5a2620, trim: 0xe0b95a, trimOff: 0x9c8660,
   ink: '#3a2913', inkRed: '#9c2a22', inkGreen: '#2f5d43', inkDim: '#62584a', inkSoft: '#5a4a30',
   inkLocked: '#4a3f2c', inkRedDeep: '#6e1a14',
-  cream: '#f7e7bd', creamDim: '#cdbb9f', ironInk: '#f0dfb4', ironInkDim: '#aaa38e',
+  cream: '#f7e7bd', creamBright: '#fff4d6', creamDim: '#cdbb9f', ironInk: '#f0dfb4', ironInkDim: '#aaa38e',
   coin: 0xa87412, heart: 0xa8322a, flag: 0x2f5d43,
   coinRim: 0x8a5a0c, coinFace: 0xf2c244, coinSunk: 0xd9a52c, coinShine: 0xfff0b0,
   heartLit: 0xd8483c, heartShine: 0xffb4a4, heartEdge: 0x5c1410, flagLit: 0x3f7d59,
@@ -262,6 +262,9 @@ export function drawMaterial(g: Graphics, material: Material, r: Rect, s: Materi
 export function materialInk(material: Material, available: boolean): string {
   if (material === 'card' || material === 'paper') return available ? WOOD.ink : WOOD.inkDim;
   if (material === 'iron' || material === 'forge') return available ? WOOD.ironInk : WOOD.ironInkDim;
+  // The red banner's and plaque's words (Start Wave): a lighter cream than the timber's, 5.5:1 on the lit banner (F4;
+  // the timber's cream measured 4.48:1 drawn at 12.5 px).
+  if (material === 'banner' || material === 'paint') return available ? WOOD.creamBright : WOOD.creamDim;
   return available ? WOOD.cream : WOOD.creamDim;
 }
 

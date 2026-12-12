@@ -132,9 +132,10 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
   // gate (400 kept checkKeep W11 on T3's 16,900 gate). Step T4: the roads join at the siege ramp's foot (citadelFive.ts),
   // gate 16,900 to 9,500, repair 4,300 to 2,400, gold 295 to 260, the ram 240 a second (W11: the ignored ram alone
   // breaks the gate from 220 to 280; tarred and feathered it leaves 2,006 HP at 220, 643 at 260 and none at 280), no
-  // harpies in wave 1, and the wave counts below. Wave 6's shieldbearers are 34 east and 13 west, not 35 and 12: the
-  // wide-metric wave preview wrapped and hid at 960x580 and 390x656 (35+12) or 1024x768 (34+12). With 34+13 the
-  // Person bot keeps its gate (327 HP, 3 stars, 12 lives) instead of a breach; every other bot result is the same.
+  // harpies in wave 1, and the wave counts below. Wave 6's shieldbearers are 35 east and 12 west, the harder wave T4
+  // meant: at T4 the wide-metric preview of it wrapped and hid at 960x580 and 390x656, so 34+13 stood in and the Person
+  // bot kept its gate (3 stars). Finishing batch F4: the preview names the lone Ram and King without a "1" (hud.ts),
+  // so the line fits, and the Person bot breaches again (2 stars).
   {
     ...kit, hpScale: 1.1, id: 35, map: 'citadel5', keepRoads: 'both', keepSky: 'dawn', feat: { kind: 'unbroken' },
     startGold: 260, gate: { maxHp: 9500, repairHp: 2400, repairCost: 105, yardLength: 300, ramGateDps: 240, mendShare: 0.1 },
@@ -147,8 +148,8 @@ export const KEEP_LEVELS: readonly KeepLevel[] = [
       w(e('troll', 8, 4.8), a('troll', 9, 4.8, 3), ...harpyFlights('east', 6, 10, 8)),
       w(
         a('ram', 1, 0, 12),
-        e('shieldbearer', 34, 1.8),
-        a('shieldbearer', 13, 2.35),
+        e('shieldbearer', 35, 1.8),
+        a('shieldbearer', 12, 2.35),
         ...harpyFlights('east', 14, 6, 4.55),
         e('grumblemaw', 1, 0, 24),
       ),

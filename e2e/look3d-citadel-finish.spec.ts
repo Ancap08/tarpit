@@ -63,6 +63,38 @@ async function roadContrast(page: Page, road: MapDef, from: number, to: number) 
   return { median: Math.round(sorted[Math.floor(sorted.length / 2)] * 10) / 10, samples: found.length };
 }
 
+/**
+ * F4: the least median colour difference between a wall spot's drawn outline and the bastion top inside it, in drawn
+ * pixels on a phone's screen (DPR 3): at the middle of each of the spot's four sides the outline is sampled 3 and 5.5
+ * px in from the cell's edge (its dark ring and its light line) and the larger difference from the cell's centre
+ * counts. The one white line at half opacity before F4 measured 27.2, 28.6, 30.6 and 27.5 on levels 32 to 35; the
+ * dark ring with its light line 33.8, 33.0, 34.5 and 35.0 (2026-12-11, the Mac's GPU).
+ */
+const SPOT_FLOOR = 32;
+async function spotContrast(page: Page, spots: readonly { col: number; row: number }[]) {
+  const C = 32, centres: { x: number; y: number }[] = [], sides: { x: number; y: number }[] = [];
+  for (const { col, row } of spots) {
+    const x = col * C, y = row * C;
+    centres.push({ x: x + 16, y: y + 16 });
+    for (const d of [3, 5.5]) sides.push({ x: x + d, y: y + 16 }, { x: x + C - d, y: y + 16 }, { x: x + 16, y: y + d }, { x: x + 16, y: y + C - d });
+  }
+  const hc = await heights(page, centres);
+  // The outline lies on the bastion's top, about two units over the height the rules give the spot.
+  const points: P[] = [...centres.map((p, i) => ({ ...p, h: hc[i] + 1.8 })), ...sides.map((p, i) => ({ ...p, h: hc[Math.floor(i / 8)] + 1.8 }))];
+  const away = await hidden(page, points);
+  const drawn = await colours(page, points);
+  const found: number[] = [];
+  centres.forEach((_, i) => {
+    if (!drawn[i] || away[i]) return;
+    for (let k = 0; k < 4; k++) {
+      const pair = [k, k + 4].map((o) => centres.length + 8 * i + o).filter((j) => drawn[j] && !away[j]);
+      if (pair.length) found.push(Math.max(...pair.map((j) => deltaE(drawn[i]!, drawn[j]!))));
+    }
+  });
+  const sorted = [...found].sort((a, b) => a - b);
+  return { median: Math.round(sorted[Math.floor(sorted.length / 2)] * 10) / 10, samples: found.length };
+}
+
 for (const id of [32, 33, 34, 35] as const) {
   const tier = TIERS[id], board = TIER_BOARDS[tier.map.id as TierMapId];
   test.describe(`level ${id} in the 3D look, upright 390 x 844 (finishing batch)`, () => {
@@ -125,6 +157,22 @@ for (const id of [32, 33, 34, 35] as const) {
       expect([...off.off].sort()).toEqual(['fall', 'flames', 'foam', 'patches', 'spray', 'stream']);
       const c = await page.evaluate(`${VIEW}.ambienceCoverage()`) as Record<string, { fragments: number }>;
       for (const g of ['stream', 'fall', 'foam', 'spray', 'flames', 'patches']) expect(c[g].fragments, g).toBe(0);
+    });
+  });
+}
+
+// F4: the wall spots' outlines read on every tier's stone, the night tiers' dark terraces (33, 34) and the pale
+// stone of dusk and dawn (32, 35) alike.
+for (const id of [32, 33, 34, 35] as const) {
+  const board = TIER_BOARDS[TIERS[id].map.id as TierMapId];
+  test.describe(`level ${id} in the 3D look, upright 390 x 844 at DPR 3 (finishing batch)`, () => {
+    test.use({ viewport: UPRIGHT, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+    test(`F4: each wall spot's outline stands out from the bastion top it marks (median CIE76 >= ${SPOT_FLOOR})`, async ({ page }) => {
+      await open3d(page, TIERS[id]);
+      const c = await spotContrast(page, board.wallSpots);
+      console.log(`FINISH wall spots ${id}: ${JSON.stringify(c)}`);
+      expect(c.samples, 'samples').toBeGreaterThanOrEqual(board.wallSpots.length * 2);
+      expect(c.median, 'outline against the bastion top').toBeGreaterThanOrEqual(SPOT_FLOOR);
     });
   });
 }

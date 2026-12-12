@@ -42,6 +42,9 @@ import { LEVELS } from './levels';
  * 12.40 against 12.30: 35's Person row is 12 lives; it holds the gate, at 327 HP, with wave 6's 34+13 shieldbearers that keep
  * the wave preview on one line). W12 still misses on 33 (moving the Survey there costs W6 or the
  * reach test: docs/review/citadel-tiers/t4/).
+ * Finishing batch F4: wave 6 on 35 is the harder 35+12 again (its preview names the lone Ram and King without a "1",
+ * so it fits): the Person bot breaches and keeps 2 stars (12 lives). W3 now counts 35 among the Person's rescues; W7
+ * is unchanged (same lives). Rows 31 to 34 are unchanged.
  */
 const MISSES = ['W2', 'W7', 'W9', 'W12', 'W16'];
 
@@ -68,7 +71,8 @@ describe('Act Three targets (W17)', () => {
       [33, 3, 20, 1965, 2, 12, 0],
       [34, 2, 18, 500, 1, 7, 0],
       // On the Old Keep this row was [35, 3, 20, 1406, 1, 10, 0] (step T3); before step T4 [35, 3, 19, 6250, 1, 10, 0].
-      [35, 3, 20, 309, 3, 12, 0], // tune A [35, 3, 20, 831, 1, 11, 0]
+      // Before F4 (wave 6's 34+13 shieldbearers) [35, 3, 20, 309, 3, 12, 0]; tune A [35, 3, 20, 831, 1, 11, 0].
+      [35, 3, 20, 309, 2, 12, 0],
     ]);
     expect(report.ok).toBe(MISSES.length === 0);
   }, 240_000);

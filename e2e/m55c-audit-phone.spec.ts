@@ -4,6 +4,7 @@ import { collectTexts, measureContrast, type TextRecord } from './m55cAudit';
 import { waitForFirstScreen } from './title';
 import { onScreen } from './campaignScreens';
 import { openTierTwo, TIERS } from './citadelTwo';
+import { openCitadel } from './citadel';
 import { CAMPAIGN_ACTS, levelAct } from '../src/game/ui/campaignMap';
 import { ACT_THREE_IDS, keepId, FINALE, NO_OLD_KEEP, OLD_KEEP_LEVEL } from './campaignOrder';
 
@@ -113,32 +114,53 @@ test('Old Keep level: type, targets and contrast at 390x656', async ({ page, con
 });
 
 // Level 32 on the citadel's tier two (step T1 fix round): its setup, and a wave with both pillow windows lit.
-// Known and shared with level 31 on the citadel's new interface (measured 2026-12-10, level 31 the same):
-// Start Wave 4.48:1 at 12.5 px, and the unused Repair's label 1.37:1 and its warning 1.60:1 on the pale plate a
-// full gate's Repair shows. Left to the owner (docs/review/citadel-tiers/t1/README.md); the rest is audited.
-const CITADEL_KNOWN = /^(Start Wave|Repair|Costs the third star)$/;
+// Until F4 three labels were left out here, as known: Start Wave 4.48:1 at 12.5 px (on every level), and a full
+// gate's unused Repair, its label 1.37:1 and its warning 1.60:1 on the parchment plaque. F4 gives the plaque its
+// parchment inks and the red banner a lighter cream; every text is audited.
 test('level 32 (Feather Beds): type, targets and contrast at 390x656', async ({ page, context }) => {
   const decoder = context.pages().find(p => p !== page)!;
   await decoder.goto('about:blank');
   await openTierTwo(page, true, '&look=classic&ui=new');
   await page.waitForTimeout(1500);
-  await audit(page, decoder, 'level 32 setup', { skipTexts: CITADEL_KNOWN });
+  await audit(page, decoder, 'level 32 setup');
   await page.evaluate(() => {
     const t = window.__tarpit!;
     t.startWave!();
     t.step!(60);
   });
   await page.waitForTimeout(500);
-  await audit(page, decoder, 'level 32 wave', { skipTexts: CITADEL_KNOWN });
+  await audit(page, decoder, 'level 32 wave');
 });
 
-// Level 35 on tier five (step T3), with level 32's known citadel contrast exceptions.
+// Level 35 on tier five (step T3).
 test(`level ${FINALE} (Citadel V): type, targets and contrast at 390x656`, async ({ page, context }) => {
   const decoder = context.pages().find(p => p !== page)!;
   await decoder.goto('about:blank');
   await openTierTwo(page, true, '&look=classic&ui=new', TIERS[35]);
   await page.waitForTimeout(1500);
-  await audit(page, decoder, `level ${FINALE} setup`, { skipTexts: CITADEL_KNOWN });
+  await audit(page, decoder, `level ${FINALE} setup`);
+});
+
+// F4: level 31 in the 3D look, where its open items were measured: the setup with a full gate's unused Repair and its
+// warning, and with the gold short of the Repair's price.
+test('level 31 in the 3D look: type, targets and contrast at 390x656, Repair unused and unaffordable', async ({ page, context }) => {
+  // Two full audits of the 3D look: CI's software renderer needs more than the default 30 s for the screenshots.
+  test.setTimeout(180_000);
+  const decoder = context.pages().find(p => p !== page)!;
+  await decoder.goto('about:blank');
+  await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
+  await openCitadel(page, true, '&ui=new');
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+  await page.waitForTimeout(1500);
+  await audit(page, decoder, 'level 31 3D setup');
+  await page.evaluate(() => {
+    const t = window.__tarpit!, s = t.state!();
+    s.gate!.hp = Math.floor(s.gate!.maxHp / 2);
+    s.gold = s.level!.gate!.repairCost - 1;
+    t.step!(0);
+  });
+  await page.waitForTimeout(500);
+  await audit(page, decoder, 'level 31 3D, Repair unaffordable');
 });
 
 test('Old Keep road banners show the approaching groups without tap targets', async ({ page }) => {

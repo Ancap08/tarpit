@@ -12584,3 +12584,64 @@ dressed and bring the medians under level 31's.
   warm light, and its blue was 90 to 94. The sand now carries more blue
   (`#D0A66C`, `#CEA270`); the tier gate spec and the yard spec pass (20 of 20),
   and the stills of 32 and 35 and the sheets are retaken.
+
+## 2026-12-11: citadel finishing batch, step F4 part A (close items)
+
+- Level 35: the last wave's preview names a lone Ram or King Grumblemaw without
+  its "1" (`hud.ts`), so the intended harder wave's line ("Next: West 16
+  Collector, Ram · East …") fits its two lines at every tested size. Wave 6 is
+  35 shieldbearers then 12 (was 34 and 13). Person 3/12 to 2/12 (gate falls),
+  Good 3/20 unchanged; `sim:keep` and `checkKeep` differ only in level 35's rows.
+  Without the wording change two wide-metric fit tests fail.
+- Level 33 (W12): not changed. About 1,800 candidate layouts (Survey pairs and
+  triples on the current spots, other spot sets, extra spots, gold, health and
+  gate tunes, wave 1 softening) were simulated; none made the Survey cost the
+  Good bot something while keeping Good at 3 stars, Person at 2 and the reach
+  test (musketeers on the wall spots alone reach every yard point). Good uses
+  at most two wall spots; every layout that costs it a spot either drops Person
+  to 1 star or breaks reach. Fewer wave 1 goblins left Good with 0 stars (less
+  gold). Left for a decision.
+- Level 31: Start Wave 4.48 to 5.02:1 (a lighter cream on the red banner, all
+  levels), Repair 1.37 to 4.80:1 and its warning 1.60 to 5.37:1 (parchment
+  inks on the parchment plaque); the audit no longer leaves them out on 32 and
+  35, and audits level 31 in 3D. New 3D tests: gate stages, a tapped Repair,
+  both result screens. Gate damage by wave (Good / Person): 31 all in wave 2
+  (2,403 / 4,800); 32, 34 and 35 spread over two or three waves. Not changed.
+- Nightly: level 31's three 3D play-throughs timed out waiting for the gate to
+  fall (5 ticks per drawn frame under SwiftShader: 25.8 to 54.7 s for the wait
+  alone, 60 s allowed). The wait now steps 30 ticks per poll; software rerun 4
+  passed. The busy-wave frame-time test (median under 19 ms) cannot pass under
+  software rendering (42 to 571 ms) and `look3d-panel-ink.spec.ts:87` times out
+  at 120 s in CI; both are reported, not changed.
+- Review follow-ups: Survey marks checked to show no price; tax-mark tap areas
+  also at 360x640 and 414x896, level 34's short chip pinned both ways (390x664
+  and 360x640), rebuilt after the phone turns (new test); wall-spot outlines a
+  dark ring with a light line (drawn CIE76 27.2-30.6 to 33.0-35.0, floor 32) and
+  solid tower-spot marks on the tiers in 3D; the palette test checks stone and
+  roof; `tierTwoWorks` removed. Level 35's ramp is shaded as a slope.
+- Stills: `docs/review/citadel-finish/f4/` (levels 33, 34, 35; before/after).
+
+What went wrong: the first wall-spot measure at DPR 1 averaged the thin line
+into the stone and read the stronger outline as weaker; it is measured at DPR
+3 now. A first try at the busy-wave nightly test asserted only on GPU; that
+loosened a live test and was reverted.
+
+## 2026-12-11: citadel finishing batch, step F4 part B (Old Keep removal) stopped
+
+Not removed: the Old Keep is entangled with live code and live tests, so the
+branch `citadel-old-keep-removal` was left at part A's head with no change.
+- The exhibition (`?keep=1`: `sim/oldKeep.ts` `createKeep`, the `keep` map,
+  `keep/oldKeep.ts` `KeepView`, `public/assets/keep/`) is the test bed of 14
+  e2e files that check rules levels 31 to 35 use (gate, Repair, pillow windows,
+  Survey, Quartering, ram), loading, the look switch and sounds. Removing the
+  map means moving those tests onto a tier board first.
+- The Old Keep's siege presentation (`siegeScreens` in `GameScene.ts`, true
+  only for a campaign level on the `keep` map) is dead in play but runs through
+  136 lines in 11 files: `SiegeView`, `RoadBanners`, `SiegeGateEffects`, the
+  field `SiegeActors` (its file also draws the live siege ending), Rent
+  Overdue (`rentOverdueArt.ts`, `RentHeldBadge`), the storm footing, and flags
+  passed to `Hud`, `SiegeControls`, `EnemySprites`, `Effects`, `PaintedSkin`,
+  `KeepView`, `BoonReward`, `drawHpBars` and the layouts. Narrowing a level's
+  map type to the drawn boards makes all of these compile errors at once.
+- The skipped tests for Old Keep levels test that presentation, whose code is
+  still present; they stay skipped until it is removed.

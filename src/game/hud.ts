@@ -152,6 +152,8 @@ export const TAG_SIZE = 12;
  * "Next: none" after the last wave. A wave with the boss lists its other
  * groups, then " + Grumblefoot", with no count.
  */
+const LONE_NAMED: ReadonlySet<EnemyType> = new Set(['ram', 'grumblemaw']);
+
 export function previewText(state: GameState): string {
   const groups = nextWavePreview(state);
   if (groups.length === 0) return 'Next: none';
@@ -164,7 +166,10 @@ export function previewText(state: GameState): string {
       byRoad.set(road, counts);
     }
     const labels = [...byRoad].map(([road, counts]) => {
-      const entries = [...counts].map(([type, count]) => `${count} ${ENEMY_SHORT_NAMES[type]}`);
+      // A lone Ram or King Grumblemaw (level 35's last wave) is named without its "1", as the plain preview names its
+      // boss: that line must fit its two lines on every phone (finishing batch F4).
+      const entries = [...counts].map(([type, count]) =>
+        count === 1 && LONE_NAMED.has(type) ? ENEMY_SHORT_NAMES[type] : `${count} ${ENEMY_SHORT_NAMES[type]}`);
       return `${roadName(road)} ${entries.join(', ')}`;
     });
     return `${SIEGE_TEXT.next} ${labels.join(' · ')}`;

@@ -290,9 +290,18 @@ export async function taxChipText(page: Page): Promise<{ text: string; font: num
   });
 }
 
-/** A Quartering chip shows its price before it is pressed, in a readable size (step T2 verification). */
+/**
+ * A Quartering chip shows its price before it is pressed, in a readable size (step T2 verification). The Royal
+ * Survey's marks are not paid off, so they show no price: one mark per surveyed spot, with no number on it (F4).
+ */
 export async function expectTaxPriceShown(page: Page, tier: TierCase): Promise<void> {
   const level = KEEP_LEVELS.find(level => level.id === tier.id)!;
+  if (level.wallSiteTax?.kind === 'royalSurvey') {
+    const marks = await taxChipText(page);
+    expect(marks.length, 'one mark per surveyed spot').toBe(level.wallSiteTax.sites.length);
+    for (const mark of marks) expect(mark.text, 'a Survey mark shows no price').not.toMatch(/\d/);
+    return;
+  }
   if (level.wallSiteTax?.kind !== 'quartering') return;
   const chips = await taxChipText(page);
   expect(chips.length).toBe(1);
@@ -305,7 +314,7 @@ export async function expectTaxPriceShown(page: Page, tier: TierCase): Promise<v
  * both ways (`short` names the one open finding, with the least it may measure), and it holds no open cell's centre,
  * no point of the gate's passage through the wall (a tap there aims a Special at the road) and no other control.
  */
-export async function expectTaxChipReach(page: Page, tier: TierCase, short?: { height: number }): Promise<{ width: number; height: number }[]> {
+export async function expectTaxChipReach(page: Page, tier: TierCase, short?: { height: number; below: number }): Promise<{ width: number; height: number }[]> {
   const level = KEEP_LEVELS.find(level => level.id === tier.id)!;
   const tax = level.wallSiteTax!;
   const sites = tax.kind === 'royalSurvey' ? tax.sites : [tax.site];
@@ -335,6 +344,8 @@ export async function expectTaxChipReach(page: Page, tier: TierCase, short?: { h
   for (const chip of found) {
     expect(chip.width, `${chip.key} tap width`).toBeGreaterThanOrEqual(44);
     expect(chip.height, `${chip.key} tap height`).toBeGreaterThanOrEqual(short ? short.height : 44);
+    // A pinned shortfall is two-sided (F4): if the chip grows past its pin, the pin must be updated or removed.
+    if (short) expect(chip.height, `${chip.key} tap height under its pin's ceiling`).toBeLessThan(short.below);
     expect(chip.cells, `${chip.key} over open cells`).toEqual([]);
     expect(chip.passage, `${chip.key} over the gate's passage`).toEqual([]);
     expect(chip.others, `${chip.key} over other controls`).toEqual([]);
