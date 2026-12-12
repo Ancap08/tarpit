@@ -135,12 +135,16 @@ async function playThrough(page: Page, touch: boolean, name: string): Promise<vo
     expect(broken.fallen).toBeLessThan(0.1);
     await api(page, t => { t.state().gate!.hp = 1; });
   }
+  // Six drawn frames' worth of rules a poll (F4): the gate falls 375 ticks after it is set to 1 HP. At 5 ticks a poll
+  // that was 75 drawn frames, which in software (as CI draws) took 25.8 s on the desktop, 41.6 s upright and 54.7 s
+  // sideways at DPR 3 on the Mac, and timed out at 60 s on CI's nightly runs (2026-12-09 to 12-12). The rules are the
+  // same per tick; only the number of frames drawn on the way changes.
   await page.waitForFunction(() => {
     const t = window.__tarpit!;
     t.state!().lives = 1000;
     // A wave cleared before anything reached the gate: the next one.
     if (t.state!().phase === 'setup') t.startWave!();
-    t.step!(5);
+    t.step!(30);
     return t.state!().gate!.fallen;
   }, undefined, { timeout: 60_000, polling: 50 });
   // The fall takes 0.6 s of drawn frames.
