@@ -30,7 +30,10 @@ describe('step F2: the tiers\' looks', () => {
         expect(la.name, `${a} ${b}`).not.toBe(lb.name);
         expect(la.turf[0], `${a} ${b} turf`).not.toBe(lb.turf[0]);
         expect(la.road.earth, `${a} ${b} road`).not.toBe(lb.road.earth);
-        expect(la.sky.haze, `${a} ${b} haze`).not.toBe(lb.sky.haze);
+        expect(la.stone, `${a} ${b} stone`).not.toBe(lb.stone);
+        expect(la.roof, `${a} ${b} roof`).not.toBe(lb.roof);
+        // The sky: its haze, the colour the whole picture fades into.
+        expect(la.sky.haze, `${a} ${b} sky haze`).not.toBe(lb.sky.haze);
         // The palette as a whole: the summed difference of the turf's base tone is visible (over 12 of 255 in some channel).
         const [p, q] = [rgb(la.turf[0]), rgb(lb.turf[0])];
         expect(Math.max(...p.map((v, k) => Math.abs(v - q[k]))), `${a} ${b} turf apart`).toBeGreaterThan(12);
