@@ -106,7 +106,7 @@ export function siegeRuleCases(heights: readonly (number | undefined)[], touch: 
 
       const west = [230, 248, 266, 284, 302].map((d, id) => enemy(id, 'west', d));
       await seedWave(page, [...west, enemy(5, 'east', 364)]);
-      await checkField(page, 'Next: West 16 Collector, 1 Ram · East 4 Toll Troll, 6 Harpy');
+      await checkField(page, 'Next: West 16 Collector, Ram · East 4 Toll Troll, 6 Harpy');
       if (metrics === 'normal') await capture(page, 'window-lit');
       await click(page, 'window:0', touch);
       await checkLabel(page, 'window:0', 'Spent');
