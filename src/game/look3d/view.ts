@@ -30,7 +30,7 @@ import { drawingCamera } from './lens';
 import { Lookahead } from './lookahead';
 import { Machines } from './machines';
 import { Blockers } from './blockers';
-import { skyLight, type SkyName } from './sky';
+import { skyLight, type Sky, type SkyName } from './sky';
 import { Grade } from './grade';
 import { Smoke } from './smoke';
 import { castRock, coolSnow } from './snow';
@@ -56,7 +56,10 @@ import { CITADEL_LOOK } from './citadel/look';
 import { paintCitadelGround } from './citadel/paint';
 import { hit as reliefHit } from './citadel/relief';
 import { tierView } from './citadel/tiers';
-import { tierTwoGround, tierTwoWorks, wallSpotOutlines } from './citadel/tierTwoMesh';
+import { tierTwoGround, wallSpotOutlines } from './citadel/tierTwoMesh';
+import { tierArt } from './citadel/tierArt';
+import { TIER_LOOKS } from './citadel/tierLook';
+import { paintTierGround } from './citadel/tierPaint';
 
 /** Ticks over which a clip that had to be cut short gives way to the next. */
 const BLEND_TICKS = 3;
@@ -445,7 +448,7 @@ export class BoardView {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    const sky = skyLight(options.sky, options.world.lighting);
+    const sky = this.skyNow();
     this.scene.background = new THREE.Color(sky.haze);
     // Distance haze: the far trees fade toward the sky's colour.
     const { haze } = layout.camera.spec;
@@ -500,8 +503,14 @@ export class BoardView {
     this.fit();
   }
 
-  private light(): void {
+  /** The light the view is drawn in: the level's sky; on a citadel tier (step F2) its own haze and sun over it (tierLook.ts). */
+  private skyNow(): Sky {
     const sky = skyLight(this.options.sky, this.options.world.lighting);
+    return isTierBoard(this.map.id) && this.options.world.lighting ? { ...sky, ...TIER_LOOKS[this.map.id].sky } : sky;
+  }
+
+  private light(): void {
+    const sky = this.skyNow();
     // The citadel's sky light is stronger, and a soft light from the camera's side lifts the faces it sees (citadel/look.ts).
     const ambient = sky.ambient * (this.layout.relief ? CITADEL_LOOK.ambient : 1);
     this.above = new THREE.HemisphereLight(sky.above, sky.below, ambient);
@@ -608,11 +617,19 @@ export class BoardView {
     this.scene.add(this.ambience.root);
   }
 
-  /** The citadel's upper tiers (steps T1 and T2) in grey: the tier's ground, works and wall spots (citadel/tierTwoMesh.ts). */
+  /**
+   * The citadel's upper tiers: from step F2 each in its own look (tierLook.ts): its painted ground (tierPaint.ts) on
+   * its relief's lattice, its works in the shared kit (tierArt.ts) and its wall spots outlined.
+   */
   private tierTwo(id: TierMapId): void {
-    const tier = tierView(id), works = tierTwoWorks(tier);
-    this.scene.add(tierTwoGround(tier), works.root, wallSpotOutlines(tier));
-    this.citadelSolids = works.solids;
+    const tier = tierView(id);
+    const painted = new THREE.CanvasTexture(paintTierGround(id, tier));
+    painted.colorSpace = THREE.SRGBColorSpace;
+    painted.anisotropy = 8;
+    const art = tierArt(id, tier, this.assets.kit);
+    this.scene.add(tierTwoGround(tier, painted), art.root, wallSpotOutlines(tier));
+    this.scenery.push(...art.scenery);
+    this.citadelSolids = art.solids;
   }
 
   /** The board's scenery, each kit piece as one instanced mesh. */

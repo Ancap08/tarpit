@@ -12485,3 +12485,53 @@ over the second road stay expected failures: the fix here is the 3D look's.
 - Test (`e2e/citadel-two-phone.spec.ts`): the price stays in the drawn chip with
   2 CSS px each side at this platform's wide factor, 1.25 and 1.6 times, at
   390x664 and 390x844. Without the fix all six fail on macOS (0 to -5.7 CSS px).
+
+## 2026-12-11: citadel finishing batch, step F2 (the tiers' art)
+
+- Levels 32 to 35 in the 3D look were grey. Each now has its own look by code
+  and the shared citadel kit (`assets/art-3d/citadel-kit.glb`), after the
+  five-tier sketch: level 32 a green lower ward at dusk, with a stream and fall
+  down its east ravine; level 33 storm-wet terraces at night, its stream down the
+  middle ravine, pale roads; level 34 a snowfield at night with dark trodden
+  roads and snow pines; level 35 the summit siege at dawn, tan earth, a planked
+  timber siege ramp with posts and a rail.
+- New: `src/game/look3d/citadel/tierLook.ts` (each tier's palette, light, what
+  moves and where), `tierPaint.ts` (the painted ground: turf in patches, snow,
+  banks, rock, ravines, the castle's paving and lawn, roads in four bands with a
+  dark kerb, treads on the stairs, the siege ramp's planks and cleats, level 35's
+  strip between its two roads), `tierArt.ts` (the kit's wall, bastions, braziers,
+  houses, keep drums and banner, yard props, margin pines and crags, distant
+  peaks; the keep with ashlar walls, a dark roof and lit slits; low stone piers
+  at the gate; level 35's ramp rail). `view.ts` paints and dresses the tier and
+  lays the tier's light over its sky. `tierTwoMesh.ts`'s ground takes the
+  painted texture; its grey works (`tierTwoWorks`) are no longer drawn.
+- The owner's four notes: the roads outside the wall measure 43 to 57 CIE76
+  against the ground beside them in drawn pixels upright (25.6 before on every
+  tier); the siege ramp is planked across with dark gaps, cleats and a rail on
+  its open side; level 35's east road is drawn in a greyer earth than the west
+  road with a dark verge and a turf strip where they run side by side (no path
+  changed); the yard has paving with joints, a lawn, a dark kerb round the yard
+  shelf, and the keep a dark roof against the ward.
+- The Classic drawing's roads were checked in the stills (tan on green with an
+  outline, clear) and left alone.
+- Tests: `tierLook.test.ts` (palettes differ; each road's earth at least 2.2:1
+  WCAG from the turf, 1.6:1 from its light patches; the yard road from paving
+  and lawn; level 35's two roads 12 CIE76 apart); `e2e/look3d-citadel-finish.spec.ts`
+  (each road's drawn median CIE76 against the ground beside it at least 30
+  upright, every tier and road; this spec run on cd5fb45c measured 25.6 and
+  failed); the F1 follow-ups: `tierCameras.test.ts` asserts the 65 degree
+  upright and 54 degree sideways cameras and pins level 35's upright gate plate
+  clear of each road separately; the browser spec checks the drawn gate plate
+  and Repair against every 6 px of both roads (a mutation that put the plate in
+  its usual corner fails it on 24 points of the west road).
+- Stills: `docs/review/citadel-finish/f2/` (before from cd5fb45c, after, and one
+  sheet per size).
+
+What went wrong: the first palettes failed the yard spec's rule that the yard's
+road reads at least as plainly as the road outside: the stronger outside roads
+raised the bar, and on the dusk and dawn tiers the yard's sand clipped to white
+under the warm key light, which lowered its contrast. A darker paving, a
+deeper lawn and a less bright sand fixed it; a brighter crown made it worse.
+The first gate piers rose 30 px over the walk and hid the yard's road 72 to 80
+px past the gate from the south on levels 33 and 34 (the yard spec's hidden
+check caught it); they now rise 12. `npm run sim` is unchanged.

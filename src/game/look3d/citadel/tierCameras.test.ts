@@ -169,6 +169,36 @@ describe('step F1: the tiers\' cameras', () => {
     });
   }
 
+  // Finishing batch, follow-up to F1: level 35 upright pinned on its own, road by road. The gate plate and Repair (their
+  // shared room, 10 px round it) cover no point of the west road and none of the east road, in each upright layout;
+  // and the shared portrait camera's place, which F1 replaced, does cover the east road, so that check is not vacuous
+  // (an earlier mutation was not caught by the tests above, which pool both roads).
+  for (const [name, base] of LAYOUTS.filter(([, b]) => b.kind === 'portrait')) {
+    it(`level 35, ${name}: the gate plate stands clear of the west road and of the east road`, () => {
+      const id = 'citadel5', map = TIER_BOARDS[id].map, l = seen(id, base), avoid = avoidOf(id, l);
+      const room = gateRoom(placeGate(l, gateSizes(l, true, true), avoid));
+      const under = roadsUnder(id, l, room, 10);
+      expect(roadIds(map).length).toBe(2);
+      for (const road of roadIds(map)) expect(under.filter((u) => u.startsWith(`${road ?? 'main'} `)), road ?? 'main').toEqual([]);
+      // With the shared portrait camera (before F1) the same placement puts the plate over the east road itself.
+      const old = new Layout3d(base, base.map, PORTRAIT_CAMERA, undefined, tierView(id).relief);
+      const before = gateRoom(placeGate(old, gateSizes(old, true, true), avoidOf(id, old)));
+      const other = roadIds(map).find((r) => r !== map.mainRoad)!;
+      expect(roadsUnder(id, old, before, 10).filter((u) => u.startsWith(`${other} `)).length, 'the east road under the plate before F1').toBeGreaterThan(0);
+    });
+  }
+
+  it('upright, the camera looks down at 65 degrees through a 20 degree lens; sideways at 54 through 18', () => {
+    const elevation = (s: CameraSpec) => {
+      const dx = s.position.x - s.target.x, dy = s.position.y - s.target.y, dz = s.position.z - s.target.z;
+      return (Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI;
+    };
+    expect(elevation(TIER_UPRIGHT)).toBeCloseTo(65, 0);
+    expect(TIER_UPRIGHT.fov).toBe(20);
+    expect(elevation(TIER_LANDSCAPE)).toBeCloseTo(54, 0);
+    expect(TIER_LANDSCAPE.fov).toBe(18);
+  });
+
   it('upright, the shared portrait camera left no such place on levels 33 and 35 (what the test above catches)', () => {
     for (const id of ['citadel3', 'citadel5'] as const) {
       const base = LAYOUTS[4][1], spec: CameraSpec = PORTRAIT_CAMERA;

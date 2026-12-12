@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test';
+import { deltaE } from '../src/game/look3d/contrast';
+import { pathLength, positionAlongPath, roadIds, roadPath, TIER_BOARDS, type MapDef, type TierMapId } from '../src/sim';
+import { api } from './campaign';
+import { openTierTwo, TIERS, type TierCase } from './citadelTwo';
+
+// The citadel's finishing batch, steps F2 and F3, in the 3D look on a phone held upright (390 x 844), on each upper
+// tier (levels 32 to 35).
+// F2: every road outside the wall reads at a glance: the colour drawn at the road's crown against the level ground
+// 40 px to a side (past its verge), CIE76 in drawn pixels, has a median of at least ROAD_FLOOR on each road. The grey
+// tiers before F2 measured 25.6 on every tier's west road (this spec run on cd5fb45c), so the floor fails them.
+// F3: level 31's water, glow and spray on a tier wherever it has water or fire (levels 32 and 33: a stream and its
+// fall; every tier: braziers on the wall), absent where it has none, shed on the light setting as on level 31, and
+// left out under ?fxoff=all.
+
+type P = { x: number; y: number; h: number };
+const VIEW = `window.__tarpit.game.scene.getScene('game').view3d`;
+const UPRIGHT = { width: 390, height: 844 };
+/** The least median colour difference between a road outside the wall and the ground beside it. */
+const ROAD_FLOOR = 30;
+
+async function open3d(page: Page, tier: TierCase, query = ''): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
+  await openTierTwo(page, true, query, tier);
+  await page.waitForFunction(() => (window.__tarpit?.look3d?.()?.frames ?? 0) > 0, undefined, { timeout: 90_000 });
+  await page.evaluate(`${VIEW}.setQuality('full')`);
+  await api(page, t => t.step(0));
+  await page.waitForTimeout(300);
+}
+
+const heights = (page: Page, points: { x: number; y: number }[]) => page.evaluate((points) => {
+  const scene = window.__tarpit!.game.scene.getScene('game') as unknown as { boardLayout: { heightAt(p: { x: number; y: number }): number } };
+  return points.map((p) => scene.boardLayout.heightAt(p));
+}, points);
+const hidden = (page: Page, points: P[]) => page.evaluate(`${VIEW}.citadelSight(${JSON.stringify(points)})`).then((s) => (s as { art: boolean[] }).art);
+const colours = (page: Page, points: P[]) => page.evaluate(`${VIEW}.drawnColours(${JSON.stringify(points)})`) as Promise<([number, number, number] | null)[]>;
+
+/** Median colour difference between `road`'s crown and level ground 40 px to either side, from `from` to `to` px along it. */
+async function roadContrast(page: Page, road: MapDef, from: number, to: number) {
+  const centres: { x: number; y: number }[] = [], sides: { x: number; y: number }[] = [];
+  for (let d = from; d <= to; d += 12) {
+    const p = positionAlongPath(road, d), q = positionAlongPath(road, d + 1), r = positionAlongPath(road, Math.max(0, d - 1));
+    const l = Math.hypot(q.x - r.x, q.y - r.y) || 1, dx = (q.x - r.x) / l, dy = (q.y - r.y) / l;
+    centres.push(p);
+    for (const o of [-40, 40]) sides.push({ x: p.x - dy * o, y: p.y + dx * o });
+  }
+  const hc = await heights(page, centres), hs = await heights(page, sides);
+  const points: P[] = [...centres.map((p, i) => ({ ...p, h: hc[i] })), ...sides.map((p, i) => ({ ...p, h: hs[i] }))];
+  const away = await hidden(page, points.map((p) => ({ ...p, h: p.h + 1 })));
+  const drawn = await colours(page, points);
+  const found: number[] = [];
+  centres.forEach((_, i) => {
+    if (!drawn[i] || away[i]) return;
+    const near = [0, 1].map((k) => centres.length + 2 * i + k).filter((k) => drawn[k] && !away[k] && Math.abs(points[k].h - hc[i]) < 0.5);
+    // The larger of the two sides: a road may run beside a bank or a darker verge on one side only.
+    if (near.length) found.push(Math.max(...near.map((k) => deltaE(drawn[i]!, drawn[k]!))));
+  });
+  const sorted = [...found].sort((a, b) => a - b);
+  return { median: Math.round(sorted[Math.floor(sorted.length / 2)] * 10) / 10, samples: found.length };
+}
+
+for (const id of [32, 33, 34, 35] as const) {
+  const tier = TIERS[id], board = TIER_BOARDS[tier.map.id as TierMapId];
+  test.describe(`level ${id} in the 3D look, upright 390 x 844 (finishing batch)`, () => {
+    test.use({ viewport: UPRIGHT, hasTouch: true, isMobile: true });
+
+    test(`F2: each road outside the wall stands out from the ground beside it (median CIE76 >= ${ROAD_FLOOR})`, async ({ page }) => {
+      await open3d(page, tier);
+      const gate = pathLength(board.map) - board.yardLength;
+      for (const road of roadIds(board.map)) {
+        const path = roadPath(board.map, road), length = pathLength(path);
+        // The main road up to the wall's foot; another road to where it joins.
+        const c = await roadContrast(page, path, 24, road === (board.map.mainRoad ?? road) ? gate - 60 : length - 40);
+        console.log(`FINISH road ${id} ${road}: ${JSON.stringify(c)}`);
+        expect(c.samples, `${road}: samples`).toBeGreaterThanOrEqual(10);
+        expect(c.median, `${road}: road against the ground`).toBeGreaterThanOrEqual(ROAD_FLOOR);
+      }
+    });
+  });
+}
+
+// Follow-up to F1: level 35 upright in the 3D look, the drawn gate plate and Repair over no point of either road
+// (every 6 px along the west road and the east road, at the ground), not only clear of the road's two ends as
+// citadelTwo.ts coverage() checks. Each road must be on the page for most of its length, so the check is not empty.
+test.describe('level 35 upright 390 x 844, 3D: the gate plate and Repair stand clear of both roads', () => {
+  test.use({ viewport: UPRIGHT, hasTouch: true, isMobile: true });
+
+  test('no point of the west road or the east road lies under either', async ({ page }) => {
+    await open3d(page, TIERS[35]);
+    const board = TIER_BOARDS.citadel5;
+    const roads = roadIds(board.map).map((road) => {
+      const path = roadPath(board.map, road), length = pathLength(path), points: { x: number; y: number }[] = [];
+      for (let d = 0; d <= length; d += 6) points.push(positionAlongPath(path, Math.min(d, length)));
+      return { road: road ?? 'main', points };
+    });
+    expect(roads.map((r) => r.road).sort()).toEqual(['east', 'west']);
+    const found = await page.evaluate((roads) => {
+      const t = window.__tarpit!;
+      const rects = t.uiRects() as Record<string, { x: number; y: number; width: number; height: number } | undefined>;
+      const box = (k: string) => {
+        const r = rects[k]!, a = t.canvasToPage(r.x, r.y), b = t.canvasToPage(r.x + r.width, r.y + r.height);
+        return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+      };
+      const boxes = { gate: box('gate'), repair: box('repair') };
+      return roads.map(({ road, points }) => {
+        const page = points.map((p) => t.worldToPage(p.x, p.y));
+        const on = page.filter((p) => p.x >= 0 && p.y >= 0 && p.x <= innerWidth && p.y <= innerHeight).length;
+        const under = Object.entries(boxes).flatMap(([k, b]) => page.flatMap((p, i) => (p.x > b.x0 - 4 && p.x < b.x1 + 4 && p.y > b.y0 - 4 && p.y < b.y1 + 4 ? [`${k}@${i * 6}`] : [])));
+        return { road, of: points.length, on, under };
+      });
+    }, roads);
+    console.log(`FINISH gate 35 upright: ${JSON.stringify(found)}`);
+    for (const r of found) {
+      expect(r.on, `${r.road} on the page`).toBeGreaterThan(r.of * 0.8);
+      expect(r.under, `${r.road} under the gate plate or Repair`).toEqual([]);
+    }
+  });
+});
