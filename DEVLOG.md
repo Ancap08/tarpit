@@ -12625,3 +12625,23 @@ What went wrong: the first wall-spot measure at DPR 1 averaged the thin line
 into the stone and read the stronger outline as weaker; it is measured at DPR
 3 now. A first try at the busy-wave nightly test asserted only on GPU; that
 loosened a live test and was reverted.
+
+## 2026-12-11: citadel finishing batch, step F4 part B (Old Keep removal) stopped
+
+Not removed: the Old Keep is entangled with live code and live tests, so the
+branch `citadel-old-keep-removal` was left at part A's head with no change.
+- The exhibition (`?keep=1`: `sim/oldKeep.ts` `createKeep`, the `keep` map,
+  `keep/oldKeep.ts` `KeepView`, `public/assets/keep/`) is the test bed of 14
+  e2e files that check rules levels 31 to 35 use (gate, Repair, pillow windows,
+  Survey, Quartering, ram), loading, the look switch and sounds. Removing the
+  map means moving those tests onto a tier board first.
+- The Old Keep's siege presentation (`siegeScreens` in `GameScene.ts`, true
+  only for a campaign level on the `keep` map) is dead in play but runs through
+  136 lines in 11 files: `SiegeView`, `RoadBanners`, `SiegeGateEffects`, the
+  field `SiegeActors` (its file also draws the live siege ending), Rent
+  Overdue (`rentOverdueArt.ts`, `RentHeldBadge`), the storm footing, and flags
+  passed to `Hud`, `SiegeControls`, `EnemySprites`, `Effects`, `PaintedSkin`,
+  `KeepView`, `BoonReward`, `drawHpBars` and the layouts. Narrowing a level's
+  map type to the drawn boards makes all of these compile errors at once.
+- The skipped tests for Old Keep levels test that presentation, whose code is
+  still present; they stay skipped until it is removed.
