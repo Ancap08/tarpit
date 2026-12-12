@@ -45,6 +45,8 @@ export interface GateAvoid {
   others?: readonly Rect[];
   /** The road's centre line: kept clear too where a corner allows it, so the plate hides no walker. */
   road?: readonly Point[];
+  /** Step F1: the other roads' approaches (a tier with two roads), kept clear with the road where a place allows it. */
+  otherRoads?: readonly (readonly Point[])[];
   /** When no corner is clear, take the one covering the fewest cells (tier two) instead of the usual place. */
   fewest?: boolean;
   /** Other buttons on the board (tier two's pillow windows): kept clear, and never covered where a corner allows. */
@@ -106,8 +108,7 @@ export function gateObstacles(layout: GateLayout, avoid: GateAvoid, road = false
     out.push({ x: s.x - r, y: s.y - r, width: 2 * r, height: 2 * r });
   };
   for (const end of avoid.ends) around(end, END_CLEAR);
-  if (road && avoid.road) {
-    const path = avoid.road;
+  if (road && avoid.road) for (const path of [avoid.road, ...(avoid.otherRoads ?? [])]) {
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1], b = path[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 16);
       for (let k = 0; k <= n; k++) around({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, 18);

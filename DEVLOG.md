@@ -12438,6 +12438,33 @@ now stopped by their own PID only.
   fragments, unchanged to the eye), and `?fxoff=` was added so the phone can
   read each group's cost directly. Where the 2 ms went is not proven.
 
+## 2026-12-11: citadel finishing batch, step F1 (cameras)
+
+Levels 32 to 35 in the 3D look now have their own cameras
+(`src/game/look3d/citadel/tierCameras.ts`); level 31 keeps its own and levels
+1 to 30 are untouched. Sideways and on the desktop the camera looks from the
+south, higher (54 degrees) through a long lens, and the picture is fitted the
+way level 31's is: on a phone on its side by level 31's rule, on the desktop
+inside the map box and clear of the gate plate's corner. The yard behind the
+wall is drawn 1.3 to 1.6 times as deep on a phone on its side and 1.7 to 1.8
+times on the desktop, and the keep stands whole. Upright the picture is held
+to the 480 px map box where taps are taken, so the yard cannot grow much; the
+upright camera (65 degrees from the east) is fitted over the whole map box and
+keeps the bottom right corner free, and the gate plate now avoids every road
+(`gatePlace.ts`, `otherRoads`), so in 3D it no longer covers the second road on
+levels 33 and 35. A crowd held at the gate is drawn as a queue three across
+and up to fourteen rows deep (`look3d/crowd.ts`); the rules still hold every
+walker at the gate's distance, and `npm run sim` is unchanged.
+
+What went wrong: the first upright camera (70 degrees) passed every unit test
+but drew a walker at the keep's door 9 px tall, under the yard spec's 10; the
+first desktop fit ignored the gate plate, which then covered four yard cells
+on level 32. Both were caught by the existing e2e specs, not by the new unit
+tests; the upright height is now a measured balance (63 to 67 degrees) noted
+in the code. Level 34's Quartering chip reaches 44 px upright at 390 x 844 but
+only 34.9 px at 390 x 664 (pinned). The six Classic cases of the gate plate
+over the second road stay expected failures: the fix here is the 3D look's.
+
 ## 2026-12-11: citadel tiers, level 34's Classic price on Linux (PR 86 CI)
 
 - CI's phone shard failed "Act Three and Old Keep screens fit 390x664 / 390x844,
