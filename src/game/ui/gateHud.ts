@@ -7,7 +7,8 @@ import { GATE_TEXT } from '../names';
 import { COLORS, HUD_FONT, TEXT } from '../palette';
 import { Button } from './button';
 import { DeviceTextFit, textSlot } from './deviceText';
-import { CLEAN, glyph, rounded, sans, skinFor, textMetrics } from './newTheme';
+import { CLEAN, glyph, rounded, sans, skinFor, textMetrics, woodFor } from './newTheme';
+import { WOOD } from './timber';
 
 export class GateHud {
   private readonly bounds: Rect;
@@ -17,6 +18,7 @@ export class GateHud {
   private readonly lastStand: Phaser.GameObjects.Text;
   private readonly repair: Button;
   private readonly warning: Phaser.GameObjects.Text;
+  private readonly paper: boolean;
   private readonly repairAction: HTMLButtonElement;
   private readonly health?: Phaser.GameObjects.Graphics;
   private lastFraction = -1;
@@ -30,6 +32,9 @@ export class GateHud {
   constructor(scene: Phaser.Scene, layout: Layout, onRepair: () => void, private readonly siege = false, avoid?: GateAvoid) {
     const portrait = this.portrait = layout.turned;
     const clean = skinFor(scene) === 'battle';
+    // In a scene drawn in timber (the upright phone) Repair is a parchment plaque (button.ts): its words take the
+    // parchment's dark inks, not the dark glass's light ones (1.37:1 and 1.60:1 on the unlit plaque before F4).
+    this.paper = clean && woodFor(scene);
     const sizes = gateSizes(layout, clean, siege);
     const { width, height } = sizes;
     // The citadel (step C1): the first corner of the map box where the plate and Repair cover no build cell,
@@ -68,7 +73,7 @@ export class GateHud {
     const warningSize = clean ? portrait ? 25 : 15 : portrait ? 20 : 16;
     this.warning = scene.add.text(rect.x + rect.width / 2, rect.y + rect.height * (clean ? .73 : .71), '', {
       ...style, fontSize: `${warningSize}px`, metrics: { ascent: warningSize, descent: 5, fontSize: warningSize + 5 },
-      ...(clean ? { fontFamily: this.status.style.fontFamily, fontStyle: 'normal', color: CLEAN.gold, metrics: textMetrics(warningSize) } : {}),
+      ...(clean ? { fontFamily: this.status.style.fontFamily, fontStyle: 'normal', color: this.paper ? WOOD.inkRedDeep : CLEAN.gold, metrics: textMetrics(warningSize) } : {}),
     }).setOrigin(0.5).setName('gate-repair-warning').setVisible(false);
 
     this.repairAction = document.createElement('button');
@@ -163,7 +168,9 @@ export class GateHud {
     this.warning.setVisible(setup && !!warning &&
       (!this.plate || this.warningFit.fit(this.portrait ? 25 : 15, [textSlot(this.warning, rect)])));
     if (this.plate) {
-      const color = quote.cost !== undefined && state.gold < quote.cost ? '#ffb0a7' : enabled ? CLEAN.ink : CLEAN.subdued;
+      const short = quote.cost !== undefined && state.gold < quote.cost;
+      const color = this.paper ? short ? WOOD.inkRedDeep : enabled ? WOOD.ink : WOOD.inkLocked
+        : short ? '#ffb0a7' : enabled ? CLEAN.ink : CLEAN.subdued;
       const label = this.repair.labelObjects[0];
       if (label.style.color !== color) label.setColor(color);
     }
