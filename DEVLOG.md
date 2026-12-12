@@ -12464,3 +12464,23 @@ tests; the upright height is now a measured balance (63 to 67 degrees) noted
 in the code. Level 34's Quartering chip reaches 44 px upright at 390 x 844 but
 only 34.9 px at 390 x 664 (pinned). The six Classic cases of the gate plate
 over the second road stay expected failures: the fix here is the 3D look's.
+## 2026-12-11: citadel tiers, level 34's Classic price on Linux (PR 86 CI)
+
+- CI's phone shard failed "Act Three and Old Keep screens fit 390x664 / 390x844,
+  wide" at level 34: "Pay / 80" was outside its `wallSite` box. Upright, the
+  Classic chip on (19, 6) is a cell wide (35 units, 19.5 CSS px at 390x664) and
+  takes no taps to its left (open ground there), so its box's left edge is the
+  chip's. At 17 px the label measured 32 units on macOS and 34 with the test's
+  1.06 widening: 0.5 units (0.3 CSS px) to spare each side. Linux's wider glyphs
+  used that up. Measured locally: at 1.12 times the width the label is 0.5 units
+  over the edge, at 1.2 times 2 units.
+- Fix (`src/game/ui/siegeControls.ts`): the Classic tier chip measures its price
+  when it is made and widens across the wall, over the wall's faces where no
+  tower stands (the new interface's T3 rule), until the price has the 2 CSS px
+  device gutter each side; if it still does not fit, the price shrinks, never
+  under 9 CSS px. Only level 34 upright changes: its chip is about 5 units wider
+  and the price keeps 4 units each side up to 2.5 times the width. Landscape
+  (16 units each side) and the 3D look's chip are unchanged.
+- Test (`e2e/citadel-two-phone.spec.ts`): the price stays in the drawn chip with
+  2 CSS px each side at this platform's wide factor, 1.25 and 1.6 times, at
+  390x664 and 390x844. Without the fix all six fail on macOS (0 to -5.7 CSS px).
