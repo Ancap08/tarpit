@@ -10,6 +10,7 @@ import { deltaE } from '../contrast';
 import { contrastRatio, luminance, TIER_BRAZIERS, TIER_LOOKS, TIER_STREAMS } from './tierLook';
 import { kindAt } from './tierPaint';
 import { tierView } from './tiers';
+import { SPOT_MARK, TIER_SPOT_MARK } from '../../ui/spotMarks';
 
 const IDS: readonly TierMapId[] = ['citadel2', 'citadel3', 'citadel4', 'citadel5'];
 /**
@@ -84,4 +85,19 @@ describe('step F3: what moves on each tier', () => {
       for (const x of braziers) for (const spot of board.wallSpots) expect(Math.abs(x - (spot.col + 0.5) * 32), `brazier at ${x}`).toBeGreaterThan(24);
     });
   }
+
+  // F4: the tower-spot marks on the tiers in 3D are solid: their dark edge or their light line stands at least 3:1 from
+  // every tone of the turf and the yard's paving on every tier (the snow of level 34, the dark terraces of 33).
+  it('F4: the tiers\' tower-spot marks are solid and one of their two tones stands 3:1 from every ground', () => {
+    const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+    expect([TIER_SPOT_MARK.edge.alpha, TIER_SPOT_MARK.line.alpha]).toEqual([1, 1]);
+    expect(TIER_SPOT_MARK.edge.width).toBeGreaterThan(SPOT_MARK.edge.width);
+    for (const id of IDS) {
+      const look = TIER_LOOKS[id];
+      for (const ground of [...look.turf, look.paving]) {
+        const best = Math.max(contrastRatio(hex(TIER_SPOT_MARK.edge.color), ground), contrastRatio(hex(TIER_SPOT_MARK.line.color), ground));
+        expect(best, `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
 });

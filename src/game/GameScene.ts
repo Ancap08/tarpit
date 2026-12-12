@@ -120,6 +120,7 @@
 // already recorded this game goes to the high score store (highScore.ts),
 // which keeps it if it beats the stored best for this map and level.
 
+import { SPOT_MARK, TIER_SPOT_MARK } from './ui/spotMarks';
 import Phaser from 'phaser';
 import { KEEP_FIRST_LEVEL } from '../sim/keepLevels';
 import { actThreeEnabled } from './keep/switch';
@@ -885,11 +886,12 @@ export class GameScene extends Phaser.Scene {
       const square = { x: 0, y: 0, width: 24, height: 24 };
       const spots = plate.begin(square);
       const points = roundPoints({ x: 2, y: 2, width: 20, height: 20 }, 5);
-      // A translucent centre and two-tone edge read on both bright grass and dusk.
-      spots.fillStyle(CLEAN.ground, .24).fillPoints(points, true);
-      spots.lineStyle(3.8, CLEAN.ground, .74).strokePoints(points, true);
-      spots.lineStyle(2.1, 0xd5f6dd, .95).strokePoints(points, true);
-      spots.fillStyle(0xd5f6dd, .95).fillCircle(12, 12, 1.7);
+      // A translucent centre and two-tone edge read on both bright grass and dusk; solid on the tiers in 3D (F4).
+      const mark = this.look3d && isTierBoard(this.state.map.id) ? TIER_SPOT_MARK : SPOT_MARK;
+      spots.fillStyle(mark.fill.color, mark.fill.alpha).fillPoints(points, true);
+      spots.lineStyle(mark.edge.width, mark.edge.color, mark.edge.alpha).strokePoints(points, true);
+      spots.lineStyle(mark.line.width, mark.line.color, mark.line.alpha).strokePoints(points, true);
+      spots.fillStyle(mark.line.color, mark.line.alpha).fillCircle(12, 12, 1.7);
       plate.finish();
       plate.image.setVisible(false);
       const sites = buildableCells(this.state.map);

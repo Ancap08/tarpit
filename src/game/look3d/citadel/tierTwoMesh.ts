@@ -81,21 +81,37 @@ export function tierTwoGround(tier: TierRelief = TIER_TWO, painted?: THREE.Textu
   return mesh;
 }
 
-/** Each wall spot outlined on its bastion's top, as level 31's cells are (mesh.ts cellOutlines). */
+/**
+ * Each wall spot outlined on its bastion's top, as level 31's cells are (mesh.ts cellOutlines). F4: a dark ring 4 units
+ * wide with a light line along its inside, both opaque, so the spot reads on a pale stone (levels 32, 34 and 35) and
+ * on the night tiers' dark terraces (33, 34) alike; it was one white line at half opacity, which measured 16 to 22
+ * CIE76 against the bastion top in drawn pixels (e2e/look3d-citadel-finish.spec.ts).
+ */
 export function wallSpotOutlines(tier: TierRelief = TIER_TWO): THREE.Mesh {
-  const pos: number[] = [];
-  const quad = (x0: number, y0: number, x1: number, y1: number, h: number) => pos.push(x0, h, y0, x1, h, y0, x1, h, y1, x0, h, y0, x1, h, y1, x0, h, y1);
-  for (const cell of tier.board.wallSpots) {
-    const x = cell.col * CELL + 3, y = cell.row * CELL + 3, s = CELL - 6, h = tier.bastion.top + 0.8, w = 2;
-    quad(x, y, x + s, y + w, h);
-    quad(x, y + s - w, x + s, y + s, h);
-    quad(x, y, x + w, y + s, h);
-    quad(x + s - w, y, x + s, y + s, h);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+  const ring = (inset: number, w: number, lift: number) => {
+    const pos: number[] = [];
+    const quad = (x0: number, y0: number, x1: number, y1: number, h: number) => pos.push(x0, h, y0, x1, h, y0, x1, h, y1, x0, h, y0, x1, h, y1, x0, h, y1);
+    for (const cell of tier.board.wallSpots) {
+      const x = cell.col * CELL + inset, y = cell.row * CELL + inset, s = CELL - 2 * inset, h = tier.bastion.top + lift;
+      quad(x, y, x + s, y + w, h);
+      quad(x, y + s - w, x + s, y + s, h);
+      quad(x, y + w, x + w, y + s - w, h);
+      quad(x + s - w, y + w, x + s, y + s - w, h);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    return geometry;
+  };
+  const material = (color: number) => new THREE.MeshBasicMaterial({ color, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const mesh = new THREE.Mesh(ring(2, 4, 0.8), material(SPOT_INK));
   mesh.renderOrder = 2;
+  const line = new THREE.Mesh(ring(5, 1.5, 0.85), material(SPOT_LINE));
+  line.renderOrder = 3;
+  mesh.add(line);
   mesh.name = 'citadel-cells';
   return mesh;
 }
+
+/** The wall spots' outline (F4): a dark ink ring and the light line inside it. */
+export const SPOT_INK = 0x14181f;
+export const SPOT_LINE = 0xf4f1e6;
