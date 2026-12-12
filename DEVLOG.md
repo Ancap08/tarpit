@@ -12535,3 +12535,42 @@ deeper lawn and a less bright sand fixed it; a brighter crown made it worse.
 The first gate piers rose 30 px over the walk and hid the yard's road 72 to 80
 px past the gate from the south on levels 33 and 34 (the yard spec's hidden
 check caught it); they now rise 12. `npm run sim` is unchanged.
+
+## 2026-12-11: citadel finishing batch, step F3 (water, fire and siege sounds on the tiers)
+
+- Level 31's water, glow and spray on the upper tiers (`tierAmbience.ts`, from
+  `ambience.ts`'s pictures, flame shader and coverage count, now exported; level
+  31's own code path is unchanged). Levels 32 and 33 have a stream down their
+  ravine with foam on both banks, a fall from a culvert or the berm's bank, and
+  spray at its foot; every tier has flames in its four braziers on the walk and
+  their glow on the walk and the wall's face. Levels 34 and 35 have no water.
+  The light setting sheds the spray, the speed gauge's steps the foam's motion
+  and the flicker, and `?fxoff=` leaves groups out, on every tier as on 31.
+- Siege sounds on every citadel tier, levels 31 to 35 (`GameScene.ts`, where
+  `SiegeAudio` is made): the drum in a wave, the creak as the gate is worn a
+  stage, the bell when it falls, the ram's roll and knock, the hammer of a
+  repair, the pillow window's thump; the same cues and recipes as the Old Keep.
+  Level 35 had none since the Old Keep's board went; level 31 gains them all.
+- Tests: `e2e/citadel-sound.spec.ts` (each cue heard on its event on a tier
+  level and asked for but not heard with the mute on; the drum on each of 31 to
+  35; the mute held through a lost level's result and back to the map; all 11
+  fail with the hook reverted). `e2e/siege-sound.spec.ts`'s ending test still
+  holds the mute through level 35's ending. `e2e/citadel-five.spec.ts` now
+  expects the siege drum on level 35 where it pinned its absence.
+  `e2e/look3d-citadel-finish.spec.ts` (water and fire present or absent per tier,
+  the spray shed on light, nothing drawn under `?fxoff=all`) and
+  `tierLook.test.ts` (each stream runs down its own board's ravine; braziers
+  clear of the passage and the wall spots).
+- Frame time, busy wave on the phone layout upright (median / p95 ms, full then
+  light), with the frame-rate cap off: level 31 4.9 / 10.2 and 2.9 / 3.3; levels
+  32 to 35 3.7 to 4.0 / 10.7 to 11.2 and 2.1 to 2.4 / 2.5 to 2.9. Capped, the
+  medians are 11.1 to 12.5 for every level, 31 included, run to run.
+- After stills and the three sheets: `docs/review/citadel-finish/f2/`, from this
+  commit's build.
+
+What went wrong: the first `?fxoff=all` test expected the flame count to drop
+to 0, but level 31's state() reports what was built, not what is drawn; the
+test now reads the drawn coverage, as level 31's does. The first repair cue
+test started a wave, and Repair is only offered between waves. The tiers first
+drew 140 margin pines (up to 518 thousand triangles); 90 keep the margins
+dressed and bring the medians under level 31's.

@@ -5,9 +5,11 @@
 // tier's own board, fire on the wall's walk clear of the gate's passage. The drawn result is measured in the
 // browser (e2e/look3d-citadel-finish.spec.ts, e2e/look3d-citadel-two-yard.spec.ts).
 import { describe, expect, it } from 'vitest';
-import type { TierMapId } from '../../../sim';
+import { TIER_BOARDS, type TierMapId } from '../../../sim';
 import { deltaE } from '../contrast';
-import { contrastRatio, luminance, TIER_LOOKS } from './tierLook';
+import { contrastRatio, luminance, TIER_BRAZIERS, TIER_LOOKS, TIER_STREAMS } from './tierLook';
+import { kindAt } from './tierPaint';
+import { tierView } from './tiers';
 
 const IDS: readonly TierMapId[] = ['citadel2', 'citadel3', 'citadel4', 'citadel5'];
 /**
@@ -60,4 +62,23 @@ describe('step F2: the tiers\' looks', () => {
     // Greyer than the west road's tan (the strip of turf between them is drawn too: tierPaint.ts TIER_ROAD_STRIPS).
     expect(deltaE(rgb(look.otherRoad.earth), rgb(look.road.earth))).toBeGreaterThanOrEqual(12);
   });
+});
+
+describe('step F3: what moves on each tier', () => {
+  for (const id of IDS) {
+    const look = TIER_LOOKS[id], stream = TIER_STREAMS[id], tier = tierView(id), board = TIER_BOARDS[id];
+    it(`${id}: ${look.water ? 'a stream down its own ravine' : 'no water'}; ${look.fire ? 'braziers on the walk' : 'no fire'}`, () => {
+      expect(!!stream).toBe(look.water);
+      if (stream) {
+        // Down the middle of the stream, from its lip south, the board's ground is a ravine (the paint's own reading).
+        for (let y = stream.lip + 40; y < 1000; y += 80) expect(kindAt(tier, (stream.x0 + stream.x1) / 2, y, 0), `y ${y}`).toBe('ravine');
+      }
+      expect(look.fire).toBe(true);
+      const braziers = TIER_BRAZIERS[id];
+      expect(braziers.length).toBeGreaterThanOrEqual(4);
+      for (const x of braziers) expect(x < tier.wall.passage[0] - 16 || x > tier.wall.passage[1] + 16, `brazier at ${x} beside the passage`).toBe(true);
+      // None on a wall spot (where a tower stands).
+      for (const x of braziers) for (const spot of board.wallSpots) expect(Math.abs(x - (spot.col + 0.5) * 32), `brazier at ${x}`).toBeGreaterThan(24);
+    });
+  }
 });

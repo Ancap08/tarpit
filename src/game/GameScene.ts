@@ -798,7 +798,10 @@ export class GameScene extends Phaser.Scene {
     this.recordedCleared = resume?.recordedCleared ?? 0;
     this.speed = 1;
     this.clock = resume?.clock ?? new GameClock();
-    this.siegeAudio = this.siegeScreens && this.autoTick ? resume?.siegeAudio ?? new SiegeAudio(true, true) : undefined;
+    // The siege sounds (drum, creak, bell, ram, the gate's repair, the pillow windows) on the Old Keep's siege screens and, from the
+    // citadel finishing batch (step F3), on every citadel tier (levels 31 to 35), with the same cues.
+    const siegeSounds = this.siegeScreens || (isCitadelBoard(this.state.map.id) && !!this.state.gate);
+    this.siegeAudio = siegeSounds && this.autoTick ? resume?.siegeAudio ?? new SiegeAudio(true, true) : undefined;
     this.shots = new ShotEffects();
     const placeFieldLabel = (label: Phaser.GameObjects.Text) => this.siegeView?.fieldOnly(label);
     this.specialFx = new SpecialEffects(this, isTestMode(), this.layout, !!this.paintedAssets,

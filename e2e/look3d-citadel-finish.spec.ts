@@ -18,6 +18,10 @@ const VIEW = `window.__tarpit.game.scene.getScene('game').view3d`;
 const UPRIGHT = { width: 390, height: 844 };
 /** The least median colour difference between a road outside the wall and the ground beside it. */
 const ROAD_FLOOR = 30;
+/** What each tier has: a stream (water, foam, fall, spray) and fire (flames and their glow). */
+const HAS: Record<32 | 33 | 34 | 35, { water: boolean; fire: boolean }> = {
+  32: { water: true, fire: true }, 33: { water: true, fire: true }, 34: { water: false, fire: true }, 35: { water: false, fire: true },
+};
 
 async function open3d(page: Page, tier: TierCase, query = ''): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('tarpit.look', '3d'));
@@ -75,6 +79,52 @@ for (const id of [32, 33, 34, 35] as const) {
         expect(c.samples, `${road}: samples`).toBeGreaterThanOrEqual(10);
         expect(c.median, `${road}: road against the ground`).toBeGreaterThanOrEqual(ROAD_FLOOR);
       }
+    });
+
+    test(`F3: water ${HAS[id].water ? 'and' : 'absent,'} fire present; light sheds the spray; ?fxoff=all leaves all of it out`, async ({ page }) => {
+      await open3d(page, tier);
+      type Ambience = { water: number; fall: number; foam: number; spray: number; flames: number; patches: number; flicker: boolean; shed: string[]; off: string[] };
+      const ambience = () => page.evaluate(() => (window.__tarpit!.look3d!() as unknown as { ambience: Ambience | null }).ambience);
+      const cover = () => page.evaluate(`${VIEW}.ambienceCoverage()`) as Promise<Record<string, { fragments: number }>>;
+      const full = (await ambience())!;
+      expect(full).not.toBeNull();
+      expect(full.shed).toEqual([]);
+      expect(full.off).toEqual([]);
+      // Fire: flames on the wall's braziers, flickering, and their glow on the stone.
+      expect(full.flames).toBeGreaterThanOrEqual(4);
+      expect(full.patches).toBeGreaterThanOrEqual(full.flames);
+      expect(full.flicker).toBe(true);
+      const c = await cover();
+      expect(c.flames.fragments).toBeGreaterThan(0);
+      // Water: the stream flows and its fall runs and sprays (in sim ticks); absent on a tier without one.
+      await api(page, t => t.step(60));
+      const later = (await ambience())!;
+      if (HAS[id].water) {
+        expect(full.spray).toBeGreaterThan(0);
+        expect(later.water).toBeGreaterThan(full.water);
+        expect(later.fall).toBeGreaterThan(full.fall);
+        expect(later.foam).toBeGreaterThan(full.foam);
+        for (const g of ['stream', 'fall', 'foam'] as const) expect(c[g].fragments, g).toBeGreaterThan(0);
+      } else {
+        expect(full.spray).toBe(0);
+        expect(later).toMatchObject({ water: 0, fall: 0, foam: 0, spray: 0 });
+        for (const g of ['stream', 'fall', 'foam', 'spray'] as const) expect(c[g].fragments, g).toBe(0);
+      }
+      // The light setting sheds the spray first, as on level 31; the flames stay.
+      await page.evaluate(`${VIEW}.setQuality('light')`);
+      await api(page, t => t.step(0));
+      expect(await ambience()).toMatchObject({ spray: 0, flames: full.flames, shed: ['spray'] });
+    });
+
+    test('F3: ?fxoff=all leaves the water, the glow and the spray out', async ({ page }) => {
+      await open3d(page, tier, '&fxoff=all');
+      const off = (await page.evaluate(() => (window.__tarpit!.look3d!() as unknown as { ambience: { flames: number; patches: number; spray: number; off: string[] } }).ambience))!;
+      // As on level 31 the counts are what the tier built (state()); what is drawn is the coverage below: nothing.
+      expect(off.spray).toBe(0);
+      expect(off.flames).toBeGreaterThanOrEqual(4);
+      expect([...off.off].sort()).toEqual(['fall', 'flames', 'foam', 'patches', 'spray', 'stream']);
+      const c = await page.evaluate(`${VIEW}.ambienceCoverage()`) as Record<string, { fragments: number }>;
+      for (const g of ['stream', 'fall', 'foam', 'spray', 'flames', 'patches']) expect(c[g].fragments, g).toBe(0);
     });
   });
 }
