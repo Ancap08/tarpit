@@ -467,3 +467,72 @@ test('review stills: the gate whole, broken and fallen, close up', async ({ page
   await shot('gate-3-fallen');
   await finishDrawing(page);
 });
+
+// Citadel finishing batch F4, level 31's open items in the 3D look: the gate's damage stages, a Repair pressed by tap
+// and what the picture does with it, and both result screens over the 3D board, upright on a phone.
+test.describe('level 31 in the 3D look: gate damage, Repair and the result screens (F4)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  type Stage = { stage: number; hp: number; gold: number; bought: boolean };
+  const gateNow = (page: Page) => page.evaluate(() => {
+    const t = window.__tarpit!, s = t.state!();
+    t.step!(0);
+    return { stage: (t.look3d!() as unknown as View).gate!.stage, hp: s.gate!.hp, gold: s.gold, bought: !!s.boughtRepair };
+  }) as Promise<Stage>;
+
+  test('the gate is drawn worn and broken by its health, and a tapped Repair mends it in the picture', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watch(page);
+    await openCitadel3d(page, true);
+    expect((await gateNow(page)).stage).toBe(0);
+    const max = await api(page, t => t.state().gate!.maxHp);
+    // Worn, then broken, as the health falls; the rules' health is what the picture follows.
+    await api(page, t => { t.state().gate!.hp = Math.floor(t.state().gate!.maxHp * 0.6); });
+    expect((await gateNow(page)).stage).toBe(1);
+    await api(page, t => { t.state().gate!.hp = Math.floor(t.state().gate!.maxHp * 0.3); });
+    const broken = await gateNow(page);
+    expect(broken.stage).toBe(2);
+    // Repair by tap, between waves, with the gold for it.
+    await api(page, t => { t.state().gold = 500; });
+    await press(page, 'repair', true);
+    const mended = await gateNow(page);
+    const { repairHp, repairCost } = await api(page, t => t.state().level!.gate!);
+    expect(mended.hp).toBe(Math.min(max, broken.hp + repairHp));
+    expect(mended.gold).toBe(500 - repairCost);
+    expect(mended.bought).toBe(true);
+    expect(mended.stage, 'the picture steps back from broken').toBeLessThan(2);
+    // Too little gold: Repair is refused and nothing changes.
+    await api(page, t => { const s = t.state(); s.gate!.hp = Math.floor(s.gate!.maxHp * 0.3); s.gold = s.level!.gate!.repairCost - 1; });
+    const before = await gateNow(page);
+    await press(page, 'repair', true);
+    expect(await gateNow(page)).toEqual(before);
+    expect(errors).toEqual([]);
+  });
+
+  for (const outcome of ['won', 'lost'] as const) {
+    test(`the ${outcome === 'won' ? 'win' : 'loss'} screen shows over the 3D board with its stars`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const errors = watch(page);
+      await openCitadel3d(page, true);
+      const frames = (await view(page)).frames;
+      await page.evaluate((outcome) => {
+        const t = window.__tarpit!, s = t.state!();
+        if (outcome === 'won') {
+          // The last wave cleared with the gate standing and every life kept: three stars.
+          s.wave = s.level!.waves.length;
+          s.phase = 'won';
+        } else {
+          s.lives = 0;
+          s.phase = 'lost';
+        }
+        t.step!(0);
+      }, outcome);
+      await page.waitForFunction(() => window.__tarpit!.screen!() === 'result' && !!window.__tarpit!.uiRects().menu, undefined, { timeout: 30_000 });
+      const stars = await page.evaluate(() => window.__tarpit!.campaignLabels!().filter(l => / of \d stars$/.test(l.text)).map(l => l.text));
+      // A loss shows no star row.
+      expect(stars).toEqual(outcome === 'won' ? ['3 of 3 stars'] : []);
+      // The board is still drawn under the result.
+      await page.waitForFunction((n) => ((window.__tarpit!.look3d!() as unknown as View).frames ?? 0) > n, frames, { timeout: 30_000 });
+      expect(errors).toEqual([]);
+    });
+  }
+});
