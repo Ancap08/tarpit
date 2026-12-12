@@ -367,6 +367,31 @@ function siegeRamp(ctx: CanvasRenderingContext2D, tier: TierRelief): void {
   ctx.fillRect(x0, y1 - 0.8, x1 - x0, 2);
 }
 
+/**
+ * F4: seen from above (upright) level 35's ramp read as a flat plank deck. The climb is shaded from dark at its foot
+ * to light at its head, and both long sides fall into shadow, so it reads as a slope rising to the gate.
+ */
+function siegeRampShade(ctx: CanvasRenderingContext2D, tier: TierRelief): void {
+  const siege = tier.board.siegeRamp;
+  if (!siege) return;
+  const xs = siege.ramp.poly.map((p) => p.x), ys = siege.ramp.poly.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const [low, high] = siege.ramp.h0 <= siege.ramp.h1 ? [siege.ramp.from, siege.ramp.to] : [siege.ramp.to, siege.ramp.from];
+  const climb = ctx.createLinearGradient(low.x, low.y, high.x, high.y);
+  climb.addColorStop(0, 'rgba(18, 10, 4, 0.5)');
+  climb.addColorStop(0.55, 'rgba(18, 10, 4, 0.12)');
+  climb.addColorStop(1, 'rgba(255, 236, 200, 0.22)');
+  ctx.fillStyle = climb;
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  for (const [from, to] of [[y0, y0 + 7], [y1, y1 - 9]] as const) {
+    const side = ctx.createLinearGradient(0, from, 0, to);
+    side.addColorStop(0, 'rgba(14, 8, 3, 0.55)');
+    side.addColorStop(1, 'rgba(14, 8, 3, 0)');
+    ctx.fillStyle = side;
+    ctx.fillRect(x0, Math.min(from, to), x1 - x0, Math.abs(to - from));
+  }
+}
+
 /** The strip of kerb stones between two roads that climb side by side. */
 function roadStrips(ctx: CanvasRenderingContext2D, id: TierMapId, look: TierLook): void {
   const rand = mulberry(4210);
@@ -407,6 +432,8 @@ export function paintTierGround(id: TierMapId, tier: TierRelief): HTMLCanvasElem
     ctx.globalAlpha = 0.45;
     siegeRamp(ctx, tier);
     ctx.restore();
+    // Over the planks and the road alike: the slope's light and its side shadows.
+    siegeRampShade(ctx, tier);
   }
   roadStrips(ctx, id, look);
   treads(ctx, tier);
