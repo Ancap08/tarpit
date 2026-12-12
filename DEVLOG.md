@@ -12574,3 +12574,13 @@ test now reads the drawn coverage, as level 31's does. The first repair cue
 test started a wave, and Repair is only offered between waves. The tiers first
 drew 140 margin pines (up to 518 thousand triangles); 90 keep the margins
 dressed and bring the medians under level 31's.
+
+## 2026-12-11: citadel finishing batch, F2 follow-up (level 35's fallen gate)
+
+- The full browser run failed "level 35: the 3D gate shows whole, damaged and
+  fallen apart": with the gate fallen the passage's darkest channel read 74,
+  under the test's 90 (it tells the open passage from dark timber). The yard's
+  sand on levels 32 and 35 had been darkened to keep it from clipping under the
+  warm light, and its blue was 90 to 94. The sand now carries more blue
+  (`#D0A66C`, `#CEA270`); the tier gate spec and the yard spec pass (20 of 20),
+  and the stills of 32 and 35 and the sheets are retaken.
