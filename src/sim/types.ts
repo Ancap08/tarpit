@@ -420,6 +420,7 @@ export interface GameState {
   nextGuardId: number;
   /** The last special cast tick, preventing a second cast across an early call. */
   lastSpecialTick?: number;
+  salvage?: { wave: number; gun: Tower; until: number };
   /** Id for the next zone. */
   nextZoneId: number;
   /** Milestone 30: the gold cheat was used in this game (grantCheatGold). */

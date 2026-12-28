@@ -324,6 +324,12 @@ export function fireTowers(state: GameState): void {
   }
   const rate = (state.gate?.lastStandTicksLeft ?? 0) > 0 ? LAST_STAND_FIRE_RATE : 1;
   for (const tower of state.towers) if (!isFlooded(state, tower.cell)) towerStep(state, tower, enemies, positions, rate);
+  // Deck guns on the single-lane coast fire last. They never enter the
+  // player's tower inventory and cannot be sold, moved or upgraded.
+  const wreck = state.salvage;
+  if (wreck && wreck.wave === state.wave && state.tick < wreck.until) {
+    towerStep(state, wreck.gun, enemies, positions, rate);
+  }
 }
 
 export const PACK_SIZE = 8;

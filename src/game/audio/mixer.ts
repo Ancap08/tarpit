@@ -11,7 +11,9 @@
 //   or less: hit ticks, shots, impacts, deaths) share BUDGET_PER_S starts
 //   in any second. Past the budget, a busy sound still starts if it has not
 //   sounded for BEAT_MS, so every one stays audible at least once a beat:
-//   a dense wave reads as a texture, not a rattle. Other sounds ignore it.
+//   Small defeats can arrive in isolated clusters. Allow one separated
+//   follow-up per beat for those, still charged to the shared budget.
+//   Other sounds above the budget priority ignore it.
 // - Voice cap: at most MAX_VOICES sound at once. A new sound at the cap
 //   pushes out the live voice that ranks lowest (lowest priority, then
 //   quietest, then oldest) if that voice's priority is not above its own;
@@ -83,7 +85,11 @@ export class Mixer {
     const budgeted = priority <= BUDGET_PRIORITY;
     if (budgeted) {
       this.busy = this.busy.filter((t) => nowMs - t < 1000);
-      if (this.busy.length >= BUDGET_PER_S && last !== undefined && nowMs - last < BEAT_MS) return { action: 'thin' };
+      // A single mortar blast can clear two groups. Let the second group
+      // register even when continuing fire has filled the rolling budget.
+      // The recipe gap above and the ordinary voice cap still apply.
+      const perBeat = name === 'death.small' ? 2 : 1;
+      if (this.busy.length >= BUDGET_PER_S && recent.length >= perBeat) return { action: 'thin' };
     }
     const level = repeatLevel(recent.filter((t) => nowMs - t < RECENT_MS).length);
     const live = this.live(nowMs);
