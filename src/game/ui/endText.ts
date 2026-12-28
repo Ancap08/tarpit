@@ -37,7 +37,7 @@ export function campaignResultText(state: GameState, progress: CampaignProgress,
   const slots = won ? starSlots(stars) : '';
   const actClose = !won ? '' : levelId === ACT_ONE_LAST_LEVEL ? STORY_TEXT.firstActClose
     : levelId === ACT_TWO_LAST_LEVEL ? STORY_TEXT.secondActClose
-      // Without the switch Act Three is the last open act: its close would point at the hidden Old Keep, so the campaign ends as it did at level 20.
+      // Only a campaign continuing to the Citadel should announce the siege.
       : actFour && levelId === actLevels(3).at(-1)?.id ? STORY_TEXT.thirdActClose : '';
   const complete = won && levelId === campaignLevels(actFour).at(-1)?.id ? CAMPAIGN_END.complete : '';
   return {

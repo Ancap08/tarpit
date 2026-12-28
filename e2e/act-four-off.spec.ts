@@ -13,14 +13,14 @@ const save = {
   ) }),
   'tarpit.seenBroadsides': '["opening","secondAct"]',
   'tarpit.seenTips': '[20]',
-  'tarpit.seenSiegeBroadsides': '["thirdAct"]',
+  'tarpit.seenSiegeBroadsides': '["thirdAct","fourthAct"]',
   'tarpit.seenActThreeTips': '[21,22,23,24,25,26,27,28,29,30]',
 };
 const privateFile = /\/assets\/(keep|act3)\//;
-const stops = (first: number) => Array.from({ length: 10 }, (_, i) => 'title:stop:' + (i + first));
+const stops = (first: number) => Array.from({ length: first === 31 ? 5 : 10 }, (_, i) => 'title:stop:' + (i + first));
 
-// Milestone 73: Act Three is open to everyone; the Old Keep (Act Four) stays behind the switch.
-test('Act Four stays private across level 30 and service worker installation', async ({ page, context }, info) => {
+// An existing level-30 save advances under an installed worker, without owner privileges.
+test('Act Four opens after 30 without fetching siege assets at boot or changing stars', async ({ page, context }, info) => {
   const touch = info.project.name !== 'chromium';
   const requests: string[] = [];
   const errors: string[] = [];
@@ -61,8 +61,11 @@ test('Act Four stays private across level 30 and service worker installation', a
   client.on('DOMStorage.domStorageItemAdded', ({ key }) => { if (key === 'tarpit.campaign') campaignWrites.push(key); });
   const levelStops = async () => (await keys()).filter(key => key.startsWith('title:stop:'));
   await press(page, 'title:campaign', touch);
+  await expect.poll(levelStops).toEqual(stops(31));
+  expect(await keys()).not.toContain('title:stop:36');
+  await press(page, 'title:act:3', touch);
   await expect.poll(levelStops).toEqual(stops(21));
-  expect((await keys()).filter(key => key.startsWith('title:act'))).toEqual(['title:act:1', 'title:act:2', 'title:act:3']);
+  expect((await keys()).filter(key => key.startsWith('title:act'))).toEqual(['title:act:1', 'title:act:2', 'title:act:3', 'title:act:4']);
   await press(page, 'title:act:2', touch);
   await expect.poll(levelStops).toEqual(stops(11));
   await press(page, 'title:act:3', touch);
@@ -83,32 +86,24 @@ test('Act Four stays private across level 30 and service worker installation', a
   });
   await expect.poll(() => page.evaluate(() =>
     (window.__tarpit!.game.scene.getScene('game') as GameScene).campaignResult(),
-  )).toMatchObject({ levelId: 30, complete: CAMPAIGN_END.complete, actClose: '', nextId: null });
-  expect(await visibleTexts(page)).toContain(CAMPAIGN_END.complete);
-  expect(await visibleTexts(page)).not.toContain(STORY_TEXT.thirdActClose);
-  expect(await keys()).not.toContain('nextLevel');
+  )).toMatchObject({ levelId: 30, complete: '', actClose: STORY_TEXT.thirdActClose, nextId: 31 });
+  expect(await visibleTexts(page)).not.toContain(CAMPAIGN_END.complete);
+  expect(await visibleTexts(page)).toContain(STORY_TEXT.thirdActClose);
+  expect(await keys()).toContain('nextLevel');
   expect(await saved()).toEqual(save);
   await press(page, 'menu', touch);
-  await page.waitForFunction(() => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()['title:continue']);
-  const ending = await page.evaluate(() =>
-    window.__tarpit!.game.scene.getScene('title').children.list
-      .filter(child => child.type === 'Text').map(child => (child as Phaser.GameObjects.Text).text),
-  );
-  expect(ending).toContain(STORY_TEXT.ending);
-  expect(ending).not.toContain(STORY_TEXT.siegeEnding);
-  await press(page, 'title:continue', touch);
-  await expect.poll(levelStops).toEqual(stops(21));
+  await expect.poll(levelStops).toEqual(stops(31));
   await press(page, 'title:back', touch);
   await waitForFirstScreen(page, { showTips: true, showStory: true });
 
   await expectOwnerOff();
   expect(campaignWrites).toEqual([]);
-  expect(await saved()).toEqual({ ...save, 'tarpit.seenBroadsides': '["opening","secondAct","ending"]' });
+  expect(await saved()).toEqual(save);
   const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async name =>
     (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname),
   ))).flat());
   expect(cached.length).toBeGreaterThan(0);
   expect(cached.filter(path => privateFile.test(path))).toEqual([]);
-  expect(requests, 'private files requested through level 20 and back').toEqual([]);
+  expect(requests, 'private files requested through level 30 and back').toEqual([]);
   expect(errors).toEqual([]);
 });

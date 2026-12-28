@@ -59,28 +59,31 @@ test('a save written with Act Three on loads and keeps everything with the switc
   expect(withSwitchOn['tarpit.campaign']).toBe(written['tarpit.campaign']);
   expect(withSwitchOn['tarpit.seenSiegeBroadsides']).toContain('fourthAct');
 
-  // The state every real player is in: switch off, save from a switch-on visit.
+  // A player returning without the old switch resumes on the first unfinished tier.
   await page.goto('/?test=1');
   await waitForFirstScreen(page, { showStory: true });
   await press(page, 'title:campaign');
-  await onScreen(page, 'thirdAct'); // Milestone 73: Act Three is public, so its broadside is still to be seen
+  await onScreen(page, 'levelMap');
+  expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(keepId(3));
+  await press(page, 'title:act:3');
+  await onScreen(page, 'thirdAct');
   await press(page, 'title:continue');
   await onScreen(page, 'levelMap');
   const stops = await api(page, t => t.levelStops().map(s => [s.id, s.open, s.stars]));
   expect(stops.map(s => s[0])).toEqual(ACT_THREE_IDS);
   expect(stops.every(s => s[1])).toBe(true);
-  expect(await api(page, t => Object.keys(t.uiRects()).filter(key => key.startsWith('title:act')))).toEqual(['title:act:1', 'title:act:2', 'title:act:3']);
+  expect(await api(page, t => Object.keys(t.uiRects()).filter(key => key.startsWith('title:act')))).toEqual(['title:act:1', 'title:act:2', 'title:act:3', 'title:act:4']);
   expect(stops.map(s => s[2])).toEqual([3, 2, 1, 3, 3, 1, 2, 3, 1, 1]);
-  // Replay level 30 through the real route: the old ending is the close, and the Keep's stars stay in the save.
+  // Replay level 30 through the real route: the siege follows, and the Keep's stars stay in the save.
   await press(page, 'title:stop:30');
   await onScreen(page, 'levelCard');
   await press(page, 'title:play');
   await onScreen(page, 'game');
   await win(page);
   const result = await api(page, t => t.campaignResult());
-  expect(result?.actClose).toBe('');
-  expect(result?.nextId).toBeNull();
-  expect(result?.complete).not.toBe('');
+  expect(result?.actClose).toBe(STORY_TEXT.thirdActClose);
+  expect(result?.nextId).toBe(keepId(1));
+  expect(result?.complete).toBe('');
   const after = await storage(page);
   // The switch-off visit shows Act Three's broadside, so that record gains one entry; every other record is as it was.
   for (const key of Object.keys(withSwitchOn).filter(key => !['tarpit.campaign', 'tarpit.seenSiegeBroadsides'].includes(key))) expect(after[key], key).toBe(withSwitchOn[key]);

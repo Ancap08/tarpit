@@ -74,7 +74,7 @@ import { MuteButton } from './ui/muteButton';
 import { LOOKS, LookStore, paintedDensity, type Look } from './skin/look';
 import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import { duringKeepLoad } from './keep/status';
-import { actThreeEnabled, keepSelection, tierSelection } from './keep/switch';
+import { PUBLIC_ACT_FOUR, actThreeEnabled, keepSelection, tierSelection } from './keep/switch';
 import { look3dChosen, look3dRequested, playsIn3d } from './look3d/switch';
 import { prefetch3dAfterTitle } from '../sw/prefetch3d';
 import { ownerMode } from './ownerMode';
@@ -223,7 +223,8 @@ export class TitleScene extends Phaser.Scene {
   private muteButton: MuteButton | null = null;
   private bestLine: Phaser.GameObjects.Text | null = null;
   private starting = false;
-  private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
+  private readonly actFour = PUBLIC_ACT_FOUR;
+  private readonly keepReview = actThreeEnabled(window.location.search, ownerMode);
   private enterKeep = keepSelection(window.location.search);
   /** Steps T1 and T2 of the citadel's tiers: ?keep=32 to ?keep=34 open the level on its own board. */
   private enterTier = tierSelection(window.location.search);
@@ -239,7 +240,7 @@ export class TitleScene extends Phaser.Scene {
   /** Enemy sprite sheets load once at boot, so GameScene (and its restarts) start with them. */
   preload(): void {
     loadEnemySheets(this);
-    if (this.actFour || newInterface() && this.enterKeep?.level) {
+    if (this.keepReview || this.card || this.page === 'siegeEnding' || newInterface() && this.enterKeep?.level) {
       const level = this.enterKeep?.level ?? this.card;
       loadSiegeActors(this, this.page === 'siegeEnding' || !!(level?.windows?.length || level?.wallSiteTax));
       if (this.page === 'levelCard' && this.card?.map === 'keep') loadKeepThumbnails(this);
@@ -419,7 +420,7 @@ export class TitleScene extends Phaser.Scene {
     if (this.page === 'levelMap') {
       const progress = campaignProgress.table();
       this.mapStops = campaignStops(portrait, progress, this.act, this.actFour, ownerMode ? campaignProgress.table(true) : undefined);
-      // Three acts are open to everyone; the switch adds the fourth.
+      // Each act remains locked until the previous one is complete.
       const lastAct: CampaignAct = this.actFour ? 4 : 3;
       const lastOf = (act: CampaignAct) => actLevels(act).at(-1)!.id;
       const actOpen = (act: CampaignAct) => act === 1 ||
@@ -785,7 +786,7 @@ export class TitleScene extends Phaser.Scene {
 
   private async startKeep(level?: LevelDef, campaignKeep = false): Promise<void> {
     const density = paintedDensity(this.game.canvas.getBoundingClientRect().width / this.scale.gameSize.width, window.devicePixelRatio);
-    const siege = this.actFour || newInterface() ? level : undefined;
+    const siege = this.keepReview || newInterface() ? level : undefined;
     const sharp = newInterface();
     if (siege || sharp) releasePaintedTextures(this.textures);
     const data = await duringKeepLoad(async (signal, update) => {
@@ -800,7 +801,7 @@ export class TitleScene extends Phaser.Scene {
           const keepAssets = await keep.loadKeep(this.game, currentLayout().turned, signal, fraction => {
             plates = fraction;
             progress();
-          }, level, this.actFour || !!siege, sharp);
+          }, level, this.keepReview || !!siege, sharp);
           if (signal.aborted) {
             keepAssets.release();
             signal.throwIfAborted();

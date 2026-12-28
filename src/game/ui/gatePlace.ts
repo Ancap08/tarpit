@@ -10,6 +10,8 @@ import { CELL, type Cell, type Point, type Rect } from '../../sim';
 import { CLEAN_SIEGE_PHONE_HEADER } from '../layout';
 
 export interface GateSizes {
+  /** In flat portrait the centered map leaves a margin on both sides of the canvas. */
+  portraitWidth?: number;
   /** The plate's top-left corner when nothing is in the way. */
   left: number;
   top: number;
@@ -27,6 +29,7 @@ export function gateSizes(layout: { turned: boolean; map: Rect }, clean: boolean
   const portrait = layout.turned;
   const height = clean ? portrait ? 96 : 63 : portrait ? siege ? 68 : 60 : 62;
   return {
+    portraitWidth: clean && portrait ? layout.map.x * 2 + layout.map.width : undefined,
     top: (clean && portrait ? CLEAN_SIEGE_PHONE_HEADER : layout.map.y) + (clean ? 10 : portrait ? siege ? 68 : 58 : 8),
     width: clean ? portrait ? 250 : 222 : portrait ? 214 : 196,
     height,
@@ -64,6 +67,7 @@ export interface GateLayout {
 const END_CLEAR = 24;
 /** Space kept between the pair and what it avoids. */
 const MARGIN = 4;
+const ROAD_CLEAR = 18;
 
 const overlaps = (a: Rect, b: Rect, m = 0) =>
   a.x < b.x + b.width + m && b.x < a.x + a.width + m && a.y < b.y + b.height + m && b.y < a.y + a.height + m;
@@ -74,7 +78,7 @@ export interface GatePlacement {
   /**
    * Which place was taken: 0 to 3 Repair beside the plate, at the top left (the
    * usual place), bottom left, top right and bottom right; 4 to 7 Repair under
-   * the plate, in the same corners; -1 when none was clear (the usual one is used).
+   * the plate, in the same corners; 8 along the lower edge in portrait; -1 when none was clear (the usual one is used).
    */
   corner: number;
 }
@@ -111,7 +115,7 @@ export function gateObstacles(layout: GateLayout, avoid: GateAvoid, road = false
   if (road && avoid.road) for (const path of [avoid.road, ...(avoid.otherRoads ?? [])]) {
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1], b = path[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 16);
-      for (let k = 0; k <= n; k++) around({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, 18);
+      for (let k = 0; k <= n; k++) around({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, ROAD_CLEAR);
     }
   }
   return out.concat(avoid.others ?? [], avoid.controls ?? []);
@@ -128,7 +132,29 @@ export function placeGate(layout: GateLayout, s: GateSizes, avoid?: GateAvoid): 
   for (const stacked of [false, true]) {
     const across = stacked ? Math.max(s.width, s.repairWidth) : s.width + s.gap + s.repairWidth;
     const right = m.x + m.width - inset - across;
-    places.push(pair(s, s.left, s.top, 0, stacked), pair(s, s.left, null, bottom, stacked), pair(s, right, s.top, 0, stacked), pair(s, right, null, bottom, stacked));
+    const upperRight = pair(s, right, s.top, 0, stacked);
+    // The King’s health spans the middle of the top edge during the wave. Repair is
+    // setup-only, so put it on the inside of this row and keep the gate at the edge.
+    if (!stacked && m.width > m.height && avoid.otherRoads?.length) {
+      upperRight.repair.x = right;
+      upperRight.plate.x = right + s.repairWidth + s.gap;
+    }
+    places.push(pair(s, s.left, s.top, 0, stacked), pair(s, s.left, null, bottom, stacked), upperRight, pair(s, right, null, bottom, stacked));
+  }
+  // In flat portrait a second road can enter at bottom left. Before giving up on the roads,
+  // try a shorter row against the right edge of the canvas. Keep the full touch height and
+  // check both controls together, even when Repair is hidden. 3D uses its projected corners.
+  const entry = avoid.otherRoads?.[0]?.[0];
+  if (s.portraitWidth && entry && !avoid.others?.length) {
+    const right = s.portraitWidth - s.left;
+    const mouth = layout.toScreen(entry);
+    const room = right - (mouth.x + ROAD_CLEAR + MARGIN) - s.gap;
+    const repairWidth = Math.min(s.repairWidth, room - 220);
+    const width = Math.min(s.width, room - repairWidth);
+    if (repairWidth >= 222) {
+      const x = right - width - s.gap - repairWidth;
+      places.push(pair({ ...s, width, repairWidth }, x, null, m.y + m.height - 2, false));
+    }
   }
   // First a place that also keeps the road clear; failing that, one clear of the cells and the road's ends.
   for (const avoiding of avoid.road ? [clear, blocked] : [blocked]) {

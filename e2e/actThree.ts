@@ -318,9 +318,9 @@ export function actThreeFit(viewports: { width: number; height: number }[], touc
 }
 
 export function actThreeFlow(touch: boolean) {
-  test('the act broadsides and campaign ending are each shown once on the new campaign route', async ({ page }) => {
+  test('the act broadsides and Citadel ending each appear once on the public campaign route', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/?test=1&act3=1');
+    await page.goto('/?test=1');
     await waitForFirstScreen(page, { showStory: true });
     await press(page, 'title:campaign', touch);
     await onScreen(page, 'opening');

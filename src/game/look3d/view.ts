@@ -218,6 +218,7 @@ interface EnemyFigure extends Clips {
   diedAt: number;
   seen: number;
   fresh: boolean;
+  lastWalkPose?: number;
   /** Where its health bar hangs, in canvas px. */
   bar: Point;
   /** Step F1: its place in the crowd at the gate, as drawn (crowd.ts); zero lag and turn when it is not in one. */
@@ -990,6 +991,7 @@ export class BoardView {
     figure.distance = figure.before = distance;
     figure.hitAt = figure.diedAt = NEVER;
     figure.fresh = true;
+    figure.lastWalkPose = undefined;
     figure.queued.lag = figure.queued.k = 0;
     this.place(figure, 0);
     this.enemies.set(id, figure);
@@ -1274,11 +1276,20 @@ export class BoardView {
       } else figure.root.rotation.y = figure.yaw;
       const flinch = (t - figure.hitAt) / kind.hitTicks;
       const hit = flinch >= 0 && flinch < 1 ? Math.sin(Math.PI * flinch) * 0.85 : 0;
-      const step = (distance + figure.id * 7.3) / (kind.stride * kind.scale);
-      scrub(figure, kind.clips.walk, step - Math.floor(step), 1 - hit);
-      scrub(figure, kind.clips.hit, Math.max(0, flinch), hit);
-      scrub(figure, kind.clips.fall, 0, 0);
-      figure.mixer.update(0);
+      // On a crowded low-detail board, alternate the walking skeletons.
+      // Always place every figure and bar. Sample hits immediately, update
+      // the first pose after recycling, and catch up on slow frames.
+      const thinWalk = this.quality === 'light' && state.enemies.length >= 20 &&
+        this.layout.relief && ((frame + figure.id) & 1) !== 0;
+      if (!thinWalk || flinch <= 1 || figure.lastWalkPose === undefined ||
+        t < figure.lastWalkPose || t - figure.lastWalkPose >= 4) {
+        const step = (distance + figure.id * 7.3) / (kind.stride * kind.scale);
+        scrub(figure, kind.clips.walk, step - Math.floor(step), 1 - hit);
+        scrub(figure, kind.clips.hit, Math.max(0, flinch), hit);
+        scrub(figure, kind.clips.fall, 0, 0);
+        figure.mixer.update(0);
+        figure.lastWalkPose = t;
+      }
       paint(figure.skins, enemyTint(t - figure.hitAt, isTarred(enemy), (enemy.burnTicksLeft ?? 0) > 0, t, figure.id, this.tint, this.fx.lit(figure.x, figure.y)));
       this.layout.camera.projectInto(figure.x, figure.y, ground + kind.altitude + kind.top * kind.scale, figure.bar);
     }
@@ -1683,6 +1694,12 @@ export class BoardView {
 
   /** One picture: graded (grade.ts) or plain. */
   private draw(): void {
+    // In dense low-detail sieges the contact patches follow every step.
+    // Reuse the preceding sun pass for one frame only. A resized or
+    // newly allocated shadow map must always be populated immediately.
+    const reuseSun = this.quality === 'light' && this.layout.relief && this.enemies.size >= 20 &&
+      this.sun.shadow.map !== null && (this.frames & 1) === 1;
+    this.renderer.shadowMap.autoUpdate = !reuseSun;
     if (this.graded) {
       // The grade draws several passes; the counts kept are all of them.
       this.renderer.info.reset();

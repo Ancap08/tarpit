@@ -211,7 +211,7 @@ export function campaignActSuite(touch: boolean, phone = false, phoneHeight?: nu
     await click('title:play');
     await onScreen(page, 'game');
     await finish(page);
-    // Milestone 73: level 20 closes Act Two and opens Act Three; the open campaign ends at level 30.
+    // Act transitions at both 20 and 30.
     expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 20, nextId: 21, actClose: STORY_TEXT.secondActClose, complete: '' });
     await checkSpacing(page);
     // Leaving by the map button lands on Act Three, whose broadside shows once.
@@ -223,16 +223,17 @@ export function campaignActSuite(touch: boolean, phone = false, phoneHeight?: nu
     await api(page, t => t.startLevel!(30));
     await onScreen(page, 'game');
     await finish(page);
-    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 30, nextId: null, complete: 'Campaign complete!' });
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 30, nextId: 31, actClose: STORY_TEXT.thirdActClose, complete: '' });
     await click('menu');
-    await onScreen(page, 'ending');
-    expect(await words(page)).toContain(STORY_TEXT.ending);
-    await review(page, info, 'level-30-ending');
-    await rotate(page, 'ending');
+    await onScreen(page, 'fourthAct');
+    expect(await words(page)).toContain(STORY_TEXT.fourthActNotice);
+    await review(page, info, 'level-30-citadel');
+    await rotate(page, 'fourthAct');
     await checkSpacing(page);
     await click('title:continue');
     await onScreen(page, 'levelMap');
-    expect(await api(page, t => t.levelStops().at(-1)?.id)).toBe(30);
+    expect(await api(page, t => t.levelStops().at(-1)?.id)).toBe(35);
+    expect(await api(page, t => t.levelStops().filter(s => s.open).map(s => s.id))).toEqual([31]);
   });
 
   test('a returning reader with the original ending sees the new notice and keeps the old ending receipt', async ({ page }) => {
