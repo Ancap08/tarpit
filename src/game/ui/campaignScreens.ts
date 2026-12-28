@@ -115,7 +115,9 @@ export function drawCampaignMap(
   const gap = portrait ? 6 : 8;
   const w = portrait ? Math.floor((452 - gap * (count - 1)) / count) : 140;
   const left = (width - count * w - (count - 1) * gap) / 2;
-  const size = portrait ? (count <= 4 ? 24 : 20) : 23;
+  // With four tabs, keep the label at least 12 CSS pixels tall on short phones.
+  const scale = scene.game.canvas.getBoundingClientRect().width / width;
+  const size = portrait ? (count <= 4 ? 24 : scale < 0.6 ? 22 : 20) : 23;
   action('title:back', { x: left, y, width: w, height }, CAMPAIGN_TEXT.back, back, size);
   actsOpen.forEach((open, index) => {
     const target = (index + 1) as CampaignAct;
