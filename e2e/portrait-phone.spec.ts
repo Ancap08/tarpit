@@ -184,6 +184,25 @@ test('the tower panel: inside the map, upgrade, target, move by drag in setup, s
   expect((await state(page)).towers).toHaveLength(1);
 });
 
+test('rotation retains 2x and releases a temporary 3x hold', async ({ page }) => {
+  await startGame(page);
+  await tap(page, 'startWave');
+  await tap(page, 'speed');
+  expect(await api(page, a => a.speed())).toBe(2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(() => window.__tarpit!.layout() === 'landscape');
+  expect(await api(page, a => a.speed())).toBe(2);
+  const client = await page.context().newCDPSession(page);
+  await touchHold(page, client, await rectPage(page, 'speed'), 600, async () => {
+    expect(await api(page, a => a.speed())).toBe(3);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => window.__tarpit!.layout() === 'portrait');
+  });
+  expect(await api(page, a => a.speed())).toBe(2);
+  expect((await api(page, a => a.hudText())).speed).toBe('2x');
+  expect((await state(page)).phase).toBe('wave');
+});
+
 test('Start Wave, a speed tap toggles 2x, a held speed press runs 3x', async ({ page }) => {
   await startGame(page);
   await tap(page, 'startWave');

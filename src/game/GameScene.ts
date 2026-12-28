@@ -638,7 +638,7 @@ export class GameScene extends Phaser.Scene {
   private aimPress: AimPress | null = null;
   private aim!: Aim;
   /** Milestone 32b: the game a relayout() carries into the restarted scene, until create() takes it. */
-  private resume: { state: GameState; recordedCleared: number; clock: GameClock; gateHistory?: GateHistory; siegeAudio?: SiegeAudio } | null = null;
+  private resume: { state: GameState; speed: Speed; recordedCleared: number; clock: GameClock; gateHistory?: GateHistory; siegeAudio?: SiegeAudio } | null = null;
   /** A relayout's restart is queued and its create() has not run yet. */
   private restartPending = false;
   /** Play again or Menu was requested: this scene is going, so a layout switch leaves it alone. */
@@ -752,7 +752,8 @@ export class GameScene extends Phaser.Scene {
     // reads the newest layout, so a burst of resizes ends on the window's final shape.
     // A scene already leaving (Menu, Play again) is not brought back: the next scene reads the layout itself.
     if (this.leaving) return;
-    this.resume = { state: this.state, recordedCleared: this.recordedCleared, clock: this.clock,
+    // Preserve the chosen speed across rotation. A held 3x ends with the old pointer.
+    this.resume = { state: this.state, speed: this.speedPress?.before ?? (this.speed === 3 ? 1 : this.speed), recordedCleared: this.recordedCleared, clock: this.clock,
       gateHistory: this.siegeGate?.history, siegeAudio: this.siegeAudio };
     if (this.restartPending) return;
     this.restartPending = true;
@@ -824,7 +825,7 @@ export class GameScene extends Phaser.Scene {
     if (!clean && this.keepModule && this.paintedAssets?.sharp) fitKeepPieces(this);
     if (!resume) this.mapBlockedUntil = 0;
     this.recordedCleared = resume?.recordedCleared ?? 0;
-    this.speed = 1;
+    this.speed = resume?.speed ?? 1;
     this.clock = resume?.clock ?? new GameClock();
     // The siege sounds (drum, creak, bell, ram, the gate's repair, the pillow windows) on the Old Keep's siege screens and, from the
     // citadel finishing batch (step F3), on every citadel tier (levels 31 to 35), with the same cues.
