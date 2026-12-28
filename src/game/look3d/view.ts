@@ -43,6 +43,8 @@ import { Grove } from './grove';
 import { iceGroup } from './ice';
 import { MarshTide } from './marshTide';
 import { Mire } from './mire';
+import { Realms } from './realms';
+import { realmGround } from './realmGround';
 import { Headlands } from './beacons';
 import { WreckFleet } from './wrecks';
 import { SaltTide } from './saltTide';
@@ -391,6 +393,7 @@ export class BoardView {
   /** Harvest Fires' leaf piles (leafPiles.ts), laid at the first pose of a game that has them. */
   private leafPiles?: LeafPiles3d;
   private saltTide?: SaltTide;
+  private realms?: Realms;
   private lightsOnShore?: Headlands;
   private wrecks?: WreckFleet;
   private readonly gauge: SpeedGauge;
@@ -573,7 +576,8 @@ export class BoardView {
     }
     const board = BOARDS[this.map.id];
     if (!board) return;
-    const tile = grassTile(board.ground);
+    const ground = realmGround(this.map, board.ground);
+    const tile = grassTile(ground);
     const grass = new THREE.CanvasTexture(tile);
     grass.colorSpace = THREE.SRGBColorSpace;
     grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
@@ -597,7 +601,7 @@ export class BoardView {
     field.position.set(PATCH.x + PATCH.width / 2, 0, PATCH.y + PATCH.height / 2);
     field.receiveShadow = true;
 
-    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile, board.ground, world.ground));
+    const painted = new THREE.CanvasTexture(boardPatch(this.map, tile, ground, world.ground));
     painted.colorSpace = THREE.SRGBColorSpace;
     painted.anisotropy = 8;
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(PATCH.width, PATCH.height),
@@ -610,12 +614,12 @@ export class BoardView {
     // Milestone 70: raised ground, its top the same painted patch, lit, shaded and hazed as the ground is.
     if (this.layout.raised) this.scene.add(slabMesh(this.layout.raised, painted, board.rise?.rock, board.rise?.crag));
     if (world.ground) {
-      this.tufts = tuftMesh(this.map, board.ground, world.motion && !stillness());
+      this.tufts = tuftMesh(this.map, ground, world.motion && !stillness());
       this.scene.add(this.tufts);
     }
-    const shapes = waterShapes(this.map, board.ground.water);
-    if (board.ground.water && shapes.length) {
-      this.water = new Water(shapes, board.ground.water);
+    const shapes = waterShapes(this.map, ground.water);
+    if (ground.water && shapes.length) {
+      this.water = new Water(shapes, ground.water);
       this.scene.add(this.water.mesh);
     }
     // Hard Winter: the ice and its open shortcut (ice.ts), in grey.
@@ -678,6 +682,7 @@ export class BoardView {
     // Where smoke leaves each roof of the town.
     const roofs: { x: number; y: number; z: number }[] = [];
     for (const laid of board.scenery(this.map, this.layout.kind, this.layout.camera.spec)) {
+      if (this.map.works && !/House|Town|Cave|Cottage|Hut|Sign/.test(laid.piece)) continue;
       const piece = kit.pieces.get(laid.piece);
       if (!piece || !laid.spots.length) continue;
       // A tinted piece (milestone 70's Pass blockout: the Switchback crags cooled to grey) has a copy of its material.
@@ -1243,6 +1248,13 @@ export class BoardView {
     }
     // Mud Season (mire.ts): the mud, laid once.
     if (state.map.mud?.length && !this.mire) this.scene.add((this.mire = new Mire(state.map, this.lift)).root);
+    if (state.map.works) {
+      if (!this.realms) {
+        this.realms = new Realms();
+        this.scene.add(this.realms.root);
+      }
+      this.realms.update(state, this.options.world.motion && !stillness());
+    }
     if (state.level?.fog) {
       if (!this.lightsOnShore) {
         this.lightsOnShore = new Headlands(state);

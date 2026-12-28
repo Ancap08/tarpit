@@ -13,6 +13,7 @@ import { CELL, isTierBoard, roadIds, roadPath, sameCell, TIER_BOARDS, type Cell 
 import { cragsOf, decorFor, hash01, type Decor } from '../decor/recipe';
 import { drawCitadelGround, drawCitadelRoad, drawCitadelThumbnail, drawCitadelWorks } from './citadel';
 import { drawTierTwoGround, drawTierTwoRoad, drawTierTwoThumbnail, drawTierTwoWorks } from './citadelTwo';
+import { terrain } from './realmPalette';
 import { drawBridgetown } from './bridgetown';
 
 export const PATH_WIDTH = 40;
@@ -277,7 +278,8 @@ export function drawMapThumbnail(g: Phaser.GameObjects.Graphics, map: MapDef, x:
 
 /** Bake the terrain. The town stays upright on its own layer in both layouts. */
 export function drawMap(g: Phaser.GameObjects.Graphics, map: MapDef, decor: Decor = decorFor(map)): void {
-  g.fillStyle(COLORS.grass, 1);
+  const palette = map.works && terrain[map.works.kind];
+  g.fillStyle(palette?.[0] ?? COLORS.grass, 1);
   g.fillRect(0, 0, map.width, map.height);
   highTurf(g, highGround(map));
   grassTexture(g, decor);
@@ -315,7 +317,7 @@ export function drawMap(g: Phaser.GameObjects.Graphics, map: MapDef, decor: Deco
   thickPath(g, map.path, PATH_WIDTH + 12, mix(COLORS.grass, COLORS.pathSoft, 0.2));
   thickPath(g, map.path, PATH_WIDTH + 7, mix(COLORS.grass, COLORS.pathSoft, 0.45));
   thickPath(g, map.path, PATH_WIDTH + 4, COLORS.pathEdge);
-  thickPath(g, map.path, PATH_WIDTH, COLORS.path);
+  thickPath(g, map.path, PATH_WIDTH, palette?.[3] ?? COLORS.path);
   trailTexture(g, decor);
   spawnMarker(g, map.path[0]);
   if (map.id === 'bridgetown') drawBridgetown(g, map);

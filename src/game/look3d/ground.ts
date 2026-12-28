@@ -149,7 +149,7 @@ export function grassTile(ground: GroundKind, size = 256): HTMLCanvasElement {
   };
   for (let i = 0; i < 70; i++) {
     const x = rand() * size, y = rand() * size, r = 14 + rand() * 30;
-    const tone = ground.grass.patches[Math.floor(rand() * 5)];
+    const tone = ground.grass.patches[Math.floor(rand() * ground.grass.patches.length)];
     wrapped(x, y, r, (px, py) => {
       const g = ctx.createRadialGradient(px, py, 0, px, py, r);
       g.addColorStop(0, tone + '66');
@@ -161,7 +161,7 @@ export function grassTile(ground: GroundKind, size = 256): HTMLCanvasElement {
   ctx.lineCap = 'round';
   for (let i = 0; i < 2600; i++) {
     const x = rand() * size, y = rand() * size, len = 2 + rand() * 4, lean = (rand() - 0.5) * 2.4;
-    ctx.strokeStyle = ground.grass.blades[Math.floor(rand() * 5)] + 'b0';
+    ctx.strokeStyle = ground.grass.blades[Math.floor(rand() * ground.grass.blades.length)] + 'b0';
     ctx.lineWidth = 0.7 + rand() * 0.6;
     wrapped(x, y, 6, (px, py) => {
       ctx.beginPath();
@@ -309,7 +309,7 @@ export function boardPatch(map: MapDef, grass: HTMLCanvasElement, ground: Ground
       const t = Math.max(0, Math.min(1, ((x - s.a.x) * (s.b.x - s.a.x) + (y - s.a.y) * (s.b.y - s.a.y)) / (s.length * s.length)));
       return Math.hypot(x - (s.a.x + (s.b.x - s.a.x) * t), y - (s.a.y + (s.b.y - s.a.y) * t)) < PATH_WIDTH / 2 + 8;
     })) continue;
-    ctx.fillStyle = ground.flowers[Math.floor(rand() * 4)];
+    ctx.fillStyle = ground.flowers[Math.floor(rand() * ground.flowers.length)];
     ctx.beginPath();
     ctx.arc(x, y, 0.7 + rand() * 0.6, 0, Math.PI * 2);
     ctx.fill();

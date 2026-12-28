@@ -1,3 +1,4 @@
+import { shellFactor } from './works';
 import { hiddenInFog } from './beacons';
 // Tower fire: targeting (with the Mortar's minimum range), damage, splash,
 // slow, burn, kills and bounty. Milestone 22: flying enemies (Harpy) are
@@ -271,7 +272,7 @@ function towerStep(state: GameState, tower: Tower, enemies: readonly Enemy[], po
   if (stats.splashRadius > 0) shot.splashRadius = stats.splashRadius;
   state.shots.push(shot);
   const hit = (enemy: Enemy) => {
-    const damage = shotDamage(enemy, stats.damage);
+    const damage = shotDamage(enemy, stats.damage) * (state.map.works ? shellFactor(state, enemy) : 1);
     enemy.hp -= damage;
     state.events.push({ kind: 'hit', enemyId: enemy.id, cell: { ...shot.cell }, tower: tower.type, damage });
   };
