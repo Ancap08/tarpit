@@ -96,6 +96,24 @@ it('rings the near bell once, with less recoil for heavy bosses', () => {
   expect(boss.distance).toBe(m[0] - 70);
 });
 
+it('requires a king in reach and cuts all three palace anchors independently', () => {
+  const { s, e, m } = open(215);
+  e.distance = m[0];
+  expect(operate(s, 0)).toBe(false);
+  e.type = 'grumblemaw';
+  e.maxHp = e.hp = 10000;
+  expect(operate(s, 2)).toBe(false);
+  expect(shellFactor(s, e)).toBeCloseTo(0.52);
+  for (const [i, pos] of m.entries()) {
+    e.distance = pos;
+    expect(operate(s, i)).toBe(true);
+    expect(operate(s, i)).toBe(false);
+    runWorks(s);
+    s.tick++;
+  }
+  expect(shellFactor(s, e)).toBe(1);
+  expect(e.hp).toBe(5200);
+});
 
 it.each(REALM_LEVELS)('has a three-star route on $id without mechanism assists', level => {
   const { state, refused } = runBot(createGame({ level }), botGood);
