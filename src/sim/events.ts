@@ -38,7 +38,7 @@ export type GameEvent =
   | { kind: 'packCall'; enemyId: number; threshold: 1 | 2 }
   | ({ kind: 'boonOffered' } & BoonOffer)
   | { kind: 'boonPicked'; wave: number; id: BoonId }
-  | { kind: 'build'; cell: Cell; tower: TowerType }
+  | { kind: 'build'; cell: Cell; tower: TowerType; felled?: number }
   | ({ kind: 'upgrade'; cell: Cell; tower: TowerType } & ({ level: 2; path?: never } | { level: 3; path: UpgradePath }))
   /** A tower was sold; `full` when it was unlocked and refunded everything (milestone 25a). */
   | { kind: 'sell'; cell: Cell; tower: TowerType; refund: number; full: boolean }

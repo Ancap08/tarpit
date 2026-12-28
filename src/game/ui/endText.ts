@@ -1,6 +1,6 @@
 // Words on the win and lose screens. No Phaser, so it is unit tested.
 
-import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, actLevels, campaignOpen, campaignLevels, nextLevelId, type CampaignAccess } from './campaignMap';
+import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, actLevels, campaignOpen, cardLevels, nextLevelId, type CampaignAccess } from './campaignMap';
 import { TWO_STAR_LIVES, THREE_STAR_LIVES, earnedFeat, helpsUsed, lastWave, levelStars, type CampaignProgress, type GameState } from '../../sim';
 import { CAMPAIGN_END, END_TEXT, LEVEL_STORY, STORY_TEXT, featResultText, heldBoonsText, livesLeftText, reachedWaveText, starGoalText, starSlots } from '../names';
 
@@ -39,13 +39,15 @@ export function campaignResultText(state: GameState, progress: CampaignProgress,
     : levelId === ACT_TWO_LAST_LEVEL ? STORY_TEXT.secondActClose
       // Without the switch Act Three is the last open act: its close would point at the hidden Old Keep, so the campaign ends as it did at level 20.
       : actFour && levelId === actLevels(3).at(-1)?.id ? STORY_TEXT.thirdActClose : '';
-  const complete = won && actFour !== 'preview' && levelId === campaignLevels(actFour).at(-1)?.id ? CAMPAIGN_END.complete : '';
+  const complete = won && levelId === cardLevels(actFour).at(-1)?.id ? CAMPAIGN_END.complete : '';
   return {
     kind, levelId, stars, lives, nextId, slots, hint, feat, actClose, complete,
     /** Milestone 71: which hidden helps this level used; recorded, not shown. */
     helps: helpsUsed(state),
     // A review scenario (the 3D look's) has no story of its own.
-    story: won ? LEVEL_STORY[levelId]?.reply ?? '' : STORY_TEXT.loss,
+    story: won && complete && actFour === 'preview'
+      ? 'By dawn the last fire was out. Every barn was full. The King went home hungry.'
+      : won ? LEVEL_STORY[levelId]?.reply ?? '' : STORY_TEXT.loss,
     title: won ? END_TEXT.wonTitle : END_TEXT.lostTitle,
     details: [won ? livesLeftText(lives) : reachedWaveText(state.wave, false, lastWave(state)), hint, feat, complete].filter(Boolean),
     buttons: [...(nextId ? [CAMPAIGN_END.next] : []), won ? END_TEXT.playAgain : CAMPAIGN_END.retry, CAMPAIGN_END.map],

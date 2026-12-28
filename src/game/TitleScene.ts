@@ -58,12 +58,15 @@ import { loadSiegeActors, loadSiegeEnding } from './draw/siegeActors';
 import { sound } from './audio/engine';
 import type { Rect } from './input';
 import { highScores } from './highScore';
+import { harvestLink } from './harvestLink';
 import { tipsFor, seenBroadsides, broadsideStore, resetStoryForSession, type Broadside } from './seenTips';
 import { campaignProgress } from './campaignProgress';
 import { CHAPTERS, chapterBoard } from '../sim/chapters';
 import { prepareChapterArt } from './chapterOffline';
 import { openChapter } from './chapterHost';
-import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, CAMPAIGN_ACTS, campaignActs, actLevels, campaignLevels, campaignOpen, campaignStops, levelAct, openingAct, type CampaignAct, type CampaignStop } from './ui/campaignMap';
+import { marshSelection } from './marshLink';
+import { bridgeSelection } from './bridgeLink';
+import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, CAMPAIGN_ACTS, campaignActs, actLevels, campaignLevels, campaignOpen, campaignStops, cardLevels, levelAct, openingAct, ROAD_CHAPTERS, type CampaignAct, type CampaignStop } from './ui/campaignMap';
 import { drawCampaignMap, drawLevelCard, drawLevelTips, drawOwnerClose, drawOwnerPage, drawStoryBroadside } from './ui/campaignScreens';
 import { CAMPAIGN_TEXT, lockedLevelText, bestScoreText, DIFFICULTY_LABELS, MAP_NAMES, OWNER_TEXT, paintedLoadingText, STORY_TEXT, TITLE_TEXT } from './names';
 import { COLORS, FONT, TEXT } from './palette';
@@ -78,6 +81,8 @@ import { LOOKS, LookStore, paintedDensity, type Look } from './skin/look';
 import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import { duringKeepLoad } from './keep/status';
 import { PUBLIC_ACT_FOUR, actThreeEnabled, campaignAccess, keepSelection, tierSelection } from './keep/switch';
+import { winterLinkLevel } from './winterLink';
+import { mudLevelLink } from './mudDev';
 import { look3dChosen, look3dRequested, playsIn3d } from './look3d/switch';
 import { prefetch3dAfterTitle } from '../sw/prefetch3d';
 import { ownerMode } from './ownerMode';
@@ -233,8 +238,18 @@ export class TitleScene extends Phaser.Scene {
   private enterKeep = keepSelection(window.location.search);
   /** Steps T1 and T2 of the citadel's tiers: ?keep=32 to ?keep=34 open the level on its own board. */
   private enterTier = tierSelection(window.location.search);
+  /** Hard Winter, step 1: ?winter=76 to ?winter=85 open the level directly, on the development server only (winterLink.ts). */
+  private enterWinter = winterLinkLevel(window.location.search);
+  /** The Marsh Causeway in development only (marshLink.ts): ?marsh=86 to ?marsh=95 open the level directly. */
+  private enterMarsh = marshSelection(window.location.search);
+  /** Mud Season's development link (mudDev.ts): a level off the road, opened directly, saving nothing. */
+  private enterMud = mudLevelLink(window.location.search);
+  /** The toll-bridge town's development link: ?bridge=106 to ?bridge=115 (bridgeLink.ts). */
+  private enterBridge = bridgeSelection(window.location.search);
   /** Milestone 60: ?look=3d opens the spike's scenario once; the title after it is the usual one. */
   private enterLook3d = look3dRequested(window.location.search);
+  /** Harvest Fires, step 1: a development-only link straight into a level (harvestLink.ts). */
+  private enterHarvest = harvestLink(window.location.search, import.meta.env.DEV);
   /** True from the first render after create(); see "Ready" above. */
   private ready = false;
 
@@ -270,10 +285,13 @@ export class TitleScene extends Phaser.Scene {
 
   init(visit?: TitleVisit): void {
     if (!this.restartPending) this.lockedMessage = null;
-    if (!visit?.screen && this.access === 'preview' && ownerMode && !this.enterTier && !this.enterKeep) {
+    if (!visit?.screen && this.access === 'preview' && ownerMode && !this.enterTier && !this.enterKeep && !this.enterMarsh) {
       const set = new URLSearchParams(location.search).get('chapter');
       const chapter = CHAPTERS.find(entry => entry.set === set);
+      // An ordinary chapter's sheet (the wood, Hard Winter and on): ?owner=1&chapter=wood, &chapter=winter and so on.
+      const road = ROAD_CHAPTERS.find(entry => entry.set === set);
       if (chapter) visit = { screen: 'levelMap', act: chapter.act };
+      else if (road) visit = { screen: 'levelMap', act: road.act };
     }
     this.page = visit?.screen ?? 'first';
     this.ownerPreview = ownerMode && !!visit?.ownerPreview;
@@ -285,7 +303,7 @@ export class TitleScene extends Phaser.Scene {
       campaignOpen(campaignProgress.table(), visit.levelId, this.access, ownerMode)) {
       this.chapterId = visit.levelId;
     }
-    this.card = campaignLevels(this.actFour).find(level => level.id === visit?.levelId);
+    this.card = cardLevels(this.access).find(level => level.id === visit?.levelId);
     if ((this.page === 'levelCard' || this.page === 'levelTips') && !this.card) this.page = 'levelMap';
     if (this.page === 'levelMap' || this.page === 'levelCard') {
       const progress = campaignProgress.table();
@@ -336,12 +354,51 @@ export class TitleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(COLORS.titleBg);
     this.restartPending = false;
     this.starting = this.progress !== null;
+    if (this.enterWinter) {
+      const level = this.enterWinter;
+      this.enterWinter = undefined;
+      if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
+      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map as DrawnMapId, level, privateLink: true });
+      return;
+    }
+    if (this.enterMarsh) {
+      const level = this.enterMarsh;
+      this.enterMarsh = undefined;
+      if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
+      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level, privateLink: true });
+      return;
+    }
     if (this.enterTier) {
       const level = this.enterTier;
       this.enterTier = undefined;
       // The title is skipped, so its first render does not take the new interface's loading card away.
       if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
       this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level, privateLink: !ownerMode });
+      return;
+    }
+    if (this.enterMud) {
+      const level = this.enterMud;
+      this.enterMud = undefined;
+      if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
+      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map === 'keep' ? undefined : level.map, level, privateLink: true });
+      return;
+    }
+    if (this.enterBridge) {
+      const level = this.enterBridge;
+      this.enterBridge = undefined;
+      if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
+      this.startGame({ difficulty: DEFAULT_DIFFICULTY, map: level.map, level, privateLink: true });
+      return;
+    }
+    if (this.enterHarvest) {
+      const { level, view } = this.enterHarvest;
+      this.enterHarvest = undefined;
+      this.starting = true;
+      if (newInterface()) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.getElementById('loading')?.remove());
+      const data: GameStartData = { difficulty: DEFAULT_DIFFICULTY, map: level.map, level, privateLink: true };
+      if (view === '3d') void this.start3d(data);
+      else if (newInterface()) void this.startClassic(data);
+      else this.scene.start('game', data);
       return;
     }
     if (this.enterKeep) {
@@ -394,6 +451,11 @@ export class TitleScene extends Phaser.Scene {
         loop.wake();
         this.chapterId = undefined;
         this.visit('levelMap', undefined, act);
+      }, id => {
+        // Next from the last board page (65) opens the wood's first card (66).
+        loop.wake();
+        this.chapterId = undefined;
+        this.visit('levelCard', id);
       });
       if (document.getElementById('chapter')) loop.sleep();
       return;
@@ -451,8 +513,6 @@ export class TitleScene extends Phaser.Scene {
     if (this.page === 'levelMap') {
       const progress = campaignProgress.table();
       this.mapStops = campaignStops(portrait, progress, this.act, this.access, ownerMode ? campaignProgress.table(true) : undefined);
-      // Keep the original four tabs until the Citadel is won. Then
-      // introduce the next map sheets without moving a new player's tabs.
       const acts = this.access === 'preview' && !campaignOpen(progress, 36, this.access, ownerMode)
         ? campaignActs(true) : campaignActs(this.access);
       const lastAct = acts.at(-1)!;
@@ -894,8 +954,11 @@ export class TitleScene extends Phaser.Scene {
       void this.start3d(data);
       return;
     }
-    // The Mountain Pass and the citadel's tiers have no painted board: they play in Classic whatever look is chosen.
-    const paintedMap = look === 'painted' && data.map !== 'pass' && !isCitadelBoard(data.map) ? data.map ?? DEFAULT_MAP : undefined;
+    // The Mountain Pass, the wood, the wooded old boards (levels 68, 70 and 72), the marsh, the toll-bridge town and the
+    // citadel's tiers have no painted board: they play in Classic whatever look is chosen. Harvest Fires' autumn boards
+    // (a board of their own without trees) keep the painted board, as on their branch.
+    const paintedMap = look === 'painted' && data.map !== 'pass' && data.map !== 'wood' && data.map !== 'marsh' && data.map !== 'bridgetown' && !data.level?.board?.trees?.length
+      && !isCitadelBoard(data.map) ? data.map ?? DEFAULT_MAP : undefined;
     if (!paintedMap) {
       // A siege on the citadel releases the painted fields, as the Old Keep's siege did (since step T3 the finale is
       // on tier five): the Painted and Showpiece art would otherwise stay decoded through the Classic fight.

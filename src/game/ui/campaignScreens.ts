@@ -271,7 +271,7 @@ function drawTaxCard(
   const keyline = title.y + title.height / 2 + 9;
   rule(g, cx, keyline, portrait ? 302 : 466);
   const top = keyline + (portrait ? 18 : 10);
-  const notice = label(scene, cx, 0, LEVEL_STORY[level.id].notice, portrait ? 27 : 23, '#843629', printWidth);
+  const notice = label(scene, cx, 0, LEVEL_STORY[level.id]?.notice ?? '', portrait ? 27 : 23, '#843629', printWidth);
   notice.setY(top + notice.height / 2);
   const bodyTop = top + notice.height + (portrait ? 22 : 14);
   const rulesX = portrait ? cx : 319;
@@ -380,7 +380,7 @@ export function drawLevelCard(
   title.setY(number.y + number.height / 2 + title.height / 2 + 4);
   const lineY = title.y + title.height / 2 + 9;
   rule(g, cx, lineY, portrait ? 260 : 365);
-  const notice = label(scene, cx, 0, LEVEL_STORY[level.id].notice, portrait ? 25 : 24, '#843629', wrap);
+  const notice = label(scene, cx, 0, LEVEL_STORY[level.id]?.notice ?? '', portrait ? 25 : 24, '#843629', wrap);
   notice.setY(lineY + (portrait ? 18 : 8) + notice.height / 2);
   const mapWidth = portrait ? 176 : 216;
   const mapX = portrait ? cx : panel.x + 155;
@@ -390,8 +390,9 @@ export function drawLevelCard(
   const top = notice.y + notice.height / 2 + 12;
   const bottom = starsY - 28;
   const twist = label(scene, dataX, 0, words.twist, portrait ? 22 : 20, ink, dataWidth, false);
-  const heading = label(scene, dataX, 0, CAMPAIGN_TEXT.newThisLevel, 18, ink);
-  const equipment = label(scene, dataX, 0, LEVEL_NEW[level.id], portrait ? 21 : 20, ink, dataWidth, false);
+  const heading = label(scene, dataX, 0, LEVEL_NEW[level.id] === undefined ? '' : CAMPAIGN_TEXT.newThisLevel, 18, ink);
+  // A joined chapter's level (from 76) has draft words without a notice or a "new this level" line yet.
+  const equipment = label(scene, dataX, 0, LEVEL_NEW[level.id] ?? '', portrait ? 21 : 20, ink, dataWidth, false);
   const mapName = label(scene, mapX, 0, MAP_NAMES[level.map], 18, ink);
   const mapHeight = mapWidth / 2 + 4 + mapName.height;
   const textHeight = twist.height + heading.height + equipment.height + 5;

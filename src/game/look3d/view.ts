@@ -39,6 +39,11 @@ import { tuftMesh, tuftsUnder, type Pool } from './tufts';
 import { TAR_POOL, poolEdge, zoneAge } from './specials';
 import { stepDown, type World } from './world';
 import { Town } from './town';
+import { Grove } from './grove';
+import { iceGroup } from './ice';
+import { MarshTide } from './marshTide';
+import { Mire } from './mire';
+import { LeafPiles3d } from './leafPiles';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { enemyTint, NO_TINT, type Tint } from './tint';
 import { between, Trails, type TrailSpot } from './trails';
@@ -374,6 +379,14 @@ export class BoardView {
   private fadedAt = 0;
   /** Scenery that stands between the camera and build cells (boards/sight.ts): each its own mesh, so it alone can fade. */
   private readonly hiders: { mesh: THREE.Mesh; material: THREE.Material; cells: Set<number>; opacity: number }[] = [];
+  /** The wood's standing trees (grove.ts), laid at the first pose of a game on a board with trees. */
+  private grove?: Grove;
+  /** The marsh's cells and tide (marshTide.ts), laid at the first pose of a game on a board with low banks. */
+  private marsh?: MarshTide;
+  /** Mud Season's mud (mire.ts), laid at the first pose of a game on a board with mud. */
+  private mire?: Mire;
+  /** Harvest Fires' leaf piles (leafPiles.ts), laid at the first pose of a game that has them. */
+  private leafPiles?: LeafPiles3d;
   private readonly gauge: SpeedGauge;
   /** Milestone 70: each automatic step down this visit, as the ?perf=1 readout shows it (what the gauge saw when it tripped). */
   private readonly stepsDown: string[] = [];
@@ -599,6 +612,8 @@ export class BoardView {
       this.water = new Water(shapes, board.ground.water);
       this.scene.add(this.water.mesh);
     }
+    // Hard Winter: the ice and its open shortcut (ice.ts), in grey.
+    if (this.map.ice?.length) this.scene.add(iceGroup(this.map));
   }
 
   /** Citadel step C5: tier one's art, its shared pieces thinned with the trees on the light setting. */
@@ -1206,6 +1221,29 @@ export class BoardView {
     const t = state.tick + alpha;
     this.dt = Math.max(0, Math.min(30, t - this.time));
     this.time = t;
+    if (state.map.lowBanks?.length) {
+      if (!this.marsh) {
+        this.marsh = new MarshTide(state);
+        this.scene.add(this.marsh.root);
+      }
+      this.marsh.update(state);
+    }
+    if (state.map.trees?.length) {
+      if (!this.grove) {
+        this.grove = new Grove(state, this.lift);
+        this.scene.add(this.grove.root);
+      }
+      this.grove.update(state);
+    }
+    // Mud Season (mire.ts): the mud, laid once.
+    if (state.map.mud?.length && !this.mire) this.scene.add((this.mire = new Mire(state.map, this.lift)).root);
+    if (state.leafPiles?.length) {
+      if (!this.leafPiles) {
+        this.leafPiles = new LeafPiles3d(state);
+        this.scene.add(this.leafPiles.root);
+      }
+      this.leafPiles.update(state);
+    }
     if (this.ambience) this.ambience.pose(t);
     else this.water?.flow(t);
     WIND.value = t * WIND_PER_TICK;

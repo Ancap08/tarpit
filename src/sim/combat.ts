@@ -16,6 +16,7 @@ import { featherEnemy } from './feathers';
 import { LAST_STAND_FIRE_RATE } from './gate';
 import { cellCenter, sameCell, type Cell } from './grid';
 import { pathLength, positionAlongPath } from './map';
+import { isFlooded } from './marsh';
 import { roadPath, roadProgress } from './roads';
 import { secondsToTicks, TICKS_PER_SECOND } from './time';
 import { shotCooldown, towerStatsAt } from './towers';
@@ -305,7 +306,8 @@ export function fireTowers(state: GameState): void {
   if (state.map.otherRoads?.length) {
     const rate = (state.gate?.lastStandTicksLeft ?? 0) > 0 ? LAST_STAND_FIRE_RATE : 1;
     // The single-road bitmask describes only the main road.
-    for (const tower of state.towers) towerStep(state, tower, enemies, undefined, rate);
+    // The marsh (marsh.ts): on a high-tide wave a tower on a low bank does not fire.
+    for (const tower of state.towers) if (!isFlooded(state, tower.cell)) towerStep(state, tower, enemies, undefined, rate);
     return;
   }
   let section = trailLengths.get(state.map);
@@ -321,7 +323,7 @@ export function fireTowers(state: GameState): void {
     positions.points.push(enemyPosition(enemy, state.map));
   }
   const rate = (state.gate?.lastStandTicksLeft ?? 0) > 0 ? LAST_STAND_FIRE_RATE : 1;
-  for (const tower of state.towers) towerStep(state, tower, enemies, positions, rate);
+  for (const tower of state.towers) if (!isFlooded(state, tower.cell)) towerStep(state, tower, enemies, positions, rate);
 }
 
 export const PACK_SIZE = 8;

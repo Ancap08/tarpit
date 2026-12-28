@@ -45,17 +45,66 @@ export interface MapDef {
    */
   landmarks?: readonly Rect[];
   /**
+   * Ice (Hard Winter, levels from 76, winter.ts): a winter board's frozen
+   * water. It is drawn, but it is not water: a cell on it is open ground.
+   * Optional.
+   */
+  ice?: readonly Rect[];
+  /**
    * Water (milestone 27, Riverbend's river): no cell whose 32 px square
    * overlaps one is buildable, the same rule as landmarks. Water blocks only
    * building; shots, ranges, specials and flyers ignore it. Optional.
    */
   water?: readonly Rect[];
+  /** Low bank cells (the marsh, levels 86 to 95, marsh.ts): open ground whose towers fall silent on a high-tide wave. Optional. */
+  lowBanks?: readonly Cell[];
   /**
    * Shaped ground (the citadel's upper tiers, shapedGround.ts): towers stand
    * anywhere off the road that is not in the castle, a ravine or too steep;
    * on the castle only on a named wall spot (highSites). Optional.
    */
   ground?: ShapedGround;
+  /**
+   * Tree cells (the wood, levels from 66): such a cell, when it is otherwise
+   * open ground, holds a tree until a tower is built on it. Building there
+   * fells the tree in the same action, for the tower's price plus the
+   * level's treePrice (actions.ts). A felled cell is open ground for the rest
+   * of the game. Trees block building only; shots, ranges, specials and
+   * flyers ignore them, as they do water. Optional.
+   */
+  trees?: readonly Cell[];
+  /**
+   * Mud (Mud Season, levels from 96; mud.ts): stretches of road where a
+   * walker moves at MUD_PACE of its speed. Flyers ignore mud. Optional.
+   */
+  mud?: readonly MudStretch[];
+  /**
+   * Leaf pile cells (Harvest Fires, levels 116 to 125, harvest.ts): the
+   * marked piles beside the road on an autumn board. A level lays some or all
+   * of them (LevelDef.leafPiles). Optional.
+   */
+  leafPiles?: readonly Cell[];
+}
+
+/** A stretch of the main road: inclusive distances in trail px from its entrance. */
+export interface RoadStretch {
+  from: number;
+  to: number;
+}
+
+/**
+ * A leaf pile laid on a level (Harvest Fires, harvest.ts): lit once by a tap
+ * in a wave, it burns its road stretches for a fixed time. Its cell takes no
+ * tower.
+ */
+export interface LeafPile {
+  cell: Cell;
+  /** The main road's stretches beside the pile, in path order. */
+  stretches: readonly RoadStretch[];
+  /** True once lit (a pile burns once per level). */
+  used: boolean;
+  /** Wave ticks of burning left; 0 when out. */
+  burnTicksLeft: number;
 }
 
 export type EnemyType = 'goblin' | 'wolf' | 'troll' | 'harpy' | 'shieldbearer' | 'boss' | 'grumblemaw' | 'ram';
@@ -322,6 +371,8 @@ export interface GameState {
   boughtRepair?: true;
   windows?: (PillowWindowDef & { used: boolean })[];
   wallSiteTax?: WallSiteTax;
+  /** The level's leaf piles (Harvest Fires, harvest.ts), in the board's order. Absent on other levels. */
+  leafPiles?: LeafPile[];
   /** A finite exhibition outside campaign progression and Free play. */
   fixedWaves?: readonly WaveDef[];
   fixedFeat?: LevelFeat;
@@ -390,6 +441,8 @@ export interface GameState {
   nextEnemyId: number;
   /** Built towers, kept sorted by cellKey (the order they fire in). */
   towers: Tower[];
+  /** Cell keys of the trees felled so far (MapDef.trees), in felling order. Absent until the first is felled. */
+  felled?: number[];
   /**
    * Shots fired during the most recent tick, in firing order. Cleared at the
    * start of every tick (except once won or lost, when tick does nothing).
@@ -424,4 +477,15 @@ export interface WavePreviewEntry {
   road?: string;
   type: EnemyType;
   count: number;
+}
+
+/**
+ * A stretch of mud (mud.ts): trail distances [from, to) along one road, in
+ * that road's own distance from its entrance. No road: the main road. A
+ * stretch on a shared part of the road is mud for every road that shares it.
+ */
+export interface MudStretch {
+  readonly road?: string;
+  readonly from: number;
+  readonly to: number;
 }

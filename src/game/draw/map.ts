@@ -13,6 +13,7 @@ import { CELL, isTierBoard, roadIds, roadPath, sameCell, TIER_BOARDS, type Cell 
 import { cragsOf, decorFor, hash01, type Decor } from '../decor/recipe';
 import { drawCitadelGround, drawCitadelRoad, drawCitadelThumbnail, drawCitadelWorks } from './citadel';
 import { drawTierTwoGround, drawTierTwoRoad, drawTierTwoThumbnail, drawTierTwoWorks } from './citadelTwo';
+import { drawBridgetown } from './bridgetown';
 
 export const PATH_WIDTH = 40;
 
@@ -317,4 +318,5 @@ export function drawMap(g: Phaser.GameObjects.Graphics, map: MapDef, decor: Deco
   thickPath(g, map.path, PATH_WIDTH, COLORS.path);
   trailTexture(g, decor);
   spawnMarker(g, map.path[0]);
+  if (map.id === 'bridgetown') drawBridgetown(g, map);
 }

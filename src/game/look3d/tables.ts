@@ -9,6 +9,9 @@ import { MEADOW } from './boards/meadow';
 import { PASS_BOARD } from './boards/pass';
 import { RIVERBEND } from './boards/riverbend';
 import { SWITCHBACK } from './boards/switchback';
+import { WOOD_BOARD } from './boards/wood';
+import { MARSH_BOARD } from './boards/marsh';
+import { BRIDGETOWN_BOARD } from './boards/bridgetown';
 import type { CameraSpec } from './camera';
 import type { GroundKind } from './ground';
 import { GUARD_FILE } from './guardFile';
@@ -484,6 +487,12 @@ export const BOARDS: Partial<Record<string, BoardKind>> = {
   switchback: SWITCHBACK,
   // Milestone 70: the Mountain Pass (?board=pass), a campaign board, on its own kit.
   pass: PASS_BOARD,
+  // The wood (levels from 66, the private road), in grey on Meadow's kit.
+  wood: WOOD_BOARD,
+  // The marsh (levels 86 to 95), in grey on Meadow's kit; not on the road yet.
+  marsh: MARSH_BOARD,
+  // The toll-bridge town (levels 106 to 115), in grey on Riverbend's kit.
+  bridgetown: BRIDGETOWN_BOARD,
 };
 
 /**

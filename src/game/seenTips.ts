@@ -1,5 +1,11 @@
 import { CHAPTERS } from '../sim/chapters';
 import { KEEP_LEVELS } from '../sim/keepLevels';
+import { BRIDGE_LEVELS } from '../sim/bridgeLevels';
+import { HARVEST_LEVELS } from '../sim/harvestLevels';
+import { MARSH_LEVELS } from '../sim/marshLevels';
+import { MUD_LEVELS } from '../sim/mudLevels';
+import { WINTER_LEVELS } from '../sim/winterLevels';
+import { WOOD_LEVELS } from '../sim/woodLevels';
 import { ACT_THREE_LEVELS, LEVELS } from '../sim';
 import type { StorageLike } from './highScore';
 
@@ -76,6 +82,13 @@ export const seenTips = new SeenTipsStore(() => window.localStorage);
 // A switch-off visit can still update its original records byte-for-byte.
 const siegeTips = new SeenStore('tarpit.seenSiegeTips', KEEP_LEVELS.map(level => level.id), () => window.localStorage);
 const actThreeTips = new SeenStore('tarpit.seenActThreeTips', ACT_THREE_LEVELS.map(level => level.id), () => window.localStorage);
+// The wood (levels from 66, private road): its own record, so the records above keep their ids.
+const woodTips = new SeenStore('tarpit.seenWoodTips', WOOD_LEVELS.map(level => level.id), () => window.localStorage);
+// Each later ordinary chapter (from 76, private road) has its own record too, as the wood does.
+const roadTips = ([['tarpit.seenWinterTips', WINTER_LEVELS], ['tarpit.seenMarshTips', MARSH_LEVELS],
+  ['tarpit.seenMudTips', MUD_LEVELS], ['tarpit.seenBridgeTips', BRIDGE_LEVELS],
+  ['tarpit.seenHarvestTips', HARVEST_LEVELS]] as const).map(([key, levels]) =>
+  ({ ids: levels.map(level => level.id), store: new SeenStore(key, levels.map(level => level.id), () => window.localStorage) }));
 const siegeBroadsides = new SeenStore<Broadside>('tarpit.seenSiegeBroadsides',
   ['thirdAct', 'fourthAct', 'siegeEnding'], () => window.localStorage);
 
@@ -85,11 +98,12 @@ const ownerChapters = new SeenStore('tarpit.seenOwnerChapters', sets, () => wind
 export const chapterIntros = (owner: boolean) => owner ? ownerChapters : chapters;
 
 export function resetStoryForSession(): void {
-  for (const store of [seenBroadsides, siegeBroadsides, seenTips, actThreeTips, siegeTips, chapters, ownerChapters]) store.resetForSession();
+  for (const store of [seenBroadsides, siegeBroadsides, seenTips, actThreeTips, siegeTips, woodTips, ...roadTips.map(road => road.store), chapters, ownerChapters]) store.resetForSession();
 }
 
 /** The record is chosen by which list the level belongs to, not by its number. */
 export const tipsFor = (level: number) => KEEP_LEVELS.some(({ id }) => id === level) ? siegeTips
-  : ACT_THREE_LEVELS.some(({ id }) => id === level) ? actThreeTips : seenTips;
+  : ACT_THREE_LEVELS.some(({ id }) => id === level) ? actThreeTips : WOOD_LEVELS.some(({ id }) => id === level) ? woodTips
+    : roadTips.find(road => road.ids.includes(level))?.store ?? seenTips;
 export const broadsideStore = (which: Broadside) =>
   which === 'thirdAct' || which === 'fourthAct' || which === 'siegeEnding' ? siegeBroadsides : seenBroadsides;

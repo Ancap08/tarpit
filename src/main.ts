@@ -12,6 +12,7 @@ import { newInterface } from './game/ui/newTheme';
 import { actThreeEnabled, keepSelection } from './game/keep/switch';
 import { ownerMode } from './game/ownerMode';
 import { look3dRequested, playsIn3d } from './game/look3d/switch';
+import { harvestLink } from './game/harvestLink';
 
 // ?renderer=canvas forces the Canvas renderer in play (time and animations
 // stay live). e2e/live.spec.ts uses it so its tick-rate checks do not depend
@@ -21,7 +22,7 @@ const query = new URLSearchParams(window.location.search);
 const forceCanvas = query.get('renderer') === 'canvas';
 // Milestone 60: the 3D look draws under a transparent canvas, as the Old Keep's surround does.
 const keep = !!keepSelection(window.location.search) || actThreeEnabled(window.location.search, ownerMode)
-  || look3dRequested(window.location.search) || playsIn3d();
+  || look3dRequested(window.location.search) || playsIn3d() || harvestLink(window.location.search, import.meta.env.DEV)?.view === '3d';
 
 useUiCanvasRenderer((game, canvas) => new Phaser.Renderer.Canvas.CanvasRenderer({
   canvas,

@@ -114,10 +114,100 @@ export async function playRoad(page: Page, touch: boolean) {
     const next = frame.locator(id < 45 ? '#next' : '#action');
     await pressChapter(next, touch);
   }
+  // Level 66 is an ordinary level: 65's Next opens its card on the title, not another board.
   await expect(page.locator('#chapter')).toHaveCount(0);
+  await onScreen(page, 'levelCard');
+  await press(page, 'title:play', touch);
+  await onScreen(page, 'game');
+  expect(await page.evaluate(() => {
+    const state = (window.__tarpit!.game.scene.getScene('game') as GameScene).state;
+    return [state.level?.id, state.map.id, state.gold, state.level?.treePrice];
+  })).toEqual([66, 'wood', 250, 10]);
+  await shot(page, '66-setup');
+  // Step W2: levels 66 to 75 in order, each won by the Good bot and left by Next into the next level's card.
+  for (let id = 66; id <= 75; id++) {
+    if (id > 66) {
+      await onScreen(page, 'levelCard');
+      await press(page, 'title:play', touch);
+      await onScreen(page, 'game');
+      expect(await page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as GameScene).state.level?.id)).toBe(id);
+    }
+    expect(await api(page, t => t.runBot('botGood'))).toBe('won');
+    await onScreen(page, 'result');
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: id, stars: 3, nextId: id + 1 });
+    const won = await save(page);
+    expect(won.stars[id], 'stars on ' + id).toBe(3);
+    expect(won.stars[id + 1]).toBeUndefined();
+    expect(won.ownerStars).toBeUndefined();
+    if (id === 66 || id === 75) await shot(page, id + '-won');
+    if (id < 75) await press(page, 'nextLevel', touch);
+  }
+  await press(page, 'menu', touch);
   await onScreen(page, 'levelMap');
-  expect(await api(page, t => t.levelStops().map(s => s.stars))).toEqual(Array(10).fill(3));
-  await shot(page, '65-map');
+  // Hard Winter (act 9) follows the wood on the private road, so Menu opens its sheet at level 76; the wood's tab returns.
+  expect(await api(page, t => t.levelStops().find(stop => stop.next)?.id)).toBe(76);
+  await page.waitForFunction(() => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()['title:act:8']);
+  await press(page, 'title:act:8', touch);
+  await page.waitForFunction(() => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()['title:stop:66']);
+  expect(await api(page, t => t.levelStops().map(s => [s.id, s.stars, s.open]))).toEqual(
+    Array.from({ length: 10 }, (_, i) => [66 + i, 3, true]));
+  await shot(page, '75-map');
+  expect(errors).toEqual([]);
+}
+
+/**
+ * A chapter joined after the wood (docs/SCOPE-v5.md, "Joining the chapters to
+ * the road"): Next leads from the last level of the chapter before into its
+ * first level, which is won by the real controls (the Good bot plays the
+ * waves); then its last level is won from its own sheet and the sheet shows
+ * its ten stops. `act` is its act and `after` the level its last one leads to, if any.
+ */
+export async function playJoinedChapter(page: Page, touch: boolean, act: number, first: number, after: number | null) {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const last = first + 9;
+  const levelId = () => page.evaluate(() => (window.__tarpit!.game.scene.getScene('game') as GameScene).state.level?.id);
+  const play = async (id: number, nextId: number | null) => {
+    await onScreen(page, 'levelCard');
+    await press(page, 'title:play', touch);
+    await onScreen(page, 'game');
+    expect(await levelId()).toBe(id);
+    expect(await api(page, t => t.runBot('botGood'))).toBe('won');
+    await onScreen(page, 'result');
+    expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: id, stars: 3, nextId });
+    const won = await save(page);
+    expect(won.stars[id], 'stars on ' + id).toBe(3);
+    expect(won.stars[id + 1]).toBeUndefined();
+    expect(won.ownerStars).toBeUndefined();
+  };
+  // Every level before the chapter before's last one passed: that one is next, on its own sheet.
+  await start(page, first - 2, touch);
+  expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(first - 1);
+  await press(page, `title:stop:${first - 1}`, touch);
+  await play(first - 1, first);
+  await press(page, 'nextLevel', touch);
+  await play(first, first + 1);
+  await shot(page, first + '-won');
+  await press(page, 'menu', touch);
+  await onScreen(page, 'levelMap');
+  const ids = Array.from({ length: 10 }, (_, i) => first + i);
+  expect(await api(page, t => t.levelStops().map(s => [s.id, s.open, s.next]))).toEqual(ids.map(id => [id, id <= first + 1, id === first + 1]));
+  // Every level up to the last one passed: the last one is next, and its win completes the sheet.
+  await page.evaluate(through => window.__tarpit!.setCampaignProgress!(Object.fromEntries(Array.from({ length: through }, (_, i) => [i + 1, 3]))), last - 1);
+  await page.waitForFunction(id => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()[`title:stop:${id}`], last);
+  expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(last);
+  await press(page, `title:stop:${last}`, touch);
+  await play(last, after);
+  await shot(page, last + '-won');
+  await press(page, 'menu', touch);
+  await onScreen(page, 'levelMap');
+  if (after !== null) {
+    // The map opens where the player goes next, the following chapter's sheet; its tab leads back to this one.
+    expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(after);
+    await press(page, `title:act:${act}`, touch);
+    await page.waitForFunction(id => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()[`title:stop:${id}`], first);
+  }
+  expect(await api(page, t => t.levelStops().map(s => [s.id, s.stars, s.open]))).toEqual(ids.map(id => [id, 3, true]));
   expect(errors).toEqual([]);
 }
 
@@ -201,19 +291,18 @@ export async function checkAccess(page: Page, touch: boolean) {
     expect(await page.evaluate(() => localStorage.getItem('tarpit.ownerMode'))).toBeNull();
     expect(await save(page)).toEqual(after);
   }
-  // The isolated chapters build extends the candidate's normal road.
-  // With only level 36 passed here, a forged Refund link must open exactly
-  // the ordinary Market sheet, with neither owner shortcuts nor save writes.
+  // The unflagged chapter build and a forged deep link resume the same
+  // Market sheet. The owner's Bonfire best grants no player unlock.
   for (const link of ['/?test=1', '/?test=1&chapter=refund']) {
     await page.goto(link);
     await waitForFirstScreen(page);
     await press(page, 'title:campaign', touch);
     await onScreen(page, 'levelMap');
-    expect(await api(page, t => t.levelStops().map(stop => stop.id))).toEqual([36, 37, 38, 39, 40, 41, 42, 43, 44, 45]);
-    expect(await api(page, t => t.levelStops().filter(stop => stop.open).map(stop => stop.id))).toEqual([36, 37]);
-    expect(await api(page, t => t.levelStops().find(stop => stop.next)?.id)).toBe(37);
+    expect(await api(page, t => t.levelStops().map(s => s.id))).toEqual([36,37,38,39,40,41,42,43,44,45]);
+    expect(await api(page, t => t.levelStops().filter(s => s.open).map(s => s.id))).toEqual([36, 37]);
+    expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(37);
     const tabs = await api(page, t => Object.keys(t.uiRects()).filter(k => k.startsWith('title:act:')));
-    expect(tabs).toHaveLength(touch ? 4 : 7);
+    expect(tabs).toHaveLength(touch ? 4 : 8);
     expect(tabs).toContain('title:act:7');
     await press(page, 'title:act:7', touch);
     expect(await api(page, t => t.levelStops().at(-1)?.id)).toBe(45);
@@ -221,6 +310,31 @@ export async function checkAccess(page: Page, touch: boolean) {
     expect(await page.evaluate(() => localStorage.getItem('tarpit.ownerMode'))).toBeNull();
     expect(await save(page)).toEqual(after);
   }
+
+  // The wood (act 8, level 66) stays shut until level 65 is passed, then opens.
+  await page.goto('/?test=1&owner=0&act3=1');
+  await waitForFirstScreen(page);
+  await page.evaluate(() => window.__tarpit!.setCampaignProgress!(Object.fromEntries(Array.from({ length: 64 }, (_, i) => [i + 1, 3]))));
+  await press(page, 'title:campaign', touch);
+  await onScreen(page, 'levelMap');
+  expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(65);
+  await page.waitForFunction(() => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()['title:act:8']);
+  await press(page, 'title:act:8', touch);
+  await onScreen(page, 'levelMap');
+  expect(await api(page, t => t.levelStops().map(s => s.id))).toEqual(Array.from({ length: 10 }, (_, i) => 56 + i));
+  await page.evaluate(() => window.__tarpit!.setCampaignProgress!(Object.fromEntries(Array.from({ length: 65 }, (_, i) => [i + 1, 3]))));
+  await page.waitForFunction(() => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()['title:act:8']);
+  await press(page, 'title:act:8', touch);
+  await page.waitForFunction(() => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()['title:stop:66']);
+  // Ten stops on the wood's sheet (step W2), each shut until the one before it is passed.
+  const woodStops = Array.from({ length: 10 }, (_, i) => 66 + i);
+  expect(await api(page, t => t.levelStops().map(s => [s.id, s.open]))).toEqual(woodStops.map(id => [id, id === 66]));
+  await page.evaluate(() => window.__tarpit!.setCampaignProgress!(Object.fromEntries(Array.from({ length: 70 }, (_, i) => [i + 1, 3]))));
+  await page.waitForFunction(() => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()['title:act:8']);
+  await press(page, 'title:act:8', touch);
+  await page.waitForFunction(() => window.__tarpit!.titleReady() && !!window.__tarpit!.uiRects()['title:stop:66']);
+  expect(await api(page, t => t.levelStops().map(s => [s.id, s.open]))).toEqual(woodStops.map(id => [id, id <= 71]));
+  expect(await api(page, t => t.levelStops().find(s => s.next)?.id)).toBe(71);
 }
 
 /** Exercise the 3D tier five board and its real chapter handoff through the built entry. */
