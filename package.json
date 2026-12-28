@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "build:chapters": "vite build --mode chapters",
     "preview:chapters": "vite preview --mode chapters",
+    "test:chapters": "npm run build:chapters && playwright test --config scripts/chapters/playwright.config.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

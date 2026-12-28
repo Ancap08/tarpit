@@ -5,7 +5,7 @@ import { actLevels, campaignActs, campaignOpen, nextLevelId, openingAct } from '
 
 const through = (n: number): CampaignProgress => Object.fromEntries(
   Array.from({ length: n }, (_, index) => [index + 1, 1 as const]));
-const last = 55;
+const last = 65;
 
 it('ends the review at the signed-off cut even for owner or future saves', () => {
   const all = through(125);

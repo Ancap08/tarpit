@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#27132b">
+    <link rel="icon" href="data:,">
+    <title></title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="title">
+          <button id="browse" aria-haspopup="dialog" disabled>
+            <svg aria-hidden="true" viewBox="0 0 36 34" stroke="#ffe4a0" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M3 8l10-4 10 4 10-4v23l-10 4-10-4-10 4Z" fill="#562141"/>
+              <path d="M13 4v23l10 4V8Z" fill="#a23e44" stroke-width="1"/>
+              <path d="M7 23q0-8 8-5t12-6" stroke-dasharray="3 2" fill="none"/>
+              <path d="M27 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#fff1b4" stroke="#ebad40"/>
+            </svg>
+          </button>
+          <div><small id="act"></small><h1></h1></div>
+        </div>
+        <div class="stat"><small id="wave-label"></small><strong id="wave"></strong></div>
+        <div class="stat"><small id="life-label"></small><strong id="lives"></strong></div>
+        <div class="stat" id="cargo">
+          <small id="sack-label"></small>
+          <div role="img" id="sacks">
+            <svg aria-hidden="true" viewBox="0 0 28 30">
+              <defs>
+                <linearGradient id="gold" x2=".7" y2=".8">
+                  <stop stop-color="#fff9ad"/><stop offset=".52" stop-color="#ffca56"/><stop offset="1" stop-color="#c76a1d"/>
+                </linearGradient>
+                <g id="purse" stroke-linejoin="round">
+                  <path fill="url(#gold)" stroke="#57250e" stroke-width="1.5" d="M9 9 6 2l5 1 4-2 3 2 5-1-5 7C32 23 27 29 14 29S-4 22 9 9Z"/>
+                  <path d="M8 9h11" stroke="#712841" stroke-width="3" stroke-linecap="round"/>
+                  <path d="m14 12 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z" fill="#ffe9a6" stroke="#ad5e1c"/>
+                  <path d="M5 20q0-4 4-7" stroke="#fff2ae" stroke-width="2" fill="none"/>
+                </g>
+              </defs>
+              <use href="#purse"/>
+            </svg>
+            <svg aria-hidden="true" viewBox="0 0 28 30"><use href="#purse"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 28 30"><use href="#purse"/></svg>
+          </div>
+        </div>
+        <button id="mute" disabled>
+          <svg aria-hidden="true" viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M3 10h4l7-6v18l-7-6H3Z" fill="currentColor" stroke-linejoin="round"/>
+            <path id="sound" d="M18 9q4 4 0 8m4-12q7 8 0 16"/><path id="silent" d="m19 10 6 6m-6 0 6-6"/>
+          </svg>
+        </button>
+        <button id="speed" disabled></button>
+        <button id="pause" disabled>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>
+        </button>
+        <button id="repeat" hidden>
+          <svg aria-hidden="true" viewBox="0 0 26 26" stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none">
+            <path d="M5 10a9 9 0 1 1 0 7M4 3v8h8"/>
+          </svg>
+        </button>
+      </header>
+      <section id="board">
+        <canvas></canvas>
+        <div id="curtain" hidden>
+          <article role="dialog" aria-labelledby="summary" aria-modal="true">
+            <small id="round"></small><h2 id="summary"></h2>
+            <p id="message"></p>
+            <div id="commands"><button id="resume"></button><button id="restart"></button></div>
+          </article>
+        </div>
+      </section>
+      <footer>
+        <div id="guide" aria-live="polite"><strong id="status"></strong><span id="hint"></span></div>
+        <div id="plan" role="group" hidden></div>
+        <button id="block" disabled>
+          <svg id="guards" aria-hidden="true" viewBox="0 0 40 36" stroke-linejoin="round" stroke-width="1.8">
+            <path d="M4 7Q15 7 20 2Q25 7 36 7L34 21Q31 29 20 34Q9 29 6 21Z" fill="#286881" stroke="#ffe299"/>
+            <path d="M20 6Q15 10 9 10L10 21Q13 27 20 30Z" fill="#72c8c5"/>
+            <path d="m20 8 3 6 7 1-5 5 1 6-6-3-6 3 1-6-5-5 7-1Z" fill="#ffdc78" stroke="#88502e"/>
+          </svg>
+          <svg id="tarBarrel" aria-hidden="true" viewBox="0 0 40 36" stroke-linejoin="round" stroke-width="1.7">
+            <path d="M6 10Q16 4 27 10Q32 22 27 31Q16 36 6 31Q2 22 6 10Z" fill="#9d592f" stroke="#ffe491"/>
+            <ellipse cx="16" cy="10" rx="10" ry="4" fill="#352339" stroke="#efbc5f"/>
+            <path d="M5 15Q16 20 28 15M5 26Q16 31 28 26" fill="none" stroke="#ffde79" stroke-width="3"/>
+            <path d="M18 21Q26 1 38 2Q36 13 30 13L33 14Q25 21 18 21Z" fill="#fff0c5" stroke="#714646"/>
+          </svg>
+          <svg id="barricade" aria-hidden="true" viewBox="0 0 40 36" stroke="#472031" stroke-width="1.5" stroke-linejoin="round">
+            <path d="m5 34 1-28 3-4 3 4 1 28zm22 0 1-28 3-4 3 4 1 28z" fill="#df973c"/>
+            <path d="M1 12 38 9l1 13-37 3Z" fill="#fff3b2"/>
+            <path d="m5 24 6-12 7-1-6 12zm15-1 6-12 7-1-6 12z" stroke="none" fill="#c94528"/>
+            <circle cx="5" cy="16" r="1.6" fill="#ffdb75"/><circle cx="35" cy="17" r="1.6" fill="#ffdb75"/>
+          </svg>
+          <span></span>
+        </button>
+        <button id="action" disabled>
+          <svg viewBox="0 0 40 36" aria-hidden="true" stroke="#572212" stroke-width="1.5" stroke-linejoin="round">
+            <path d="M9 18Q7 12 13 9l-2-5 5 1 5-2-2 6q7 3 5 9M23 16Q23 8 32 8l3 7" fill="#ffcf55"/>
+            <path d="M14 26 11 15h27l-4 11zM2 13l10 7" fill="#e07923" stroke="#fff3bb" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="m25 14 2 4 5 .5-4 3 .5 5-3.5-3-4 3 .5-5-4-3 5-.5Z" stroke="none" fill="#fff4ad"/>
+            <g fill="#773319" stroke="#ffdf81" stroke-width="2.7"><circle cx="16" cy="29" r="4.5"/><circle cx="32" cy="29" r="4.5"/></g>
+          </svg>
+          <span></span>
+          <b hidden></b>
+        </button>
+      </footer>
+    </main>
+    <dialog id="chart" aria-labelledby="chart-title">
+      <div class="chart-head">
+        <div><small id="chart-caption"></small><h2 id="chart-title"></h2></div>
+        <button id="close-chart"></button>
+      </div>
+      <div id="landings"></div>
+      <p id="chart-note"></p>
+    </dialog>
+    <script type="module" src="/src/game/refund/preview.ts"></script>
+  </body>
+</html>
