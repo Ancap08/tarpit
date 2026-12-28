@@ -135,10 +135,9 @@ export class EndScreen {
       fontSize: this.portrait ? buttonFont : '20px',
       ...(this.printed ? { skin: 'paper', primary: true, icon: 'arrow' } as const : {}),
     });
-    if (this.printed) {
-      for (const object of [this.veil, this.panel, this.title, this.story, this.lines, this.boons]) object.setDepth(10);
-      for (const button of [this.button, this.menu, this.keepGoing]) button.setDepth(11);
-    }
+    // Result panels cover the last combat labels, even on the final tick.
+    for (const object of [this.veil, this.panel, this.title, this.story, this.lines, this.boons]) object.setDepth(10);
+    for (const button of [this.button, this.menu, this.keepGoing]) button.setDepth(11);
     this.keepGoing.setPicked(true);
     this.setVisible(false);
   }
@@ -203,7 +202,10 @@ export class EndScreen {
       if (skinFor(this.title.scene) === 'battle') document.body.style.backgroundColor = '#c8b99a';
       this.printLayout(state);
     }
-    else this.layout();
+    else {
+      for (const object of [this.picture, this.starRow, this.close, ...this.detailRows]) object?.setDepth(11);
+      this.layout();
+    }
     this.setVisible(true);
   }
 

@@ -263,6 +263,9 @@ import { redrawMarsh } from './draw/marsh';
 import { redrawTrees } from './draw/trees';
 import { drawIce } from './draw/ice';
 import { drawMud } from './draw/mud';
+import { signal } from '../sim/beacons';
+import { beaconKey, drawBeacons } from './draw/beacons';
+import { BeaconControls } from './ui/beaconControls';
 import { drawWrecks, wreckKey } from './draw/wrecks';
 import { drawSaltTide, tideMark } from './draw/saltTide';
 import { drawLeafPiles, leafKey } from './draw/leafPiles';
@@ -554,6 +557,7 @@ export class GameScene extends Phaser.Scene {
   private tideDrawn = '';
   private leafDrawn = '';
   /** Harvest Fires: the taps that light the piles (ui/leafControls.ts). */
+  private beacons?: BeaconControls;
   private leafControls?: LeafControls;
   /** On the wood, the total price (tower and tree) over the cell a picked tower would be built on, or a refusal naming it. */
   private priceTag?: Phaser.GameObjects.Text;
@@ -888,7 +892,7 @@ export class GameScene extends Phaser.Scene {
     this.treeLayer = this.state.map.trees?.length && !this.look3d && !this.keepModule ? world() : undefined;
     this.treesDrawn = -1;
     this.leafLayer = this.state.leafPiles && !this.look3d && !this.keepModule ? world() : undefined;
-    this.tideLayer = (this.state.level?.tideGates || this.state.level?.wrecks) && !this.look3d ? world() : undefined;
+    this.tideLayer = (this.state.level?.tideGates || this.state.level?.wrecks || this.state.level?.fog) && !this.look3d ? world() : undefined;
     this.tideDrawn = '';
     this.leafDrawn = '';
     if (this.keepModule) {
@@ -1037,6 +1041,9 @@ export class GameScene extends Phaser.Scene {
     // The projected art belongs on the battle renderer. Its glow and
     // particles should not invalidate the retained controls on every frame.
     if (fieldObjects && this.siegeActors) for (const actor of this.children.list.slice(actorsStart)) fieldObjects.add(actor);
+    this.beacons = this.state.level?.fog ? new BeaconControls(this, this.layout, index => {
+      if (!this.paused && signal(this.state, index)) this.redraw();
+    }) : undefined;
     this.leafControls = this.state.leafPiles ? new LeafControls(this, this.layout, this.state, index => {
       if (this.paused || this.state.pendingBoon || this.state.phase !== 'wave') return;
       lightLeafPile(this.state, index);
@@ -1133,6 +1140,7 @@ export class GameScene extends Phaser.Scene {
       const repair = this.hud.repairRect;
       if (repair && contains(repair, screen.x, screen.y)) return;
       if (this.siegeControls && Object.values(this.siegeControls.rects()).some(rect => contains(rect, screen.x, screen.y))) return;
+      if (this.beacons && Object.values(this.beacons.rects()).some(rect => contains(rect, screen.x, screen.y))) return;
       if (this.leafControls && Object.values(this.leafControls.rects()).some(rect => contains(rect, screen.x, screen.y))) return;
       if (this.siegeView && this.panel.rect && contains(this.panel.rect, p.x, p.y)) return;
       if (this.layout.onMap(x, y) && performance.now() < this.mapBlockedUntil) return;
@@ -1910,7 +1918,7 @@ export class GameScene extends Phaser.Scene {
   /** Every clickable rectangle by name: HUD and bar buttons, the open panel's buttons, and `playAgain` and `menu`. */
   uiRects(): Record<string, Rect> {
     if (this.paused) return { mute: this.hud.rects().mute, ...this.pausePanel.rects() };
-    return { ...this.hud.rects(), ...this.siegeControls?.rects(), ...this.leafControls?.rects(), ...(!this.clean && this.roadBanners?.rects()), ...this.reward.rects(), ...this.held.rects(), ...this.panel.rects(), ...(this.buildConfirm && this.armed ? { buildConfirm: this.buildConfirm.rect } : {}), ...this.endScreen.rects() };
+    return { ...this.hud.rects(), ...this.siegeControls?.rects(), ...this.beacons?.rects(), ...this.leafControls?.rects(), ...(!this.clean && this.roadBanners?.rects()), ...this.reward.rects(), ...this.held.rects(), ...this.panel.rects(), ...(this.buildConfirm && this.armed ? { buildConfirm: this.buildConfirm.rect } : {}), ...this.endScreen.rects() };
   }
 
   /** The end screen showing, or null. */
@@ -2382,7 +2390,12 @@ export class GameScene extends Phaser.Scene {
     this.living?.update(this.state, this.pick !== null || this.press?.active === true);
     if (this.marshLayer) this.marshDrawn = redrawMarsh(this.marshLayer, this.state, this.marshDrawn);
     if (this.treeLayer) this.treesDrawn = redrawTrees(this.treeLayer, this.state, this.treesDrawn);
-    if (this.tideLayer && this.state.level?.wrecks) {
+    if (this.tideLayer && this.state.level?.fog) {
+      if (this.tideDrawn !== beaconKey(this.state)) {
+        drawBeacons(this.tideLayer, this.state);
+        this.tideDrawn = beaconKey(this.state);
+      }
+    } else if (this.tideLayer && this.state.level?.wrecks) {
       if (this.tideDrawn !== wreckKey(this.state)) {
         drawWrecks(this.tideLayer, this.state);
         this.tideDrawn = wreckKey(this.state);
@@ -2477,6 +2490,7 @@ export class GameScene extends Phaser.Scene {
     this.siegeActors?.update(this.state, this.clock.nowMs, project ?? (p => p),
       this.state.phase === 'setup' || this.state.phase === 'wave', this.layout.turned ? gate : undefined);
     this.siegeControls?.update(this.state, hasSiegeDrawer ? modal : covered, this.siegeView?.verticalScale, this.siegeView?.displayed);
+    this.beacons?.update(this.state, covered || this.pick !== null || this.endScreen.kind !== null);
     this.leafControls?.update(this.state, covered || this.pick !== null || this.endScreen.kind !== null);
     if (this.drawerClearsGate && this.panel.cell !== null) {
       const siege = this.siegeControls?.rects() ?? {};
