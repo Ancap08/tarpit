@@ -5,6 +5,7 @@ import { buildableCells, GRID_COLS, GRID_ROWS } from '../src/sim/grid';
 import { MAP_IDS, MAPS, pathLength, type MapId } from '../src/sim/map';
 import { LANDSCAPE, PORTRAIT } from '../src/game/layout';
 import { press } from './campaign';
+import { onScreen } from './campaignScreens';
 import { useTallFontMetrics } from './campaignFont';
 import { settle, waitForGame } from './painted';
 import { waitForFirstScreen, waitForTitle } from './title';
@@ -423,10 +424,28 @@ export function townSuite(touch: boolean) {
     await stageResult(page, 20);
     await checkPause('result');
     await press(page, 'menu', touch);
-    await page.waitForFunction(() => window.__tarpit?.screen?.() === 'ending' && !!window.__tarpit.uiRects()['title:continue']);
-    await checkPause('ending');
-    await review(page, info, 'ending');
-    await press(page, 'title:continue', touch);
+    // Level 30 now leads to the Citadel. The epilogue follows its fifth tier.
+    await onScreen(page, 'levelMap');
     await page.waitForFunction(() => !!window.__tarpit?.uiRects()['title:stop:1']);
+    await page.evaluate(() => (window.__tarpit as TarpitTestApi).setCampaignProgress(
+      Object.fromEntries(Array.from({ length: 34 }, (_, i) => [i + 1, 2 as const]))));
+    await onScreen(page, 'levelMap');
+    await press(page, 'title:act:4', touch);
+    await onScreen(page, 'fourthAct');
+    await press(page, 'title:continue', touch);
+    await onScreen(page, 'levelMap');
+    await press(page, 'title:stop:35', touch);
+    await onScreen(page, 'levelCard');
+    await press(page, 'title:play', touch);
+    await onScreen(page, 'game');
+    await stageResult(page, 20);
+    await onScreen(page, 'result');
+    await checkPause('result');
+    await press(page, 'menu', touch);
+    await onScreen(page, 'siegeEnding');
+    await checkPause('siegeEnding');
+    await review(page, info, 'siege-ending');
+    await press(page, 'title:continue', touch);
+    await onScreen(page, 'levelMap');
   });
 }
