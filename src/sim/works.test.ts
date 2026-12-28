@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { botGood, runBot } from './bots';
 import { levelStars } from './campaignProgress';
+import { isFlying } from './enemies';
 import { createGame, startWave, tick } from './game';
 import { REALM_LEVELS } from './realmLevels';
 import { available, operate, runWorks, shellFactor } from './works';
@@ -66,6 +67,19 @@ it('quenches one furnace for six seconds without retroactively adding plates', (
   runWorks(s);
   expect(e.plates).toBe(1);
   expect(shellFactor(s, e)).toBeCloseTo(1 / 1.32);
+});
+
+it('grounds a harpy for five seconds and restores its airborne targeting', () => {
+  const { s, e } = open(186);
+  e.type = 'harpy';
+  expect(isFlying(e)).toBe(true);
+  expect(operate(s, 1)).toBe(true);
+  s.tick += 299;
+  runWorks(s);
+  expect(isFlying(e)).toBe(false);
+  s.tick++;
+  runWorks(s);
+  expect(isFlying(e)).toBe(true);
 });
 
 
