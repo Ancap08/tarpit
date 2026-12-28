@@ -1,3 +1,4 @@
+import { runWorks } from './works';
 // Game state and the fixed-step tick.
 //
 // State model: MUTATING. `createGame` returns a fresh GameState; `startWave`
@@ -331,6 +332,7 @@ export function tick(state: GameState): void {
     state.events.push({ kind: 'lost' });
     return;
   }
+  if (state.map.works && runWorks(state)) removeDead(state, 'special');
   zonesStep(state);
   // 2c. Harvest Fires: burning leaf piles set walkers on their stretches alight (harvest.ts).
   if (state.leafPiles) leafFiresStep(state);

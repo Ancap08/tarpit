@@ -63,8 +63,8 @@ export function isTarred(enemy: Pick<Enemy, 'slowTicksLeft' | 'specialSlowTicksL
 export const SHIELD_THRESHOLD = 10;
 
 /** Whether this enemy flies (read from its type's stats). */
-export function isFlying(enemy: Pick<Enemy, 'type'>): boolean {
-  return ENEMY_STATS[enemy.type].flying;
+export function isFlying(enemy: Pick<Enemy, 'type' | 'pinned'>): boolean {
+  return !enemy.pinned && ENEMY_STATS[enemy.type].flying;
 }
 
 /**

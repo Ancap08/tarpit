@@ -21,7 +21,10 @@ export interface Rect {
   height: number;
 }
 
+export type Realm = 'powder' | 'cart' | 'foundry' | 'kite' | 'bell' | 'palace';
+
 export interface MapDef {
+  works?: { kind: Realm; marks: readonly number[]; rank: number };
   /**
    * The map's id (milestone 27): one of map.ts MAP_IDS for the registered
    * maps; a test map may use any string. High scores are kept per id.
@@ -140,6 +143,9 @@ export interface EnemyStats {
 }
 
 export interface Enemy {
+  pinned?: boolean;
+  plates?: number;
+  passed?: number;
   road?: string;
   /** Unique for the whole game, assigned in spawn order from 0. */
   id: number;
@@ -420,6 +426,10 @@ export interface GameState {
   nextGuardId: number;
   /** The last special cast tick, preventing a second cast across an early call. */
   lastSpecialTick?: number;
+  engine?: {
+    wave: number; used: number; latest: number; fired: number; jobs: { index: number; tick: number }[];
+    cart?: { position: number; struck: number[] };
+  };
   beam?: { wave: number; lamp: number; next: number; embers: number[] };
   salvage?: { wave: number; gun: Tower; until: number };
   /** Id for the next zone. */

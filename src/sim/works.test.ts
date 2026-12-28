@@ -1,0 +1,50 @@
+import { expect, it } from 'vitest';
+import { botGood, runBot } from './bots';
+import { levelStars } from './campaignProgress';
+import { createGame, startWave, tick } from './game';
+import { REALM_LEVELS } from './realmLevels';
+import { available, operate, runWorks } from './works';
+
+const open = (id: number) => {
+  const s = createGame({ level: REALM_LEVELS[id - 156] });
+  expect(operate(s, 0)).toBe(false);
+  expect(startWave(s).ok).toBe(true);
+  tick(s);
+  return { s, e: s.enemies[0], m: s.map.works!.marks };
+};
+
+it('pays a mine kill once, then exposes the shaft again on a new wave', () => {
+  const { s, e, m } = open(156);
+  e.distance = m[1];
+  expect(operate(s, 0)).toBe(false);
+  expect(operate(s, 1)).toBe(true);
+  expect(operate(s, 1)).toBe(false);
+  const before = s.gold;
+  tick(s);
+  expect(s.enemies).not.toContain(e);
+  expect(s.gold).toBeGreaterThan(before);
+  expect(available(s, 1)).toBe(false);
+  s.wave++;
+  expect(available(s, 1)).toBe(true);
+});
+
+it('chains a powder blast to the middle shaft exactly 36 ticks later', () => {
+  const { s, e, m } = open(160);
+  e.distance = m[1];
+  const hp = e.hp;
+  expect(operate(s, 0)).toBe(true);
+  for (let i = 0; i < 36; i++, s.tick++) expect(runWorks(s)).toBe(false);
+  expect(e.hp).toBe(hp);
+  runWorks(s);
+  expect(e.hp).toBe(hp - 450);
+});
+
+
+it.each(REALM_LEVELS)('has a three-star route on $id without mechanism assists', level => {
+  const { state, refused } = runBot(createGame({ level }), botGood);
+  expect(refused).toBe(0);
+  expect(state.cheated).toBeFalsy();
+  expect(state.phase).toBe('won');
+  expect(levelStars(state)).toBe(3);
+  expect(state.lives).toBeGreaterThanOrEqual(18);
+});
