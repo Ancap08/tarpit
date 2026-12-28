@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#162e31">
+    <link rel="icon" href="data:,">
+    <title></title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="title">
+          <button id="browse" aria-haspopup="dialog">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#ffebba" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M3 7l9-4 8 4 9-4v22l-9 4-8-4-9 4z" fill="#235251"/>
+              <path d="M12 3v22m8-18v22" opacity=".65"/>
+              <path d="M6 21q3-10 10-5t9-7" stroke-dasharray="3,2"/>
+              <circle cx="25" cy="9" r="3" fill="#ce5026"/>
+            </svg>
+          </button>
+          <div><small id="act"></small><h1></h1></div>
+        </div>
+        <div class="stat"><small id="wave-label"></small><strong id="wave"></strong></div>
+        <div class="stat"><small id="life-label"></small><strong id="lives"></strong></div>
+        <button id="speed"></button>
+        <button id="pause"></button>
+        <button id="repeat" hidden></button>
+      </header>
+      <section id="board">
+        <canvas></canvas>
+        <div id="sites"></div>
+        <div id="curtain" hidden>
+          <article>
+            <small id="round"></small><h2></h2>
+            <p id="message"></p>
+            <div id="commands"><button id="resume"></button><button id="restart"></button><button id="next"></button></div>
+            <button id="levels"></button>
+          </article>
+        </div>
+      </section>
+      <footer>
+        <div id="guide"><strong id="status"></strong><span id="hint"></span></div>
+        <div id="support"></div>
+        <button id="action" disabled></button>
+      </footer>
+    </main>
+    <dialog id="chart" aria-labelledby="chart-title">
+      <div class="chart-head">
+        <div><small id="chart-caption"></small><h2 id="chart-title"></h2></div><button id="close-chart"></button>
+      </div>
+      <div id="landings"></div>
+      <p id="chart-note"></p>
+    </dialog>
+    <script type="module" src="/src/game/market/preview.ts"></script>
+  </body>
+</html>

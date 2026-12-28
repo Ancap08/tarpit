@@ -2,7 +2,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'node_modules/', 'playwright-report/', 'test-results/', 'coverage/'],
+    ignores: ['dist/', 'dist-chapters/', 'node_modules/', 'playwright-report/', 'test-results/', 'coverage/'],
   },
   ...tseslint.configs.recommended,
   {

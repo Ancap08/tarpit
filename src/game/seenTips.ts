@@ -1,3 +1,4 @@
+import { CHAPTERS } from '../sim/chapters';
 import { KEEP_LEVELS } from '../sim/keepLevels';
 import { ACT_THREE_LEVELS, LEVELS } from '../sim';
 import type { StorageLike } from './highScore';
@@ -78,8 +79,13 @@ const actThreeTips = new SeenStore('tarpit.seenActThreeTips', ACT_THREE_LEVELS.m
 const siegeBroadsides = new SeenStore<Broadside>('tarpit.seenSiegeBroadsides',
   ['thirdAct', 'fourthAct', 'siegeEnding'], () => window.localStorage);
 
+const sets = CHAPTERS.map(chapter => chapter.set);
+const chapters = new SeenStore('tarpit.seenChapters', sets, () => window.localStorage);
+const ownerChapters = new SeenStore('tarpit.seenOwnerChapters', sets, () => window.localStorage);
+export const chapterIntros = (owner: boolean) => owner ? ownerChapters : chapters;
+
 export function resetStoryForSession(): void {
-  for (const store of [seenBroadsides, siegeBroadsides, seenTips, actThreeTips, siegeTips]) store.resetForSession();
+  for (const store of [seenBroadsides, siegeBroadsides, seenTips, actThreeTips, siegeTips, chapters, ownerChapters]) store.resetForSession();
 }
 
 /** The record is chosen by which list the level belongs to, not by its number. */

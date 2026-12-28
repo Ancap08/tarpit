@@ -7,7 +7,7 @@ import { CAMPAIGN_TEXT, cardFeatText, levelRuleLines, siegeRuleLines, LEVEL_NAME
 import type { Broadside } from '../seenTips';
 import { FONT, TEXT } from '../palette';
 import type { Rect } from '../input';
-import { cardBoard, type CampaignAct, type CampaignStop } from './campaignMap';
+import { actText, mapTabs, cardBoard, type CampaignAct, type CampaignStop } from './campaignMap';
 import { drawStarRow } from './starRow';
 import { boards, broadside, ink, lock, panel as drawPanel, ribbon, rule, THEME, town } from './theme';
 import type { Button } from './button';
@@ -59,7 +59,7 @@ export function drawCampaignMap(
   const field = portrait ? { x: 14, y: 35, width: 452, height: 984 } : { x: 34, y: 8, width: 892, height: 470 };
   drawPanel(g, field);
   label(scene, width / 2, portrait ? 90 : 49, CAMPAIGN_TEXT.levelMap, portrait ? 44 : 38, ink);
-  label(scene, width / 2, portrait ? 152 : 101, [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree, CAMPAIGN_TEXT.actFour][act - 1], 24, ink);
+  label(scene, width / 2, portrait ? 152 : 101, actText(act).name, 24, ink);
   rule(g, width / 2, portrait ? 184 : 129, portrait ? 332 : 610);
   const landmarks = portrait
     ? [[80, 340], [270, 514], [101, 639], [372, 727], [207, 905]]
@@ -111,13 +111,14 @@ export function drawCampaignMap(
   const y = portrait ? 1030 : 487;
   const height = portrait ? 82 : 55;
   // Back and one tab for each act share the row.
-  const count = actsOpen.length + 1;
+  const tabs = mapTabs(actsOpen, act, portrait);
+  const count = tabs.length + 1;
   const gap = portrait ? 6 : 8;
-  const w = portrait ? Math.floor((452 - gap * (count - 1)) / count) : 140;
+  const w = portrait ? Math.floor((452 - gap * (count - 1)) / count) : Math.min(140, Math.floor(900 / count) - gap);
   const left = (width - count * w - (count - 1) * gap) / 2;
   // With four tabs, keep the label at least 12 CSS pixels tall on short phones.
   const scale = scene.game.canvas.getBoundingClientRect().width / width;
-  const compact = portrait && count === 5 && (scale < 0.6);
+  const compact = portrait && count === 5 && (scale < 0.6 || actsOpen.length > 4);
   const size = portrait ? (count <= 4 ? 24 : compact ? 22 : 20) : 23;
   // Long Roman numerals in fallback fonts need more than one fifth of
   // the row. Pair the acts in two rows beside Back on narrow layouts.
@@ -128,15 +129,14 @@ export function drawCampaignMap(
     return { x: 134 + ((i - 1) % 2) * 170, y: top + Math.floor((i - 1) / 2) * (height + 8), width: 162, height };
   };
   action('title:back', slot(0), CAMPAIGN_TEXT.back, back, size);
-  actsOpen.forEach((open, index) => {
-    const target = (index + 1) as CampaignAct;
+  tabs.forEach(({ open, target, label }, index) => {
     const tab = action(`title:act:${target}`, slot(index + 1),
-      CAMPAIGN_TEXT.actTabs[index], () => switchAct(target), size);
+      label, () => switchAct(target), count > 5 ? 19 : size);
     tab.setLocked(!open);
     tab.setPicked(target === act);
   });
 
-  const legend = act > 1 ? CAMPAIGN_TEXT.featStar : '';
+  const legend = actText(act).goal;
   return label(scene, width / 2, portrait ? 973 : 446, lockedMessage ?? legend, 22, ink);
 }
 

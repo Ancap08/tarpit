@@ -60,6 +60,9 @@ export function requestKind(req: { method: string; url: string; mode?: string },
   if (u.origin !== s.origin || !u.pathname.startsWith(s.pathname)) return 'pass';
   const rest = u.pathname.slice(s.pathname.length);
   if (rest === 'sw.js') return 'pass';
+  // Chapter frames are documents with their own precached HTML.
+  // Falling back to the title here would recursively open the game in a board.
+  if (rest !== 'index.html' && rest.endsWith('.html')) return 'other';
   if (req.mode === 'navigate' || rest === '' || rest === 'index.html') return 'page';
   if (rest.startsWith('assets/')) return 'hashed';
   return 'other';

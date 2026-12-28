@@ -123,7 +123,7 @@
 import { SPOT_MARK, TIER_SPOT_MARK } from './ui/spotMarks';
 import Phaser from 'phaser';
 import { KEEP_FIRST_LEVEL } from '../sim/keepLevels';
-import { PUBLIC_ACT_FOUR, actThreeEnabled } from './keep/switch';
+import { PUBLIC_ACT_FOUR, actThreeEnabled, campaignAccess } from './keep/switch';
 import type { AimMark, BoardView, CastState, Contrast, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
 import { broadsideStore } from './seenTips';
@@ -1894,7 +1894,10 @@ export class GameScene extends Phaser.Scene {
     // citadel's tier five, which has no Keep module.
     const screen = this.campaignKeep || (this.state.level?.id ?? 0) >= KEEP_FIRST_LEVEL ? 'siegeEnding' : 'ending';
     // A plain test link saves nothing, so it does not open the campaign's ending either.
-    if (this.privateLink || !this.campaignResult()?.complete || broadsideStore(screen).has(screen)) return false;
+    // Replay and Menu still show the Citadel epilogue once. Next goes straight to the market.
+    const result = this.campaignResult();
+    const wonSiege = result?.kind === 'won' && result.levelId === 35;
+    if (this.privateLink || (!wonSiege && !result?.complete) || broadsideStore(screen).has(screen)) return false;
     this.leaveForTitle({ screen, replayLevel });
     return true;
   }
@@ -2578,7 +2581,7 @@ export class GameScene extends Phaser.Scene {
     this.press = null;
     this.cancelSpecial();
     const campaignVisit = !this.keepModule || this.campaignKeep;
-    const campaign = this.state.level ? campaignResultText(this.state, campaignProgress.table(), PUBLIC_ACT_FOUR && campaignVisit && !this.privateLink, ownerMode && campaignVisit) : null;
+    const campaign = this.state.level ? campaignResultText(this.state, campaignProgress.table(), campaignAccess(PUBLIC_ACT_FOUR && campaignVisit && !this.privateLink), ownerMode && campaignVisit) : null;
     const before = this.siegeView ? new Set(this.children.list) : undefined;
     this.endScreen.show(kind, this.state, campaign);
     if (before) this.siegeView?.fix(this.children.list.filter(object => !before.has(object)));

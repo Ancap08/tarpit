@@ -9,6 +9,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "build:chapters": "vite build --mode chapters",
+    "preview:chapters": "vite preview --mode chapters",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

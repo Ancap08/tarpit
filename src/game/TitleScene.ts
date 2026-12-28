@@ -60,7 +60,9 @@ import type { Rect } from './input';
 import { highScores } from './highScore';
 import { tipsFor, seenBroadsides, broadsideStore, resetStoryForSession, type Broadside } from './seenTips';
 import { campaignProgress } from './campaignProgress';
-import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, CAMPAIGN_ACTS, actLevels, campaignLevels, campaignOpen, campaignStops, levelAct, openingAct, type CampaignAct, type CampaignStop } from './ui/campaignMap';
+import { CHAPTERS, chapterBoard } from '../sim/chapters';
+import { openChapter } from './chapterHost';
+import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, CAMPAIGN_ACTS, campaignActs, actLevels, campaignLevels, campaignOpen, campaignStops, levelAct, openingAct, type CampaignAct, type CampaignStop } from './ui/campaignMap';
 import { drawCampaignMap, drawLevelCard, drawLevelTips, drawOwnerClose, drawOwnerPage, drawStoryBroadside } from './ui/campaignScreens';
 import { CAMPAIGN_TEXT, lockedLevelText, bestScoreText, DIFFICULTY_LABELS, MAP_NAMES, OWNER_TEXT, paintedLoadingText, STORY_TEXT, TITLE_TEXT } from './names';
 import { COLORS, FONT, TEXT } from './palette';
@@ -74,7 +76,7 @@ import { MuteButton } from './ui/muteButton';
 import { LOOKS, LookStore, paintedDensity, type Look } from './skin/look';
 import { loadClassicTowerIcons, loadPainted, releasePaintedTextures, type ClassicTowerIcons, type PaintedAssets } from './skin/loading';
 import { duringKeepLoad } from './keep/status';
-import { PUBLIC_ACT_FOUR, actThreeEnabled, keepSelection, tierSelection } from './keep/switch';
+import { PUBLIC_ACT_FOUR, actThreeEnabled, campaignAccess, keepSelection, tierSelection } from './keep/switch';
 import { look3dChosen, look3dRequested, playsIn3d } from './look3d/switch';
 import { prefetch3dAfterTitle } from '../sw/prefetch3d';
 import { ownerMode } from './ownerMode';
@@ -142,7 +144,7 @@ const LANDSCAPE_TITLE: TitleGeometry = {
 };
 
 /** The broadside shown the first time each later act's sheet is opened. */
-const ACT_BROADSIDES: Readonly<Record<CampaignAct, Broadside | undefined>> = { 1: undefined, 2: 'secondAct', 3: 'thirdAct', 4: 'fourthAct' };
+const ACT_BROADSIDES: Partial<Record<CampaignAct, Broadside>> = { 1: undefined, 2: 'secondAct', 3: 'thirdAct', 4: 'fourthAct' };
 
 export type TitleScreen = 'first' | 'freePlay' | 'levelMap' | 'levelCard' | 'levelTips' | 'owner' | 'ownerClose' | Broadside;
 interface TitleVisit { screen?: TitleScreen; levelId?: number; replayLevel?: boolean; act?: CampaignAct; focusId?: number; ownerPreview?: boolean }
@@ -225,6 +227,8 @@ export class TitleScene extends Phaser.Scene {
   private starting = false;
   private readonly actFour = PUBLIC_ACT_FOUR;
   private readonly keepReview = actThreeEnabled(window.location.search, ownerMode);
+  private readonly access = campaignAccess(this.actFour);
+  private chapterId?: number;
   private enterKeep = keepSelection(window.location.search);
   /** Steps T1 and T2 of the citadel's tiers: ?keep=32 to ?keep=34 open the level on its own board. */
   private enterTier = tierSelection(window.location.search);
@@ -250,6 +254,8 @@ export class TitleScene extends Phaser.Scene {
 
   /** Milestone 32b: rebuild the menu for the window's new layout, keeping the picks (layoutSwitch.ts). */
   relayout(): void {
+    // The child document handles its own rotation, preserving a wave in flight.
+    if (this.chapterId !== undefined) return;
     const focusId = this.mapStops.find(stop => this.campaignButtons.get(`title:stop:${stop.id}`)?.isPicked)?.id;
     this.restartVisit({ screen: this.page, levelId: this.card?.id, replayLevel: this.replayLevel, act: this.act, focusId, ownerPreview: this.ownerPreview });
   }
@@ -263,21 +269,32 @@ export class TitleScene extends Phaser.Scene {
 
   init(visit?: TitleVisit): void {
     if (!this.restartPending) this.lockedMessage = null;
+    if (!visit?.screen && this.access === 'preview' && ownerMode && !this.enterTier && !this.enterKeep) {
+      const set = new URLSearchParams(location.search).get('chapter');
+      const chapter = CHAPTERS.find(entry => entry.set === set);
+      if (chapter) visit = { screen: 'levelMap', act: chapter.act };
+    }
     this.page = visit?.screen ?? 'first';
     this.ownerPreview = ownerMode && !!visit?.ownerPreview;
     this.replayLevel = (this.page === 'ending' || this.page === 'siegeEnding') && !!visit?.replayLevel;
     this.focusId = visit?.focusId;
     if (this.card?.id !== visit?.levelId) this.scouting = false;
+    this.chapterId = undefined;
+    if (this.access === 'preview' && this.page === 'levelCard' && visit?.levelId && chapterBoard(visit.levelId) &&
+      campaignOpen(campaignProgress.table(), visit.levelId, this.access, ownerMode)) {
+      this.chapterId = visit.levelId;
+    }
     this.card = campaignLevels(this.actFour).find(level => level.id === visit?.levelId);
     if ((this.page === 'levelCard' || this.page === 'levelTips') && !this.card) this.page = 'levelMap';
     if (this.page === 'levelMap' || this.page === 'levelCard') {
       const progress = campaignProgress.table();
-      this.act = this.card ? levelAct(this.card.id) : visit?.act ?? openingAct(progress, this.actFour);
+      const levelId = this.chapterId ?? this.card?.id;
+      this.act = levelId ? levelAct(levelId) : visit?.act ?? openingAct(progress, this.access);
       if (this.act > 1) {
         const first = actLevels(this.act)[0].id;
         const broadside = ACT_BROADSIDES[this.act];
-        if (!campaignOpen(progress, first, this.actFour, ownerMode)) {
-          this.act = this.act === 2 ? 1 : openingAct(progress, this.actFour);
+        if (!campaignOpen(progress, first, this.access, ownerMode)) {
+          this.act = this.act === 2 ? 1 : openingAct(progress, this.access);
           this.page = 'levelMap';
           this.card = undefined;
         } else if (broadside && !broadsideStore(broadside).has(broadside)) this.page = broadside;
@@ -367,6 +384,18 @@ export class TitleScene extends Phaser.Scene {
     const printed = newInterface();
     if (printed) this.preparePaper(portrait);
 
+    if (this.chapterId !== undefined) {
+      // The iframe owns the screen and runs its own clock. Suspend the covered
+      // title until the map or a level card needs it again.
+      const loop = this.game.loop;
+      openChapter(this.chapterId, act => {
+        loop.wake();
+        this.chapterId = undefined;
+        this.visit('levelMap', undefined, act);
+      });
+      if (document.getElementById('chapter')) loop.sleep();
+      return;
+    }
     if (this.page === 'owner') {
       const keys = (printed ? drawPaperOwner : drawOwnerPage)(this, portrait, campaignLevels(this.actFour), this.action, which => {
         if (which === 'firstClose' || which === 'secondClose') {
@@ -419,12 +448,15 @@ export class TitleScene extends Phaser.Scene {
     }
     if (this.page === 'levelMap') {
       const progress = campaignProgress.table();
-      this.mapStops = campaignStops(portrait, progress, this.act, this.actFour, ownerMode ? campaignProgress.table(true) : undefined);
-      // Each act remains locked until the previous one is complete.
-      const lastAct: CampaignAct = this.actFour ? 4 : 3;
+      this.mapStops = campaignStops(portrait, progress, this.act, this.access, ownerMode ? campaignProgress.table(true) : undefined);
+      // Keep the original four tabs until the Citadel is won. Then
+      // introduce the next map sheets without moving a new player's tabs.
+      const acts = this.access === 'preview' && !campaignOpen(progress, 36, this.access, ownerMode)
+        ? campaignActs(true) : campaignActs(this.access);
+      const lastAct = acts.at(-1)!;
       const lastOf = (act: CampaignAct) => actLevels(act).at(-1)!.id;
       const actOpen = (act: CampaignAct) => act === 1 ||
-        (act <= lastAct && campaignOpen(progress, actLevels(act)[0].id, this.actFour, ownerMode));
+        (act <= lastAct && campaignOpen(progress, actLevels(act)[0].id, this.access, ownerMode));
       const showLock = (id: number) => {
         this.lockedMessage = lockedLevelText(id);
         this.lockLabel?.setText(this.lockedMessage);
@@ -439,9 +471,10 @@ export class TitleScene extends Phaser.Scene {
           const next = this.mapStops.find(candidate => candidate.next);
           if (next) showLock(next.id);
         }
-      }, switchAct, () => this.visit('first'), CAMPAIGN_ACTS.filter(act => act <= lastAct).map(actOpen));
+      }, switchAct, () => this.visit('first'), acts.map(actOpen));
       const open = this.mapStops.filter(stop => stop.open);
-      const focus = open.find(stop => stop.id === this.focusId) ?? open.find(stop => stop.next) ?? open[open.length - 1];
+      const ownerNext = ownerMode && this.act > 4 ? open.find(stop => !stop.stars) : undefined;
+      const focus = open.find(stop => stop.id === this.focusId) ?? ownerNext ?? open.find(stop => stop.next) ?? open[open.length - 1];
       this.bindMenuKeys(open.map(stop => `stop:${stop.id}`), open.indexOf(focus), direction => {
         const act = this.act;
         if (direction < 0 && act > 1) {

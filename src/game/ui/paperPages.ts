@@ -9,7 +9,7 @@ import {
 import type { Broadside } from '../seenTips';
 import { LOOKS, type Look } from '../skin/look';
 import type { Button, ButtonOptions } from './button';
-import type { CampaignAct, CampaignStop } from './campaignMap';
+import { actText, mapTabs, type CampaignAct, type CampaignStop } from './campaignMap';
 import { ownerStories, type OwnerStory } from './campaignScreens';
 import { drawCitadelPrint } from './citadelPrint';
 import { layPaper } from './devicePixels';
@@ -22,7 +22,6 @@ import { drawStarRow } from './starRow';
 type Scene = Phaser.Scene;
 type Graphics = Phaser.GameObjects.Graphics;
 type Text = Phaser.GameObjects.Text;
-const actNames = [CAMPAIGN_TEXT.actOne, CAMPAIGN_TEXT.actTwo, CAMPAIGN_TEXT.actThree, CAMPAIGN_TEXT.actFour] as const;
 
 class PaperPage {
   readonly height: number;
@@ -291,7 +290,7 @@ export function drawPaperMap(
   p.back(back);
   const top = p.tap + 2 * p.gap;
   const heading = p.label(CAMPAIGN_TEXT.levelMap, portrait ? 54 : 38);
-  const actName = p.label(actNames[act - 1], portrait ? 26 : 17, p.inner, PRINT.red, 'italic');
+  const actName = p.label(actText(act).name, portrait ? 26 : 17, p.inner, PRINT.red, 'italic');
   const headerEnd = p.place(actName, p.place(heading, top + p.pad) + p.gap / 2);
   line(p.ink, p.left, headerEnd + p.gap, p.inner);
   const trailTop = headerEnd + (portrait ? 95 : 64);
@@ -354,12 +353,12 @@ export function drawPaperMap(
       stop.next ? '#ede2be' : stop.open ? '#a36a36' : '#81765e', stop.feat);
   });
   const statusY = trailBottom + tileH / 2 + p.gap;
-  const status = p.label(lockedMessage ?? (act > 1 ? CAMPAIGN_TEXT.featStar : ''), portrait ? 22 : 14, p.inner, PRINT.muted);
+  const status = p.label(lockedMessage ?? actText(act).goal, portrait ? 22 : 14, p.inner, PRINT.muted);
   p.place(status, statusY);
   const tabY = statusY + (portrait ? 42 : 24);
-  actsOpen.forEach((open, index) => {
-    const target = (index + 1) as CampaignAct;
-    const tab = p.button(`act:${target}`, p.row(index, actsOpen.length, tabY), CAMPAIGN_TEXT.actTabs[index],
+  const tabs = mapTabs(actsOpen, act, portrait);
+  tabs.forEach(({ open, target, label }, index) => {
+    const tab = p.button(`act:${target}`, p.row(index, tabs.length, tabY), label,
       () => switchAct(target), { primary: target === act, icon: open ? undefined : 'lock' }, portrait ? 20 : 17);
     tab.setLocked(!open);
     tab.setPicked(target === act);

@@ -110,7 +110,7 @@ test('winning level 20 closes the act and offers level 21; winning level 30 open
 });
 
 for (const query of ['', '&act3=0', '&act3=true', '&act3=', '&act3=2', '&owner=0', '&keep=0']) {
-  test(`a complete save returns to Act Four (${query || 'plain link'})`, async ({ page }, info) => {
+  test(`a Citadel save opens the first Market stop and retains Act Four (${query || 'plain link'})`, async ({ page }, info) => {
     const touch = info.project.name !== 'chromium';
     await seed(page, 35, { ...seen, 'tarpit.seenSiegeBroadsides': '["thirdAct","fourthAct","siegeEnding"]' });
     await page.goto('/?test=1' + query);
@@ -118,15 +118,22 @@ for (const query of ['', '&act3=0', '&act3=true', '&act3=', '&act3=2', '&owner=0
     await press(page, 'title:campaign', touch);
     await onScreen(page, 'levelMap');
     const keys = await uiKeys(page);
-    expect(keys).toContain('title:act:4');
-    expect(keys.filter(key => key.startsWith('title:stop:'))).toEqual(KEEP_IDS.map(id => `title:stop:${id}`));
+    expect(keys).toContain('title:act:5');
+    expect(await stopIds(page)).toEqual(range(36, 10));
+    expect(await api(page, t => t.levelStops().filter(stop => stop.open).map(stop => stop.id))).toEqual([36]);
+    expect(await api(page, t => t.levelStops().find(stop => stop.next)?.id)).toBe(36);
+    await press(page, 'title:act:4', touch);
+    await expect.poll(() => stopIds(page)).toEqual(KEEP_IDS);
+    const citadelKeys = await uiKeys(page);
+    expect(citadelKeys).toContain('title:act:4');
+    expect(citadelKeys.filter(key => key.startsWith('title:stop:'))).toEqual(KEEP_IDS.map(id => `title:stop:${id}`));
     expect(await api(page, t => t.levelStops().every(stop => stop.open))).toBe(true);
     expect(await api(page, t => t.levelStops().some(stop => stop.next))).toBe(false);
-    expect(ACT_THREE_IDS.some(id => keys.includes(`title:stop:${id}`))).toBe(false);
-    // The arrow key past the last open act stays on Act Four.
+    expect(ACT_THREE_IDS.some(id => citadelKeys.includes(`title:stop:${id}`))).toBe(false);
+    // Move past the cleared Citadel. No later Market stops are unlocked.
     await page.keyboard.press('ArrowRight');
-    await onScreen(page, 'levelMap');
-    expect(await stopIds(page)).toEqual(KEEP_IDS);
+    await expect.poll(() => stopIds(page)).toEqual(range(36, 10));
+    expect(await api(page, t => t.levelStops().filter(s => s.open).map(s => s.id))).toEqual([36]);
   });
 }
 

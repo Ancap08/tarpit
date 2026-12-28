@@ -1,7 +1,9 @@
 export const OWNER_MODE_KEY = 'tarpit.ownerMode';
 
 function readOwnerMode(): boolean {
-  if (typeof window === 'undefined') return false;
+  // Shared chunks also run in the standalone board documents. Only the
+  // campaign entry may interpret a link as a change to the owner preference.
+  if (typeof window === 'undefined' || !document.getElementById('game')) return false;
   const choice = new URLSearchParams(window.location.search).get('owner');
   try {
     if (choice === '1') window.localStorage.setItem(OWNER_MODE_KEY, '1');

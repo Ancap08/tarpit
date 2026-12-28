@@ -31,7 +31,7 @@ function retire(scope: string): void {
 }
 
 export function registerServiceWorker(): void {
-  if (!('serviceWorker' in navigator)) return;
+  if (import.meta.env.MODE === 'chapters' || !('serviceWorker' in navigator)) return;
   const base = import.meta.env.BASE_URL;
   if (!swOn) return retire(new URL(base, window.location.href).href);
   if (!shouldRegister(import.meta.env.PROD, window.location.search)) return;

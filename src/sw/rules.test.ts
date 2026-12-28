@@ -22,6 +22,7 @@ describe('service worker rules', () => {
     const base = new URL(scope);
     const at = (p: string) => new URL(p, scope).href;
     it(`sorts requests under ${base.pathname}`, () => {
+      expect(requestKind({ method: 'GET', url: at('market.html'), mode: 'navigate' }, scope)).toBe('other');
       expect(requestKind({ method: 'GET', url: at('./'), mode: 'navigate' }, scope)).toBe('page');
       expect(requestKind({ method: 'GET', url: at('./?test=1'), mode: 'navigate' }, scope)).toBe('page');
       expect(requestKind({ method: 'GET', url: at('index.html') }, scope)).toBe('page');

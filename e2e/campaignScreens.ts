@@ -216,7 +216,7 @@ export function campaignScreenSuite(touch: boolean) {
       await click('title:play');
       await onScreen(page, 'game');
       await finish(page, true);
-      expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 35, nextId: null, complete: 'Campaign complete!' });
+      expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 35, nextId: 36, complete: '' });
       // Follow both result choices, including replay through a layout change.
       await click(tall ? 'playAgain' : 'menu');
       await onScreen(page, 'siegeEnding');
