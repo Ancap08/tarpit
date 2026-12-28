@@ -1,7 +1,7 @@
 import { CHAPTERS } from '../sim/chapters';
 import { KEEP_LEVELS } from '../sim/keepLevels';
 import { BRIDGE_LEVELS } from '../sim/bridgeLevels';
-import { POWDER_LEVELS, CART_LEVELS } from '../sim/realmLevels';
+import { POWDER_LEVELS, CART_LEVELS, FOUNDRY_LEVELS } from '../sim/realmLevels';
 import { BEACON_LEVELS } from '../sim/beaconLevels';
 import { WRECK_LEVELS } from '../sim/wreckLevels';
 import { SALT_LEVELS } from '../sim/saltLevels';
@@ -94,7 +94,8 @@ const roadTips = ([['tarpit.seenWinterTips', WINTER_LEVELS], ['tarpit.seenMarshT
   ['tarpit.seenHarvestTips', HARVEST_LEVELS], ['tarpit.seenSaltTips', SALT_LEVELS],
   ['tarpit.seenWreckTips', WRECK_LEVELS], ['tarpit.seenBeaconTips', BEACON_LEVELS],
   ['tarpit.seenPowderTips', POWDER_LEVELS],
-  ['tarpit.seenCartTips', CART_LEVELS]] as const).map(([key, levels]) =>
+  ['tarpit.seenCartTips', CART_LEVELS],
+  ['tarpit.seenFoundryTips', FOUNDRY_LEVELS]] as const).map(([key, levels]) =>
   ({ ids: levels.map(level => level.id), store: new SeenStore(key, levels.map(level => level.id), () => window.localStorage) }));
 const siegeBroadsides = new SeenStore<Broadside>('tarpit.seenSiegeBroadsides',
   ['thirdAct', 'fourthAct', 'siegeEnding'], () => window.localStorage);

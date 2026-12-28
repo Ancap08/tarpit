@@ -3,7 +3,7 @@ import { botGood, runBot } from './bots';
 import { levelStars } from './campaignProgress';
 import { createGame, startWave, tick } from './game';
 import { REALM_LEVELS } from './realmLevels';
-import { available, operate, runWorks } from './works';
+import { available, operate, runWorks, shellFactor } from './works';
 
 const open = (id: number) => {
   const s = createGame({ level: REALM_LEVELS[id - 156] });
@@ -48,6 +48,24 @@ it('picks a single cart route and hits each ground target only once', () => {
   expect(operate(s, 0)).toBe(false);
   for (let i = 0; i < 10; i++, s.tick++) runWorks(s);
   expect(air.hp - e.hp).toBe(218);
+});
+
+it('quenches one furnace for six seconds without retroactively adding plates', () => {
+  const { s, e, m } = open(176);
+  e.distance = m[0];
+  expect(operate(s, 0)).toBe(true);
+  runWorks(s);
+  s.tick += 359;
+  expect(available(s, 2)).toBe(false);
+  s.tick++;
+  expect(available(s, 2)).toBe(true);
+  runWorks(s);
+  expect(shellFactor(s, e)).toBe(1);
+  e.distance = m[2];
+  runWorks(s);
+  runWorks(s);
+  expect(e.plates).toBe(1);
+  expect(shellFactor(s, e)).toBeCloseTo(1 / 1.32);
 });
 
 
