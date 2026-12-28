@@ -74,6 +74,7 @@
 // distance speed/60 * n after the tick with waveTick k + n.
 
 import { moveEnemies } from './movement';
+import { tidePace } from './tide';
 import { mudPace } from './mud';
 import { BOON_OFFER_WAVES, boonScale, boonOptions } from './boons';
 import { burnEnemies, fireTowers, PACK_INTERVAL_TICKS, removeDead } from './combat';
@@ -317,7 +318,7 @@ export function tick(state: GameState): void {
   const { gate } = state;
   const standingGate = gate && gate.hp > 0 ? gate : undefined;
   const blockers = standingGate ? [...state.blockers, standingGate] : state.blockers;
-  const guardsStruck = moveEnemies(state.enemies, state.events, blockers, 1 + (state.level?.taxes?.forcedMarch ?? 0), state.map.otherRoads?.length ? state.map : undefined, isSiegeLevel(state.level), mudPace(state.map));
+  const guardsStruck = moveEnemies(state.enemies, state.events, blockers, 1 + (state.level?.taxes?.forcedMarch ?? 0), state.map.otherRoads?.length ? state.map : undefined, isSiegeLevel(state.level), state.level?.tideGates ? tidePace(state) : mudPace(state.map));
   if (standingGate?.hp === 0 && !standingGate.fallen) {
     standingGate.fallen = true;
     standingGate.lastStandTicksLeft = LAST_STAND_TICKS;

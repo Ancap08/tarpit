@@ -1,6 +1,7 @@
 import { CHAPTERS } from '../sim/chapters';
 import { KEEP_LEVELS } from '../sim/keepLevels';
 import { BRIDGE_LEVELS } from '../sim/bridgeLevels';
+import { SALT_LEVELS } from '../sim/saltLevels';
 import { HARVEST_LEVELS } from '../sim/harvestLevels';
 import { MARSH_LEVELS } from '../sim/marshLevels';
 import { MUD_LEVELS } from '../sim/mudLevels';
@@ -87,7 +88,7 @@ const woodTips = new SeenStore('tarpit.seenWoodTips', WOOD_LEVELS.map(level => l
 // Each later ordinary chapter (from 76, private road) has its own record too, as the wood does.
 const roadTips = ([['tarpit.seenWinterTips', WINTER_LEVELS], ['tarpit.seenMarshTips', MARSH_LEVELS],
   ['tarpit.seenMudTips', MUD_LEVELS], ['tarpit.seenBridgeTips', BRIDGE_LEVELS],
-  ['tarpit.seenHarvestTips', HARVEST_LEVELS]] as const).map(([key, levels]) =>
+  ['tarpit.seenHarvestTips', HARVEST_LEVELS], ['tarpit.seenSaltTips', SALT_LEVELS]] as const).map(([key, levels]) =>
   ({ ids: levels.map(level => level.id), store: new SeenStore(key, levels.map(level => level.id), () => window.localStorage) }));
 const siegeBroadsides = new SeenStore<Broadside>('tarpit.seenSiegeBroadsides',
   ['thirdAct', 'fourthAct', 'siegeEnding'], () => window.localStorage);

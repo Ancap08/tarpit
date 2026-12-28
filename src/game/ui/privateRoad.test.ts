@@ -2,11 +2,11 @@ import { CampaignProgressStore } from '../campaignProgress';
 import { expect, it } from 'vitest';
 import { actLevels, campaignActs, campaignOpen, nextLevelId, openingAct } from './campaignMap';
 
-it('keeps all 125 private stops in order across the thirteen acts', () => {
+it('keeps all 135 private stops in order across the fourteen acts', () => {
   const acts = campaignActs('preview');
-  expect(acts).toHaveLength(13);
+  expect(acts).toHaveLength(14);
   const road = acts.flatMap(act => actLevels(act).map(level => level.id));
-  expect(road).toEqual(Array.from({ length: 125 }, (_, index) => index + 1));
+  expect(road).toEqual(Array.from({ length: 135 }, (_, index) => index + 1));
   for (const [index, id] of road.entries()) {
     expect(nextLevelId(id, 'preview'), String(id)).toBe(road[index + 1]);
   }
@@ -20,12 +20,12 @@ it('keeps the private road out of both shorter routes', () => {
 
 it('carries a mixed save through every release, reload and rollback without owner unlocks', () => {
   const stars: Record<number, number> = { 1001: 2 };
-  const ownerStars = { 36: 3, 66: 3, 125: 3 };
+  const ownerStars = { 36: 3, 66: 3, 125: 3, 135: 3 };
   let raw = JSON.stringify({ v: 2, keepFrom: 31, stars, ownerStars });
   const load = () => new CampaignProgressStore(() => ({
     getItem: () => raw, setItem: (_key, value) => { raw = value; },
   }));
-  for (let id = 1; id <= 125; id++) {
+  for (let id = 1; id <= 135; id++) {
     const store = load();
     const table = store.table();
     expect(campaignOpen(table, id, 'preview')).toBe(true);
@@ -42,5 +42,5 @@ it('carries a mixed save through every release, reload and rollback without owne
   expect(openingAct(older.table(), true)).toBe(4);
   expect(older.record(30, 3)).toBe(true);
   expect(JSON.parse(raw)).toEqual({ v: 2, keepFrom: 31, stars: { ...stars, 30: 3 }, ownerStars });
-  expect(campaignOpen(load().table(), 126, 'preview', true)).toBe(false);
+  expect(campaignOpen(load().table(), 136, 'preview', true)).toBe(false);
 });
