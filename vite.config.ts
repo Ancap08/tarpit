@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
     // Phaser alone is about 1.2 MB minified; warn only above that.
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
-      input: ['index.html', 'market.html', 'bonfire.html'],
+      input: ['index.html', 'market.html', 'bonfire.html', 'refund.html'],
       output: {
         chunkFileNames: chunk => {
           if (chunk.name === 'oldKeep') return KEEP_ASSET_DIR + '[name]-[hash].js';

@@ -30,6 +30,7 @@ export function chapterSession(set: Chapter['set']): ChapterSession | undefined 
 const marks = {
   market: '<path d="M5 30h38l-6 8H12zM24 6v24M20 10 9 26h11zm8 1 10 15H28zM7 43q4-3 8 0t8 0 8 0 8 0"/>',
   bonfire: '<circle cx="24" cy="23" r="4"/><path d="M24 14V4m6 13 8-8m-5 14h11M30 29l8 8M18 17l-8-8m5 14H4m14 6-8 8m14-5v12M7 15l2 1m30 14 2 1M16 5l1 2m14 0 1-2"/>',
+  refund: '<path d="M3 12h5l5 19h27l4-14H10m5-1q-1-6 5-8l-2-4h11l-2 4q6 2 6 8M17 24h20"/><circle cx="18" cy="37" r="5"/><circle cx="35" cy="37" r="5"/>',
 };
 
 function introduce(set: Chapter['set'], acknowledge: () => void): void {
