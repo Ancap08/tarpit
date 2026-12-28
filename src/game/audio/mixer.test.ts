@@ -74,6 +74,19 @@ describe('budget for busy sounds', () => {
     }
   });
 
+  it('keeps two distinct bursts of small defeats audible under sustained fire', () => {
+    const m = new Mixer();
+    for (let i = 0; i < BUDGET_PER_S; i++) m.request('shot.' + i, 0, 1, i);
+    const cue = (time: number) => m.request('death.small', 1, 25, time, 120).action;
+    expect(cue(50)).toBe('play');
+    expect(cue(169)).toBe('thin');
+    expect(cue(170)).toBe('play');
+    expect(m.request('shot.1', 0, 1, 200).action).toBe('thin');
+    expect(cue(290)).toBe('thin');
+    expect(cue(549)).toBe('thin');
+    expect(cue(550)).toBe('play');
+  });
+
   it('does not limit player actions, moments or big sounds', () => {
     const m = new Mixer(1000);
     for (let t = 0; t < 1000; t += 10) m.request(`busy${t % 50}`, BUDGET_PRIORITY, 30, t);
