@@ -82,6 +82,20 @@ it('grounds a harpy for five seconds and restores its airborne targeting', () =>
   expect(isFlying(e)).toBe(true);
 });
 
+it('rings the near bell once, with less recoil for heavy bosses', () => {
+  const { s, e, m } = open(196);
+  e.type = 'wolf';
+  e.distance = m[0];
+  const boss = { ...e, type: 'boss' as const, id: 123 };
+  s.enemies.push(boss);
+  expect(operate(s, 0)).toBe(true);
+  runWorks(s);
+  s.tick++;
+  runWorks(s);
+  expect(e.distance).toBe(m[0] - 185);
+  expect(boss.distance).toBe(m[0] - 70);
+});
+
 
 it.each(REALM_LEVELS)('has a three-star route on $id without mechanism assists', level => {
   const { state, refused } = runBot(createGame({ level }), botGood);
