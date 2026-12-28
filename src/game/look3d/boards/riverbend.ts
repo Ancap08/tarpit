@@ -3,7 +3,7 @@
 // off the board. Oaks, birches and willows around it, reeds and lilies in
 // the shallows. Pieces are from the Riverbend kit
 // (scripts/art/m62_riverbend_kit.py).
-import { MAP_HEIGHT, type MapDef } from '../../../sim';
+import { MAP_HEIGHT, RIVER, type MapDef } from '../../../sim';
 import { PATH_WIDTH } from '../../draw/map';
 import type { LayoutKind } from '../../layout';
 import { BOARD_CAMERA, PORTRAIT_CAMERA, type CameraSpec } from '../camera';
@@ -60,10 +60,11 @@ function riverbendScenery(map: MapDef, kind: LayoutKind, camera: CameraSpec = CA
     { piece: 'Willow', height: 70, spots: willows, thins: false },
   );
 
-  // The bridge carries the road over the river's head, where the Painted map has it: on the road above each pool.
+  // The original Riverbend bridge spans the head of its river. Coastal inlets have no bridges.
   const road = map.path;
   const bridges: Spot[] = [];
-  for (const w of rivers) {
+  for (const [index, w] of rivers.entries()) {
+    if (map.water?.[index] !== RIVER) continue;
     const mid = (w.left + w.right) / 2;
     for (let i = 1; i < road.length; i++) {
       const a = road[i - 1], b = road[i];

@@ -1,3 +1,4 @@
+import { hiddenInFog } from './beacons';
 // Tower fire: targeting (with the Mortar's minimum range), damage, splash,
 // slow, burn, kills and bounty. Milestone 22: flying enemies (Harpy) are
 // never targeted by Tar Pit, Cannon or Mortar, splash skips them and burns do
@@ -128,6 +129,7 @@ function chooseTarget(state: GameState, tower: Tower, enemies: readonly Enemy[],
       } else if (!preferred(mode, enemy, best, multiRoad)) continue;
     }
     const position = positions ? positions.points[i] : enemyPosition(enemy, state.map);
+    if (state.level?.fog && hiddenInFog(state, position.x)) continue;
     const dx = Math.abs(from.x - position.x);
     const dy = Math.abs(from.y - position.y);
     // A coordinate already outside the outer circle rules out the point.

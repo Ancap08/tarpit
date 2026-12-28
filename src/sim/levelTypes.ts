@@ -92,6 +92,8 @@ export interface LevelDef extends SiegeDef {
   readonly bridgeHouses?: boolean;
   /** Salt Coast. Fractions of the trail flooded by a Special, in wave order. */
   readonly tideGates?: readonly number[];
+  /** Half-width of each fog bank, in world pixels. */
+  readonly fog?: number;
   /** A pair of roadside wrecks. The first Special per wave commissions one deck gun. */
   readonly wrecks?: readonly [Cell, Cell];
   /** Which of the board's leaf piles (MapDef.leafPiles, by index) the level lays; all of them when absent. */
