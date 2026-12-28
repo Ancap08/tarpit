@@ -7,12 +7,12 @@ export const cardBoard = (level: LevelDef): MapDef => level.map === 'pass' ? lev
 
 export const ACT_ONE_LAST_LEVEL = 10;
 export const ACT_TWO_LAST_LEVEL = LEVELS.length;
-/** Milestone 73: Act Three is open to everyone. */
-const publicLevels: readonly LevelDef[] = [...LEVELS, ...ACT_THREE_LEVELS];
-const gatedLevels: readonly LevelDef[] = [...publicLevels, ...KEEP_LEVELS];
-/** The first three acts are the campaign. `?act3=1` or owner mode (`actFour` here) adds the Old Keep after them. */
-export const campaignLevels = (actFour: boolean): readonly LevelDef[] => actFour ? gatedLevels : publicLevels;
-/** The level played after this one, in campaign order. The Keep's numbers do not follow on from Act Three's. */
+/** Keep the three-act list for the original ending and standalone visits. */
+const firstThreeActs: readonly LevelDef[] = [...LEVELS, ...ACT_THREE_LEVELS];
+const fourActs: readonly LevelDef[] = [...firstThreeActs, ...KEEP_LEVELS];
+/** Public campaign visits include the Citadel. Owner mode only changes the locks. */
+export const campaignLevels = (actFour: boolean): readonly LevelDef[] => actFour ? fourActs : firstThreeActs;
+/** The level played after this one, in campaign order. Use the order on the map. */
 export function nextLevelId(id: number, actFour: boolean): number | undefined {
   const levels = campaignLevels(actFour);
   const index = levels.findIndex(level => level.id === id);
@@ -30,9 +30,9 @@ export function levelAct(id: number): CampaignAct {
   return id <= ACT_ONE_LAST_LEVEL ? 1 : id <= ACT_TWO_LAST_LEVEL ? 2 : id < KEEP_FIRST_LEVEL ? 3 : 4;
 }
 
-/** The first and last levels of an act in the gated campaign. */
+/** The first and last levels of an act in the full campaign. */
 export function actLevels(act: CampaignAct): readonly LevelDef[] {
-  return gatedLevels.filter(level => levelAct(level.id) === act);
+  return fourActs.filter(level => levelAct(level.id) === act);
 }
 
 function nextUnwon(progress: CampaignProgress, actFour: boolean) {

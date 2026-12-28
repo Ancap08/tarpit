@@ -13,6 +13,7 @@ import {
 } from '../../../sim';
 import { KEEP_LEVELS } from '../../../sim/keepLevels';
 import { cleanPortrait, CLEAN_LANDSCAPE, floatingControls, floatingLandscape, type Layout } from '../../layout';
+import { cleanBossBarGeometry } from '../../ui/bossBar';
 import { gateObstacles, gateRoom, gateSizes, placeGate, type GateAvoid } from '../../ui/gatePlace';
 import { BOARD_CAMERA, BoardCamera, Layout3d, PORTRAIT_CAMERA, type CameraSpec } from '../camera';
 import { viewOf } from './board';
@@ -153,6 +154,14 @@ describe('step F1: the tiers\' cameras', () => {
       });
     });
   }
+
+  it('level 35 keeps the King’s health clear of the gate in desktop battles', () => {
+    const l = seen('citadel5', CLEAN_LANDSCAPE), avoid = avoidOf('citadel5', l);
+    const { plate } = placeGate(l, gateSizes(l, true, true), avoid);
+    const { bar } = cleanBossBarGeometry(l, avoid.ends[0]);
+    expect(plate.x).toBeGreaterThan(bar.x + bar.width);
+    expect(plate.x + plate.width).toBeLessThanOrEqual(l.width);
+  });
 
   for (const id of IDS) for (const [name, base] of LAYOUTS.filter(([, b]) => b.kind === 'portrait')) {
     it(`level ${LEVEL[id]}, ${name}: the gate plate and Repair stand clear of every open cell, both roads and their ends`, () => {

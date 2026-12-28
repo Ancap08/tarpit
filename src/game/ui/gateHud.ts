@@ -36,11 +36,10 @@ export class GateHud {
     // parchment's dark inks, not the dark glass's light ones (1.37:1 and 1.60:1 on the unlit plaque before F4).
     this.paper = clean && woodFor(scene);
     const sizes = gateSizes(layout, clean, siege);
-    const { width, height } = sizes;
     // The citadel (step C1): the first corner of the map box where the plate and Repair cover no build cell,
     // neither end of the road and no floating plate (gatePlace.ts).
     const place = placeGate(layout, sizes, avoid);
-    const { x, y } = place.plate;
+    const { x, y, width, height } = place.plate;
     this.bounds = { x, y, width, height };
     if (clean) {
       this.plate = scene.add.graphics();
@@ -118,9 +117,11 @@ export class GateHud {
     this.plate?.setVisible(shown);
     this.lastStand.setVisible(active);
     if (this.plate) {
-      this.status.setPosition(x + width / 2 + 10, y + height * (gate.fallen && !active ? .5 : .3));
+      // The short row needs the entire space to the right of the gate icon.
+      const compact = this.portrait && width < 250;
+      this.status.setPosition(x + width / 2 + (compact ? 25 : 10), y + height * (gate.fallen && !active ? .5 : .3));
       const textArea = { x: x + (this.portrait ? 50 : 39), y, width: width - (this.portrait ? 50 : 39), height };
-      this.status.setVisible(shown && this.statusFit.fit(this.size, [textSlot(this.status, textArea)]));
+      this.status.setVisible(shown && this.statusFit.fit(compact ? 24 : this.size, [textSlot(this.status, textArea)]));
       const bar = this.health!;
       const barWidth = width - 32;
       const fraction = Math.max(0, Math.round(barWidth * gate.hp / gate.maxHp));
@@ -166,7 +167,7 @@ export class GateHud {
       if (!this.plate) this.warning.setScale(warning ? Math.min(1, (rect.width - 12) / this.warning.width) : 1, 1);
     }
     this.warning.setVisible(setup && !!warning &&
-      (!this.plate || this.warningFit.fit(this.portrait ? 25 : 15, [textSlot(this.warning, rect)])));
+      (!this.plate || this.warningFit.fit(this.portrait ? Math.min(25, Math.floor(rect.width / 11)) : 15, [textSlot(this.warning, rect)])));
     if (this.plate) {
       const short = quote.cost !== undefined && state.gold < quote.cost;
       const color = this.paper ? short ? WOOD.inkRedDeep : enabled ? WOOD.ink : WOOD.inkLocked

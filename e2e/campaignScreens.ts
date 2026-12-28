@@ -196,23 +196,38 @@ export function campaignScreenSuite(touch: boolean) {
       await first();
       await click('title:campaign');
       await onScreen(page, 'levelMap');
-      // Milestone 73: the open campaign ends at level 30, so the ending follows that win.
+      // Check each earlier story reply, then reach the Citadel finale from the real map.
       for (const id of [2, 7, 9, 10, 20, 30]) {
         await page.evaluate(id => (window.__tarpit as TarpitTestApi).startLevel(id), id);
         await onScreen(page, 'game');
         await finish(page, true);
         expect(await words()).toContain(LEVEL_STORY[id].reply);
       }
+      await click('menu');
+      await onScreen(page, 'levelMap');
+      await api(page, t => t.setCampaignProgress(Object.fromEntries(Array.from({ length: 34 }, (_, i) => [i + 1, 2 as const]))));
+      await onScreen(page, 'levelMap');
+      await click('title:act:4');
+      await onScreen(page, 'fourthAct');
+      await click('title:continue');
+      await onScreen(page, 'levelMap');
+      await click('title:stop:35');
+      await onScreen(page, 'levelCard');
+      await click('title:play');
+      await onScreen(page, 'game');
+      await finish(page, true);
+      expect(await api(page, t => t.campaignResult())).toMatchObject({ levelId: 35, nextId: null, complete: 'Campaign complete!' });
       // Follow both result choices, including replay through a layout change.
       await click(tall ? 'playAgain' : 'menu');
-      await onScreen(page, 'ending');
-      expect(await words()).toContain(STORY_TEXT.ending);
+      await onScreen(page, 'siegeEnding');
+      expect(await words()).toContain(STORY_TEXT.siegeEnding);
+      expect(await words()).not.toContain(STORY_TEXT.ending);
       await checkSpacing(page);
-      await rotate(page, 'ending');
+      await rotate(page, 'siegeEnding');
       await checkSpacing(page);
       await click('title:continue');
       await onScreen(page, tall ? 'game' : 'levelMap');
-      if (tall) expect(await api(page, t => t.state().level?.id)).toBe(30);
+      if (tall) expect(await api(page, t => t.state().level?.id)).toBe(35);
       await page.reload();
       await first();
       await api(page, t => t.startLevel(20));

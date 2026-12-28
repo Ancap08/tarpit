@@ -3,6 +3,13 @@ import type { GameScene } from '../src/game/GameScene';
 import { FINALE } from './campaignOrder';
 import { TIERS } from './citadelTwo';
 
+// This benchmark runs in the phone project, which otherwise ignores the
+// look3d project's Metal launch flags. Keep the software lane on CI and
+// allow an explicit PW_GPU=0 comparison without relaxing the budget.
+if (process.platform === 'darwin' && (process.env.PW_GPU === '1' || (!process.env.PW_GPU && !process.env.CI))) {
+  test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu'] } });
+}
+
 for (const [label, visit] of [['Old Keep', '1']]) {
   test(`low detail reduces the main-thread cost of the same ${label} phone battle`, { tag: '@keep-cost' }, async ({ page, context }) => {
     // Seven 80-frame samples plus transitions. Leave room for each frame to
@@ -84,6 +91,15 @@ test(`low detail reduces the main-thread cost of the same level ${FINALE} phone 
   const busy = async () =>
     (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration')!.value;
 
+  const renderer = await page.evaluate(() => {
+    for (const canvas of document.querySelectorAll('canvas')) {
+      const gl = canvas.getContext('webgl2');
+      const debug = gl?.getExtension('WEBGL_debug_renderer_info');
+      if (gl && debug) return String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+    }
+    return 'unreported';
+  });
+  console.log('Level 35 WebGL renderer:', renderer);
   const tier = TIERS[35];
   await page.evaluate(cells => {
     const t = window.__tarpit!, s = t.game.scene.getScene('game') as GameScene;
@@ -113,10 +129,14 @@ test(`low detail reduces the main-thread cost of the same level ${FINALE} phone 
   async function sample(setting: 'full' | 'light') {
     await page.evaluate(setting => window.__tarpit!.look3dQuality!(setting), setting);
     expect(await page.evaluate(() => window.__tarpit!.look3d!()!.quality)).toBe(setting);
+    const before = Date.now();
     await frames(16);
+    console.log(setting, '16 warm-up frames in ms', Date.now() - before);
     const start = await busy();
     await frames(80);
-    return (await busy() - start) * 1000 / 80;
+    const elapsed = (await busy() - start) * 1000 / 80;
+    console.log(setting, '96 total frames in ms', Date.now() - before);
+    return elapsed;
   }
 
   // Discard the initial full sample while the battle warms up.

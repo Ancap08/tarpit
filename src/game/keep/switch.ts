@@ -22,7 +22,11 @@ export function tierSelection(search: string) {
   return KEEP_LEVELS.find((level): level is KeepLevel & { map: TierMapId } => isTierBoard(level.map) && String(level.id) === id);
 }
 
-/** Campaign access is independent of the direct links used to test the keep. */
+/** The Citadel is part of the normal campaign. It still requires passes through 30.
+ * Review links and owner privileges do not control the released level list. */
+export const PUBLIC_ACT_FOUR = true;
+
+/** Preserve the original exhibition's renderer and sound switches. */
 export function actThreeEnabled(search: string, owner: boolean): boolean {
   return owner || new URLSearchParams(search).get('act3') === '1';
 }

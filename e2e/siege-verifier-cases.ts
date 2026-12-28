@@ -13,15 +13,6 @@ import { GATE_TEXT } from '../src/game/names';
 // Keep). Level 31 is played on the citadel, which has no ?keep= link (e2e/citadel.spec.ts).
 const SIEGE_LEVELS = casesOf('siege verifier levels', KEEP_LEVELS.filter(level => level.map !== 'citadel'));
 const onTier = (level: (typeof KEEP_LEVELS)[number]) => level.map !== 'keep';
-/**
- * The one open finding on the tiers (step T3 fix round, left for the camera batch): upright in the new interface the
- * gate plate at the board's bottom left covers the second road's last stretch on levels 33 and 35, at each phone
- * height the cases use and in every font mode (no corner of the board is clear of both roads: gatePlace.ts). Those
- * cases assert that the finding is still there, and the expected failures at the end of this file check it alone.
- */
-const GATE_OVER_ROAD = { levels: [33, 35], heights: [656, 664, 844] } as const;
-const gateOverRoad = (id: number, height: number | undefined, clean: boolean) => clean && height !== undefined &&
-  (GATE_OVER_ROAD.levels as readonly number[]).includes(id) && (GATE_OVER_ROAD.heights as readonly number[]).includes(height);
 /** The cells a tower may still be built on: the Old Keep's named sites, or a tier's open cells. */
 const openSites = (level: (typeof KEEP_LEVELS)[number]) => {
   const map = createGame({ level }).map;
@@ -134,7 +125,7 @@ async function checkCleanSetup(page: Page, wave: number, checkCopy: boolean) {
     const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
     const display = (p: Point) => scene['siegeView']?.displayed(p) ?? p;
     const gate = display(layout.toScreen(state.gate!));
-    const polylines = [state.map.path, ...(state.map.otherRoads ?? []).map(road => road.approach)]
+    const polylines = [state.map.path, ...(state.map.otherRoads ?? []).map(road => [...road.approach, state.map.path[road.joinIndex]])]
       .map(path => path.map(p => display(layout.toScreen(p))));
     for (const [key, rect] of rects) {
       if (key !== 'gate' && key !== 'repair' && !key.startsWith('road:') &&
@@ -245,12 +236,7 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
         expect(banners).toEqual(roads.map(road => `road:${road}`).sort());
         const clearances: Awaited<ReturnType<typeof siegeClearances>> = [];
         for (let wave = 0; wave < level.waves.length; wave++) {
-          let issues = await checkCleanSetup(page, wave, checkCopy);
-          if (gateOverRoad(level.id, height, clean)) {
-            // The open finding named at the top of this file, and nothing else.
-            if (wave === 0) expect(issues, 'open finding: the upright gate plate covers the second road').toContain('gate covers an approach');
-            issues = issues.filter(issue => issue !== 'gate covers an approach');
-          }
+          const issues = await checkCleanSetup(page, wave, checkCopy);
           expect(issues, `level ${level.id}, wave ${wave + 1}`).toEqual([]);
           if (mode === 'wide') clearances.push(...await siegeClearances(page));
         }
@@ -382,14 +368,15 @@ export function siegeVerifierCases(touch: boolean, heights: readonly (number | u
     });
   }
 
-  // The open finding named at the top of this file: expected to fail until the camera batch fixes it.
-  if (clean && touch) for (const height of heights) for (const id of GATE_OVER_ROAD.levels) {
-    if (!gateOverRoad(id, height, clean)) continue;
-    test(`level ${id}: upright at ${height}px, the gate plate keeps clear of both roads (open finding)`, async ({ page }) => {
-      test.fail(true, 'The plate at the bottom left covers the second road\'s last stretch; no corner is clear of both roads.');
-      await page.setViewportSize({ width: 390, height: height! });
+  // Both approaches must stay visible in portrait, including when Repair is shown.
+  if (clean && touch) for (const height of heights) for (const id of [33, 34, 35]) {
+    if (!height) continue;
+    test(`level ${id}: upright at ${height}px, the gate plate keeps clear of both roads`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height });
       await open(page, id, 'normal', clean);
-      expect(await checkCleanSetup(page, 0, true)).not.toContain('gate covers an approach');
+      expect(await checkCleanSetup(page, 0, true)).toEqual([]);
+      const size = await rectPageSize(page, 'repair');
+      expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
     });
   }
   // Step T3 recheck: the last wave's line (level 35's names the ram and the King) is shown on every tier level.

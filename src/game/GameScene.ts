@@ -123,7 +123,7 @@
 import { SPOT_MARK, TIER_SPOT_MARK } from './ui/spotMarks';
 import Phaser from 'phaser';
 import { KEEP_FIRST_LEVEL } from '../sim/keepLevels';
-import { actThreeEnabled } from './keep/switch';
+import { PUBLIC_ACT_FOUR, actThreeEnabled } from './keep/switch';
 import type { AimMark, BoardView, CastState, Contrast, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
 import { broadsideStore } from './seenTips';
@@ -650,14 +650,14 @@ export class GameScene extends Phaser.Scene {
   private campaignKeep = false;
   /** Opened by a plain ?keep= link to a tier level: nothing is saved (TitleScene GameStartData.privateLink). */
   private privateLink = false;
-  private readonly actFour = actThreeEnabled(window.location.search, ownerMode);
+  private readonly keepReview = actThreeEnabled(window.location.search, ownerMode);
   private readonly modernInterface = newInterface();
   /**
    * The new interface's tower drawer keeps clear of the gate plate, Repair and the siege buttons: on the Old Keep,
    * and on the citadel's tier two (step T1 fix round), whose wall spots stand by the gate.
    */
   private get drawerClearsGate(): boolean { return this.clean && (this.siegeScreens || isTierBoard(this.state.map.id)); }
-  private get siegeScreens(): boolean { return (this.actFour || this.modernInterface) && this.campaignLevel?.map === 'keep'; }
+  private get siegeScreens(): boolean { return (this.keepReview || this.modernInterface) && this.campaignLevel?.map === 'keep'; }
   private siegeActors?: SiegeActors;
   private siegeGate?: SiegeGateEffects;
   private siegeAudio?: SiegeAudio;
@@ -732,7 +732,7 @@ export class GameScene extends Phaser.Scene {
     const data: GameStartData = {
       difficulty: this.state.difficulty, level: this.state.level, map: this.currentMap, painted: this.paintedAssets, classicTowerIcons: this.classicTowerIcons, showpiece: this.showpieceType, keep: this.keepModule, campaignKeep: this.campaignKeep, privateLink: this.privateLink, look3d: this.look3d,
       paintedFallback: this.paintedFallback,
-      keepAssets: this.keepAssets?.id === this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id ? this.keepAssets : undefined,
+      keepAssets: this.keepAssets?.id === this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.keepReview || this.siegeScreens).id ? this.keepAssets : undefined,
     };
     this.keepAssets = data.keepAssets;
     this.scene.restart(data);
@@ -740,12 +740,12 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     if (this.keepModule) {
-      if (this.keepAssets?.id !== this.keepModule.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id) {
+      if (this.keepAssets?.id !== this.keepModule.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.keepReview || this.siegeScreens).id) {
         this.keepAssets?.release();
         this.keepAssets = undefined;
         this.keepLoading = true;
         const module = this.keepModule;
-        void duringKeepLoad((signal, progress) => module.loadKeep(this.game, currentLayout().turned, signal, progress, this.campaignLevel, this.actFour || this.siegeScreens, !!this.paintedAssets?.sharp), () => this.toMenu())
+        void duringKeepLoad((signal, progress) => module.loadKeep(this.game, currentLayout().turned, signal, progress, this.campaignLevel, this.keepReview || this.siegeScreens, !!this.paintedAssets?.sharp), () => this.toMenu())
           .then(assets => {
             if (!assets) return;
             this.keepAssets = assets;
@@ -853,7 +853,7 @@ export class GameScene extends Phaser.Scene {
       sound.beginSessionMute();
       const assets = this.keepAssets!;
       const refitKeep = () => {
-        if (this.keepAssets?.id !== this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.actFour || this.siegeScreens).id) this.relayout();
+        if (this.keepAssets?.id !== this.keepModule?.currentKeepPlateSet(this.game, currentLayout().turned, this.campaignLevel, this.keepReview || this.siegeScreens).id) this.relayout();
       };
       this.scale.on(Phaser.Scale.Events.RESIZE, refitKeep);
       this.town.layer.setVisible(false);
@@ -2578,7 +2578,7 @@ export class GameScene extends Phaser.Scene {
     this.press = null;
     this.cancelSpecial();
     const campaignVisit = !this.keepModule || this.campaignKeep;
-    const campaign = this.state.level ? campaignResultText(this.state, campaignProgress.table(), this.actFour && campaignVisit, ownerMode && campaignVisit) : null;
+    const campaign = this.state.level ? campaignResultText(this.state, campaignProgress.table(), PUBLIC_ACT_FOUR && campaignVisit && !this.privateLink, ownerMode && campaignVisit) : null;
     const before = this.siegeView ? new Set(this.children.list) : undefined;
     this.endScreen.show(kind, this.state, campaign);
     if (before) this.siegeView?.fix(this.children.list.filter(object => !before.has(object)));

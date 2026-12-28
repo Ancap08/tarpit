@@ -144,9 +144,11 @@ function ownerSuite(paper: boolean) {
     expect(await page.evaluate(key => localStorage.getItem(key), OWNER_MODE_KEY)).toBeNull();
     await openMap(page, touch);
     expect(await api(page, t => t.levelStops().filter(stop => stop.open).map(stop => stop.id))).toEqual(ids(11, 16));
-    expect((await uiKeys(page)).filter(key => key.startsWith('title:act'))).toEqual(['title:act:1', 'title:act:2', 'title:act:3']);
+    expect((await uiKeys(page)).filter(key => key.startsWith('title:act'))).toEqual(['title:act:1', 'title:act:2', 'title:act:3', 'title:act:4']);
     expect(JSON.parse((await rawSave(page))!)).toEqual({ v: 2, stars: level16, ...keepMarked, ownerStars: { [second]: 3 } });
 
+    await press(page, 'title:act:4', touch);
+    expect(await api(page, t => t.ui())).toMatchObject({ lockedMessage: lockedLevelText(LAST_BEFORE_KEEP) });
     await title(page, '&act3=1');
     expect(await uiKeys(page)).not.toContain('title:owner');
     await openMap(page, touch);
