@@ -117,11 +117,20 @@ export function drawCampaignMap(
   const left = (width - count * w - (count - 1) * gap) / 2;
   // With four tabs, keep the label at least 12 CSS pixels tall on short phones.
   const scale = scene.game.canvas.getBoundingClientRect().width / width;
-  const size = portrait ? (count <= 4 ? 24 : scale < 0.6 ? 22 : 20) : 23;
-  action('title:back', { x: left, y, width: w, height }, CAMPAIGN_TEXT.back, back, size);
+  const compact = portrait && count === 5 && (scale < 0.6);
+  const size = portrait ? (count <= 4 ? 24 : compact ? 22 : 20) : 23;
+  // Long Roman numerals in fallback fonts need more than one fifth of
+  // the row. Pair the acts in two rows beside Back on narrow layouts.
+  const slot = (i: number) => {
+    if (!compact) return { x: left + i * (w + gap), y, width: w, height };
+    const top = 1006;
+    if (i === 0) return { x: 14, y: top, width: 112, height: height * 2 + 8 };
+    return { x: 134 + ((i - 1) % 2) * 170, y: top + Math.floor((i - 1) / 2) * (height + 8), width: 162, height };
+  };
+  action('title:back', slot(0), CAMPAIGN_TEXT.back, back, size);
   actsOpen.forEach((open, index) => {
     const target = (index + 1) as CampaignAct;
-    const tab = action(`title:act:${target}`, { x: left + target * (w + gap), y, width: w, height },
+    const tab = action(`title:act:${target}`, slot(index + 1),
       CAMPAIGN_TEXT.actTabs[index], () => switchAct(target), size);
     tab.setLocked(!open);
     tab.setPicked(target === act);
