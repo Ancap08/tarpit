@@ -263,6 +263,7 @@ import { redrawMarsh } from './draw/marsh';
 import { redrawTrees } from './draw/trees';
 import { drawIce } from './draw/ice';
 import { drawMud } from './draw/mud';
+import { drawSaltTide, tideMark } from './draw/saltTide';
 import { drawLeafPiles, leafKey } from './draw/leafPiles';
 import { LeafControls } from './ui/leafControls';
 import { treeBuildLabel, treePriceTag } from './ui/treePrice';
@@ -548,6 +549,8 @@ export class GameScene extends Phaser.Scene {
   private treesDrawn = -1;
   /** Harvest Fires: the leaf piles in the flat looks (draw/leafPiles.ts), redrawn when one is lit or goes out; the 3D look draws its own. */
   private leafLayer?: Phaser.GameObjects.Graphics;
+  private tideLayer?: Phaser.GameObjects.Graphics;
+  private tideDrawn = '';
   private leafDrawn = '';
   /** Harvest Fires: the taps that light the piles (ui/leafControls.ts). */
   private leafControls?: LeafControls;
@@ -635,7 +638,7 @@ export class GameScene extends Phaser.Scene {
   private aimPress: AimPress | null = null;
   private aim!: Aim;
   /** Milestone 32b: the game a relayout() carries into the restarted scene, until create() takes it. */
-  private resume: { state: GameState; recordedCleared: number; clock: GameClock; gateHistory?: GateHistory; siegeAudio?: SiegeAudio } | null = null;
+  private resume: { state: GameState; speed: Speed; recordedCleared: number; clock: GameClock; gateHistory?: GateHistory; siegeAudio?: SiegeAudio } | null = null;
   /** A relayout's restart is queued and its create() has not run yet. */
   private restartPending = false;
   /** Play again or Menu was requested: this scene is going, so a layout switch leaves it alone. */
@@ -749,7 +752,8 @@ export class GameScene extends Phaser.Scene {
     // reads the newest layout, so a burst of resizes ends on the window's final shape.
     // A scene already leaving (Menu, Play again) is not brought back: the next scene reads the layout itself.
     if (this.leaving) return;
-    this.resume = { state: this.state, recordedCleared: this.recordedCleared, clock: this.clock,
+    // Preserve the chosen speed across rotation. A held 3x ends with the old pointer.
+    this.resume = { state: this.state, speed: this.speedPress?.before ?? (this.speed === 3 ? 1 : this.speed), recordedCleared: this.recordedCleared, clock: this.clock,
       gateHistory: this.siegeGate?.history, siegeAudio: this.siegeAudio };
     if (this.restartPending) return;
     this.restartPending = true;
@@ -821,7 +825,7 @@ export class GameScene extends Phaser.Scene {
     if (!clean && this.keepModule && this.paintedAssets?.sharp) fitKeepPieces(this);
     if (!resume) this.mapBlockedUntil = 0;
     this.recordedCleared = resume?.recordedCleared ?? 0;
-    this.speed = 1;
+    this.speed = resume?.speed ?? 1;
     this.clock = resume?.clock ?? new GameClock();
     // The siege sounds (drum, creak, bell, ram, the gate's repair, the pillow windows) on the Old Keep's siege screens and, from the
     // citadel finishing batch (step F3), on every citadel tier (levels 31 to 35), with the same cues.
@@ -883,6 +887,8 @@ export class GameScene extends Phaser.Scene {
     this.treeLayer = this.state.map.trees?.length && !this.look3d && !this.keepModule ? world() : undefined;
     this.treesDrawn = -1;
     this.leafLayer = this.state.leafPiles && !this.look3d && !this.keepModule ? world() : undefined;
+    this.tideLayer = this.state.level?.tideGates && !this.look3d ? world() : undefined;
+    this.tideDrawn = '';
     this.leafDrawn = '';
     if (this.keepModule) {
       sound.beginSessionMute();
@@ -2375,6 +2381,10 @@ export class GameScene extends Phaser.Scene {
     this.living?.update(this.state, this.pick !== null || this.press?.active === true);
     if (this.marshLayer) this.marshDrawn = redrawMarsh(this.marshLayer, this.state, this.marshDrawn);
     if (this.treeLayer) this.treesDrawn = redrawTrees(this.treeLayer, this.state, this.treesDrawn);
+    if (this.tideLayer && tideMark(this.state) !== this.tideDrawn) {
+      drawSaltTide(this.tideLayer, this.state);
+      this.tideDrawn = tideMark(this.state);
+    }
     if (this.leafLayer && this.state.leafPiles && leafKey(this.state.leafPiles) !== this.leafDrawn) {
       drawLeafPiles(this.leafLayer, this.state);
       this.leafDrawn = leafKey(this.state.leafPiles);

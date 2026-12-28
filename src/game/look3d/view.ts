@@ -43,6 +43,7 @@ import { Grove } from './grove';
 import { iceGroup } from './ice';
 import { MarshTide } from './marshTide';
 import { Mire } from './mire';
+import { SaltTide } from './saltTide';
 import { LeafPiles3d } from './leafPiles';
 import { BOARDS, ENEMY_KINDS, laidUnit, leadTicks, paceFor, TOWER_KINDS, type EnemyKind, type TowerKind } from './tables';
 import { enemyTint, NO_TINT, type Tint } from './tint';
@@ -387,6 +388,7 @@ export class BoardView {
   private mire?: Mire;
   /** Harvest Fires' leaf piles (leafPiles.ts), laid at the first pose of a game that has them. */
   private leafPiles?: LeafPiles3d;
+  private saltTide?: SaltTide;
   private readonly gauge: SpeedGauge;
   /** Milestone 70: each automatic step down this visit, as the ?perf=1 readout shows it (what the gauge saw when it tripped). */
   private readonly stepsDown: string[] = [];
@@ -1237,6 +1239,13 @@ export class BoardView {
     }
     // Mud Season (mire.ts): the mud, laid once.
     if (state.map.mud?.length && !this.mire) this.scene.add((this.mire = new Mire(state.map, this.lift)).root);
+    if (state.level?.tideGates) {
+      if (!this.saltTide) {
+        this.saltTide = new SaltTide();
+        this.scene.add(this.saltTide.root);
+      }
+      this.saltTide.update(state);
+    }
     if (state.leafPiles?.length) {
       if (!this.leafPiles) {
         this.leafPiles = new LeafPiles3d(state);

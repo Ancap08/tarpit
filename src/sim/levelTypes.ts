@@ -90,6 +90,8 @@ export interface LevelDef extends SiegeDef {
   readonly mud?: readonly MudStretch[];
   /** The toll-bridge town (bridgetown.ts): landmark houses stand beside the bridges. */
   readonly bridgeHouses?: boolean;
+  /** Salt Coast. Fractions of the trail flooded by a Special, in wave order. */
+  readonly tideGates?: readonly number[];
   /** Which of the board's leaf piles (MapDef.leafPiles, by index) the level lays; all of them when absent. */
   readonly leafPiles?: readonly number[];
   readonly taxes?: LevelTaxes;
