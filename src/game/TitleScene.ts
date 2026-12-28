@@ -61,6 +61,7 @@ import { highScores } from './highScore';
 import { tipsFor, seenBroadsides, broadsideStore, resetStoryForSession, type Broadside } from './seenTips';
 import { campaignProgress } from './campaignProgress';
 import { CHAPTERS, chapterBoard } from '../sim/chapters';
+import { prepareChapterArt } from './chapterOffline';
 import { openChapter } from './chapterHost';
 import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, CAMPAIGN_ACTS, campaignActs, actLevels, campaignLevels, campaignOpen, campaignStops, levelAct, openingAct, type CampaignAct, type CampaignStop } from './ui/campaignMap';
 import { drawCampaignMap, drawLevelCard, drawLevelTips, drawOwnerClose, drawOwnerPage, drawStoryBroadside } from './ui/campaignScreens';
@@ -328,6 +329,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    if (this.access === 'preview' && campaignProgress.table()[30]) prepareChapterArt();
     const { width } = this.scale;
     const cx = width / 2;
     const geo = currentLayout().kind === 'portrait' ? PORTRAIT_TITLE : LANDSCAPE_TITLE;
