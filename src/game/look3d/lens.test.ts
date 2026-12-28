@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PlaneGeometry, Texture, Vector3, type MeshLambertMaterial } from 'three';
-import { CELL, GRID_COLS, GRID_ROWS, isBuildableTerrain, MAP_IDS, MAPS, PASS, PASS_HIGH_GROUND, type Cell, type FieldMapId, type MapDef } from '../../sim';
+import { CELL, GRID_COLS, GRID_ROWS, isBuildableTerrain, MAP_IDS, PASS, resolveMap, PASS_HIGH_GROUND, type Cell, type FieldMapId, type MapDef } from '../../sim';
 import { CLEAN_LANDSCAPE, cleanBattlefield, cleanPortrait, floatingControls, floatingLandscape, LANDSCAPE, landscapePhone, PORTRAIT, TAXED_PORTRAIT, type Layout } from '../layout';
 import { bleedScene, Layout3d } from './camera';
 import { CAMERA_CANDIDATES, landscapeCamera } from './candidates';
@@ -15,8 +15,8 @@ import { buildCells, slabHides } from './boards/sight';
  * Every board the look draws: the maps a player can pick and (milestone 70) the campaign's Mountain Pass, whose
  * high cells are raised ground.
  */
-const BOARD_IDS: readonly FieldMapId[] = [...MAP_IDS, 'pass'];
-const mapOf = (id: FieldMapId): MapDef => (id === 'pass' ? PASS : MAPS[id]);
+const BOARD_IDS: readonly FieldMapId[] = [...MAP_IDS, 'pass', 'wood'];
+const mapOf = (id: FieldMapId): MapDef => (id === 'pass' ? PASS : resolveMap(id));
 const raisedOf = (id: FieldMapId): RaisedGround | undefined => raisedGround(BOARDS[id], mapOf(id));
 /** True for a cell the camera cannot see the centre of, because raised ground stands in front of it. */
 function behindSlab(layout: Layout3d, cell: Cell): boolean {

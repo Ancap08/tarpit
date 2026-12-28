@@ -1,14 +1,19 @@
 // Generic headless players. Setup decisions use the same next-wave preview as
 // the HUD. Fight decisions look at enemies already on the map.
+import { buildPrice } from './actions';
 import { barricadePlacement, guardsPlacement } from './blockers';
 import { BOONS, type BoonId } from './boons';
+import { beginnerCellOrder } from './bridgeBots';
 import { ENEMY_STATS, isBoss } from './enemies';
 import { isMending, repairStatus } from './gate';
 import { isSiegeLevel } from './levelTypes';
 import { tick } from './game';
-import { buildableCells, cellCenter, cellFromKey, cellKey, isWallSiteClosed, sameCell } from './grid';
-import { applyAction, densestCluster, trailCellOrder, type BuildAction, type HeadlessStepResult, type SpecialAction } from './headless';
+import { buildableCells, cellCenter, cellFromKey, cellKey, distanceToPath, isWallSiteClosed, sameCell, type Cell } from './grid';
+import { applyAction, densestCluster, type BuildAction, type HeadlessStepResult, type SpecialAction } from './headless';
+import { chooseLeafPile, lightLeafPile } from './harvest';
 import { positionAlongPath } from './map';
+import { dryShare, isLowBank, nextWaveHighTide } from './marsh';
+import { mudTimeWeight } from './mud';
 import { distanceOnRoad, roadIds, roadLength, roadPath } from './roads';
 import { quarteringStatus, windowTargets } from './siege';
 import { BIG_ENEMIES, POLICY_CHECK_TICKS, POLICY_MIN_HITS, chooseCrowdSpecial, chooseFeatherBarrel, policyCandidates } from './specialPolicy';
@@ -25,6 +30,11 @@ const BLOCK_APPROACH = 140;
 const SETUP_RESERVE = 30;
 const SIEGE_AIR_PRIORITY = 4;
 const SIEGE_FIRST_ARTILLERY_PRIORITY = 2.2;
+// Harvest Fires (harvest.ts chooseLeafPile): the walkers on a pile's stretches each bot waits for before lighting it.
+// Good looks every policy check and counts a boss as a full crowd; Person and Beginner look as Person does.
+export const LEAF_GOOD_MINIMUM = 4;
+export const LEAF_PERSON_MINIMUM = 3;
+export const LEAF_BEGINNER_MINIMUM = 1;
 
 export interface BotPolicy {
   /** Spend a barrel turn and its charge, without applying its effects (C2 control). */
@@ -33,6 +43,8 @@ export interface BotPolicy {
   quartering?(state: GameState): boolean;
   /** Pick one worthwhile lit window this tick. */
   window?(state: GameState): number | undefined;
+  /** Pick one leaf pile to light this tick (Harvest Fires, harvest.ts chooseLeafPile). */
+  leaf?(state: GameState): number | undefined;
   /** Consider one repair before shopping in each setup. */
   repair?(state: GameState): boolean;
   purchase(state: GameState): BuildAction | undefined;
@@ -57,13 +69,20 @@ export interface BotRun {
 }
 
 // Fills trail cells with the cheapest allowed tower, then makes one fallback upgrade.
+// A cell it cannot afford (a standing tree costs more) is passed over for the next one it can.
 export const botBeginner: BotPolicy = {
   upgradesPerSetup: 1,
   purchase(state) {
     if (state.phase !== 'setup' || state.pendingBoon) return undefined;
     const tower = [...allowedTowers(state)].sort((a, b) => TOWER_DEFS[a].cost - TOWER_DEFS[b].cost)[0];
     if (tower && !atTowerCap(state) && towerBuildCost(state, tower) <= state.gold) {
-      const cell = trailCellOrder(state.map).find((cell) => !isWallSiteClosed(state, cell) && !state.towers.some((t) => cellKey(t.cell) === cellKey(cell)));
+      const free = (cell: Cell) => !isWallSiteClosed(state, cell) && !state.towers.some((t) => cellKey(t.cell) === cellKey(cell))
+        && buildPrice(state, cell, tower) <= state.gold;
+      // On the marsh (marsh.ts) dry ground first: a low bank only when no dry trail cell is left. On the toll-bridge
+      // town the trail cells by the busiest road first (bridgeBots.ts); elsewhere beginnerCellOrder is the trail order.
+      const cell = state.level?.tide
+        ? dryCellOrder(state.map, TOWER_DEFS[tower].base.range).find(free) ?? beginnerCellOrder(state).find(free)
+        : beginnerCellOrder(state).find(free);
       if (cell) return { type: 'build', tower, cell };
     }
     const limit = maxTowerLevel(state);
@@ -77,7 +96,21 @@ export const botBeginner: BotPolicy = {
   },
   reward: (state) => state.pendingBoon?.options[0],
   special: () => undefined,
+  leaf: state => state.waveTick % PERSON_LOOK_TICKS === PERSON_REACTION_TICKS ? chooseLeafPile(state, LEAF_BEGINNER_MINIMUM) : undefined,
 };
+
+/**
+ * The marsh (marsh.ts): the dry cells (open ground off the low banks) within
+ * `reach` of the road, nearest the road first, ties in cellKey order.
+ */
+function dryCellOrder(map: MapDef, reach: number): Cell[] {
+  return buildableCells(map).flatMap((open, key) => {
+    const cell = cellFromKey(key);
+    if (!open || isLowBank(map, cell)) return [];
+    const distance = distanceToPath(cellCenter(cell), map);
+    return distance <= reach ? [{ cell, distance }] : [];
+  }).sort((a, b) => a.distance - b.distance).map(entry => entry.cell);
+}
 
 interface TrailGeometry {
   samples: readonly { point: Point; road?: string; priority: number }[];
@@ -92,7 +125,8 @@ function trailGeometry(map: MapDef): TrailGeometry {
     const count = Math.ceil(roadLength(map, road) / TRAIL_SAMPLE_SPACING);
     const path = roadPath(map, road);
     return Array.from({ length: count }, (_, index) => ({
-      point: positionAlongPath(path, index * TRAIL_SAMPLE_SPACING), road, priority: 1.2 - 0.4 * index / count,
+      // A walker stays longer on mud (mud.ts): a point there is worth more cover. Off mud the weight is exactly 1.
+      point: positionAlongPath(path, index * TRAIL_SAMPLE_SPACING), road, priority: (1.2 - 0.4 * index / count) * mudTimeWeight(map, road, index * TRAIL_SAMPLE_SPACING),
     }));
   });
   const cells = buildableCells(map).flatMap((open, key) => {
@@ -127,6 +161,22 @@ function towerPower(type: TowerType, stats: TowerLevelStats, profile: ReturnType
   return { ground: direct * splash, air: air ? direct : 0, burn: stats.burnDps, slow: stats.slow };
 }
 
+/**
+ * The marsh (marsh.ts): what a tower on `cell` is worth to the planner. Off
+ * the low banks, and on every level without a tide, 1. On a bank, for the
+ * Good bot: nothing when the next wave is a high tide (it will not fire),
+ * else the share of the waves still to come that are dry. The person-like
+ * player (`rotate`) plans for the tide only half as well: it does not look
+ * ahead to the next wave's tide, and values a bank halfway between full
+ * value and its dry share.
+ */
+function bankWeight(state: GameState, cell: Cell, flooding: boolean, rotate: boolean): number {
+  if (!isLowBank(state.map, cell)) return 1;
+  const share = dryShare(state, cell);
+  if (rotate) return (1 + share) / 2;
+  return flooding ? 0 : share;
+}
+
 function goodPurchase(state: GameState, rotate = false, buildLimit = Infinity, buildOnly?: TowerType): BuildAction | undefined {
   if (state.phase !== 'setup' || state.pendingBoon) return undefined;
   const { cells, samples } = trailGeometry(state.map);
@@ -149,10 +199,15 @@ function goodPurchase(state: GameState, rotate = false, buildLimit = Infinity, b
   const defense = samples.map(() => ({ ground: 0, air: 0, burn: 0, slow: 0 }));
   const occupied = new Map(state.towers.map((tower) => [cellKey(tower.cell), tower]));
   const counts = new Map<TowerType, number>();
+  // The marsh (marsh.ts): before a high-tide wave a tower on a low bank will not fire, so it covers nothing.
+  // The person-like player (rotate) does not look ahead to the next tide (bankWeight).
+  const tide = state.level?.tide !== undefined;
+  const flooding = tide && !rotate && nextWaveHighTide(state);
   for (const { key, distances } of cells) {
     const tower = occupied.get(key);
     if (!tower) continue;
     counts.set(tower.type, (counts.get(tower.type) ?? 0) + 1);
+    if (flooding && isLowBank(state.map, tower.cell)) continue;
     const stats = towerStatsAt(state, tower);
     const power = towerPower(tower.type, stats, profile);
     for (const [index, distance] of distances.entries()) {
@@ -209,7 +264,8 @@ function goodPurchase(state: GameState, rotate = false, buildLimit = Infinity, b
       if (isWallSiteClosed(state, cell)) continue;
       for (const type of allowed) {
         if (buildOnly && type !== buildOnly) continue;
-        const cost = towerBuildCost(state, type);
+        // On a standing tree the price includes felling it, so open ground scores higher for the same cover.
+        const cost = buildPrice(state, cell, type);
         if (cost > budget) continue;
         const stats = towerStatsAt(state, { cell, type, upgraded: false });
         const variety = 1 + (counts.get(type) ?? 0) * 0.10;
@@ -223,7 +279,9 @@ function goodPurchase(state: GameState, rotate = false, buildLimit = Infinity, b
         const firstArtillery = planForSiege && (type === 'mortar' || type === 'cannon') &&
           !counts.has('mortar') && !counts.has('cannon');
         const priority = firstArtillery ? SIEGE_FIRST_ARTILLERY_PRIORITY : mix ? 2 : 1;
-        const score = benefit(type, stats, distances) * priority / (cost * variety);
+        let score = benefit(type, stats, distances) * priority / (cost * variety);
+        // On a low bank a tower is worth only the dry waves still to come, and nothing before a high tide.
+        if (tide) score *= bankWeight(state, cell, flooding, rotate);
         if (rotate && score > 0) {
           const choices = placements.get(type) ?? [];
           choices.push({ score, action: { type: 'build', cell, tower: type } });
@@ -244,7 +302,8 @@ function goodPurchase(state: GameState, rotate = false, buildLimit = Infinity, b
     const paths = level === 1 ? [undefined] : PATHS;
     for (const path of paths) {
       const stats = towerStatsAt(state, { cell, type: tower.type, upgraded: true, path });
-      const score = benefit(tower.type, stats, distances, previous) / cost;
+      let score = benefit(tower.type, stats, distances, previous) / cost;
+      if (tide) score *= bankWeight(state, cell, flooding, rotate);
       if (score > bestScore) {
         bestScore = score;
         best = path ? { type: 'upgrade', cell, path } : { type: 'upgrade', cell };
@@ -358,6 +417,7 @@ export const botGood: BotPolicy = {
   repair: state => shouldRepair(state, 0.6, 70),
   quartering: state => shouldPayQuartering(state, 0),
   window: state => state.waveTick % POLICY_CHECK_TICKS === 0 ? chooseWindow(state, 3, 3) : undefined,
+  leaf: state => state.waveTick % POLICY_CHECK_TICKS === 0 ? chooseLeafPile(state, LEAF_GOOD_MINIMUM, LEAF_GOOD_MINIMUM) : undefined,
 };
 
 // Open with damage, then put a Tar Pit where Good's defense benefits most.
@@ -468,6 +528,7 @@ export const botPerson: BotPolicy = {
   repair: state => shouldRepair(state, 0.3, 0),
   quartering: state => state.towers.length > 0 && shouldPayQuartering(state, SETUP_RESERVE),
   window: state => state.waveTick % PERSON_LOOK_TICKS === PERSON_REACTION_TICKS ? chooseWindow(state, 4, 2) : undefined,
+  leaf: state => state.waveTick % PERSON_LOOK_TICKS === PERSON_REACTION_TICKS ? chooseLeafPile(state, LEAF_PERSON_MINIMUM) : undefined,
 };
 
 /** Keep the ordinary player's aim, timing and purchases while favoring feathers. */
@@ -570,6 +631,8 @@ export function runBot(state: GameState, bot: BotPolicy, throughWave = Infinity,
       log.push(step);
       if (step.action === 'shakeWindow' && step.result.ok) feathered += step.result.hits;
     }
+    const pile = state.leafPiles ? bot.leaf?.(state) : undefined;
+    if (pile !== undefined) lightLeafPile(state, pile);
     const special = bot.special(state, lastZone);
     const eventsBeforeCast = state.events.length;
     if (special?.special === 'tarBarrel' && bot.leaveBarrelUnused) {

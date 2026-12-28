@@ -227,6 +227,9 @@ export const COLORS = {
 } as const;
 
 export const TEXT = {
+  // The wood's price tag over a tree (GameScene.showPriceTag): cream on dark leaf, 12.4 to 1.
+  treeTag: '#fff6d8',
+  treeTagPaper: '#24331f',
   paperDefeat: '#832e23',
   paperGold: '#825515',
   hud: '#f2e6c9',

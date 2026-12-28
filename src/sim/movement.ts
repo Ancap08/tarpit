@@ -39,7 +39,7 @@ function contactBetween(blockers: readonly Blocker[], enemy: Enemy, to: number, 
 }
 
 /** Resolve every contact before any damage, allowing both sides to deal a lethal blow. */
-export function moveEnemies(enemies: Enemy[], events: GameEvent[], blockers?: readonly Blocker[], speedFactor = 1, map?: MapDef, siege = false): boolean {
+export function moveEnemies(enemies: Enemy[], events: GameEvent[], blockers?: readonly Blocker[], speedFactor = 1, map?: MapDef, siege = false, mudPace?: (enemy: Enemy) => number): boolean {
   const attacks = blockers?.length ? new Map<Blocker, number>() : undefined;
   let guardTargets: Map<Guard, { enemy: Enemy; arrival: number }> | undefined;
   // Compare simultaneous movement along the trail, including walkers that
@@ -57,7 +57,9 @@ export function moveEnemies(enemies: Enemy[], events: GameEvent[], blockers?: re
       next = Math.max(0, next - stats.speed / TICKS_PER_SECOND);
       enemy.runTicksLeft = next === 0 ? 0 : runTicks - 1;
     } else {
-      next += (stats.speed * speedFactor * (1 - effectiveSlow(enemy))) / TICKS_PER_SECOND;
+      const step = stats.speed * speedFactor * (1 - effectiveSlow(enemy));
+      // Mud (mud.ts) multiplies a walker's step; without mud the step is unchanged.
+      next += (mudPace ? step * mudPace(enemy) : step) / TICKS_PER_SECOND;
     }
     const contact = blockers?.length && runTicks === 0 && flinchTicks === 0 && !stats.flying
       ? contactBetween(blockers, enemy, next, map) : undefined;

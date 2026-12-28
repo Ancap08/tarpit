@@ -73,7 +73,7 @@ export async function loadLook3d(night = false, asked: string | null = null, cam
 
 /** True when the look has a board for `map` (not the Old Keep, milestone 65; the citadel from its step C3, in grey; tier two from step T1). */
 export function hasBoard(map: string): map is DrawnMapId {
-  return isCitadelBoard(map) || ((isMapId(map) || map === 'pass') && !!BOARDS[map as FieldMapId]);
+  return isCitadelBoard(map) || ((isMapId(map) || map === 'pass' || map === 'wood' || map === 'marsh' || map === 'bridgetown') && !!BOARDS[map as FieldMapId]);
 }
 
 /**

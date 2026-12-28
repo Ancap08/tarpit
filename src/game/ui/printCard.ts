@@ -37,8 +37,12 @@ function mapPrint(scene: Phaser.Scene, level: LevelDef, rect: Rect, caption: Pha
   const fallback = scene.add.graphics();
   const map = cardBoard(level);
   drawMapThumbnail(fallback, map, rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 4);
-  // The Mountain Pass and the citadel have no painted plate; the ink thumbnail stands in.
-  if (level.map === 'pass' || isCitadelBoard(level.map)) return [frame, fallback, caption];
+  // The Mountain Pass, the wood, the wooded old boards, the marsh, the toll-bridge town and the citadel have no painted
+  // plate; the ink thumbnail stands in. Harvest Fires' autumn boards (no trees) keep the painted plate, as on their branch.
+  if (level.map === 'pass' || level.map === 'wood' || level.map === 'marsh' || level.map === 'bridgetown' || level.board?.trees?.length
+    || isCitadelBoard(level.map)) {
+    return [frame, fallback, caption];
+  }
   const controller = new AbortController();
   const key = `clean-card-map:${level.map}`;
   const plate = scene.add.image(rect.x + 4, rect.y + 4, '__DEFAULT').setOrigin(0).setVisible(false);
@@ -100,7 +104,7 @@ export function drawPrintedCard(
   const words = LEVEL_NAMES[level.id];
   const title = col(words.name, portrait ? 56 : 37, measure, PRINT.ink);
   title.setPosition(cx, sealY + radius + (portrait ? 8 : 4));
-  const notice = col(LEVEL_STORY[level.id].notice, portrait ? 25 : 20, measure, PRINT.red, 'italic');
+  const notice = col(LEVEL_STORY[level.id]?.notice ?? '', portrait ? 25 : 20, measure, PRINT.red, 'italic');
   notice.setPosition(cx, title.y + title.height + 5);
   const top = notice.y + notice.height + (portrait ? 24 : 12);
   const artW = portrait ? measure : Math.round(measure * .46);
@@ -125,7 +129,8 @@ export function drawPrintedCard(
         title, description, icon: kind === 'windowTax' ? 'window' as const : 'crown' as const,
       })),
       { ...levelFeatRow(level.feat), icon: 'sparkle', feat: true },
-    ] : [{ title: CAMPAIGN_TEXT.newThisLevel, description: LEVEL_NEW[level.id], icon: 'sparkle' }];
+    // A joined chapter's level (from 76) has no "new this level" line in its draft words yet: no row.
+    ] : LEVEL_NEW[level.id] === undefined ? [] : [{ title: CAMPAIGN_TEXT.newThisLevel, description: LEVEL_NEW[level.id], icon: 'sparkle' }];
   const rows = rules.map(rule => {
     const heading = rule.title ? col(rule.title, portrait ? 28 : 20, ruleW - inset, PRINT.ink, 'bold')
       .setOrigin(0, 0).setAlign('left') : undefined;

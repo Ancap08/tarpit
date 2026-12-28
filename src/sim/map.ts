@@ -1,4 +1,5 @@
 import keepSite from './keepSite.json' with { type: 'json' };
+import { BRIDGETOWN, bridgetownMap } from './bridgetown';
 import { CITADEL } from './citadel';
 import { CITADEL_FIVE, CITADEL_FIVE_TIER } from './citadelFive';
 import { CITADEL_FOUR, CITADEL_FOUR_TIER } from './citadelFour';
@@ -6,8 +7,10 @@ import { CITADEL_THREE, CITADEL_THREE_TIER } from './citadelThree';
 import type { TierBoard } from './citadelTier';
 import { CITADEL_TWO, CITADEL_TWO_TIER } from './citadelTwo';
 import type { Cell } from './grid';
-import type { MapDef, Point, Rect, TrailPoint } from './types';
+import type { MapDef, MudStretch, Point, Rect, TrailPoint } from './types';
 import type { KeepRoads } from './levelTypes';
+import { winterMap } from './winter';
+import { DEFAULT_MARSH_LAYOUT, MARSH_MAPS, type TideDef } from './marsh';
 
 /** Every map is 960 x 480 px (a 30 x 15 grid of 32 px cells). */
 export const MAP_WIDTH = 960;
@@ -26,8 +29,8 @@ export function cottageFor(exit: Point): Rect {
 
 /** The maps players can pick (milestone 27). */
 export type MapId = 'meadow' | 'switchback' | 'riverbend';
-/** The boards played as an open field: the Free play maps and the campaign's Mountain Pass. */
-export type FieldMapId = MapId | 'pass';
+/** The boards played as an open field: the Free play maps, the campaign's Mountain Pass and the wood. */
+export type FieldMapId = MapId | 'pass' | 'wood' | 'marsh' | 'bridgetown';
 /** The citadel's upper tiers (citadelTier.ts): level 32's board (tier two), 33's and 34's (step T2), 35's (step T3). */
 export type TierMapId = 'citadel2' | 'citadel3' | 'citadel4' | 'citadel5';
 export const TIER_BOARDS: Readonly<Record<TierMapId, TierBoard>> = {
@@ -201,9 +204,81 @@ export const PASS_GOAT_TRACK: MapDef = {
   }],
 };
 
-/** The board a level is played on. A Pass level that sends a group by a named road opens the goat track. */
-export function levelMap(level: { map: LevelMapId; keepRoads?: KeepRoads; waves: readonly { groups: readonly { road?: string }[] }[] }): MapDef {
+// The wood (levels from 66, docs/SCOPE-v5.md): one winding road through
+// trees, west to east, with four clearings beside its bends. Every cell off
+// the road and the cottage that is not in a clearing holds a tree
+// (MapDef.trees). Length 1664 px.
+const woodPath: readonly Point[] = [
+  { x: 0, y: 96 },
+  { x: 288, y: 96 },
+  { x: 288, y: 384 },
+  { x: 544, y: 384 },
+  { x: 544, y: 160 },
+  { x: 768, y: 160 },
+  { x: 768, y: 352 },
+  { x: 960, y: 352 },
+];
+
+/** The wood's four clearings, each a block of whole cells: open ground from the start. */
+export const WOOD_CLEARINGS: readonly Rect[] = [
+  cells(3, 5, 4, 2), // west, under the first lane and beside the drop
+  cells(12, 7, 2, 2), // in the first loop, between the drop, the low lane and the climb
+  cells(19, 8, 3, 3), // in the second loop, under the high lane
+  cells(25, 6, 3, 3), // north of the last lane, before the cottage
+];
+
+const woodTrees: Cell[] = [];
+for (let row = 0; row < MAP_HEIGHT / PASS_CELL; row++) {
+  for (let col = 0; col < MAP_WIDTH / PASS_CELL; col++) {
+    if (!WOOD_CLEARINGS.some(clearing => inRect(col, row, clearing))) woodTrees.push({ col, row });
+  }
+}
+
+/** The wood with its charcoal road closed (level 66). */
+export const WOOD: MapDef = {
+  id: 'wood',
+  width: MAP_WIDTH,
+  height: MAP_HEIGHT,
+  path: woodPath,
+  landmarks: [cottageFor(woodPath[woodPath.length - 1])],
+  trees: woodTrees,
+};
+
+export const WOOD_CHARCOAL_ROAD = 'charcoal';
+
+/**
+ * The wood with the charcoal burners' road open, for later levels: a track in
+ * from the north edge, through trees only, that joins the main road on its
+ * high lane. No level opens it yet. A tree cell under the track is road while
+ * it is open (grid.ts checks the road first).
+ */
+export const WOOD_CHARCOAL: MapDef = {
+  ...WOOD,
+  otherRoads: [{ id: WOOD_CHARCOAL_ROAD, approach: [{ x: 672, y: 0 }, { x: 672, y: 160 }], joinIndex: 5 }],
+};
+
+const mudBoards = new WeakMap<readonly MudStretch[], MapDef>();
+
+/**
+ * The board a level is played on: its own board when it names one (a wooded
+ * variant, woodLevels.ts). A Pass level that sends a group by a named road
+ * opens the goat track. A level with mud plays on its board with that mud
+ * (mud.ts), the board found as below.
+ */
+export function levelMap(level: { map: LevelMapId; board?: MapDef; keepRoads?: KeepRoads; winter?: boolean; tide?: TideDef; mud?: readonly MudStretch[]; bridgeHouses?: boolean; waves: readonly { groups: readonly { road?: string }[] }[] }): MapDef {
+  if (level.mud?.length) {
+    let board = mudBoards.get(level.mud);
+    if (!board) mudBoards.set(level.mud, board = { ...levelMap({ ...level, mud: undefined }), mud: level.mud });
+    return board;
+  }
+  if (level.board) return level.board;
+  // Hard Winter (winter.ts): the board's winter map; a group sent by a named road opens the shortcut across the ice.
+  if (level.winter) return winterMap(resolveMap(level.map), level.waves.some(wave => wave.groups.some(group => group.road !== undefined)));
+  // The Marsh Causeway (marsh.ts): the marsh in the level's layout.
+  if (level.map === 'marsh') return MARSH_MAPS[level.tide?.layout ?? DEFAULT_MARSH_LAYOUT];
   if (level.map === 'pass' && level.waves.some(wave => wave.groups.some(group => group.road !== undefined))) return PASS_GOAT_TRACK;
+  if (level.map === 'wood' && level.waves.some(wave => wave.groups.some(group => group.road !== undefined))) return WOOD_CHARCOAL;
+  if (level.map === 'bridgetown') return bridgetownMap(level);
   return resolveMap(level.map, level.keepRoads);
 }
 
@@ -217,6 +292,9 @@ export function resolveMap(map: LevelMapId | MapDef | undefined, keepRoads?: Kee
   if (map === undefined) return MAPS[DEFAULT_MAP];
   if (map === 'keep') return keepRoads === 'east' ? eastKeep : keepRoads === 'west' ? westKeep : keepMap;
   if (map === 'pass') return PASS;
+  if (map === 'wood') return WOOD;
+  if (map === 'marsh') return MARSH_MAPS[DEFAULT_MARSH_LAYOUT];
+  if (map === 'bridgetown') return BRIDGETOWN;
   if (map === 'citadel') return CITADEL;
   if (map === 'citadel2') return CITADEL_TWO;
   if (map === 'citadel3') return CITADEL_THREE;

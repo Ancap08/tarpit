@@ -9,6 +9,7 @@ import { BOONS } from '../sim/boons.ts';
 import { BARREL_RECHARGE_TICKS } from '../sim/specials.ts';
 import { PURSE_GOLD } from '../sim/helps.ts';
 import { TICKS_PER_SECOND } from '../sim/time.ts';
+import { THREE_STAR_LIVES } from '../sim/levelTypes.ts';
 import type { BoonId, Difficulty, EnemyType, LevelDef, LevelFeat, LevelMapId, LevelTaxes, MapId, SpecialType, TargetingMode, TaxKind, TowerLevel, TowerType, UpgradePath } from '../sim';
 
 /** The wave 10 boss (docs/SCOPE-v4.md, milestone 23): the HUD boss bar and the wave 10 preview. */
@@ -88,6 +89,15 @@ export const KEEP_TEXT = {
   back: 'Back to title',
 } as const;
 
+/**
+ * True on the development server and the private playtest build (`chapters`
+ * mode), which carry the private road's chapters from level 76. The release
+ * build folds it to false and drops what it guards, chapter names and all, as
+ * it reaches nothing above 35. Where Node loads this file without Vite
+ * (vite.config.ts, Playwright specs) there is no import.meta.env, and it is true.
+ */
+const PRIVATE_ROAD = true;
+
 export const MAP_NAMES: Readonly<Record<LevelMapId, string>> = {
   keep: OLD_KEEP_NAME,
   citadel: 'Citadel',
@@ -96,6 +106,10 @@ export const MAP_NAMES: Readonly<Record<LevelMapId, string>> = {
   citadel4: 'Citadel IV',
   citadel5: 'Citadel V',
   pass: 'Mountain Pass',
+  wood: 'The Wood',
+  marsh: 'The Marsh',
+  // The toll-bridge town's board name holds the chapter's name: on the private road only (PRIVATE_ROAD).
+  bridgetown: PRIVATE_ROAD ? 'Toll-Bridge Town' : '',
   meadow: 'Meadow',
   switchback: 'Switchback',
   riverbend: 'Riverbend',
@@ -174,6 +188,17 @@ export function bestScoreText(map: MapId, difficulty: Difficulty, waves: number)
  * unlocked tower's Sell reads `remove` (full refund) and an upgrade bought
  * this setup phase turns the Upgrade slot into `undoUpgrade`.
  */
+/**
+ * The wood's tree rule (docs/SCOPE-v5.md, step W1) in play: the total price
+ * shown over a tree before building on it, the Build confirmation there, and
+ * the refusal for too little gold. Draft words for Kyle's review.
+ */
+export const WOOD_TEXT = {
+  price: (total: number) => `${total} gold with the tree`,
+  build: (total: number) => `Build · ${total}`,
+  short: (total: number) => `Needs ${total} gold`,
+} as const;
+
 export const PANEL_TEXT = {
   upgrade: 'Upgrade',
   undoUpgrade: 'Undo upgrade',
@@ -513,6 +538,172 @@ export function levelTaxLines(taxes: LevelTaxes): string[] {
   return levelTaxRows(taxes).map(({ title, description }) => `${title}: ${description}`);
 }
 
+/**
+ * The private road's ordinary chapters from level 76 (docs/SCOPE-v5.md,
+ * "Joining the chapters to the road"): each level's name, twist and tips,
+ * moved here from the chapter's own file. Draft words for Kyle's review.
+ * LEVEL_NAMES and the tips add them under PRIVATE_ROAD (see it above).
+ */
+const ROAD_WORDS: Readonly<Record<number, { readonly name: string; readonly twist: string; readonly tips: readonly string[] }>> = {
+  // Hard Winter, levels 76 to 85 (act 9).
+  76: {
+    name: 'First Frost',
+    twist: 'The pond is frozen. You can build on the ice.',
+    tips: ['Ice is open ground. A tower on it costs its usual price.', 'The pond sits inside the first bend. Towers there reach two lanes.'],
+  },
+  77: {
+    name: 'Thin Ice',
+    twist: 'A frozen pond beside the switchbacks.',
+    tips: ['Build between the lanes first. One tower covers two of them.', 'The pond is out of the way until a road crosses it.'],
+  },
+  78: {
+    name: 'The Frozen Bend',
+    twist: 'The river is ice. Build under the arch.',
+    tips: ['The river under the arch is open ground now.', 'A tower on the ice reaches both sides of the arch.'],
+  },
+  79: {
+    name: 'Over the Ice',
+    twist: 'In the last wave, enemies cross the pond.',
+    tips: ['The blue road across the ice opens in the last wave.', 'It is shorter than the main road. Keep a tower near where they meet.'],
+  },
+  80: {
+    name: 'The Frozen Tarn',
+    twist: 'The tarn is frozen, and some enemies come up it.',
+    tips: ['Enemies on the ice road skip the coil.', 'Guard the gorge, where the ice road meets the main road.'],
+  },
+  81: {
+    name: 'Black Ice',
+    twist: 'Three waves send enemies across the pond.',
+    tips: ['The ice road runs straight to the last lane.', 'Towers on the pond beside the ice road hit both roads.'],
+  },
+  82: {
+    name: 'The Frozen Ford',
+    twist: 'Enemies cross the frozen river to the foot of the arch.',
+    tips: ['The ice road joins at the foot of the arch.', 'Build there and on the river to cover both roads.'],
+  },
+  83: {
+    name: 'Snow on the Pass',
+    twist: 'Less gold, and the ice road in four waves.',
+    tips: ['Gold is short. Upgrade before you build more.', 'Keep one tower near the gorge for the ice road.'],
+  },
+  84: {
+    name: 'The Long Night',
+    twist: 'The pond road opens in four waves.',
+    tips: ['Hounds come by the ice. They are fast.', 'Tar on the ice road slows them before they join the main road.'],
+  },
+  85: {
+    name: 'Hard Winter',
+    twist: 'Five waves cross the river, and the boss comes last.',
+    tips: ['Cover the ice road early. It opens in wave three.', 'Keep gold for the boss in the last wave.'],
+  },
+  // The Marsh Causeway, levels 86 to 95 (act 10).
+  86: { name: 'The Causeway', twist: 'One high tide. Pale banks flood; islands stay dry.',
+    tips: ['The wave preview says "High tide" before a flood.', 'Towers on pale banks rest while the tide is in.'] },
+  87: { name: 'Reed Beds', twist: 'Two high tides.',
+    tips: ['Put a few towers on the islands before the first flood.'] },
+  88: { name: 'Eel Pools', twist: 'The south island has sunk.',
+    tips: ['Banks are cheap ground between floods; islands carry you through them.'] },
+  89: { name: 'Fog on the Fen', twist: 'Three high tides, the last on the last wave.',
+    tips: ['Save the island spots for towers that must keep firing.'] },
+  90: { name: 'Half Moon', twist: 'Every other wave is a high tide.',
+    tips: ['Long-range towers on an island cover more of the road.'] },
+  91: { name: 'Two Isles', twist: 'Only two islands are left; the banks are wider.',
+    tips: ['The loop island reaches three lanes.'] },
+  92: { name: 'Spring Tide', twist: 'The first wave comes in on a high tide.',
+    tips: ['Your first towers should stand on an island.'] },
+  93: { name: 'Drowned Lane', twist: 'Four high tides over eight waves.',
+    tips: ['Upgrade island towers before you build more on the banks.'] },
+  94: { name: 'Last Island', twist: 'One island, and the water all around.',
+    tips: ['Every island spot counts. Fill the banks for the dry waves.'] },
+  95: { name: 'The Tide Lord', twist: 'The boss comes on the last high tide.',
+    tips: ['Keep the island strong for the last two waves.'] },
+  // Mud Season, levels 96 to 105 (act 11). Its bare enemy names became the current ones (names.test.ts).
+  96: { name: 'First Thaw', twist: 'Two long stretches of mud', tips: ['Walkers wade slowly through the mud: towers beside it get more shots.', 'Royal Harpies fly over the mud at full speed.'] },
+  97: { name: 'Ruts', twist: 'The middle lanes are mud', tips: ['A tower between the two muddy lanes covers both.'] },
+  98: { name: 'The Swollen Ford', twist: 'Mud either side of the river', tips: ['Tar and mud together slow a walker to a crawl.'] },
+  99: { name: 'Meltwater Pass', twist: 'The crest is mud', tips: ['The crest is long and muddy: guard it well.'] },
+  100: { name: 'Drying Out', twist: 'Half the mud is gone', tips: ['Shorter mud: fewer slow walkers to shoot.'] },
+  101: { name: 'Puddles', twist: 'Short mud, more wings', tips: ['Royal Harpies ignore the mud. Keep some bows.'] },
+  102: { name: 'The Last Ford', twist: 'Flocks over the river', tips: ['Longbows and muskets reach the flyers.'] },
+  103: { name: 'High Melt', twist: 'Only the crest is wet', tips: ['One short stretch of mud: build where it lies.'] },
+  104: { name: 'Spring Flight', twist: 'One puddle, many Royal Harpies', tips: ['The mud slows walkers only. The sky is the danger.'] },
+  105: { name: 'The Mud King', twist: 'Assessor Grumblefoot comes last', tips: ['Assessor Grumblefoot wades the mud too. Save a special for him.'] },
+  // The Toll-Bridge Town, levels 106 to 115 (act 12).
+  106: {
+    name: 'Two Bridges',
+    twist: 'Nearly all of them take the North bridge. Nearly.',
+    tips: ['The preview says which bridge each group takes.', 'A tower by one bridge does not reach the other.'],
+  },
+  107: {
+    name: 'The Other Bridge',
+    twist: 'This time most of them try the South bridge.',
+    tips: ['Read the preview before you build.', 'Towers you placed for the North still help in the square.'],
+  },
+  108: {
+    name: 'Half and Half',
+    twist: 'Every wave splits evenly between the bridges.',
+    tips: ['Build on both banks of the split, not one.', 'The town square sees both roads at the end.'],
+  },
+  109: {
+    name: 'Market Day',
+    twist: 'An even split, and more of everything.',
+    tips: ['Two cheap towers, one per bridge, beat one big one.'],
+  },
+  110: {
+    name: 'Houses on the Bank',
+    twist: 'The town has built beside the bridges. Each wave changes bridge halfway.',
+    tips: ['The houses take ground near the bridges. Build a little farther back.', 'Watch the preview: the second half comes by the other bridge.'],
+  },
+  111: {
+    name: 'The Ford',
+    twist: 'On some waves they wade the ford between the bridges.',
+    tips: ['The ford is the shortest way. It opens only on the waves the preview marks.', 'A tower between the bridges can reach the ford.'],
+  },
+  112: {
+    name: 'Low Water',
+    twist: 'Houses by the bridges, and the ford open.',
+    tips: ['Three roads, one purse. Spend where the preview points.'],
+  },
+  113: {
+    name: 'Changing Sides',
+    twist: 'Every wave starts on one bridge and ends on the other.',
+    tips: ['Build for the second half too, not only the first.'],
+  },
+  114: {
+    name: 'All Three Ways',
+    twist: 'Both bridges and the ford, often at once.',
+    tips: ['The town square is the last place all three roads meet.'],
+  },
+  115: {
+    name: 'The Toll Is Due',
+    twist: `A ${ENEMY_NAMES.boss} on each bridge at the end.`,
+    tips: [`Each ${ENEMY_NAMES.boss} needs its own bridge held.`, 'Save for the last wave: one leak costs five lives.'],
+  },
+  // Harvest Fires, levels 116 to 125 (act 13).
+  116: { name: 'Raking Day', twist: 'Six piles by the Meadow road. Light one when a crowd walks past it.',
+    // The chapter's one new thing comes first on 116 (its draft words' rule).
+    tips: ['Tap a leaf pile in a wave to light it. The road beside it burns for a few seconds: walkers on it catch fire, flyers do not. Each pile burns once.',
+      'A pile does nothing until you tap it in a wave.', 'Wait for a crowd: each pile burns only once.'] },
+  117: { name: 'Between the Rows', twist: 'On the Switchback a pile between two lanes burns both.',
+    tips: ['A pile between two lanes catches walkers going both ways.'] },
+  118: { name: 'Riverside Bonfire', twist: 'Five piles round the river, and a great pack of Revenue Hounds in the fifth wave.',
+    tips: ['A pack runs close together: one pile catches many of them.'] },
+  119: { name: 'Stubble on the Pass', twist: 'Five piles on the Mountain Pass, and a long climb.',
+    tips: ['Tar and fire together: a tarred walker burns twice as fast.'] },
+  120: { name: 'Fewer Leaves', twist: 'Only four piles on the Meadow now, and the waves are larger.',
+    tips: ['Save a pile for the last wave.'] },
+  121: { name: 'Smoke on the Lanes', twist: 'Four piles on the Switchback. The Revenue Hounds come fast.',
+    tips: ['Hounds cross a stretch quickly: light it just before the pack arrives.'] },
+  122: { name: 'Last of the Barley', twist: 'Three piles round the river, and Toll Trolls in numbers.',
+    tips: ['A Toll Troll walks slowly: it burns for the whole stretch.'] },
+  123: { name: 'Dry Gorge', twist: 'Three piles on the Pass and eight hard waves.',
+    tips: ['Build first. The piles only help a defence that already holds.'] },
+  124: { name: 'Two Embers', twist: 'Two piles on the Meadow. Make each one count.',
+    tips: ['Two piles, eight waves: pick your two crowds.'] },
+  125: { name: 'The Harvest Fire', twist: 'Two piles on the Pass. Assessor Grumblefoot and King Grumblemaw close the harvest.',
+    tips: ['Two bosses walk in the last wave. A pile slows nothing, but it burns them too.'] },
+};
+
 /** Campaign cards and twist lines, keyed by the saved level id. */
 export const LEVEL_NAMES: Readonly<Record<number, { name: string; twist: string }>> = {
   1: { name: 'First Watch', twist: 'Cover the trail with Musketeers and Longbows.' },
@@ -550,6 +741,20 @@ export const LEVEL_NAMES: Readonly<Record<number, { name: string; twist: string 
   33: { name: 'Both Roads', twist: 'Defend both roads from the open wall spots.' },
   34: { name: 'Quartering', twist: 'Decide whether the wall spot is worth the gold.' },
   35: { name: ENEMY_NAMES.ram, twist: 'Send the Ram back before the King arrives.' },
+  // Private road only (docs/SCOPE-v5.md, step W1). Draft words for Kyle's review.
+  66: { name: 'Into the Wood', twist: 'Build on a tree to fell it, for a little more gold.' },
+  // Step W2: levels 67 to 75. Draft words for Kyle's review.
+  67: { name: 'Deadwood', twist: 'The clearings are smaller. Choose which trees to fell.' },
+  68: { name: 'Meadow Overgrown', twist: 'The Meadow has gone wild. Clear only what you need.' },
+  69: { name: 'The Charcoal Track', twist: 'A second road comes down from the north. Guard where it joins.' },
+  70: { name: 'Rented Axes', twist: 'Less gold to start. Fell a tree only where it pays.' },
+  71: { name: 'Under the Canopy', twist: `${ENEMY_NAMES.harpy}s fly over the treetops. Bring bows.` },
+  72: { name: 'Thicket Bend', twist: 'Only the east bank has clearings. The west bank is all trees.' },
+  73: { name: 'The Royal Forester', twist: 'Few clearings, and every tree costs more. Spend with care.' },
+  74: { name: 'Pines on the Pass', twist: 'Pines cover the Pass. Watch the goat track too.' },
+  75: { name: 'The Royal Hunt', twist: `Both roads, then ${BOSS_NAME} and the King together.` },
+  // Levels 76 on: the private road's chapters, never in the release build (ROAD_WORDS).
+  ...(PRIVATE_ROAD ? ROAD_WORDS : {}),
 };
 
 const endingLead = 'The King went home with empty pockets.';
@@ -670,6 +875,16 @@ export const LEVEL_STORY: Readonly<Record<number, { notice: string; reply: strin
   33: { notice: 'Who built those roads? I did, with your gold. My surveyor has condemned your wall.', reply: 'We paid for the roads. Walk home on them.' },
   34: { notice: 'A soldier of mine will lodge on your wall. Feed him, and thank me for it.', reply: 'No quarter without consent. He bunks with the Trolls.' },
   35: { notice: 'Final notice. Pay what you owe for the privilege of being ruled.', reply: 'Taxation is theft. Returned to sender.' },
+  66: { notice: 'Every tree in this wood belongs to the Crown. Fell one and you pay for it.', reply: 'We paid for every tree we cut. Send the bill for the rest.' },
+  67: { notice: 'My foresters have counted every stump. Felling now costs double.', reply: 'We counted too. Your collectors came up short.' },
+  68: { notice: 'Your Meadow is now a royal forest. Mind the King\'s trees.', reply: 'We minded them. Then we built on them.' },
+  69: { notice: 'My charcoal burners have cut a track through the wood. My collectors will use it.', reply: 'The burners send their regards. The collectors are still smouldering.' },
+  70: { notice: 'Axes are now rented from the Crown, by the swing.', reply: 'We swung once. It was worth the rent.' },
+  71: { notice: `My ${ENEMY_NAMES.harpy}s will collect from above the trees, where the view is better.`, reply: 'Our bows had a better view still.' },
+  72: { notice: 'The river is mine, and both its banks. The west bank most of all.', reply: 'We left the river alone. The trees, less so.' },
+  73: { notice: 'The Royal Forester has raised the price of every tree. He would like to watch you fell one.', reply: 'He watched us fell several. He left early.' },
+  74: { notice: `Pines now grow on my mountain. My ${ENEMY_SHORT_NAMES.wolf}s will take the goat track past them.`, reply: `The pines stayed. The ${ENEMY_SHORT_NAMES.wolf}s went home.` },
+  75: { notice: `The Royal Hunt rides through my wood by both roads. ${BOSS_NAME} leads it. I follow.`, reply: 'The hunt is over. The wood stays ours.' },
 };
 
 export const CAMPAIGN_TEXT = {
@@ -718,6 +933,16 @@ export const LEVEL_NEW: Readonly<Record<number, string>> = {
   33: 'Two roads and Royal Survey',
   34: 'Quartering',
   35: 'The Final Notice',
+  66: 'Trees: build on one to fell it',
+  67: 'Smaller clearings',
+  68: 'The Meadow, overgrown',
+  69: 'The charcoal track',
+  70: 'The Switchback, overgrown, and less gold',
+  71: `Many ${ENEMY_NAMES.harpy}s`,
+  72: 'The Riverbend, overgrown on one bank',
+  73: 'Few clearings',
+  74: 'The Mountain Pass, overgrown, and its goat track',
+  75: `Both roads, ${BOSS_NAME} and ${GRUMBLEMAW_NAME}`,
 };
 
 export const GATE_TEXT = {
@@ -825,6 +1050,17 @@ function campaignTips(touch: boolean): Readonly<Record<number, readonly string[]
     33: ['We paid for both roads. Put towers on both.', 'The Survey closes wall spots. Use the open spots.'],
     34: ['Pay off the Redcoat in setup to build on his spot.', 'He eats for free. Pay him off only if you need the spot.'],
     35: ['Tar and feather the Ram. Return the notice to sender.', 'Keep towers in reach of the gate for the King.'],
+    66: [`${action} a tree to build there. The price shown adds the tree.`, 'The clearings cost nothing extra. Inside a bend, a tree can be worth it.', 'A felled tree stays gone, even if you sell the tower.'],
+    67: ['The clearings are small. Keep them for the towers that need the bends.', 'A tree inside a bend can cover two lanes at once.'],
+    68: ['The road is the one you know. The trees are new.', 'The old bends are still the best places. Now they cost a tree.'],
+    69: ['Collectors on the charcoal track skip most of the road.', 'Build where the track meets the road. Both roads pass there.'],
+    70: ['You start with less gold. Build on open ground first.', 'One row between two lanes covers both. It costs a tree.'],
+    71: [`Cannon, Mortar and Tar Pit cannot touch ${ENEMY_NAMES.harpy}s.`, `Musketeers and Longbows hit ${ENEMY_NAMES.harpy}s over the trees.`],
+    72: ['The clearings are on the east bank only.', 'No tree grows on the river, and nothing is built on it.'],
+    73: ['There are only two clearings. Most towers stand where a tree stood.', 'An upgrade costs no tree.'],
+    74: [`${ENEMY_SHORT_NAMES.wolf}s take the goat track and miss the coil.`, 'High ground on the crest reaches farther. It has trees too.'],
+    75: [`${ENEMY_SHORT_NAMES.wolf}s come down the charcoal track too. Guard where it joins.`, `${BOSS_NAME} and the King come last, both by the road.`],
+    ...(PRIVATE_ROAD ? Object.fromEntries(Object.entries(ROAD_WORDS).map(([id, words]) => [id, words.tips])) : {}),
   };
 }
 
@@ -1313,4 +1549,12 @@ export const CHAPTER_TEXT = {
     tip: 'Keep the town safe and get a sack home.',
     enter: 'Load the cart',
   },
+  // Act VIII is ordinary levels (from 66), with no introduction page of its own. Its name stays out of the release.
+  wood: { name: "The King's Wood", tab: 'Act VIII', goal: `Three stars for ${THREE_STAR_LIVES} lives` },
+  // The ordinary chapters joined after it (docs/SCOPE-v5.md, "Joining the chapters to the road"), the same way. Draft words.
+  winter: { name: 'Hard Winter', tab: 'Act IX', goal: `Three stars for ${THREE_STAR_LIVES} lives` },
+  marsh: { name: 'The Marsh Causeway', tab: 'Act X', goal: `Three stars for ${THREE_STAR_LIVES} lives` },
+  mud: { name: 'Mud Season', tab: 'Act XI', goal: `Three stars for ${THREE_STAR_LIVES} lives` },
+  bridge: { name: 'The Toll-Bridge Town', tab: 'Act XII', goal: `Three stars for ${THREE_STAR_LIVES} lives` },
+  harvest: { name: 'Harvest Fires', tab: 'Act XIII', goal: `Three stars for ${THREE_STAR_LIVES} lives` },
 } as const;

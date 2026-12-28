@@ -33,6 +33,7 @@
 // Milestone 45: Pause occupies the right end of the counter. In landscape
 // speed sits above mute beside it; in portrait mute sits to its left.
 
+import { tidePreview } from './marshText';
 import { coin, panel, THEME } from './ui/theme';
 import Phaser from 'phaser';
 import {
@@ -180,7 +181,8 @@ export function previewText(state: GameState): string {
   for (const g of groups) if (!isBoss(g)) counts.set(g.type, (counts.get(g.type) ?? 0) + g.count);
   const bossGroup = groups.find(isBoss);
   const boss = bossGroup ? ` + ${ENEMY_SHORT_NAMES[bossGroup.type]}` : '';
-  return `Next: ${[...counts].map(([type, count]) => `${count} ${ENEMY_SHORT_NAMES[type]}`).join(', ')}${boss}`;
+  // The marsh (marshText.ts): "High tide!" in front of the preview of a high-tide wave.
+  return tidePreview(state, `Next: ${[...counts].map(([type, count]) => `${count} ${ENEMY_SHORT_NAMES[type]}`).join(', ')}${boss}`);
 }
 
 /** Wave controls and mute sit beside the pause plaque at the end of the counter. */

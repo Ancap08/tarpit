@@ -14,7 +14,7 @@ let speed: 1 | 2 = 1;
  * input handlers together. Removing it tears them down. The parent owns
  * navigation and saves. No URL or posted message can report a pass.
  */
-export function openChapter(id: number, returnToMap: (act: CampaignAct) => void): void {
+export function openChapter(id: number, returnToMap: (act: CampaignAct) => void, openCard: (id: number) => void): void {
   const board = chapterBoard(id);
   const allowed = () => campaignOpen(campaignProgress.table(), id, 'preview', ownerMode);
   if (!board || !allowed()) return;
@@ -43,7 +43,9 @@ export function openChapter(id: number, returnToMap: (act: CampaignAct) => void)
       if (!frame.isConnected || !won || following === undefined) return;
       if (!campaignOpen(campaignProgress.table(), following, 'preview', ownerMode)) return session.map();
       frame.remove();
-      openChapter(following, returnToMap);
+      // After the board pages the road goes on with ordinary levels (the wood, from 66): their card, on the title.
+      if (!chapterBoard(following)) return openCard(following);
+      openChapter(following, returnToMap, openCard);
     },
     map() {
       if (!frame.isConnected) return;

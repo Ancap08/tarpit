@@ -74,6 +74,7 @@
 // distance speed/60 * n after the tick with waveTick k + n.
 
 import { moveEnemies } from './movement';
+import { mudPace } from './mud';
 import { BOON_OFFER_WAVES, boonScale, boonOptions } from './boons';
 import { burnEnemies, fireTowers, PACK_INTERVAL_TICKS, removeDead } from './combat';
 import { ACT_TWO_HP_GROWTH, DEFAULT_DIFFICULTY, DIFFICULTY_DEFS, campaignHpFactor, enemyMaxHp, type Difficulty } from './difficulty';
@@ -87,6 +88,7 @@ import { SPECIAL_DEFS, ZONE_LINGER_TICKS, refillAtWaveStart, tarLingerTicks } fr
 import { secondsToTicks, TICKS_PER_SECOND } from './time';
 import type { EnemyType, GameState, GroupDef, Guard, MapDef } from './types';
 import { gameWaveDef, hasNextWave, lastWave, waveDef } from './waves';
+import { layLeafPiles, leafFiresStep, putOutLeafFires } from './harvest';
 
 export { secondsToTicks, TICKS_PER_SECOND };
 /** Normal's starting gold and lives (difficulty.ts has every level's). */
@@ -120,12 +122,14 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   const def = DIFFICULTY_DEFS[difficulty];
   const map = level ? levelMap(level) : resolveMap(options.map);
   const { gate, windows, wallSiteTax } = level ?? options;
+  const leafPiles = layLeafPiles(map, level);
   return {
     map,
     ...(level ? { level } : {}),
     ...(gate ? { gate: createGate(map, gate) } : {}),
     ...(windows?.length ? { windows: windows.map(window => ({ ...window, used: false })) } : {}),
     ...(wallSiteTax ? { wallSiteTax } : {}),
+    ...(leafPiles ? { leafPiles } : {}),
     ...(level?.taxes || level?.feat ? { towersBuilt: 0 } : {}),
     ...(level?.feat?.kind === 'noLeaks' ? { leaks: 0 } : {}),
     difficulty,
@@ -313,7 +317,7 @@ export function tick(state: GameState): void {
   const { gate } = state;
   const standingGate = gate && gate.hp > 0 ? gate : undefined;
   const blockers = standingGate ? [...state.blockers, standingGate] : state.blockers;
-  const guardsStruck = moveEnemies(state.enemies, state.events, blockers, 1 + (state.level?.taxes?.forcedMarch ?? 0), state.map.otherRoads?.length ? state.map : undefined, isSiegeLevel(state.level));
+  const guardsStruck = moveEnemies(state.enemies, state.events, blockers, 1 + (state.level?.taxes?.forcedMarch ?? 0), state.map.otherRoads?.length ? state.map : undefined, isSiegeLevel(state.level), mudPace(state.map));
   if (standingGate?.hp === 0 && !standingGate.fallen) {
     standingGate.fallen = true;
     standingGate.lastStandTicksLeft = LAST_STAND_TICKS;
@@ -327,6 +331,8 @@ export function tick(state: GameState): void {
     return;
   }
   zonesStep(state);
+  // 2c. Harvest Fires: burning leaf piles set walkers on their stretches alight (harvest.ts).
+  if (state.leafPiles) leafFiresStep(state);
   burnEnemies(state);
   fireTowers(state);
   if (gate && gate.lastStandTicksLeft > 0) gate.lastStandTicksLeft -= 1;
@@ -466,6 +472,7 @@ function checkWaveClear(state: GameState): void {
     delete state.barrelRecharge;
   }
   state.zones = [];
+  if (state.leafPiles) putOutLeafFires(state);
   payWaveClear(state, state.wave);
   // An endless game (milestone 26) never wins again: it ends only by losing.
   state.phase = !state.endless && state.wave >= lastWave(state) && state.lives > 0 ? 'won' : 'setup';

@@ -210,7 +210,8 @@ function nearBox(x: number, y: number, r: number, boxes: readonly Rect[], margin
 /** True when the cell may hold a tree or bush (the rules in the header). */
 export function canGrow(cell: Cell, map: MapDef): boolean {
   // The citadel's only buildable cells are its ten marked ones; nothing grows on them. The upper tiers (steps T1, T2) are grey: no trees.
-  if (map.id === 'citadel' || isTierBoard(map.id) || !isBuildableTerrain(cell, map)) return false;
+  // On the wood the trees are the rule's own (MapDef.trees, drawn by draw/trees.ts): no decoration grows among them.
+  if (map.id === 'citadel' || isTierBoard(map.id) || map.trees?.length || !isBuildableTerrain(cell, map)) return false;
   const c = cellCenter(cell);
   if (distanceToPath(c, map) < GROWTH_TRAIL_CLEARANCE) return false;
   const x = cell.col * CELL;

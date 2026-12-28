@@ -17,14 +17,16 @@ import {
 import { BOONS, boonScale, type BoonId } from './boons';
 import { applyBurn, applySpecialSlow, enemyPosition, removeDead } from './combat';
 import { FEATHERS, featherEnemy } from './feathers';
-import { cellKey, isWallSiteClosed, sameCell, terrainBlock, type Cell } from './grid';
+import { cellKey, isWallSiteClosed, sameCell, standingTree, terrainBlock, type Cell } from './grid';
 import { specialAllowed, SPECIAL_DEFS, spendSpecialCharge, ZONE_LINGER_TICKS, specialRadius, tarLingerTicks, type SpecialType } from './specials';
 import { TOWER_DEFS, TOWER_PATHS, allowedTowers, atTowerCap, towerBuildCost, maxTowerLevel, towerLevel, towerSellValue, towerUndoValue } from './towers';
 import type { GameState, Guard, Point, TargetingMode, Tower, TowerType, UpgradePath } from './types';
 
 export type BuildResult =
   | { ok: true; tower: Tower; gold: number }
-  | { ok: false; reason: 'game-over' | 'tower-locked' | 'tower-cap' | 'not-buildable' | 'water' | 'cell-occupied' | 'not-enough-gold' };
+  | { ok: false; reason: 'game-over' | 'tower-locked' | 'tower-cap' | 'not-buildable' | 'water' | 'cell-occupied' | 'not-enough-gold' }
+  /** Too little gold to fell a standing tree and build: `price` is the total, tower and tree. */
+  | { ok: false; reason: 'not-enough-gold'; price: number };
 
 export type UpgradeResult =
   | { ok: true; tower: Tower; gold: number }
@@ -38,7 +40,7 @@ export type TargetingResult = { ok: true } | { ok: false; reason: 'game-over' | 
 
 export type MoveResult =
   | { ok: true; tower: Tower }
-  | { ok: false; reason: 'game-over' | 'not-in-setup' | 'no-tower' | 'locked' | 'not-buildable' | 'water' | 'cell-occupied' };
+  | { ok: false; reason: 'game-over' | 'not-in-setup' | 'no-tower' | 'locked' | 'not-buildable' | 'water' | 'cell-occupied' | 'tree' };
 
 export type UndoUpgradeResult =
   | { ok: true; tower: Tower; refund: number; gold: number }
@@ -60,6 +62,16 @@ function terrainRefusal(state: GameState, cell: Cell): 'water' | 'not-buildable'
   return block === 'water' ? 'water' : 'not-buildable';
 }
 
+/** Gold to fell the tree on `cell` before building there: the level's treePrice on a standing tree, else 0. */
+export function treePriceAt(state: Pick<GameState, 'map' | 'felled' | 'level'>, cell: Cell): number {
+  return standingTree(state, cell) ? state.level?.treePrice ?? 0 : 0;
+}
+
+/** What a tower of `type` costs on `cell` now: its price (towerBuildCost) plus the tree's when one stands there. */
+export function buildPrice(state: Pick<GameState, 'map' | 'felled' | 'level' | 'towersBuilt'>, cell: Cell, type: TowerType): number {
+  return towerBuildCost(state, type) + treePriceAt(state, cell);
+}
+
 export function towerAt(state: GameState, cell: Cell): Tower | undefined {
   return state.towers.find((t) => sameCell(t.cell, cell));
 }
@@ -69,6 +81,12 @@ export function towerAt(state: GameState, cell: Cell): Tower | undefined {
  * grid, on the path strip, on a landmark or not an integer cell
  * ('not-buildable'), in water ('water', milestone 27), already holds a
  * tower, or gold is short, checked in that order.
+ *
+ * On a standing tree (grid.ts standingTree) the same action fells it: the
+ * price is the tower's plus the level's treePrice, and a refusal for too
+ * little gold carries that total. The tree price is paid once and is not part
+ * of the tower's spend, so selling or moving the tower never refunds it; the
+ * felled cell stays open ground (state.felled).
  */
 export function buildTower(state: GameState, cell: Cell, type: TowerType): BuildResult {
   if (isOver(state)) return { ok: false, reason: 'game-over' };
@@ -78,8 +96,14 @@ export function buildTower(state: GameState, cell: Cell, type: TowerType): Build
   if (towerAt(state, cell)) return { ok: false, reason: 'cell-occupied' };
   if (atTowerCap(state)) return { ok: false, reason: 'tower-cap' };
   const cost = towerBuildCost(state, type);
+  const fell = standingTree(state, cell) ? state.level?.treePrice ?? 0 : undefined;
+  if (fell !== undefined && fell > 0 && state.gold < cost + fell) return { ok: false, reason: 'not-enough-gold', price: cost + fell };
   if (state.gold < cost) return { ok: false, reason: 'not-enough-gold' };
   state.gold -= cost;
+  if (fell !== undefined) {
+    state.gold -= fell;
+    (state.felled ??= []).push(cellKey(cell));
+  }
   const setup = state.phase === 'setup';
   const tower: Tower = {
     cell: { col: cell.col, row: cell.row },
@@ -96,7 +120,7 @@ export function buildTower(state: GameState, cell: Cell, type: TowerType): Build
   if (state.towersBuilt !== undefined) state.towersBuilt++;
   state.towers.push(tower);
   state.towers.sort((a, b) => cellKey(a.cell) - cellKey(b.cell));
-  state.events.push({ kind: 'build', cell: { col: cell.col, row: cell.row }, tower: type });
+  state.events.push({ kind: 'build', cell: { col: cell.col, row: cell.row }, tower: type, ...(fell === undefined ? {} : { felled: fell }) });
   return { ok: true, tower, gold: state.gold };
 }
 
@@ -152,8 +176,9 @@ export function sellTower(state: GameState, cell: Cell): SellResult {
  * Move an unlocked tower to another buildable cell, in setup only
  * (milestone 25a). Free; keeps type, upgrade, targeting and spend. Checked
  * in order: game over, not in setup, no tower on `from`, locked, then `to`
- * as for a build (not buildable, occupied). Moving onto itself succeeds and
- * changes nothing.
+ * as for a build (not buildable, occupied), then onto a standing tree
+ * ('tree': only a build fells one). Moving onto itself succeeds and changes
+ * nothing.
  */
 export function moveTower(state: GameState, from: Cell, to: Cell): MoveResult {
   if (isOver(state)) return { ok: false, reason: 'game-over' };
@@ -165,6 +190,7 @@ export function moveTower(state: GameState, from: Cell, to: Cell): MoveResult {
   const block = terrainRefusal(state, to);
   if (block) return { ok: false, reason: block };
   if (towerAt(state, to)) return { ok: false, reason: 'cell-occupied' };
+  if (standingTree(state, to)) return { ok: false, reason: 'tree' };
   const old = { col: tower.cell.col, row: tower.cell.row };
   tower.cell = { col: to.col, row: to.row };
   state.towers.sort((a, b) => cellKey(a.cell) - cellKey(b.cell));

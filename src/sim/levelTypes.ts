@@ -1,7 +1,8 @@
 import type { LevelMapId } from './map';
 import type { Cell } from './grid';
 import type { SpecialType } from './specials';
-import type { Point, TowerLevel, TowerType, WaveDef } from './types';
+import type { TideDef } from './marsh';
+import type { MapDef, MudStretch, Point, TowerLevel, TowerType, WaveDef } from './types';
 
 export const CAMPAIGN_START_LIVES = 20;
 export const TWO_STAR_LIVES = 12;
@@ -72,12 +73,32 @@ export interface LevelDef extends SiegeDef {
   readonly gate?: GateDef;
   readonly keepRoads?: KeepRoads;
   readonly keepSky?: KeepSky;
+  /** Hard Winter (winter.ts): played on the winter version of `map`, its water frozen. */
+  readonly winter?: boolean;
   readonly featherBarrels?: boolean;
+  /** Gold to fell a tree (MapDef.trees), added to the tower's price when it is built on a standing tree. */
+  readonly treePrice?: number;
+  /**
+   * The board this level is played on, when it is not `map` itself (map.ts
+   * levelMap returns it): a wooded variant of `map` with its own tree cells
+   * (woodLevels.ts), or an autumn board of Harvest Fires (harvestBoards.ts),
+   * which keeps the named board's id, road and scenery and adds leaf piles.
+   * `map` still names the board's look (its drawing, 3D kit and camera).
+   */
+  readonly board?: MapDef;
+  /** Mud on the level's board (MapDef.mud, mud.ts): the level is played on its board with these stretches. */
+  readonly mud?: readonly MudStretch[];
+  /** The toll-bridge town (bridgetown.ts): landmark houses stand beside the bridges. */
+  readonly bridgeHouses?: boolean;
+  /** Which of the board's leaf piles (MapDef.leafPiles, by index) the level lays; all of them when absent. */
+  readonly leafPiles?: readonly number[];
   readonly taxes?: LevelTaxes;
   readonly feat?: LevelFeat;
   readonly id: number;
   readonly map: LevelMapId;
   readonly endingBoss?: 'boss' | 'grumblemaw';
+  /** The marsh's layout and high-tide waves (marsh.ts): towers on low banks do not fire during those waves. */
+  readonly tide?: TideDef;
   readonly waves: readonly WaveDef[];
   readonly startGold: number;
   readonly hpScale: number;

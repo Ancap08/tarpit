@@ -173,8 +173,49 @@ export function isBuildable(state: GameState, cell: Cell): boolean {
   return isBuildableTerrain(cell, state.map) && !isWallSiteClosed(state, cell) && !state.towers.some((t) => sameCell(t.cell, cell));
 }
 
-/** Quartered and surveyed sites share the same placement refusal. */
+const treeCache = new WeakMap<MapDef, ReadonlySet<number>>();
+
+/** The map's tree cells (MapDef.trees) by cellKey, computed once per MapDef object. */
+function treeKeys(map: MapDef): ReadonlySet<number> {
+  let found = treeCache.get(map);
+  if (!found) {
+    found = new Set((map.trees ?? []).map(cellKey));
+    treeCache.set(map, found);
+  }
+  return found;
+}
+
+/**
+ * True when `cell` holds a standing tree: a tree cell of the game's map
+ * (MapDef.trees) that is otherwise open ground (the road and the landmarks
+ * come first) and whose tree is not felled yet. A tree cell is buildable
+ * terrain: building on it fells the tree (actions.ts).
+ */
+export function standingTree(state: Pick<GameState, 'map' | 'felled'>, cell: Cell): boolean {
+  if (!state.map.trees?.length || !isBuildableTerrain(cell, state.map)) return false;
+  const key = cellKey(cell);
+  return treeKeys(state.map).has(key) && !(state.felled?.includes(key) ?? false);
+}
+
+/** Every standing tree on the game's map, in cellKey order. */
+export function standingTrees(state: Pick<GameState, 'map' | 'felled'>): Cell[] {
+  if (!state.map.trees?.length) return [];
+  return buildableCells(state.map).flatMap((open, key) => open && standingTree(state, cellFromKey(key)) ? [cellFromKey(key)] : []);
+}
+
+/**
+ * True when a tower standing on `from` may be dropped on `to` in a move:
+ * back on its own cell, or a buildable cell without a standing tree (only a
+ * build fells one; actions.ts moveTower refuses 'tree'). For the interface's
+ * highlight and touch snap; the sim's moveTower still decides.
+ */
+export function isMoveTarget(state: GameState, from: Cell, to: Cell): boolean {
+  return sameCell(from, to) || (isBuildable(state, to) && !standingTree(state, to));
+}
+
+/** Quartered and surveyed sites share the same placement refusal, as does a leaf pile's cell (Harvest Fires, harvest.ts). */
 export function isWallSiteClosed(state: GameState, cell: Cell): boolean {
+  if (state.leafPiles?.some(pile => sameCell(pile.cell, cell))) return true;
   const tax = state.wallSiteTax;
   if (!tax) return false;
   return tax.kind === 'quartering' ? sameCell(tax.site, cell) : tax.sites.some(site => sameCell(site, cell));

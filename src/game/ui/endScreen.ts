@@ -264,7 +264,7 @@ export class EndScreen {
     if (this.close) paperLabel(this.close, tall, inner, PRINT.ink);
     details.forEach(row => paperLabel(row, tall, phone ? inner - 38 : 302, PRINT.ink));
     if (state.level) {
-      this.folio = printedText(scene, `${levelNumberText(state.level.id)} · ${LEVEL_NAMES[state.level.id].name}`, tall, inner, PRINT.red, 'bold')
+      this.folio = printedText(scene, [levelNumberText(state.level.id), LEVEL_NAMES[state.level.id]?.name].filter(Boolean).join(' · '), tall, inner, PRINT.red, 'bold')
         .setDepth(11);
     }
     uiObject(picture.setDepth(11));

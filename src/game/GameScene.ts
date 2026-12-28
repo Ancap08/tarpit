@@ -122,7 +122,7 @@
 
 import { SPOT_MARK, TIER_SPOT_MARK } from './ui/spotMarks';
 import Phaser from 'phaser';
-import { KEEP_FIRST_LEVEL } from '../sim/keepLevels';
+import { KEEP_FIRST_LEVEL, KEEP_LEVELS } from '../sim/keepLevels';
 import { PUBLIC_ACT_FOUR, actThreeEnabled, campaignAccess } from './keep/switch';
 import type { AimMark, BoardView, CastState, Contrast, Layout3d, Look3d, Quality, UiMarks, ViewState } from './look3d/index';
 import { ownerMode } from './ownerMode';
@@ -150,9 +150,12 @@ import {
   pathLength,
   distanceOnRoad,
   shakeWindow,
+  lightLeafPile,
   payQuartering,
   isBuildable,
+  isMoveTarget,
   buildableCells,
+  standingTree,
   cellFromKey,
   isCitadelBoard,
   isTierBoard,
@@ -231,7 +234,7 @@ import { SiegeActors } from './draw/siegeActors';
 import { callEarlyInfo, CHEAT_TAPS, CHEAT_WINDOW_MS, Hud, specialReady, specialRecharge } from './hud';
 import { goldTapsAnswer, helpsAnswerGestures } from './goldTaps';
 import { Button } from './ui/button';
-import { PANEL_TEXT } from './names';
+import { PANEL_TEXT, WOOD_TEXT } from './names';
 import { HitNumbers } from './ui/hitNumbers';
 import { HitGate } from './draw/barThin';
 import { uiBounds, uiObject } from './ui/devicePixels';
@@ -256,6 +259,13 @@ import { HUSH, VOLLEY, hushFactor } from './look3d/volley';
 import { floatingRequested } from './look3d/switch';
 import type { GateAvoid } from './ui/gatePlace';
 import { COLORS, FONT, TEXT } from './palette';
+import { redrawMarsh } from './draw/marsh';
+import { redrawTrees } from './draw/trees';
+import { drawIce } from './draw/ice';
+import { drawMud } from './draw/mud';
+import { drawLeafPiles, leafKey } from './draw/leafPiles';
+import { LeafControls } from './ui/leafControls';
+import { treeBuildLabel, treePriceTag } from './ui/treePrice';
 import { currentLayout } from './layoutSwitch';
 import { isPerfMode, isTestMode } from './testMode';
 import { fitKeepPieces, setFieldArtDensity } from './skin/fieldBuffer';
@@ -530,6 +540,20 @@ export class GameScene extends Phaser.Scene {
   private pointer: { x: number; y: number } | null = null;
   /** The map cell under the pointer (recomputed on every redraw), or null. */
   private hoverCell: Cell | null = null;
+  /** The wood's standing trees in the flat looks (draw/trees.ts), redrawn when one is felled; the 3D look draws its own. */
+  private treeLayer?: Phaser.GameObjects.Graphics;
+  /** The marsh's cells in the flat looks (draw/marsh.ts) and the tide they were last drawn at. */
+  private marshLayer?: Phaser.GameObjects.Graphics;
+  private marshDrawn?: boolean;
+  private treesDrawn = -1;
+  /** Harvest Fires: the leaf piles in the flat looks (draw/leafPiles.ts), redrawn when one is lit or goes out; the 3D look draws its own. */
+  private leafLayer?: Phaser.GameObjects.Graphics;
+  private leafDrawn = '';
+  /** Harvest Fires: the taps that light the piles (ui/leafControls.ts). */
+  private leafControls?: LeafControls;
+  /** On the wood, the total price (tower and tree) over the cell a picked tower would be built on, or a refusal naming it. */
+  private priceTag?: Phaser.GameObjects.Text;
+  private priceRefusal?: { cell: Cell; text: string; until: number };
   /** True when the last pointerdown was a touch (cleared by any mouse input). */
   private touch = false;
   /** On touch with a pick: the last tapped map cell (green or red highlight), or null. */
@@ -847,8 +871,19 @@ export class GameScene extends Phaser.Scene {
     if (this.state.cheated) this.painted?.unlockTowers();
     this.living = this.painted ?? (this.keepModule || this.look3d ? null : new LivingMap(this, this.state.map, this.layout, isTestMode(), this.clock, clean));
     this.town = new Town(this, this.state.map, this.layout, isTestMode(), this.siegeScreens ? undefined : this.painted);
+    // Hard Winter: the ice and its shortcut in the flat looks, drawn once (draw/ice.ts); the 3D look draws its own.
+    if (this.state.map.ice?.length && !this.look3d && !this.keepModule) drawIce(world(), this.state.map);
     this.ground = world();
     this.painted?.placeGround(this.ground);
+    // The marsh (draw/marsh.ts): water, banks and islands in the flat looks, under the trees' layer; the 3D look draws its own.
+    this.marshLayer = this.state.map.lowBanks?.length && !this.look3d && !this.keepModule ? world() : undefined;
+    this.marshDrawn = undefined;
+    // Mud Season (draw/mud.ts): the mud, drawn once, under the trees and everything that moves; the 3D look draws its own.
+    if (this.state.map.mud?.length && !this.look3d && !this.keepModule) drawMud(world(), this.state.map);
+    this.treeLayer = this.state.map.trees?.length && !this.look3d && !this.keepModule ? world() : undefined;
+    this.treesDrawn = -1;
+    this.leafLayer = this.state.leafPiles && !this.look3d && !this.keepModule ? world() : undefined;
+    this.leafDrawn = '';
     if (this.keepModule) {
       sound.beginSessionMute();
       const assets = this.keepAssets!;
@@ -898,7 +933,7 @@ export class GameScene extends Phaser.Scene {
       for (const [key, open] of sites.entries()) {
         if (!open) continue;
         const cell = cellFromKey(key);
-        if ((cell.col + 2 * cell.row) % 19 !== 0) continue;
+        if ((cell.col + 2 * cell.row) % 19 !== 0 || standingTree(this.state, cell)) continue;
         const p = this.layout.cellCenter(cell);
         const image = this.add.image(p.x, p.y, plate.image.texture)
           .setDisplaySize(plate.image.displayWidth, plate.image.displayHeight).setName('clean-tower-spots');
@@ -907,6 +942,11 @@ export class GameScene extends Phaser.Scene {
     }
     this.overlay = world();
     this.dynamic = world();
+    this.priceTag = this.state.map.trees?.length ? this.add.text(0, 0, '', {
+      fontFamily: clean ? battleFont() : FONT, fontSize: this.layout.turned ? '22px' : '16px', fontStyle: 'bold',
+      color: TEXT.treeTag, backgroundColor: TEXT.treeTagPaper, padding: { x: 6, y: 3 },
+    }).setOrigin(0.5, 1).setDepth(4).setVisible(false) : undefined;
+    this.priceRefusal = undefined;
     this.enemySprites = new EnemySprites(this, isTestMode(), this.layout, this.painted, this.clock, this.siegeScreens, rentOverdue);
     if ((this.state.level?.waves ?? this.state.fixedWaves ?? []).some(wave => wave.groups.some(group => group.type === 'ram'))) {
       this.enemySprites.prepareRam();
@@ -990,6 +1030,11 @@ export class GameScene extends Phaser.Scene {
     // The projected art belongs on the battle renderer. Its glow and
     // particles should not invalidate the retained controls on every frame.
     if (fieldObjects && this.siegeActors) for (const actor of this.children.list.slice(actorsStart)) fieldObjects.add(actor);
+    this.leafControls = this.state.leafPiles ? new LeafControls(this, this.layout, this.state, index => {
+      if (this.paused || this.state.pendingBoon || this.state.phase !== 'wave') return;
+      lightLeafPile(this.state, index);
+      this.redraw();
+    }) : undefined;
     this.siegeControls = this.state.windows || this.state.wallSiteTax
       ? new SiegeControls(this, this.layout, this.state, index => {
         if (this.paused || this.state.pendingBoon || this.state.phase !== 'wave') return;
@@ -1081,6 +1126,7 @@ export class GameScene extends Phaser.Scene {
       const repair = this.hud.repairRect;
       if (repair && contains(repair, screen.x, screen.y)) return;
       if (this.siegeControls && Object.values(this.siegeControls.rects()).some(rect => contains(rect, screen.x, screen.y))) return;
+      if (this.leafControls && Object.values(this.leafControls.rects()).some(rect => contains(rect, screen.x, screen.y))) return;
       if (this.siegeView && this.panel.rect && contains(this.panel.rect, p.x, p.y)) return;
       if (this.layout.onMap(x, y) && performance.now() < this.mapBlockedUntil) return;
       this.held.dismiss();
@@ -1729,7 +1775,8 @@ export class GameScene extends Phaser.Scene {
     if (!d.touch || d.cell === null) return;
     const from = d.kind === 'move' ? d.from : null;
     const lifted = { x, y: y - this.lift };
-    const canTake = (c: Cell) => isBuildable(this.state, c) || (from !== null && sameCell(c, from));
+    // A move never takes a standing tree (only a build fells one), so it never snaps to one.
+    const canTake = (c: Cell) => from !== null ? isMoveTarget(this.state, from, c) : isBuildable(this.state, c);
     const snapped = snapCell(d.cell, this.layout.toWorld(lifted), canTake, this.snapContext);
     if (snapped !== null && !sameCell(snapped, d.cell)) {
       d.cell = snapped;
@@ -1856,7 +1903,7 @@ export class GameScene extends Phaser.Scene {
   /** Every clickable rectangle by name: HUD and bar buttons, the open panel's buttons, and `playAgain` and `menu`. */
   uiRects(): Record<string, Rect> {
     if (this.paused) return { mute: this.hud.rects().mute, ...this.pausePanel.rects() };
-    return { ...this.hud.rects(), ...this.siegeControls?.rects(), ...(!this.clean && this.roadBanners?.rects()), ...this.reward.rects(), ...this.held.rects(), ...this.panel.rects(), ...(this.buildConfirm && this.armed ? { buildConfirm: this.buildConfirm.rect } : {}), ...this.endScreen.rects() };
+    return { ...this.hud.rects(), ...this.siegeControls?.rects(), ...this.leafControls?.rects(), ...(!this.clean && this.roadBanners?.rects()), ...this.reward.rects(), ...this.held.rects(), ...this.panel.rects(), ...(this.buildConfirm && this.armed ? { buildConfirm: this.buildConfirm.rect } : {}), ...this.endScreen.rects() };
   }
 
   /** The end screen showing, or null. */
@@ -1890,11 +1937,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openEnding(replayLevel: boolean): boolean {
+    // The illustrated siege ending replays the last Keep level. Later
+    // chapters have their own closing line and must replay their own board.
+    if ((this.state.level?.id ?? 0) > KEEP_LEVELS.at(-1)!.id) return false;
     // The finale's ending follows the Keep levels wherever they are played: since step T3 level 35 is on the
     // citadel's tier five, which has no Keep module.
     const screen = this.campaignKeep || (this.state.level?.id ?? 0) >= KEEP_FIRST_LEVEL ? 'siegeEnding' : 'ending';
     // A plain test link saves nothing, so it does not open the campaign's ending either.
-    // Replay and Menu still show the Citadel epilogue once. Next goes straight to the market.
     const result = this.campaignResult();
     const wonSiege = result?.kind === 'won' && result.levelId === 35;
     if (this.privateLink || (!wonSiege && !result?.complete) || broadsideStore(screen).has(screen)) return false;
@@ -2169,10 +2218,35 @@ export class GameScene extends Phaser.Scene {
     if (!result.ok) {
       this.refuseCell(cell);
       if (result.reason === 'not-enough-gold') this.hud.goldShort();
+      // On a tree the refusal names the total price, tower and tree (docs/SCOPE-v5.md, step W1).
+      if ('price' in result) this.priceRefusal = { cell, text: WOOD_TEXT.short(result.price), until: this.clock.nowMs + 1800 };
     } else this.placeDust?.puff(cell);
     this.takeEvents();
     this.redraw();
     return result;
+  }
+
+  /**
+   * The wood (docs/SCOPE-v5.md, step W1): with a tower picked, the cell it would
+   * go on shows the total price when a tree stands there, before the tap that
+   * builds; after a refusal for too little gold, that refusal and its total.
+   */
+  private showPriceTag(hover: Cell | null): void {
+    const tag = this.priceTag;
+    if (!tag) return;
+    const refusal = this.priceRefusal && this.priceRefusal.until > this.clock.nowMs ? this.priceRefusal : undefined;
+    const quiet = this.paused || this.endScreen.kind !== null || this.state.pendingBoon !== null;
+    const cell = refusal?.cell ?? (!quiet && this.pick !== null && hover !== null && standingTree(this.state, hover) ? hover : null);
+    // On touch in the new interface the Build confirmation beside the cell carries the total instead.
+    const confirming = !refusal && !!this.buildConfirm && this.armed !== null && cell !== null && sameCell(this.armed, cell);
+    if (cell === null || confirming || this.pick === null && !refusal) {
+      tag.setVisible(false);
+      return;
+    }
+    tag.setText(refusal?.text ?? treePriceTag(this.state, cell, this.pick!) ?? '');
+    const p = this.layout.cellCenter(cell), top = this.layout.map.y;
+    const above = p.y - 22 - tag.height >= top;
+    tag.setOrigin(0.5, above ? 1 : 0).setPosition(p.x, above ? p.y - 22 : p.y + 22).setVisible(true);
   }
 
   /** A cell refused a tower: the refusal sound and, in the new interface, the mark on the cell (milestone 64). */
@@ -2224,7 +2298,9 @@ export class GameScene extends Phaser.Scene {
   move(from: Cell, to: Cell): PlayAction<MoveResult> {
     if (this.paused) return PAUSED;
     const result = moveTower(this.state, from, to);
-    if (!result.ok) sound.play('refuse');
+    // A standing tree refuses a move as a cell refuses a build: the sound and the mark on the cell.
+    if (!result.ok && result.reason === 'tree') this.refuseCell(to);
+    else if (!result.ok) sound.play('refuse');
     this.takeEvents();
     this.redraw();
     return result;
@@ -2297,6 +2373,12 @@ export class GameScene extends Phaser.Scene {
     // Milestone 34: growth on a tower's cell hides; all of it fades while a tower is being placed (a pick or a drag).
     if (!this.keepModule) this.town.update(this.state, this.animationTime);
     this.living?.update(this.state, this.pick !== null || this.press?.active === true);
+    if (this.marshLayer) this.marshDrawn = redrawMarsh(this.marshLayer, this.state, this.marshDrawn);
+    if (this.treeLayer) this.treesDrawn = redrawTrees(this.treeLayer, this.state, this.treesDrawn);
+    if (this.leafLayer && this.state.leafPiles && leafKey(this.state.leafPiles) !== this.leafDrawn) {
+      drawLeafPiles(this.leafLayer, this.state);
+      this.leafDrawn = leafKey(this.state.leafPiles);
+    }
     this.ground.clear();
     // The 3D look draws the citadel's gate itself (look3d/citadel/gate.ts).
     if (isSiegeLevel(this.state) && !this.look3d) {
@@ -2379,6 +2461,7 @@ export class GameScene extends Phaser.Scene {
     this.siegeActors?.update(this.state, this.clock.nowMs, project ?? (p => p),
       this.state.phase === 'setup' || this.state.phase === 'wave', this.layout.turned ? gate : undefined);
     this.siegeControls?.update(this.state, hasSiegeDrawer ? modal : covered, this.siegeView?.verticalScale, this.siegeView?.displayed);
+    this.leafControls?.update(this.state, covered || this.pick !== null || this.endScreen.kind !== null);
     if (this.drawerClearsGate && this.panel.cell !== null) {
       const siege = this.siegeControls?.rects() ?? {};
       const quartering = this.state.wallSiteTax?.kind === 'quartering' ? siege.wallSite : undefined;
@@ -2399,10 +2482,10 @@ export class GameScene extends Phaser.Scene {
       const drag = this.press?.active ? this.press : null;
       const hover = this.hoverCell;
       const placing = this.pick !== null || drag?.kind === 'move';
-      const home = drag?.kind === 'move' && drag.from !== null && hover !== null && sameCell(drag.from, hover);
+      const moveFrom = drag?.kind === 'move' ? drag.from : null;
       const marks = this.marks3d;
       marks.hover = hover;
-      marks.ok = hover !== null && (isBuildable(this.state, hover) || home);
+      marks.ok = hover !== null && (moveFrom !== null ? isMoveTarget(this.state, moveFrom, hover) : isBuildable(this.state, hover));
       marks.ghost = !placing ? null : this.pick ?? (drag?.kind === 'move' && drag.from !== null ? towerAt(this.state, drag.from)?.type ?? null : null);
       marks.selected = this.panel.cell;
       marks.rings = this.rings3d;
@@ -2632,6 +2715,11 @@ export class GameScene extends Phaser.Scene {
     if (this.buildConfirm) {
       const show = !!this.armed && !!this.pick && !this.paused && !this.endScreen.kind;
       if (show) {
+        // On the wood the confirmation on a standing tree carries the total price, tower and tree.
+        if (this.priceTag) {
+          const label = treeBuildLabel(this.state, this.armed!, this.pick!);
+          if (this.buildConfirm.text !== label) this.buildConfirm.set(label, true);
+        }
         const map = this.layout.map;
         const { width, height } = this.buildConfirm.rect;
         const p = this.layout.cellCenter(this.armed!);
@@ -2659,9 +2747,10 @@ export class GameScene extends Phaser.Scene {
     else this.hoverCell = p === null || (panelRect !== null && contains(panelRect, p.x, p.y)) ? null : cellAt(p.x, p.y, this.layout);
     const hover = this.hoverCell;
     const hoverTower = hover !== null && towerAt(this.state, hover) !== undefined;
-    // A moved tower may be dropped back on its own cell (a no-op).
-    const backHome = drag?.kind === 'move' && drag.from !== null && hover !== null && sameCell(drag.from, hover);
-    const hoverBuildable = hover !== null && (isBuildable(this.state, hover) || backHome);
+    // A moved tower may be dropped back on its own cell (a no-op), never on a standing tree.
+    const moveFrom = drag?.kind === 'move' ? drag.from : null;
+    const hoverBuildable = hover !== null && (moveFrom !== null ? isMoveTarget(this.state, moveFrom, hover) : isBuildable(this.state, hover));
+    this.showPriceTag(hover);
     const aimAt = this.aimCentre();
     const barricade = this.barricadeAim(aimAt);
     const guards = this.guardsAim(aimAt);
