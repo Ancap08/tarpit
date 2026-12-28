@@ -39,6 +39,17 @@ it('chains a powder blast to the middle shaft exactly 36 ticks later', () => {
   expect(e.hp).toBe(hp - 450);
 });
 
+it('picks a single cart route and hits each ground target only once', () => {
+  const { s, e, m } = open(166);
+  e.distance = m[2] + 90;
+  const air = { ...e, id: 123, type: 'harpy' as const };
+  s.enemies.push(air);
+  expect(operate(s, 2)).toBe(true);
+  expect(operate(s, 0)).toBe(false);
+  for (let i = 0; i < 10; i++, s.tick++) runWorks(s);
+  expect(air.hp - e.hp).toBe(218);
+});
+
 
 it.each(REALM_LEVELS)('has a three-star route on $id without mechanism assists', level => {
   const { state, refused } = runBot(createGame({ level }), botGood);

@@ -2,7 +2,7 @@ import { ACT_THREE_LEVELS, LEVELS, OPTIONAL_STOPS, isOptionalStopId, levelMap, o
 import { KEEP_FIRST_LEVEL, KEEP_LEVELS } from '../../sim/keepLevels';
 import { CHAPTERS, chapterBoard, chapterBoards, type Chapter } from '../../sim/chapters';
 import { BRIDGE_LEVELS } from '../../sim/bridgeLevels';
-import { POWDER_LEVELS } from '../../sim/realmLevels';
+import { POWDER_LEVELS, CART_LEVELS } from '../../sim/realmLevels';
 import { BEACON_LEVELS } from '../../sim/beaconLevels';
 import { WRECK_LEVELS } from '../../sim/wreckLevels';
 import { SALT_LEVELS } from '../../sim/saltLevels';
@@ -56,6 +56,7 @@ export const ROAD_CHAPTERS = [
   { act: 15, set: 'wreck', levels: WRECK_LEVELS },
   { act: 16, set: 'beacon', levels: BEACON_LEVELS },
   { act: 17, set: 'powder', levels: POWDER_LEVELS },
+  { act: 18, set: 'cart', levels: CART_LEVELS },
 ] as const;
 export type RoadChapter = (typeof ROAD_CHAPTERS)[number];
 export type CampaignAct = 1 | 2 | 3 | 4 | Chapter['act'] | RoadChapter['act'];
