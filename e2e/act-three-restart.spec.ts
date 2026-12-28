@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import type { GameScene } from '../src/game/GameScene';
 import { enemyArt, towerArt } from '../src/game/skin/frames';
+import { selectAct } from './selectAct';
 import { levelAct } from '../src/game/ui/campaignMap';
 import { serializeProgress } from '../src/sim';
 import { KEEP_LEVELS } from '../src/sim/keepLevels';
@@ -46,7 +47,7 @@ async function readyGame(page: Page, level: number) {
 async function enter(page: Page, touch: boolean, level: number) {
   const key = `title:stop:${level}`;
   if (!(key in await api(page, t => t.uiRects()))) {
-    await press(page, `title:act:${levelAct(level)}`, touch);
+    await selectAct(page, levelAct(level), touch);
     await onScreen(page, 'levelMap');
   }
   await press(page, key, touch);

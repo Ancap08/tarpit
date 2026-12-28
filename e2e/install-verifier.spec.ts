@@ -82,7 +82,9 @@ test.beforeAll(() => {
   // Build B: a copy of the source with one changed source file, built for real.
   const src = join(tmp, 'src-b');
   for (const d of ['src', 'scripts', 'public', 'assets']) cpSync(join(ROOT, d), join(src, d), { recursive: true });
-  for (const f of ['index.html', 'vite.config.ts', 'tsconfig.json', 'package.json']) cpSync(join(ROOT, f), join(src, f));
+  // Production builds have a separate HTML entry for each released chapter.
+  const pages = readdirSync(ROOT).filter(file => file.endsWith('.html'));
+  for (const f of [...pages, 'vite.config.ts', 'tsconfig.json', 'package.json']) cpSync(join(ROOT, f), join(src, f));
   symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
   appendFileSync(join(src, 'src/main.ts'), "\ndocument.documentElement.dataset.build = 'B';\n");
   execFileSync('npx', ['vite', 'build', '--outDir', B, '--emptyOutDir', '--logLevel', 'warn'], { cwd: src, stdio: 'pipe' });

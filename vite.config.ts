@@ -7,7 +7,7 @@ import { swEnabled, writeServiceWorker } from './scripts/sw-build.ts';
 import { INTER_LICENSE_PATH, KEEP_ASSET_DIR, LOOK3D_ASSET_DIR, PAINTED_ASSET_DIR, SHOWPIECE_ASSET_DIR } from './src/sw/rules.ts';
 
 /** After a production build, write sw.js for it (milestone 32a, scripts/sw-build.ts). */
-function serviceWorker(): Plugin {
+function serviceWorker(privatePreview: boolean): Plugin {
   let outDir = '';
   return {
     name: 'tarpit-service-worker',
@@ -20,20 +20,22 @@ function serviceWorker(): Plugin {
       this.emitFile({ type: 'asset', fileName: INTER_LICENSE_PATH, source: readFileSync(INTER_LICENSE_PATH) });
     },
     async closeBundle(error?: Error) {
-      if (error) return;
+      if (error || privatePreview) return;
       const version = await writeServiceWorker(outDir);
       console.log(version === 'off' ? 'service worker: retired (TARPIT_SW=off)' : `service worker: sw.js, version ${version}`);
     },
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // GitHub Pages serves the site from /tarpit/; the deploy workflow sets VITE_BASE.
   base: process.env.VITE_BASE ?? '/',
   build: {
+    outDir: mode === 'chapters' ? 'dist-chapters' : 'dist',
     // Phaser alone is about 1.2 MB minified; warn only above that.
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
+      input: ['index.html', 'market.html'],
       output: {
         chunkFileNames: chunk => {
           if (chunk.name === 'oldKeep') return KEEP_ASSET_DIR + '[name]-[hash].js';
@@ -67,5 +69,5 @@ export default defineConfig({
       .replace('%KEEP_BACK_TEXT%', KEEP_TEXT.back)
       .replace('%KEEP_FAILED_TEXT%', KEEP_TEXT.failed)
       .replace('%KEEP_LOAD_LIMIT_MS%', String(KEEP_LOAD_LIMIT_MS)),
-  }, serviceWorker()],
-});
+  }, serviceWorker(mode === 'chapters')],
+}));

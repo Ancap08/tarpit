@@ -30,3 +30,8 @@ export const PUBLIC_ACT_FOUR = true;
 export function actThreeEnabled(search: string, owner: boolean): boolean {
   return owner || new URLSearchParams(search).get('act3') === '1';
 }
+
+/** The build includes only the released chapter pages. Exhibition links stay separate. */
+export function campaignAccess(gated: boolean) {
+  return gated ? 'preview' as const : false;
+}

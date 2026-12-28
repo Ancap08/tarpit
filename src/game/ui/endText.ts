@@ -1,6 +1,6 @@
 // Words on the win and lose screens. No Phaser, so it is unit tested.
 
-import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, actLevels, campaignOpen, campaignLevels, nextLevelId } from './campaignMap';
+import { ACT_ONE_LAST_LEVEL, ACT_TWO_LAST_LEVEL, actLevels, campaignOpen, campaignLevels, nextLevelId, type CampaignAccess } from './campaignMap';
 import { TWO_STAR_LIVES, THREE_STAR_LIVES, earnedFeat, helpsUsed, lastWave, levelStars, type CampaignProgress, type GameState } from '../../sim';
 import { CAMPAIGN_END, END_TEXT, LEVEL_STORY, STORY_TEXT, featResultText, heldBoonsText, livesLeftText, reachedWaveText, starGoalText, starSlots } from '../names';
 
@@ -22,7 +22,7 @@ export function endScreenText(kind: EndKind, state: GameState): { title: string;
   return { title: END_TEXT.lostTitle, lines: [reachedWaveText(state.wave, state.endless, lastWave(state))], boons };
 }
 
-export function campaignResultText(state: GameState, progress: CampaignProgress, actFour = false, owner = false) {
+export function campaignResultText(state: GameState, progress: CampaignProgress, actFour: CampaignAccess = false, owner = false) {
   const kind = endKind(state);
   if (!kind || !state.level) return null;
   const won = kind === 'won';
@@ -37,9 +37,9 @@ export function campaignResultText(state: GameState, progress: CampaignProgress,
   const slots = won ? starSlots(stars) : '';
   const actClose = !won ? '' : levelId === ACT_ONE_LAST_LEVEL ? STORY_TEXT.firstActClose
     : levelId === ACT_TWO_LAST_LEVEL ? STORY_TEXT.secondActClose
-      // Only a campaign continuing to the Citadel should announce the siege.
+      // Without the switch Act Three is the last open act: its close would point at the hidden Old Keep, so the campaign ends as it did at level 20.
       : actFour && levelId === actLevels(3).at(-1)?.id ? STORY_TEXT.thirdActClose : '';
-  const complete = won && levelId === campaignLevels(actFour).at(-1)?.id ? CAMPAIGN_END.complete : '';
+  const complete = won && actFour !== 'preview' && levelId === campaignLevels(actFour).at(-1)?.id ? CAMPAIGN_END.complete : '';
   return {
     kind, levelId, stars, lives, nextId, slots, hint, feat, actClose, complete,
     /** Milestone 71: which hidden helps this level used; recorded, not shown. */

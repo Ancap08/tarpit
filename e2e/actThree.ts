@@ -364,6 +364,9 @@ export function actThreeFlow(touch: boolean) {
     await press(page, 'title:continue', touch);
     await onScreen(page, 'levelMap');
     expect(Object.keys(await api(page, t => t.progress())).map(Number)).toEqual(CAMPAIGN_IDS);
+    expect(await api(page, t => t.levelStops().filter(s => s.open).map(s => s.id))).toEqual([36]);
+    await press(page, 'title:act:4', touch);
+    await onScreen(page, 'levelMap');
     await press(page, `title:stop:${last}`, touch);
     await onScreen(page, 'levelCard');
     await play(page, touch);
