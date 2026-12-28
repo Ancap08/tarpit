@@ -14,6 +14,7 @@ function quarry(kind: Realm, rank: number): MapDef {
     cart: [[64,384],[64,top],[368,top],[368,top+16],[608,top+16],[608,foot],[320,foot],[320,448],[880,448],[880,384]],
     foundry: [[56,384],[56,64],[320,64],[320,foot],[608,foot],[608,top+12],[880,top+12],[880,384]],
     kite: [[80,384],[80,top],[288,top],[352,foot],[576,foot],[640,top],[848,top],[880,384]],
+    bell: [[64,384],[64,top],[320,top],[320,448],[812,448],[812,foot],[608,foot],[608,top],[880,top],[880,384]],
   };
   const points = routes[kind];
   if (!points) throw new RangeError('Missing route for ' + kind);
@@ -178,6 +179,39 @@ export const KITE_LEVELS: readonly LevelDef[] = [
     wave(crowd(90), flock(30, 13)), wave(guard(46), flock(40, 6)), wave(king(12), flock(36), flock(22, 24), giant(6))),
 ];
 
+export const BELL_LEVELS: readonly LevelDef[] = [
+  stop(196, 'bell', 235, 0.81,
+    wave(rush(43)), wave(crowd(60)), wave(guard(30), rush(38, 5)),
+    wave(flock(16), giant(5, 4))),
+  stop(197, 'bell', 270, 0.98,
+    wave(crowd(49)), wave(rush(64), flock(10, 4)), wave(giant(6), crowd(35, 13)),
+    wave(guard(39), rush(60, 4))),
+  stop(198, 'bell', 250, 1.12,
+    wave(guard(24)), wave(rush(44), rush(32, 13)), wave(flock(19), crowd(60, 3)),
+    wave(giant(7), flock(17, 6))),
+  stop(199, 'bell', 270, 1.15,
+    wave(rush(49)), wave(guard(38)), wave(crowd(88), giant(4, 9)),
+    wave(flock(25), rush(70, 4))),
+  stop(200, 'bell', 260, 1.18,
+    wave(giant(4)), wave(rush(66), crowd(25, 6)), wave(guard(39), flock(15, 7)),
+    wave(giant(7), rush(72, 8)), wave(ram(7), crowd(90), flock(22, 9))),
+  stop(201, 'bell', 290, 1.2,
+    wave(crowd(50), flock(7, 4)), wave(guard(38), rush(32, 3)), wave(giant(8)),
+    wave(rush(100), flock(23, 6)), wave(guard(64), giant(8, 5))),
+  stop(202, 'bell', 275, 0.91,
+    wave(rush(53)), wave(flock(19), guard(28, 8)), wave(crowd(84), rush(54, 6)),
+    wave(giant(8), flock(24, 10)), wave(ram(11), rush(110), guard(30, 15))),
+  stop(203, 'bell', 290, 1.24,
+    wave(guard(29)), wave(giant(5), rush(46, 6)), wave(flock(24), crowd(77, 3)),
+    wave(rush(99), guard(32, 8)), wave(giant(10), flock(34, 13))),
+  stop(204, 'bell', 365, 1.02,
+    wave(rush(52), crowd(18, 8)), wave(guard(39), flock(12, 6)), wave(giant(7), rush(60, 4)),
+    wave(crowd(104), guard(46, 13)), wave(flock(36), giant(9, 9)), wave(ram(3), ram(20), rush(84, 7))),
+  stop(205, 'bell', 335, 0.90,
+    wave(crowd(54), guard(21, 5)), wave(giant(7), flock(14, 5)), wave(rush(90), crowd(42, 11)),
+    wave(guard(53), giant(6, 7)), wave(flock(40), rush(92, 13)), wave(king(15), giant(8), flock(22, 7), rush(76, 12))),
+];
+
 export const REALM_LEVELS = [
-  ...POWDER_LEVELS, ...CART_LEVELS, ...FOUNDRY_LEVELS, ...KITE_LEVELS,
+  ...POWDER_LEVELS, ...CART_LEVELS, ...FOUNDRY_LEVELS, ...KITE_LEVELS, ...BELL_LEVELS,
 ];

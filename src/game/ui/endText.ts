@@ -46,7 +46,7 @@ export function campaignResultText(state: GameState, progress: CampaignProgress,
     helps: helpsUsed(state),
     // A review scenario (the 3D look's) has no story of its own.
     story: won && complete && actFour === 'preview'
-      ? CAMPAIGN_END.kite
+      ? CAMPAIGN_END.bell
       : won ? LEVEL_STORY[levelId]?.reply ?? '' : STORY_TEXT.loss,
     title: won ? END_TEXT.wonTitle : END_TEXT.lostTitle,
     details: [won ? livesLeftText(lives) : reachedWaveText(state.wave, false, lastWave(state)), hint, feat, complete].filter(Boolean),
