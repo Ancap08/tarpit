@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { selectAct } from './selectAct';
 import { press } from './campaign';
 import { collectTexts, measureContrast, type TextRecord } from './m55cAudit';
 import { waitForFirstScreen } from './title';
@@ -60,7 +61,7 @@ test('paper screens: type floor, target floor and contrast of all text', async (
   await press(page, 'title:campaign', true);
   await onScreen(page, 'levelMap');
   const goAct = async (act: number) => {
-    if (await page.evaluate(key => !!window.__tarpit!.uiRects()[key], `title:act:${act}`)) await press(page, `title:act:${act}`, true);
+    await selectAct(page, act, true);
     await page.waitForFunction(() => window.__tarpit?.titleReady() && window.__tarpit.screen?.() === 'levelMap', null, { timeout: 5000 }).catch(async () => { throw new Error(`not on the map after act ${act}: screen=${await page.evaluate(() => window.__tarpit!.screen?.())} keys=${await page.evaluate(() => Object.keys(window.__tarpit!.uiRects()).join())}`); });
   };
   for (const act of CAMPAIGN_ACTS) {

@@ -112,6 +112,11 @@ test('the first ending honours the mute choice in the siege HUD', async ({ page 
   expect(ending.requested['siege.ending']).toBe(1);
   expect(ending.played['siege.ending']).toBeUndefined();
   await press(page, 'title:continue', false);
+  // Continue opens the newly unlocked market. Return to the Citadel and
+  // make sure both the handoff and the tab change preserve the mute.
+  await page.waitForFunction(() => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()['title:stop:36']);
+  expect((await audio(page)).muted).toBe(true);
+  await press(page, 'title:act:4', false);
   await page.waitForFunction(stop => window.__tarpit?.titleReady() && !!window.__tarpit.uiRects()[stop], stop);
   // The Old Keep's siege HUD mutes for the session only. Since step T3 the finale is on tier five, whose HUD has the
   // ordinary mute, which is kept after the ending.
