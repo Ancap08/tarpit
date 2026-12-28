@@ -5,15 +5,15 @@ import { actLevels, campaignActs, campaignOpen, nextLevelId, openingAct } from '
 
 const through = (n: number): CampaignProgress => Object.fromEntries(
   Array.from({ length: n }, (_, index) => [index + 1, 1 as const]));
-const last = 205;
+const last = 215;
 
 it('ends the review at the signed-off cut even for owner or future saves', () => {
-  const all = through(205);
+  const all = through(215);
   const acts = campaignActs('preview');
   expect(acts.flatMap(act => actLevels(act).map(level => level.id))).toEqual(
     Array.from({ length: last }, (_, index) => index + 1));
   expect(CHAPTERS).toHaveLength(3);
-  expect(acts).toHaveLength(21);
+  expect(acts).toHaveLength(22);
   expect(nextLevelId(last, 'preview')).toBeUndefined();
   expect(chapterBoard(last + 1)).toBeUndefined();
   expect(campaignOpen(all, last + 1, 'preview', true)).toBe(false);

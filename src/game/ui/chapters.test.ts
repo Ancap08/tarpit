@@ -77,6 +77,7 @@ const JOINED = [
   { act: 19, set: 'foundry', name: 'The Royal Foundry', tab: 'Act XIX', first: 176 },
   { act: 20, set: 'kite', name: 'The Kite Tax', tab: 'Act XX', first: 186 },
   { act: 21, set: 'bell', name: 'Bell Towers', tab: 'Act XXI', first: 196 },
+  { act: 22, set: 'palace', name: 'The Walking Palace', tab: 'Act XXII', first: 206 },
 ] as const;
 const LAST_ON_ROAD = JOINED.at(-1)!.first + 9;
 
@@ -131,13 +132,13 @@ it.each(JOINED)('opens act $act ($set) after the chapter before it, one level at
 it('slides the landscape tabs past eight acts, keeping eight', () => {
   const acts = ROAD_CHAPTERS.at(-1)!.act;
   const shown = (act: number) => mapTabs(Array(acts).fill(true), act as CampaignAct, false).map(tab => tab.target);
-  expect(acts).toBe(21);
+  expect(acts).toBe(22);
   expect(shown(1)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   expect(shown(4)).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
   expect(shown(8)).toEqual([7, 8, 9, 10, 11, 12, 13, 14]);
   expect(shown(13)).toEqual([12, 13, 14, 15, 16, 17, 18, 19]);
-  expect(shown(16)).toEqual([14, 15, 16, 17, 18, 19, 20, 21]);
-  expect(shown(21)).toEqual([14, 15, 16, 17, 18, 19, 20, 21]);
+  expect(shown(16)).toEqual([15, 16, 17, 18, 19, 20, 21, 22]);
+  expect(shown(22)).toEqual([15, 16, 17, 18, 19, 20, 21, 22]);
   // Eight acts or fewer (the release's four, the wood's eight) show them all.
   expect(mapTabs(Array(8).fill(true), 8, false).map(tab => tab.target)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   expect(mapTabs(Array(4).fill(true), 1, false).map(tab => tab.target)).toEqual([1, 2, 3, 4]);

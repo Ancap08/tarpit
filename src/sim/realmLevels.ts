@@ -9,15 +9,15 @@ function quarry(kind: Realm, rank: number): MapDef {
   const d = [0, 24, -16, 8, -24][(rank - 1) % 5];
   const top = 100 + d, foot = 376 - d;
   const bend = rank > 5 ? 48 : 0;
-  const routes: Partial<Record<Realm, number[][]>> = {
+  const routes: Record<Realm, number[][]> = {
     powder: [[56,384],[56,top],[320,top],[320,foot],[608,foot],[608,top],[864,top],[864,384]],
     cart: [[64,384],[64,top],[368,top],[368,top+16],[608,top+16],[608,foot],[320,foot],[320,448],[880,448],[880,384]],
     foundry: [[56,384],[56,64],[320,64],[320,foot],[608,foot],[608,top+12],[880,top+12],[880,384]],
     kite: [[80,384],[80,top],[288,top],[352,foot],[576,foot],[640,top],[848,top],[880,384]],
     bell: [[64,384],[64,top],[320,top],[320,448],[812,448],[812,foot],[608,foot],[608,top],[880,top],[880,384]],
+    palace: [[64,384],[64,top],[272,top],[320,224],[368,foot],[592,foot],[608,top],[848,top],[880,384]],
   };
   const points = routes[kind];
-  if (!points) throw new RangeError('Missing route for ' + kind);
   if (bend) {
     const first = points[1][1];
     points.splice(2, 0, [128, first], [128, Math.max(32, first - bend)], [240, Math.max(32, first - bend)], [240, first]);
@@ -28,7 +28,9 @@ function quarry(kind: Realm, rank: number): MapDef {
     water: [112,400,688].map(x => ({ x, y: 176, width: 128, height: 128 })),
   };
   const length = pathLength(board);
-  const positions = [0.2, 0.5, 0.79];
+  // A castle can fall well before halfway. Give the player a chance to
+  // sever all three cables while the escort is still on the approach.
+  const positions = kind === 'palace' ? [0.14, 0.21, 0.30] : [0.2, 0.5, 0.79];
   board.works = { kind, rank, marks: positions.map(f => Math.round(length * f)) };
   return board;
 }
@@ -212,6 +214,39 @@ export const BELL_LEVELS: readonly LevelDef[] = [
     wave(guard(53), giant(6, 7)), wave(flock(40), rush(92, 13)), wave(king(15), giant(8), flock(22, 7), rush(76, 12))),
 ];
 
+export const PALACE_LEVELS: readonly LevelDef[] = [
+  stop(206, 'palace', 260, 0.46,
+    wave(crowd(46)), wave(rush(55)), wave(guard(32), giant(4, 7)),
+    wave(ram(2), crowd(46, 9))),
+  stop(207, 'palace', 275, 0.40,
+    wave(rush(44)), wave(crowd(60), guard(20, 7)), wave(flock(17), rush(46, 4)),
+    wave(ram(6), guard(45))),
+  stop(208, 'palace', 280, 0.42,
+    wave(guard(26)), wave(flock(18), crowd(35, 5)), wave(giant(6), rush(60, 10)),
+    wave(ram(8), giant(5), flock(21, 3))),
+  stop(209, 'palace', 445, 0.58,
+    wave(crowd(58)), wave(giant(5), guard(19, 3)), wave(rush(79), flock(17, 4)),
+    wave(ram(4), crowd(92), rush(52, 14))),
+  stop(210, 'palace', 375, 0.40,
+    wave(rush(55)), wave(flock(17), guard(27, 6)), wave(ram(4), rush(65)),
+    wave(giant(7), crowd(86, 6)), { ...wave(king(6), guard(44)), hpMultiplier: 1.65 }),
+  stop(211, 'palace', 455, 0.68,
+    wave(guard(26), crowd(21, 6)), wave(giant(6), flock(14, 9)), wave(crowd(88), rush(44, 14)),
+    wave(guard(49), giant(5, 4)), wave(ram(3), ram(23), flock(25, 6))),
+  stop(212, 'palace', 310, 0.68,
+    wave(crowd(54), flock(8, 5)), wave(rush(69), guard(20, 8)), wave(giant(9)),
+    wave(flock(32), crowd(84, 10)), wave(king(11), rush(98), giant(6, 5))),
+  stop(213, 'palace', 275, 0.42,
+    wave(rush(57)), wave(flock(22), giant(4, 8)), wave(ram(7), guard(42)),
+    wave(crowd(106), flock(26, 9)), wave(ram(5), guard(59), giant(8, 13))),
+  stop(214, 'palace', 315, 0.74,
+    wave(guard(31)), wave(rush(68), flock(13, 6)), wave(giant(8), crowd(56, 9)),
+    wave(flock(34), guard(34, 6)), wave(ram(10), rush(116)), wave(king(3), giant(10), guard(38, 9))),
+  stop(215, 'palace', 495, 0.88,
+    wave(crowd(60), rush(18, 8)), wave(guard(42), flock(14, 9)), wave(giant(8), rush(68, 9)),
+    wave(ram(5), guard(51), flock(22, 11)), wave(crowd(118), giant(9), rush(68, 18)), wave(king(10), ram(4), ram(30), flock(35, 12))),
+];
+
 export const REALM_LEVELS = [
-  ...POWDER_LEVELS, ...CART_LEVELS, ...FOUNDRY_LEVELS, ...KITE_LEVELS, ...BELL_LEVELS,
+  ...POWDER_LEVELS, ...CART_LEVELS, ...FOUNDRY_LEVELS, ...KITE_LEVELS, ...BELL_LEVELS, ...PALACE_LEVELS,
 ];
