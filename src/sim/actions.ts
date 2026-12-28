@@ -17,6 +17,7 @@ import {
 import { BOONS, boonScale, type BoonId } from './boons';
 import { applyBurn, applySpecialSlow, enemyPosition, removeDead } from './combat';
 import { FEATHERS, featherEnemy } from './feathers';
+import { salvage } from './wrecks';
 import { cellKey, isWallSiteClosed, sameCell, standingTree, terrainBlock, type Cell } from './grid';
 import { specialAllowed, SPECIAL_DEFS, spendSpecialCharge, ZONE_LINGER_TICKS, specialRadius, tarLingerTicks, type SpecialType } from './specials';
 import { TOWER_DEFS, TOWER_PATHS, allowedTowers, atTowerCap, towerBuildCost, maxTowerLevel, towerLevel, towerSellValue, towerUndoValue } from './towers';
@@ -272,6 +273,7 @@ export function useSpecial(state: GameState, type: SpecialType, point: Point): S
     return { ok: false, reason: 'out-of-bounds' };
   }
   spendSpecialCharge(state, type);
+  if (state.level?.wrecks) salvage(state, point);
   if (placement) {
     const { point: trail } = placement;
     state.events.push({ kind: 'special', type, x: trail.x, y: trail.y, angle: trail.angle, radius: 0, hits: 0 });

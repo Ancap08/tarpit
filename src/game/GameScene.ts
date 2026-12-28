@@ -263,6 +263,7 @@ import { redrawMarsh } from './draw/marsh';
 import { redrawTrees } from './draw/trees';
 import { drawIce } from './draw/ice';
 import { drawMud } from './draw/mud';
+import { drawWrecks, wreckKey } from './draw/wrecks';
 import { drawSaltTide, tideMark } from './draw/saltTide';
 import { drawLeafPiles, leafKey } from './draw/leafPiles';
 import { LeafControls } from './ui/leafControls';
@@ -887,7 +888,7 @@ export class GameScene extends Phaser.Scene {
     this.treeLayer = this.state.map.trees?.length && !this.look3d && !this.keepModule ? world() : undefined;
     this.treesDrawn = -1;
     this.leafLayer = this.state.leafPiles && !this.look3d && !this.keepModule ? world() : undefined;
-    this.tideLayer = this.state.level?.tideGates && !this.look3d ? world() : undefined;
+    this.tideLayer = (this.state.level?.tideGates || this.state.level?.wrecks) && !this.look3d ? world() : undefined;
     this.tideDrawn = '';
     this.leafDrawn = '';
     if (this.keepModule) {
@@ -2381,7 +2382,12 @@ export class GameScene extends Phaser.Scene {
     this.living?.update(this.state, this.pick !== null || this.press?.active === true);
     if (this.marshLayer) this.marshDrawn = redrawMarsh(this.marshLayer, this.state, this.marshDrawn);
     if (this.treeLayer) this.treesDrawn = redrawTrees(this.treeLayer, this.state, this.treesDrawn);
-    if (this.tideLayer && tideMark(this.state) !== this.tideDrawn) {
+    if (this.tideLayer && this.state.level?.wrecks) {
+      if (this.tideDrawn !== wreckKey(this.state)) {
+        drawWrecks(this.tideLayer, this.state);
+        this.tideDrawn = wreckKey(this.state);
+      }
+    } else if (this.tideLayer && tideMark(this.state) !== this.tideDrawn) {
       drawSaltTide(this.tideLayer, this.state);
       this.tideDrawn = tideMark(this.state);
     }
