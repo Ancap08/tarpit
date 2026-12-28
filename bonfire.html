@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#13122c">
+    <link rel="icon" href="data:,">
+    <title></title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="title">
+          <button id="browse" aria-haspopup="dialog" disabled>
+            <svg aria-hidden="true" viewBox="0 0 36 34" stroke="#ffe4a0" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M3 8l10-4 10 4 10-4v23l-10 4-10-4-10 4Z" fill="#562141"/>
+              <path d="M13 4v23l10 4V8Z" fill="#a23e44" stroke-width="1"/>
+              <path d="M7 23q0-8 8-5t12-6" stroke-dasharray="3 2" fill="none"/>
+              <path d="M27 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#fff1b4" stroke="#ebad40"/>
+            </svg>
+          </button>
+          <div><small id="act"></small><h1></h1></div>
+        </div>
+        <div class="stat"><small id="wave-label"></small><strong id="wave"></strong></div>
+        <div class="stat"><small id="life-label"></small><strong id="lives"></strong></div>
+        <button id="mute" disabled>
+          <svg aria-hidden="true" viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M3 10h4l7-6v18l-7-6H3Z" fill="currentColor" stroke-linejoin="round"/>
+            <path id="sound" d="M18 9q4 4 0 8m4-12q7 8 0 16"/><path id="silent" d="m19 10 6 6m-6 0 6-6"/>
+          </svg>
+        </button>
+        <button id="speed" disabled></button>
+        <button id="pause" disabled>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>
+        </button>
+        <button id="repeat" hidden>
+          <svg aria-hidden="true" viewBox="0 0 26 26" stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none">
+            <path d="M5 10a9 9 0 1 1 0 7M4 3v8h8"/>
+          </svg>
+        </button>
+      </header>
+      <section id="board">
+        <canvas></canvas>
+        <div id="curtain" hidden>
+          <article role="dialog" aria-labelledby="summary" aria-modal="true">
+            <small id="round"></small><h2 id="summary"></h2>
+            <p id="message"></p>
+            <div id="commands"><button id="resume"></button><button id="restart"></button></div>
+            <button id="levels"></button>
+          </article>
+        </div>
+      </section>
+      <footer>
+        <div id="guide" aria-live="polite"><strong id="status"></strong><span id="hint"></span></div>
+        <div id="beats" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div id="plan" role="group" hidden></div>
+        <button id="action" disabled>
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M20 1Q24 10 15 12L9 8Q11 15 6 20Q1 29 14 34Q11 29 17 25L21 19Q28 27 22 34Q34 31 31 18L28 11L26 17Q27 7 20 1Z" fill="#ffd554" stroke="#fff4a9" stroke-linejoin="round" stroke-width="1.6"/>
+            <path d="M17 35Q10 30 17 24L20 20Q28 31 17 35" fill="#fffbd6"/>
+          </svg>
+          <span></span>
+        </button>
+      </footer>
+    </main>
+    <dialog id="chart" aria-labelledby="chart-title">
+      <div class="chart-head">
+        <div><small id="chart-caption"></small><h2 id="chart-title"></h2></div>
+        <button id="close-chart"></button>
+      </div>
+      <div id="landings"></div>
+      <p id="chart-note"></p>
+    </dialog>
+    <script type="module" src="/src/game/bonfire/preview.ts"></script>
+  </body>
+</html>

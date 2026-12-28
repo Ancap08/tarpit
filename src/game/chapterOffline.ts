@@ -13,6 +13,8 @@ import harpyShadowUrl from '../../assets/art-painted/harpy-shadow-2x.png?url';
 import guardUrl from '../../assets/art-painted/guard-2x.png?url';
 import arrowUrl from '../../assets/art-painted/arrow-2x.png?url';
 import flameUrl from '../../assets/art-painted/flame-2x.png?url';
+import kingUrl from '../../assets/art-painted/grumblemaw-2x.png?url';
+import trollUrl from '../../assets/art-painted/troll-2x.png?url';
 
 // Only players who have reached the Citadel need the next boards. Fetch
 // through the active worker, including after a deployment changes controller.
@@ -24,7 +26,8 @@ export function prepareChapterArt() {
   const sheets = [cannonUrl, caveUrl, musketeerUrl, redcoatUrl,
     tarPitUrl, townUrl, houndUrl,
     longbowUrl, firePotUrl, goblinUrl,
-    harpyUrl, harpyShadowUrl, guardUrl, arrowUrl, flameUrl];
+    harpyUrl, harpyShadowUrl, guardUrl,
+    arrowUrl, flameUrl, kingUrl, trollUrl];
   const warm = () => {
     if (!navigator.serviceWorker.controller || !navigator.onLine) return;
     for (const url of sheets) {
